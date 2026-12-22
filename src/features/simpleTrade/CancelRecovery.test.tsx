@@ -296,6 +296,26 @@ it.each(["wallet", "key", "node", "disabled", "unmount"])("does not resume a hel
   if (changed === "unmount") view.unmount(); else view.rerender(tree(changed === "disabled"));
   await act(async () => held()); expect(mock.check).not.toHaveBeenCalled();
 });
+it.each(["receipt", "removed", "unreadable", "replacement"])(
+  "discards the held check when another tab changes the saved stop (%s)", async change => {
+    mock.defer = true;
+    render(tree());
+    const check = await screen.findByRole("button", { name: T.check });
+    fireEvent.click(check);
+    const held = mock.held!;
+    if (change === "unreadable") mock.read.mockImplementation(() => { throw Error("offline"); });
+    else if (change === "receipt") mock.read.mockReturnValue([{ ...a, state: "stopped" }]);
+    else if (change === "replacement") mock.read.mockReturnValue([{ ...a, id: "new", orderId: 24 }]);
+    else mock.read.mockReturnValue([]);
+    act(() => { window.dispatchEvent(new Event("storage")); });
+    if (change === "receipt") await screen.findByRole("button", { name: T.done });
+    else await waitFor(() => expect(check).not.toBeInTheDocument());
+    await act(async () => held());
+    expect(mock.check).not.toHaveBeenCalled();
+    expect(mock.acknowledge).not.toHaveBeenCalled();
+  },
+);
+
 it("aborts a running check on wallet change and ignores its late response", async () => {
   let finish!: (value: unknown) => void; mock.check.mockReturnValue(new Promise(resolve => { finish = resolve; }));
   const view = render(tree()); fireEvent.click(await screen.findByRole("button", { name: T.check }));
