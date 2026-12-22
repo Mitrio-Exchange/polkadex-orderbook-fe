@@ -20,9 +20,12 @@ export function OrderRecovery() {
   useEffect(() => {
     if (unlockFor !== null && !current) onDismiss();
   }, [current, unlockFor, onDismiss]);
+  // Keep the same action button mounted across read errors, including while a dialog returns focus.
   if (recovery.failed) return <section className="m-4 rounded-xl border border-border p-4">
     <p id={context} role="alert">{T.readFailed}</p>
-    <Button className="min-h-[44px]" aria-describedby={context} variant="secondary" onClick={() => recovery.refresh()}>{T.refresh}</Button>
+    <div key="actions">
+      <Button className="min-h-[44px]" aria-describedby={context} variant="secondary" onClick={() => recovery.refresh()}>{T.refresh}</Button>
+    </div>
   </section>;
   if (!attempt) return null;
   const pending = attempt.state === "pending";
@@ -49,7 +52,7 @@ export function OrderRecovery() {
         <dt>{T.market}</dt><dd className="break-all">{attempt.body.market}</dd>
       </dl>
     </details>
-    <div className="flex flex-wrap items-center gap-4">
+    <div key="actions" className="flex flex-wrap items-center gap-4">
       <Button className="min-h-[44px] aria-disabled:opacity-50" aria-describedby={context}
         aria-disabled={recovery.checking} onClick={() => {
           if (recovery.checking) return;
