@@ -122,9 +122,13 @@ function WaitingTradesList({ marketId, base, quote, gate, onFollow, onBusyChange
       {query.data.rows.length > shown && <button type="button" className="waiting-trade-action text-accent-2 underline py-1"
         onClick={() => setShown(n => n + pageSize)}>{T.more}</button>}
     </>}
-    <button type="button" aria-describedby={notice ? status : undefined} className="waiting-trade-action text-accent-2 underline py-1 disabled:opacity-50"
-      disabled={query.isFetching || !!gate.unlockFor || managing}
-      onClick={() => { if (state === "locked") void gate.run(refresh); else void refresh(); }}>
+    <button type="button" aria-describedby={notice ? status : undefined} className="waiting-trade-action text-accent-2 underline py-1 disabled:opacity-50 aria-disabled:opacity-50"
+      disabled={!!gate.unlockFor || managing} aria-disabled={query.isFetching || undefined}
+      onClick={() => {
+        if (query.isFetching) return;
+        if (state === "locked") void gate.run(refresh);
+        else void refresh();
+      }}>
       {query.isFetching ? T.checking : state === "locked" ? T.unlock : T.refresh}
     </button>
     {state === "access" && <Link aria-describedby={`${status} ${draft}`} className="waiting-trade-action flex items-center text-accent-2 underline" to={WALLET.accounts}>{T.device}</Link>}
