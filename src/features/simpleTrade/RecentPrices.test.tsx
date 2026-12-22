@@ -145,6 +145,43 @@ describe("Simple recent prices with a real query lifecycle", () => {
     expect(read).toHaveBeenCalledTimes(2); expect(screen.queryByText(T.stale)).not.toBeInTheDocument();
     view.unmount();
   });
+  it.each([false, true])("explains a busy feed and automatically retries with cached prices: %s", async cached => {
+    vi.useFakeTimers(); focusManager.setFocused(true);
+    if (cached) read.mockResolvedValueOnce(sample());
+    read.mockRejectedValueOnce(new VenueError({ kind: "rate_limited", status: 429, message: "private limit details" }));
+    const view = render(tree());
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    if (cached) {
+      fireEvent.click(screen.getByRole("button", { name: T.refresh }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+      expect(screen.getByRole("img", { name: T.chart })).toBeVisible();
+      expect(screen.getByRole("status")).toHaveTextContent(/paused|old/i);
+    }
+    expect(screen.getByRole("status")).toHaveTextContent(/busy.*try again for you/i);
+    expect(document.body).not.toHaveTextContent("private limit details");
+    read.mockResolvedValue(sample());
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_001); });
+    expect(screen.getByRole("img", { name: T.chart })).toBeVisible();
+    expect(screen.getByRole("status")).not.toHaveTextContent(/busy/i);
+    view.unmount();
+  });
+
+  it("does not bypass a busy feed delay on manual retry or focus", async () => {
+    vi.useFakeTimers(); focusManager.setFocused(true);
+    read.mockRejectedValue(new VenueError({ kind: "rate_limited", status: 429, message: "wait" }));
+    const view = render(tree());
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    const retry = screen.getByRole("button", { name: T.refresh });
+    fireEvent.click(retry);
+    await act(async () => {
+      focusManager.setFocused(false); focusManager.setFocused(true);
+      await vi.advanceTimersByTimeAsync(30_000);
+    });
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(retry).toHaveAttribute("aria-disabled", "true");
+    view.unmount();
+  });
+
   it("waits longer after a rate limit and polls again while visible", async () => {
     vi.useFakeTimers(); focusManager.setFocused(true);
     read.mockRejectedValue(new VenueError({ kind: "rate_limited", status: 429, message: "wait" }));
