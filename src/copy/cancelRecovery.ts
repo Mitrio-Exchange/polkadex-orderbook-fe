@@ -2,7 +2,6 @@ const refresh = "Read saved requests again";
 const check = "Check this trade";
 const done = "Close saved result";
 const readFailed = "We could not read saved stop requests. No new stop can be sent.";
-
 const storage = "We could not save this stop request. We did not send it.";
 
 export const CANCEL_RECOVERY = {

@@ -6,7 +6,7 @@ import { confirmedStop, STOP_TRADE_TIMEOUT_MS, type StopTradeResult } from "@/li
 import { venueService } from "../utils/orderbookService/venue/service";
 import { useTrader } from "./venueQueries";
 
-type Result = { at: "result"; result: StopTradeResult; seq?: number; message?: string };
+type Result = { at: "result"; result: StopTradeResult; seq?: number; storageMessage?: string };
 type Stage = { at: "review" } | { at: "sending" } | Result;
 
 /** One explicit attempt. Never resend after a lost or unreadable reply. */
@@ -53,9 +53,9 @@ export function useStopWaitingTrade(id: number, canSend: () => boolean) {
       const kind = error instanceof VenueError ? error.kind : null;
       const missing = kind === "no_such_order" || kind === "rejected" && error instanceof VenueError && error.reason === "OrderNotFound";
       if (error instanceof VenueError && error.status === null && error.reason === "cancel_storage") {
-        if (sent) outcome = { at: "result", result: "unknown", message: T.savedUnknown };
+        if (sent) outcome = { at: "result", result: "unknown", storageMessage: T.savedUnknown };
         else outcome = { at: "result", result: "unsent",
-          message: kind === "config" ? T.savedReadFailed : error.message === R.full ? R.full : R.storageHelp };
+          storageMessage: kind === "config" ? T.savedReadFailed : error.message === R.full ? R.full : R.storageHelp };
       } else {
         outcome = { at: "result", result: !sent ? "unsent" : missing ? "missing"
           : kind && definiteOrderFailure(kind) ? "refused" : "unknown" };

@@ -16,7 +16,7 @@ export const STOP_TRADE = {
   refused: "The exchange refused the stop request. Check this device or try again later.",
   unsent: "We did not send a stop request. Check the list and try again.",
   changed: "This list changed or is out of date. Go back and check it again.",
-  savedReadFailed: `We did not send a stop request. ${CANCEL_RECOVERY.readRecovery}`,
+  savedReadFailed: `We did not send a stop request. Keep this site's data. Reload the page to read saved requests again.`,
   savedUnknown: `We could not tell if the trade stopped. Check ${CANCEL_RECOVERY.title} and your waiting trades before trying again.`,
   done: "Back to waiting trades",
   purpose: "stop the rest of this trade",

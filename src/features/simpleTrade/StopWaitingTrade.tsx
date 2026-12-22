@@ -43,10 +43,10 @@ export function StopWaitingTrade({ row, base, quote, snapshot, readable, onClose
           <Button full disabled={held || !!gate.issue || !canSend()} onClick={() => { void gate.run(send); }}>{T.confirm}</Button>
           <Button full variant="secondary" disabled={held} onClick={close}>{T.back}</Button>
         </> : stage.at === "sending" ? <p role="status">{T.sending}</p> : <>
-          <p role="status">{stage.message ?? T[stage.result]}</p>
+          <p role="status">{stage.storageMessage ?? T[stage.result]}</p>
           {stage.result === "missing" && <p>{T.missingHelp}</p>}
           {stage.result === "stopped" && <p>{T.balance}</p>}
-          <p className="text-xs text-muted">{T.source}</p>
+          {!stage.storageMessage && <p className="text-xs text-muted">{T.source}</p>}
           <Button full onClick={close}>{T.done}</Button>
         </>}
       </div>
