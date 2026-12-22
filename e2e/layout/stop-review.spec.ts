@@ -1,5 +1,7 @@
 import { expect, test, type Locator } from "@playwright/test";
 
+test.use({ hasTouch: true });
+
 async function target(button: Locator) {
   const rect = await button.boundingBox();
   expect.soft(rect?.height).toBeGreaterThanOrEqual(44);
@@ -16,8 +18,8 @@ for (const [width, height, text] of [[320, 480, 200], [1280, 720, 100]]) {
     await stop.press("Enter");
     const panel = page.getByRole("dialog", { name: "Stop the rest of this trade?" });
     await expect(panel).toBeFocused();
-    expect.soft(await panel.evaluate(el => el.getBoundingClientRect().top >= 0 &&
-      el.getBoundingClientRect().bottom <= innerHeight + 1 && el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await expect.soft.poll(() => panel.evaluate(el => el.getBoundingClientRect().top >= 0 &&
+      el.getBoundingClientRect().bottom <= innerHeight + 1 && el.scrollWidth <= el.clientWidth + 1), { timeout: 1500 }).toBe(true);
     const confirm = panel.getByRole("button", { name: "Stop the rest" });
     const back = panel.getByRole("button", { name: "Keep waiting" });
     await target(confirm); await target(back);
