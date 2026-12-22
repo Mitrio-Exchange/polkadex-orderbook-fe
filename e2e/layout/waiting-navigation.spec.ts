@@ -5,6 +5,8 @@ test.use({ hasTouch: true, viewport: { width: 320, height: 640 } });
 
 for (const text of [100, 200, 400]) {
   test(`navigates waiting trades on a touch phone at ${text}% text`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", error => errors.push(error.message));
     await page.goto(`/e2e/layout/index.html?follow&manyTrades&text=${text}`);
     await page.getByRole("button", { name: T.show }).tap();
     const list = page.getByRole("group", { name: T.title, exact: true });
@@ -33,6 +35,7 @@ for (const text of [100, 200, 400]) {
     await expect(checking).toBeVisible();
     await expect.soft(checking).toBeFocused({ timeout: 1000 });
     await expect(checking).toBeDisabled();
+    await page.keyboard.press("Enter");
     await page.evaluate(() => window.dispatchEvent(new Event("finish-waiting-read")));
     await expect(refresh).toBeFocused({ timeout: 1500 });
     await page.keyboard.press("Tab");
@@ -41,5 +44,6 @@ for (const text of [100, 200, 400]) {
     await page.keyboard.press("Tab");
     await expect(history).toBeFocused();
     await expect(history).toHaveAccessibleDescription(T.draft);
+    expect(errors).toEqual([]);
   });
 }
