@@ -67,6 +67,27 @@ describe("restoring an unsigned draft", () => {
     ]) expect(control).toHaveClass("min-h-[44px]");
   });
 
+  it("describes save privacy and amount errors only on the save action", async () => {
+    await open("wrong");
+    const save = screen.getByRole("button", { name: "Save draft file" });
+    expect(save).toHaveAccessibleDescription(/keep it private/i);
+    await userEvent.click(save);
+    expect(save).toHaveAccessibleDescription(/private.*valid amount/i);
+    expect(screen.getByLabelText("Open draft file")).not.toHaveAccessibleDescription(/valid amount/i);
+  });
+
+  it("links a rejected file to the picker and clears its warning after a valid selection", async () => {
+    await open();
+    const input = screen.getByLabelText("Open draft file");
+    choose(async () => JSON.stringify({ ...file, marketId: "wrong" }));
+    const warning = await screen.findByRole("alert");
+    expect(input).toHaveAccessibleDescription(warning.textContent!);
+    expect(screen.getByRole("button", { name: "Save draft file" })).not.toHaveAccessibleDescription(/market link/i);
+    choose(async () => JSON.stringify(file));
+    await screen.findByRole("button", { name: "Use this draft" });
+    expect(input).not.toHaveAttribute("aria-describedby");
+  });
+
   it("shows the exact amount and unit for review, then applies only on an explicit click", async () => {
     const apply = await open();
     choose(async () => JSON.stringify(file));
@@ -77,6 +98,7 @@ describe("restoring an unsigned draft", () => {
     expect(apply).toHaveBeenCalledWith({ side: "sell", typed: file.amount });
     expect(screen.queryByRole("button", { name: "Use this draft" })).toBeNull();
     expect(screen.getByRole("status")).toHaveTextContent(/review/i);
+    expect(screen.getByRole("status")).not.toHaveFocus();
   });
   it("rejects oversized and unreadable files without applying them and accepts a later valid file", async () => {
     const apply = await open();
