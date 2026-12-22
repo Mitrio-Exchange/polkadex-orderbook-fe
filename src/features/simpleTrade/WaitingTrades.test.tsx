@@ -609,6 +609,8 @@ describe("waiting trades inside Simple", () => {
     fireEvent.click(review.getByRole("button", { name: C.confirm }));
     const status = await review.findByText(guidance);
     if (sent) expect(status).not.toHaveTextContent(/did not send/i);
+    if (kind === "config" && !sent) expect(status).toHaveTextContent(/reload.*read saved requests again/i);
+    expect(review.queryByText(C.source)).toBeNull();
     expect(review.queryByRole("button", { name: C.confirm })).toBeNull();
     expect(mock.cancel).toHaveBeenCalledTimes(1);
   });
