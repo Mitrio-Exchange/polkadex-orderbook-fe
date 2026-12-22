@@ -176,7 +176,9 @@ describe("CancelOrderButton - the regression that shipped", () => {
 
   it.each([
     [new Error("Order not found on the engine"), /could not be confirmed.*check.*waiting/i],
-    [refusal(429, { error: "private" }, "DELETE /v1/orders/61"), /busy|asked us to wait/i],
+    [refusal(429, { error: "private" }, "DELETE /v1/orders/61"), /could not be confirmed.*check.*waiting/i],
+    [refusal(429, { reason: "rate_limited", error: "private" }, "DELETE /v1/orders/61"), /busy|asked us to wait/i],
+    [refusal(403, { reason: "scope_expired", error: "that main account has not registered" }, "DELETE /v1/orders/61"), /could not be confirmed/i],
     [refusal(403, { reason: "scope_expired", error: "private" }, "DELETE /v1/orders/61"), /time limit.*check.*access/i],
     [refusal(403, { reason: "wrong_account", error: "private" }, "DELETE /v1/orders/61"), /wrong wallet.*check/i],
     [rejection("ProxyExpired", "DELETE /v1/orders/61"), /time limit.*check.*access/i],

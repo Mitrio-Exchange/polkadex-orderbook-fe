@@ -293,7 +293,9 @@ it("distinguishes a confirmed bulk refusal and gives a next step", async () => {
 
 it.each([
   [refusal(403, { reason: "out_of_scope_market" }, "DELETE /v1/orders"), /refused.*check.*markets/i],
-  [refusal(403, { error: "blocked" }, "DELETE /v1/orders"), /refused.*check your waiting orders/i],
+  [refusal(403, { error: "blocked" }, "DELETE /v1/orders"), /count is unknown/i],
+  [refusal(403, { reason: "forbidden", error: "blocked" }, "DELETE /v1/orders"), /refused.*check your waiting orders/i],
+  [refusal(409, { reason: "bad_nonce", error: "the withdrawal is refused" }, "DELETE /v1/orders"), /count is unknown/i],
   [refusal(503, { reason: "venue_stopped" }, "DELETE /v1/orders"), /exchange.*stopped.*check/i],
   [refusal(503, { reason: "awaiting_recovery" }, "DELETE /v1/orders"), /paused.*check/i],
   [refusal(403, { reason: "wrong_account" }, "DELETE /v1/orders"), /wrong wallet.*check/i],
