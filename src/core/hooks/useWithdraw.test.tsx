@@ -36,7 +36,7 @@ beforeEach(() => {
   client = new QueryClient();
   mock.getSigner.mockReset().mockReturnValue("wallet-signer");
   mock.walletKey.mockReset().mockReturnValue({ address: "5Main", sign: vi.fn() });
-  mock.withdraw.mockReset().mockResolvedValue({ logged: true, rejected: false, seq: 7 });
+  mock.withdraw.mockReset().mockResolvedValue({ logged: true, rejected: null, seq: 7 });
 });
 
 it("signs a send to the wallet with the wallet's key, not this device's", async () => {
@@ -120,6 +120,14 @@ it.each([
 
 it.each([0, -1])("keeps a send with sequence %s unknown", async seq => {
   mock.withdraw.mockResolvedValueOnce({ logged: true, rejected: null, seq });
+  const { result } = renderHook(() => useWithdraw(), { wrapper });
+  await act(async () => {
+    await expect(result.current.mutateAsync({ asset: "native", amount: "2" })).resolves.toEqual({ state: "unknown" });
+  });
+});
+
+it("does not treat a blank refusal as an accepted send", async () => {
+  mock.withdraw.mockResolvedValueOnce({ logged: true, rejected: "", seq: 7 });
   const { result } = renderHook(() => useWithdraw(), { wrapper });
   await act(async () => {
     await expect(result.current.mutateAsync({ asset: "native", amount: "2" })).resolves.toEqual({ state: "unknown" });

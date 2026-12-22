@@ -1958,6 +1958,7 @@ it.each([
   [409, { reason: "bad_nonce", error: "the withdrawal is refused" }],
   [409, { reason: "bad_withdrawal", error: "the nonce must be greater than the last one" }],
   [409, { reason: "", error: "the nonce must be greater than the last one" }],
+  [409, { reason: null, error: "the nonce must be greater than the last one" }],
   [503, { reason: "withdrawals_closed", error: "the log could not be written" }],
   [202, { seq: 34, logged: true, rejected: "   ", outcome: [] }],
   [202, { seq: 0, logged: true, rejected: "InsufficientFunds", outcome: [] }],
@@ -1996,6 +1997,26 @@ it.each([[503, "bad_nonce"], [409, "unrecognized_retry_reason"], [500, "bad_with
     } finally { routes["POST /withdrawals"] = original; }
   }
 );
+
+it("keeps a previously saved zero sequence pending without rewriting history or signing again", async () => {
+  const storage = memoryStorage();
+  const writes = vi.spyOn(storage, "setItem");
+  const send = { asset: "native", amount: "1" };
+  await service(storage).account(trader).withdraw(send, keyFromPair(main));
+  const [key] = writes.mock.calls[0];
+  const saved = JSON.parse(storage.getItem(key)!);
+  saved.attempts[0].seq = 0;
+  storage.setItem(key, JSON.stringify(saved));
+  writes.mockClear();
+  const account = service(storage).account(trader);
+  expect(account.withdrawalAttempts()).toMatchObject([{ state: "pending", seq: null }]);
+  const signer = keyFromPair(main);
+  const sign = vi.spyOn(signer, "sign");
+  await expect(account.withdraw(send, signer)).rejects.toMatchObject({ reason: "withdrawal_pending" });
+  expect(sign).not.toHaveBeenCalled();
+  expect(writes).not.toHaveBeenCalled();
+  expect(called("POST", "/withdrawals")).toHaveLength(1);
+});
 
 it("keeps corrupt saved history intact even when storage accepts new writes", async () => {
   const storage = memoryStorage();
