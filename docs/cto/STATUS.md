@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-22, Iteration 245. Order lookup focus passed locally. Device checks remain open (#89). Next check transfer record guidance (#56).
+
 2026-12-22, Iteration 244. Past order recovery passed locally. The wider copy audit remains open (#56). Next check focus during a past order lookup (#89).
 
 2026-12-22, Iteration 243. Order ID access passed locally. Device checks remain open (#89). Next check past order lookup recovery (#56).

@@ -7,6 +7,41 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 245, Order lookup focus (#89)
+
+Check past order keeps keyboard focus while the index is being read. The button describes pending, missing, changed and failed reads. Repeated submissions share the existing guard. An edit or successful retry removes stale feedback.
+
+**Red run.**
+
+With .env.example, vitest run src/features/simpleTrade/PastOrderLookup.test.tsx at 4969a0ba failed the pending state assertion and passed 34. Chrome lost focus after Enter on the touch layout. At 739bb89c the expanded run failed six and passed 29, including missing and changed index descriptions.
+
+**Green run.**
+
+All 35 focused tests and the keyboard Chrome case passed. Full suite passed 7,545 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 170 layout, 58 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Nine mutations failed the focused tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Restore native disable or remove pending announcement | Pending control |
+| Skip active request guard | One read on repeated submit |
+| Remove status ID | Loading description |
+| Skip missing, changed or failed association separately | Corresponding lookup guidance |
+| Leave stale association after edit or successful retry | Description cleanup |
+
+**Pre-submission review.**
+
+Reviewed the full diff against cc1e68ec, #89, touch targets in af31cc7 and recovery in #355 and #356. Checked repeated clicks and form submission during a delayed response, invalid IDs, failed reads, index regressions, successful retry and Shift+Tab back to the input. The active request guard still blocks duplicate work. No further findings.
+
+**Remaining work.**
+
+Keep #89 open for physical device, screen reader and performance qualification. Chrome uses fixtures. Used tracked UX learnings because the maintained Mitrio file was absent.
+
+- TDD-red: 4969a0ba | src/features/simpleTrade/PastOrderLookup.test.tsx | src/features/simpleTrade/PastOrderLookup.tsx
+- TDD-red: 739bb89c | src/features/simpleTrade/PastOrderLookup.test.tsx | src/features/simpleTrade/PastOrderLookup.tsx
+
 ## 2026-12-22 - Iteration 244, Past order recovery (#56)
 
 Past order lookup gives a specific next step when an order is missing, the index cannot be read or the index is behind. Users can check the ID and pair or retry the lookup later. None of these states establishes an outcome.

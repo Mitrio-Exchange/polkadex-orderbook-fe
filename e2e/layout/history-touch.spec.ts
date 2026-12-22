@@ -31,6 +31,10 @@ test("past order lookup has reachable touch targets and submits by keyboard", as
   expect(field.y + field.height <= button.y || field.x + field.width <= button.x).toBe(true);
   await page.keyboard.press("Enter");
   await expect(page.getByText("The index has no match for this order. Check the order ID and pair, then try again.")).toBeVisible();
+  await expect(submit).toBeFocused({ timeout: 1500 });
+  await expect(submit).toHaveAccessibleDescription(/check the order ID and pair/i);
+  await page.keyboard.press("Shift+Tab");
+  await expect(input).toBeFocused();
 });
 
 test("transfer index report has a reachable touch target and downloads by keyboard", async ({ page }) => {
