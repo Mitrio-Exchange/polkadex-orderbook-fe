@@ -31,12 +31,19 @@ export function CancelRecovery({ disabled = false, onEmpty }: Props) {
   useLayoutEffect(() => {
     const from = origin.current;
     if (!from) return;
-    if (disabled || from.epoch !== recovery.epoch || recovery.action?.failed ||
+    if (disabled || from.epoch !== recovery.epoch ||
         (document.activeElement !== document.body && document.activeElement !== from.button)) {
       origin.current = null;
       return;
     }
-    if (from.button.isConnected || recovery.action?.busy) return;
+    if (recovery.action?.busy) return;
+    if (from.button.isConnected) {
+      if (recovery.action?.failed && recovery.action.kind === "acknowledge" && !recovery.failed) {
+        origin.current = null;
+        from.button.focus();
+      }
+      return;
+    }
     origin.current = null;
     const actions = Array.from(panel.current?.querySelectorAll<HTMLButtonElement>("button") ?? []);
     const target = actions.slice(from.index).find(button => !button.disabled) ??

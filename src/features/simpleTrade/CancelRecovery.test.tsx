@@ -144,8 +144,10 @@ it("restores the action after a failed close even when disabling it caused blur"
   close.focus();
   fireEvent.click(close);
   expect(close).toBeDisabled();
+  // jsdom skips blur on disabled controls. Simulate Chrome moving focus to the body.
   close.removeAttribute("disabled");
   close.blur();
+  close.disabled = true;
   expect(document.body).toHaveFocus();
   await act(async () => reject());
   await screen.findByRole("alert");
