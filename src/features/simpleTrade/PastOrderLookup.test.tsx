@@ -70,6 +70,26 @@ it.each([["missing", [], false, "The index has no match for this order."],
     if (_case !== "wrong terms") expect(chain).not.toHaveBeenCalled();
   });
 
+it.each([
+  ["missing", /check.*order ID.*pair/i],
+  ["failed", /try.*again|check.*again/i],
+  ["behind", /wait.*check|check.*later/i],
+] as const)("offers a recovery step for a %s lookup and retries only on request", async (kind, remedy) => {
+  const fetch = responses(kind === "behind" ? [closed] : [], kind === "failed", kind === "behind" ? 299 : 4840);
+  render(tree()); check();
+  const reason = kind === "failed" ? /could not read this order/i :
+    kind === "missing" ? /no match for this order/i : /has not reached this order/i;
+  const notice = await screen.findByText(reason);
+  expect(notice).toHaveTextContent(remedy);
+  expect(screen.queryByText("Recorded outcome")).toBeNull();
+  expect(screen.getByLabelText("Order ID")).toHaveValue("23");
+  expect(fetch).toHaveBeenCalled();
+  responses([closed]);
+  fireEvent.click(screen.getByRole("button", { name: "Check past order" }));
+  await screen.findByText("This order matches the file.");
+  expect(screen.queryByText(reason)).toBeNull();
+});
+
 it("suppresses a receipt outside index coverage or after another history view learns a withdrawal", async () => {
   responses([closed], false, 299); render(tree()); check();
   expect(await screen.findByText("The index has not reached this order record.")).toBeVisible();
