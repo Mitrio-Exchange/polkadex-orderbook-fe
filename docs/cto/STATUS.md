@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-22, Iteration 259. Conflicting wallet sends stay pending in local checks. Wider vocabulary audit stays open (#56). Next check saved stop keyboard focus (#89).
+
 2026-12-22, Iteration 258. Saved trade recovery checks passed locally. Device qualification stays open (#89). Next check conflicting wallet send responses (#56).
 
 2026-12-22, Iteration 257. Uncertain order submissions stay pending in local checks. Wider vocabulary audit remains open (#56). Next check recovery accessibility (#89).

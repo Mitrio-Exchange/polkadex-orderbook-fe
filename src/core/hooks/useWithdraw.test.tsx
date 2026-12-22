@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { refusal, rejection } from "@/venue/errors";
 import { useWithdraw } from "./useWithdraw";
 
 /*
@@ -35,7 +36,7 @@ beforeEach(() => {
   client = new QueryClient();
   mock.getSigner.mockReset().mockReturnValue("wallet-signer");
   mock.walletKey.mockReset().mockReturnValue({ address: "5Main", sign: vi.fn() });
-  mock.withdraw.mockReset().mockResolvedValue({ logged: true, rejected: false, seq: 7 });
+  mock.withdraw.mockReset().mockResolvedValue({ logged: true, rejected: null, seq: 7 });
 });
 
 it("signs a send to the wallet with the wallet's key, not this device's", async () => {
@@ -96,4 +97,39 @@ it("holds confirmation during a fresh read even when cached requests exist", asy
   await waitFor(() => expect(result.current.reading).toBe(true));
   act(() => finish());
   await waitFor(() => expect(result.current.reading).toBe(false));
+});
+
+const endpoint = "POST /v1/withdrawals";
+it.each([
+  ["conflicting retry", refusal(409, { reason: "bad_nonce", error: "the withdrawal is refused" }, endpoint), "unknown"],
+  ["blank rejection", rejection("  ", endpoint), "unknown"],
+  ["named refusal", refusal(409, { reason: "bad_withdrawal" }, endpoint), "refused"],
+  ["legacy refusal", refusal(503, { error: "new withdrawals are closed" }, endpoint), "refused"],
+  ["logged refusal", rejection("InsufficientFunds", endpoint), "refused"],
+] as const)("reports a %s after the wallet sends", async (_label, error, state) => {
+  mock.withdraw.mockImplementationOnce(async (_send, _key, control) => {
+    control.beforeSend();
+    throw error;
+  });
+  const { result } = renderHook(() => useWithdraw(), { wrapper });
+  await act(async () => {
+    await expect(result.current.mutateAsync({ asset: "native", amount: "2" })).resolves.toEqual({ state });
+  });
+  expect(mock.withdraw).toHaveBeenCalledOnce();
+});
+
+it.each([0, -1])("keeps a send with sequence %s unknown", async seq => {
+  mock.withdraw.mockResolvedValueOnce({ logged: true, rejected: null, seq });
+  const { result } = renderHook(() => useWithdraw(), { wrapper });
+  await act(async () => {
+    await expect(result.current.mutateAsync({ asset: "native", amount: "2" })).resolves.toEqual({ state: "unknown" });
+  });
+});
+
+it("does not treat a blank refusal as an accepted send", async () => {
+  mock.withdraw.mockResolvedValueOnce({ logged: true, rejected: "", seq: 7 });
+  const { result } = renderHook(() => useWithdraw(), { wrapper });
+  await act(async () => {
+    await expect(result.current.mutateAsync({ asset: "native", amount: "2" })).resolves.toEqual({ state: "unknown" });
+  });
 });

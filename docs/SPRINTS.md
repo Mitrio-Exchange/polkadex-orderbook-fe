@@ -7,6 +7,48 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 259, Uncertain wallet sends (#56)
+
+Send to wallet keeps conflicting gateway evidence pending. A misleading nonce refusal cannot trigger another signature. Only a matching reason or documented legacy sentence can establish a refusal. Blank verdicts and nonpositive sequence numbers stay unknown. Older zero records block a duplicate send without rewriting storage on read. Explicit null reasons also cannot cause order retries. Changed venue team file src/venue/errors.ts.
+
+**Red run.**
+
+With .env.example, vitest run src/core/utils/orderbookService/venue/service.test.ts at ce8e72df reported 7 failed and 196 passed. Expected sign once, got twice. Expected pending after reopening and a zero sequence incorrectly resolved. Adding src/core/hooks/useWithdraw.test.tsx at fe5ca2b1 gave 11 failed and 204 passed. Review at 972f39a8 and b6f16c09 found three and then four failures for null reasons, older records and a blank response.
+
+**Green run.**
+
+After restoration all 220 focused tests passed. Full suite passed 7,736 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 184 layout, 58 hosted, 22 static-site and one maintenance case. The first maintenance server startup timed out at 60 seconds. Retried with a temporary 240 second startup allowance and unchanged assertions.
+
+**Mutation probes.**
+
+All 11 changes were caught and restored. The whitespace probe first survived because the later refusal check also held the request pending. Added the malformed reply assertion at 1be40bec and observed it fail with the mutation.
+
+| Change | Failing check |
+| --- | --- |
+| Exclude wallet sends | Conflicting retry after wallet send |
+| Ignore conflicting text or reason separately | Pending after reopening for mismatched and empty reasons |
+| Treat null as omitted | Ambiguous order with a null reason |
+| Refuse legacy fallback | Legacy wallet refusal |
+| Skip trimming in the refusal helper or logged response separately | Blank rejection hook and contradictory blank reply |
+| Allow zero in the service or restore zero as received | Conflicting send after reopening and previously saved zero |
+| Allow nonpositive sequence or blank success in the hook | Zero and negative sequence cases and blank refusal |
+
+**Pre-submission review.**
+
+Compared the full diff with 54d427c4, #56 and #369. Traced Send to wallet from confirmation to signature, saved request, response, copy and reload. Rechecked the valid nonce retry and known legacy and named refusals. Review found the older saved zero case, explicit null triggering legacy retry and blank success in the hook. Added regression tests before fixing these and repeated the diff and flow review.
+
+**Remaining work.**
+
+Keep #56 open for the wider copy and remedy audit. A positive sequence is required as evidence of a logged entry, consistent with order rejection checks. Ambiguous sends still require reconciliation. No live accounts or funds were used. Used tracked UX learnings because the maintained Mitrio file was absent.
+
+- TDD-red: ce8e72df | src/core/utils/orderbookService/venue/service.test.ts | src/venue/errors.ts
+- TDD-red: ce8e72df | src/core/utils/orderbookService/venue/service.test.ts | src/lib/wallet/withdrawalRequests.ts
+- TDD-red: fe5ca2b1 | src/core/hooks/useWithdraw.test.tsx | src/core/hooks/useWithdraw.ts
+- TDD-red: fe5ca2b1 | src/core/hooks/useWithdraw.test.tsx | src/lib/wallet/withdrawalRequests.ts
+- TDD-red: 972f39a8 | src/core/utils/orderbookService/venue/service.test.ts | src/lib/wallet/withdrawalRequests.ts
+- TDD-red: 972f39a8 | src/core/hooks/useWithdraw.test.tsx | src/core/hooks/useWithdraw.ts
+- TDD-red: b6f16c09 | src/core/utils/orderbookService/venue/service.test.ts | src/venue/errors.ts
+
 ## 2026-12-22 - Iteration 258, Saved trade recovery accessibility (#89)
 
 Trade and History now describe saved request status, errors and the source of a match on the relevant recovery button. The check stays focusable while busy and ignores repeat activation. Controls meet the 44 CSS pixel height target and long market codes wrap. Replacement and matching updates retire stale failures and dismiss obsolete unlock prompts.

@@ -884,6 +884,7 @@ describe("writes (api.md §5, §6)", () => {
     [403, { reason: "bad_nonce", error: "private" }],
     [408, { error: "timeout" }],
     [409, {}],
+    [409, { reason: null, error: "the nonce must be greater than the last one" }],
     [409, { reason: "bad_nonce", error: "the withdrawal is refused" }],
     [409, { reason: "future_reason", error: "the nonce must be greater" }],
     [202, { seq: 31, logged: true, rejected: null, outcome: [
@@ -1921,6 +1922,7 @@ describe("saved withdrawal review", () => {
     ["conflicting refusal", "InsufficientFunds", [{ withdrawal_recorded: record }]],
     ["order effect", null, [{ resting: 7, remaining_lots: "2" }]],
     ["unnamed refusal", "", []],
+    ["blank refusal", "   ", []],
   ] as const)("keeps a contradictory reply pending (%s)", async (_label, rejected, outcome) => {
     const original = routes["POST /withdrawals"];
     routes["POST /withdrawals"] = () => [202, { seq: 34, logged: true, rejected, outcome }];
@@ -1954,6 +1956,33 @@ describe("saved withdrawal review", () => {
   });
 });
 
+it.each([
+  [409, { reason: "bad_nonce", error: "the withdrawal is refused" }],
+  [409, { reason: "bad_withdrawal", error: "the nonce must be greater than the last one" }],
+  [409, { reason: "", error: "the nonce must be greater than the last one" }],
+  [409, { reason: null, error: "the nonce must be greater than the last one" }],
+  [503, { reason: "withdrawals_closed", error: "the log could not be written" }],
+  [202, { seq: 34, logged: true, rejected: "   ", outcome: [] }],
+  [202, { seq: 0, logged: true, rejected: "InsufficientFunds", outcome: [] }],
+  [202, { seq: 0, logged: true, rejected: null, outcome: [] }],
+] as const)("keeps conflicting wallet send evidence pending after reopening (%s %j)", async (status, body) => {
+  const original = routes["POST /withdrawals"];
+  routes["POST /withdrawals"] = () => [status, body];
+  try {
+    const storage = memoryStorage();
+    const key = keyFromPair(main);
+    const sign = vi.spyOn(key, "sign");
+    const send = { asset: "local:7", amount: "2" };
+    await expect(service(storage).account(trader).withdraw(send, key)).rejects.toThrow();
+    expect(sign).toHaveBeenCalledOnce();
+    const reopened = service(storage).account(trader);
+    expect(reopened.withdrawalAttempts()).toMatchObject([{ state: "pending", seq: null }]);
+    await expect(reopened.withdraw(send, key)).rejects.toMatchObject({ reason: "withdrawal_pending" });
+    expect(sign).toHaveBeenCalledOnce();
+    expect(called("POST", "/withdrawals")).toHaveLength(1);
+  } finally { routes["POST /withdrawals"] = original; }
+});
+
 it.each([[503, "bad_nonce"], [409, "unrecognized_retry_reason"], [500, "bad_withdrawal"]])(
   "keeps an ambiguous HTTP response pending without a new signature (%s %s)", async (status, reason) => {
     const original = routes["POST /withdrawals"];
@@ -1970,6 +1999,26 @@ it.each([[503, "bad_nonce"], [409, "unrecognized_retry_reason"], [500, "bad_with
     } finally { routes["POST /withdrawals"] = original; }
   }
 );
+
+it("keeps a previously saved zero sequence pending without rewriting history or signing again", async () => {
+  const storage = memoryStorage();
+  const writes = vi.spyOn(storage, "setItem");
+  const send = { asset: "native", amount: "1" };
+  await service(storage).account(trader).withdraw(send, keyFromPair(main));
+  const [key] = writes.mock.calls[0];
+  const saved = JSON.parse(storage.getItem(key)!);
+  saved.attempts[0].seq = 0;
+  storage.setItem(key, JSON.stringify(saved));
+  writes.mockClear();
+  const account = service(storage).account(trader);
+  expect(account.withdrawalAttempts()).toMatchObject([{ state: "pending", seq: null }]);
+  const signer = keyFromPair(main);
+  const sign = vi.spyOn(signer, "sign");
+  await expect(account.withdraw(send, signer)).rejects.toMatchObject({ reason: "withdrawal_pending" });
+  expect(sign).not.toHaveBeenCalled();
+  expect(writes).not.toHaveBeenCalled();
+  expect(called("POST", "/withdrawals")).toHaveLength(1);
+});
 
 it("keeps corrupt saved history intact even when storage accepts new writes", async () => {
   const storage = memoryStorage();

@@ -41,7 +41,7 @@ export const useWithdraw = (readSaved = false) => {
           beforeSign: () => { sent = false; live(); onProgress?.("wallet"); },
           beforeSend: () => { live(); onProgress?.("request"); sent = true; },
         });
-        return reply.logged && !reply.rejected && Number.isSafeInteger(reply.seq)
+        return reply.logged && reply.rejected === null && Number.isSafeInteger(reply.seq) && reply.seq > 0
           ? { state: "requested", seq: reply.seq } : { state: "unknown" };
       } catch (error) {
         if (!sent) throw error;
