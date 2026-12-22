@@ -77,7 +77,7 @@ it("explains how to retry closing a known result without checking or stopping th
 
 it("shows failed local reads and retries them without pretending there are no requests", async () => {
   mock.read.mockImplementation(() => { throw Error("denied"); }); render(tree());
-  expect(await screen.findByText(T.readFailed)).toHaveTextContent(/read saved requests again/i);
+  expect(await screen.findByText(/could not read saved stop requests/i)).toHaveTextContent(/read saved requests again/i);
   expect(mock.check).not.toHaveBeenCalled();
   mock.read.mockReturnValue([a]); fireEvent.click(screen.getByRole("button", { name: T.refresh }));
   expect(await screen.findByText(T.pending)).toBeVisible();
@@ -149,5 +149,33 @@ it.each(["before", "after"])("gives a saved receipt precedence when a check fini
   if (timing === "after") await completeCheck();
   expect(screen.queryByText(T.reports.waiting)).toBeNull();
   expect(screen.queryByText(T.checked, { exact: false })).toBeNull();
+  expect(mock.acknowledge).not.toHaveBeenCalled();
+});
+
+it("names the local close action while it is in progress", async () => {
+  mock.read.mockReturnValue([{ ...a, state: "stopped" }]);
+  mock.acknowledge.mockReturnValue(new Promise(() => {}));
+  render(tree());
+  fireEvent.click(await screen.findByRole("button", { name: T.done }));
+  expect(screen.getByRole("button")).toHaveAccessibleName(/closing saved result/i);
+  expect(screen.getByRole("button")).toBeDisabled();
+  expect(mock.check).not.toHaveBeenCalled();
+});
+
+it.each(["before", "after"])("drops a failed check %s a receipt arrives from another tab", async timing => {
+  let fail!: () => void;
+  mock.check.mockReturnValue(new Promise((_, reject) => { fail = () => reject(Error("offline")); }));
+  render(tree());
+  fireEvent.click(await screen.findByRole("button", { name: T.check }));
+  if (timing === "before") {
+    await act(async () => fail());
+    expect(await screen.findByRole("alert")).toBeVisible();
+  }
+  mock.read.mockReturnValue([{ ...a, state: "stopped" }]);
+  act(() => { window.dispatchEvent(new Event("storage")); });
+  expect(await screen.findByText(C.stopped)).toBeVisible();
+  if (timing === "after") await act(async () => fail());
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByRole("button", { name: T.done })).toBeEnabled();
   expect(mock.acknowledge).not.toHaveBeenCalled();
 });
