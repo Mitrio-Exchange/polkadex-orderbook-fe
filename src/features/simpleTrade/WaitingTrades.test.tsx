@@ -676,6 +676,37 @@ describe("waiting trades inside Simple", () => {
     expect(mock.cancel).toHaveBeenCalledTimes(1);
   });
   it.each([
+    ["cancel_coordination", "private", /browser.*across tabs/i],
+    ["cancel_pending", R.otherTab, /another tab.*wait/i],
+    ["cancel_pending", "private", /saved stop requests.*before/i],
+    ["cancel_stopped", "private", /saved stop receipt.*check/i],
+    ["cancel_changed", "private", /changed.*read/i],
+  ] as const)("explains a local %s block (%s) before sending", async (reason, message, remedy) => {
+    mock.read.mockResolvedValue(sample());
+    mock.cancel.mockRejectedValue(new VenueError({ kind: "invalid", reason, message }));
+    mount(); const review = await reviewStop();
+    fireEvent.click(review.getByRole("button", { name: C.confirm }));
+    const done = await review.findByRole("button", { name: C.done });
+    expect(done).toHaveAccessibleDescription(remedy);
+    expect(done).not.toHaveAccessibleDescription(/private|report from the exchange/i);
+    expect(review.queryByRole("button", { name: C.confirm })).toBeNull();
+  });
+  it.each([false, true])("only identifies a stop refusal after dispatch %s", async sent => {
+    mock.cancel.mockImplementation(async (_owner, _id, control) => {
+      if (sent) control.beforeSend();
+      throw new VenueError({ kind: "rate_limited", status: 429, message: "private" });
+    });
+    const hook = renderHook(() => useStopWaitingTrade(13, () => true));
+    await act(async () => { await hook.result.current.send(); await hook.result.current.send(); });
+    expect(hook.result.current.stage).toEqual(sent
+      ? { at: "result", result: "refused", refusalMessage: expect.stringMatching(/wait.*check/i) }
+      : { at: "result", result: "unsent" });
+    expect(mock.cancel).toHaveBeenCalledTimes(1);
+  });
+  it.each([
+    ["scope_expired", /time limit has ended/i, /check its access/i],
+    ["wrong_account", /wrong wallet/i, /check your chosen wallet/i],
+    ["awaiting_recovery", /paused|recover/i, /check.*when|when.*check/i],
     ["rate_limited", /busy|too many|asked us to wait/i, /wait.*check|check.*later/i],
     ["venue_stopped", /exchange.*stopped|trading.*paused/i, /check.*when|when.*check/i],
   ] as const)("gives a specific next step after a %s refusal", async (kind, reason, remedy) => {
@@ -708,7 +739,7 @@ describe("waiting trades inside Simple", () => {
     expect(review.getByRole("button", { name: C.done })).not.toHaveAccessibleDescription(/report from the exchange/i);
     expect(mock.cancel).toHaveBeenCalledTimes(1);
   });
-  it.each(["no_such_order", "scope_expired", "network", "malformed"] as const)("shows %s honestly without resending", async kind => {
+  it.each(["no_such_order", "bad_request", "network", "malformed"] as const)("shows %s honestly without resending", async kind => {
     mock.read.mockResolvedValue(sample());
     mock.cancel.mockImplementation(async (_owner, _id, control) => {
       control.beforeSign(); control.beforeSend(); throw new VenueError({ kind, message: "raw backend words" });
