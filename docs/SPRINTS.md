@@ -7,6 +7,41 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 241, Order reference access (#89)
+
+The Follow order action describes what changes and which order it would replace. Saving an order reference describes the wallet privacy notice. Download and file selection errors stay attached to their respective controls.
+
+**Red run.**
+
+With .env.example, vitest run src/features/simpleTrade/WaitingTrades.test.tsx at ac6dfc0 failed four accessible description checks and passed 82. At 6e47e8c the independent recovery test failed because choosing a file cleared the download warning (1 failed, 86 passed).
+
+**Green run.**
+
+All 87 focused tests passed before and after restoring probes. Full suite passed 7,533 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 170 layout, 58 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Nine mutations failed the focused tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Remove privacy or download error ID separately | Save description |
+| Remove read error ID or keep a stale reference | Picker rejection and recovery |
+| Remove effect ID | First follow |
+| Remove replacement ID or announce incoming number instead | Exact existing order |
+| Clear download on choice or clear picker on save | Independent retries |
+
+**Pre-submission review.**
+
+Reviewed the diff against 6eb1bc7, #89, scope validation from 3ddee31 and closed preview behavior from c6ba442. Found that choosing a file removed the separate failed save warning. Added a failing test and separated selection reset from full reset. Rechecked first follow, replacement, retries, closed and stale selections, summary focus and the absence of automatic order actions.
+
+**Remaining work.**
+
+Keep #89 open for device, screen reader and performance qualification. Chrome uses fixtures. Accessible description checks do not verify speech on a physical device. Used tracked UX learnings because the maintained Mitrio file was absent.
+
+- TDD-red: ac6dfc0 | src/features/simpleTrade/WaitingTrades.test.tsx | src/features/simpleTrade/OrderReferenceFile.tsx
+- TDD-red: 6e47e8c | src/features/simpleTrade/WaitingTrades.test.tsx | src/features/simpleTrade/OrderReferenceFile.tsx
+
 ## 2026-12-22 - Iteration 240, Draft file recovery (#56)
 
 Simple trade explains how to recover from a rejected draft file. Oversized files are rejected before reading. For oversized or malformed files the picker asks for the saved draft. A read failure offers a retry.
