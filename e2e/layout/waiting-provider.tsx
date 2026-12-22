@@ -27,8 +27,17 @@ export const useStopWaitingTrade = () => {
 };
 export const useCancelRecovery = () => ({ attempts: [] });
 export const useWaitingTrades = () => {
-  const rows = new URLSearchParams(location.search).has("gone") ? [] :
+  const params = new URLSearchParams(location.search);
+  const [isFetching, setFetching] = useState(false);
+  const rows = params.has("gone") ? [] : params.has("manyTrades")
+    ? Array.from({ length: 22 }, (_, i) => ({ id: 22 - i, side: "sell", price: "2", remaining: "1", held: "1" })) :
     [{ id: 23, side: "sell", price: new URLSearchParams(location.search).has("stopReview") ? "2.123456789123456789" : "2", remaining: "1", held: "1" }];
-  return { state: rows.length ? "ready" : "empty", identity: mainAddress, refresh: async () => {},
-    query: { data: { seq: 30, complete: true, checkedAt: Date.now(), rows } } };
+  return { state: rows.length ? "ready" : "empty", identity: mainAddress, refresh: async () => {
+      if (!params.has("manyTrades")) return;
+      if (isFetching) throw Error("Duplicate waiting read");
+      setFetching(true);
+      await new Promise(resolve => window.addEventListener("finish-waiting-read", resolve, { once: true }));
+      setFetching(false);
+    },
+    query: { isFetching, data: { seq: 30, complete: true, checkedAt: Date.now(), rows } } };
 };

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { formatDisplay } from "@orderbook/format";
 import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
@@ -46,16 +46,24 @@ type ListProps = Props & { onFollow?: (id: number) => void };
 
 function WaitingTradesGate(props: ListProps) {
   const gate = useSigningGate();
+  const help = useId();
+  const draft = useId();
   const { onToogleConnectExtension } = useSettingsProvider();
   // Do not mount the private reader before the user opens the panel, or when
   // the selected wallet/key is unavailable. Unmounting consumes query abort.
   if (gate.issue) return <div className="space-y-2">
-    <p>{gate.issue === "connect" ? T.connectHelp : T.keyHelp}</p>
-    {gate.issue === "connect" ? <button type="button" className="text-accent-2 underline" onClick={() => onToogleConnectExtension(true)}>{T.connect}</button>
-      : <><Link className="text-accent-2 underline" to={WALLET.accounts}>{T.device}</Link><p className="text-xs text-muted">{T.draft}</p></>}
+    <p id={help}>{gate.issue === "connect" ? T.connectHelp : T.keyHelp}</p>
+    {gate.issue === "connect" ? <button type="button" aria-describedby={help}
+      className="waiting-trade-action text-accent-2 underline" onClick={() => onToogleConnectExtension(true)}>{T.connect}</button>
+      : <>
+        <Link aria-describedby={`${help} ${draft}`} className="waiting-trade-action inline-flex items-center text-accent-2 underline" to={WALLET.accounts}>{T.device}</Link>
+        <p id={draft} className="text-xs text-muted">{T.draft}</p>
+      </>}
   </div>;
   return <WaitingTradesList {...props} gate={gate} />;
 }
+
+const pageSize = 10;
 
 function WaitingTradesList({ marketId, base, quote, gate, onFollow, onBusyChange }: ListProps & { gate: ReturnType<typeof useSigningGate> }) {
   const { state: readState, query, refresh, identity } = useWaitingTrades(marketId);
@@ -72,18 +80,25 @@ function WaitingTradesList({ marketId, base, quote, gate, onFollow, onBusyChange
   const managing = !!selected;
   const activeSelection = useRef(managing); activeSelection.current = managing;
   useEffect(() => { onBusyChange?.(managing); return () => onBusyChange?.(false); }, [managing, onBusyChange]);
-  const [shown, setShown] = useState(10);
+  const [shown, setShown] = useState(pageSize);
+  const firstNew = useRef<HTMLElement>(null);
+  // Move into the new page only on expansion, never on a background refresh.
+  useLayoutEffect(() => { firstNew.current?.focus(); }, [shown]);
+  const status = useId();
+  const draft = useId();
   const read = state === "ready" || state === "empty" || state === "partialEmpty";
   const notice = state === "ready" ? null : T[state];
   return <div ref={panel} role="group" aria-label={T.title} tabIndex={-1} className="space-y-3">
-    <div role="status">{notice && <p>{notice}</p>}</div>
+    <div role="status" id={status}>{notice && <p>{notice}</p>}</div>
     {read && query.data && <>
       <p className="text-xs text-muted">{T.checked}: <time dateTime={new Date(query.data.checkedAt).toISOString()}>
         {new Date(query.data.checkedAt).toISOString().replace("T", " ").replace(/\.\d{3}Z$/, " UTC")}
       </time></p>
       {!query.data.complete && <p className="text-sm">{T.partial}</p>}
       <div className="space-y-3 max-h-80 overflow-y-auto">
-        {query.data.rows.slice(0, shown).map(row => <section key={row.id} role="group" aria-label={T.trade(formatDisplay(row.id, { maxDecimals: 0 }))}
+        {query.data.rows.slice(0, shown).map((row, index) => <section key={row.id}
+          ref={index === shown - pageSize && shown > pageSize ? firstNew : undefined}
+          tabIndex={-1} role="group" aria-label={T.trade(formatDisplay(row.id, { maxDecimals: 0 }))}
           className="rounded-lg border border-border p-3 space-y-2 [overflow-wrap:anywhere]">
           <h3 className="font-semibold">{row.side === "buy" ? T.buy(base) : T.sell(base)} <span className="text-xs text-muted">{T.trade(formatDisplay(row.id, { maxDecimals: 0 }))}</span></h3>
           <dl className="text-xs space-y-2">
@@ -104,19 +119,25 @@ function WaitingTradesList({ marketId, base, quote, gate, onFollow, onBusyChange
             onClick={event => { trigger.current = event.currentTarget; setSelection({ identity, row }); }}>{STOP_TRADE.stop}</button>
         </section>)}
       </div>
-      {query.data.rows.length > shown && <button type="button" className="text-accent-2 underline py-1" onClick={() => setShown(n => n + 10)}>{T.more}</button>}
+      {query.data.rows.length > shown && <button type="button" className="waiting-trade-action text-accent-2 underline py-1"
+        onClick={() => setShown(n => n + pageSize)}>{T.more}</button>}
     </>}
-    <button type="button" className="text-accent-2 underline py-1 disabled:opacity-50" disabled={query.isFetching || !!gate.unlockFor || managing}
-      onClick={() => { if (state === "locked") void gate.run(refresh); else void refresh(); }}>
+    <button type="button" aria-describedby={notice ? status : undefined} className="waiting-trade-action text-accent-2 underline py-1 disabled:opacity-50 aria-disabled:opacity-50"
+      disabled={!!gate.unlockFor || managing} aria-disabled={query.isFetching || undefined}
+      onClick={() => {
+        if (query.isFetching) return;
+        if (state === "locked") void gate.run(refresh);
+        else void refresh();
+      }}>
       {query.isFetching ? T.checking : state === "locked" ? T.unlock : T.refresh}
     </button>
-    {state === "access" && <Link className="block text-accent-2 underline" to={WALLET.accounts}>{T.device}</Link>}
+    {state === "access" && <Link aria-describedby={`${status} ${draft}`} className="waiting-trade-action flex items-center text-accent-2 underline" to={WALLET.accounts}>{T.device}</Link>}
     <p className="text-xs text-muted">{T.source}</p><p className="text-xs text-muted">{T.missing}</p>
     <div className="flex flex-wrap gap-3 text-xs">
-      <Link className="text-accent-2 underline" to={historyLink(HISTORY_TAB.open)}>{T.manage}</Link>
-      {indexerSetting.state === "ready" && <Link className="text-accent-2 underline" to={historyLink(HISTORY_TAB.orders)}>{T.history}</Link>}
+      <Link aria-describedby={draft} className="waiting-trade-action flex items-center text-accent-2 underline" to={historyLink(HISTORY_TAB.open)}>{T.manage}</Link>
+      {indexerSetting.state === "ready" && <Link aria-describedby={draft} className="waiting-trade-action flex items-center text-accent-2 underline" to={historyLink(HISTORY_TAB.orders)}>{T.history}</Link>}
     </div>
-    <p className="text-xs text-muted">{T.draft}</p>
+    <p id={draft} className="text-xs text-muted">{T.draft}</p>
     <UnlockModal open={!!gate.unlockFor} account={gate.pair} purpose={T.purpose} onClose={gate.onDismiss} onUnlocked={gate.onUnlocked} />
     {selected && <StopWaitingTrade key={`${identity}:${selected.id}`} row={selected} base={base} quote={quote}
       snapshot={query.data} readable={state === "ready" && !query.isFetching} onClose={seq => {
