@@ -50,7 +50,7 @@ export function useCancelRecovery(disabled = false) {
     } finally { if (active.current === stop) active.current = null; }
   };
   return {
-    attempts: enabled ? query.data ?? [] : [], loading: enabled && query.isPending, failed: enabled && query.isError,
+    epoch, attempts: enabled ? query.data ?? [] : [], loading: enabled && query.isPending, failed: enabled && query.isError,
     action: !disabled && action?.identity === identity ? action : null,
     check: (id: string) => run(id, "check"), acknowledge: (id: string) => run(id, "acknowledge"), refresh,
   };
