@@ -654,7 +654,8 @@ export const createVenueService = (deps: {
           stop.throwIfAborted();
           if (reply.rejected) {
             const [effect] = reply.outcome;
-            if (!reply.logged || !Number.isSafeInteger(reply.seq) || reply.seq <= order_id || reply.outcome.length > 1 ||
+            if (!reply.logged || !reply.rejected.trim() || !Number.isSafeInteger(reply.seq) || reply.seq <= order_id ||
+                reply.outcome.length > 1 ||
                 (effect && (!("rejected" in effect) || effect.rejected !== reply.rejected || effect.seq !== reply.seq))) throw unknown();
             uncertain = false;
             throw rejection(reply.rejected, endpoint);
