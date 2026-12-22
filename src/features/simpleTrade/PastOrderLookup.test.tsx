@@ -58,8 +58,8 @@ it.each([["expired", closed, "Expired"], ["filled", { ...closed, id: "20", lots:
     expect(chain).toHaveBeenCalledTimes(2);
   });
 
-it.each([["missing", [], false, "The index has no match for this order."],
-  ["failed", [], true, "Could not read this order from the index."],
+it.each([["missing", [], false, "The index has no match for this order. Check the order ID and pair, then try again."],
+  ["failed", [], true, "Could not read this order from the index. Try again in a moment."],
   ["withdrawn", [{ ...closed, revoked: true }], false, "Network record withdrawn"],
   ["wrong terms", [{ ...closed, lots: "9" }], false, "This order and the file do not match."]])(
   "keeps the past outcome unknown for %s", async (_case, rows, fail, expected) => {
@@ -74,7 +74,7 @@ it.each([
   ["missing", /check.*order ID.*pair/i],
   ["failed", /try.*again|check.*again/i],
   ["behind", /wait.*check|check.*later/i],
-] as const)("offers a recovery step for a %s lookup and retries only on request", async (kind, remedy) => {
+] as const)("offers recovery for lookup state %s and retries only on request", async (kind, remedy) => {
   const fetch = responses(kind === "behind" ? [closed] : [], kind === "failed", kind === "behind" ? 299 : 4840);
   render(tree()); check();
   const reason = kind === "failed" ? /could not read this order/i :
@@ -83,8 +83,10 @@ it.each([
   expect(notice).toHaveTextContent(remedy);
   expect(screen.queryByText("Recorded outcome")).toBeNull();
   expect(screen.getByLabelText("Order ID")).toHaveValue("23");
-  expect(fetch).toHaveBeenCalled();
-  responses([closed]);
+  const indexReads = fetch.mock.calls.filter(([url]) => String(url) === props.url);
+  expect(indexReads).toHaveLength(kind === "failed" ? 1 : 2);
+  const retry = responses([closed]);
+  expect(retry).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Check past order" }));
   await screen.findByText("This order matches the file.");
   expect(screen.queryByText(reason)).toBeNull();
@@ -92,7 +94,7 @@ it.each([
 
 it("suppresses a receipt outside index coverage or after another history view learns a withdrawal", async () => {
   responses([closed], false, 299); render(tree()); check();
-  expect(await screen.findByText("The index has not reached this order record.")).toBeVisible();
+  expect(await screen.findByText("The index has not reached this order record. Wait for the index to catch up, then check again.")).toBeVisible();
   expect(screen.queryByText("Recorded outcome")).toBeNull();
   responses([closed]); check();
   await screen.findByText("This order matches the file.");
