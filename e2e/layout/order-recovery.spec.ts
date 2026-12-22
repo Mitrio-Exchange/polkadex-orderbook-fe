@@ -37,3 +37,15 @@ test("a matching history update retires a pending unlock and returns focus to Do
   await expect(done).toBeFocused();
   await expect(done).toHaveAccessibleDescription(/request ended.*chain proof/i);
 });
+
+test("a replacement request discards the earlier unlock and can open its own", async ({ page }) => {
+  await page.goto("/e2e/layout/index.html?recoverOrder&lockedCancel");
+  const check = page.getByRole("button", { name: "Check trade status" });
+  await check.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event("replace-saved-order")));
+  await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 1500 });
+  await expect(check).toBeFocused();
+  await check.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+});
