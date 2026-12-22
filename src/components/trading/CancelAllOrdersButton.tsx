@@ -1,6 +1,6 @@
 import { TERMINAL } from "@/copy/terminal";
 import { TRADE_VIEW } from "@/copy/tradeView";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useCancelAllOrders } from "@orderbook/core/hooks";
 
 import { Button, Modal } from "@/ui";
@@ -66,6 +66,8 @@ function MarketCancel({ scope, marketLabel }: {
   scope: Extract<CancelAllScope, { kind: "ready" }>;
   marketLabel: string;
 }) {
+  const detailsId = useId();
+  const outcomeId = useId();
   const cancelAll = useCancelAllOrders();
   const gate = useSigningGate();
   const [error, setError] = useState<string | null>(null);
@@ -97,6 +99,7 @@ function MarketCancel({ scope, marketLabel }: {
         variant="secondary"
         className="min-h-[44px] max-w-full [overflow-wrap:anywhere]"
         disabled={cancelAll.isPending || gate.unlockFor !== null}
+        aria-describedby={result || error || gate.blocked ? outcomeId : undefined}
         onClick={() => setConfirming(true)}
       >
         {cancelAll.isPending ? TERMINAL.cancelling : label}
@@ -107,24 +110,24 @@ function MarketCancel({ scope, marketLabel }: {
         onClose={() => setConfirming(false)}
         title={TRADE_VIEW.cancelWaiting}
       >
-        <p className="text-sm">{confirm}</p>
-        <p className="text-sm mt-2">{TERMINAL.marketScope}</p>
-        <p className="text-xs text-muted mt-2">
-          {TRADE_VIEW.losePlace}
-        </p>
+        <div id={detailsId}>
+          <p className="text-sm">{confirm}</p>
+          <p className="text-sm mt-2">{TERMINAL.marketScope}</p>
+          <p className="text-xs text-muted mt-2">{TRADE_VIEW.losePlace}</p>
+        </div>
         <div className="flex flex-wrap gap-2 justify-end mt-4">
           <Button variant="secondary" className="min-h-[44px] max-w-full" onClick={() => setConfirming(false)}>
             {TERMINAL.keep}
           </Button>
-          <Button className="min-h-[44px] max-w-full" onClick={run}>
+          <Button className="min-h-[44px] max-w-full" aria-describedby={detailsId} onClick={run}>
             {label}
           </Button>
         </div>
       </Modal>
 
-      {result && <p role="status" className="text-xs mt-1">{result}</p>}
+      {result && <p id={outcomeId} role="status" className="text-xs mt-1">{result}</p>}
       {(error || gate.blocked) && (
-        <span role="alert" className="block text-[11px] text-down mt-1">
+        <span id={outcomeId} role="alert" className="block text-[11px] text-down mt-1">
           {error ?? gate.blocked}
         </span>
       )}
