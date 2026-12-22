@@ -36,7 +36,7 @@ function TransferRecord() {
     <Card className="p-5 flex flex-col gap-4 [overflow-wrap:anywhere]">
       <h1 ref={heading} tabIndex={-1} className="text-xl font-bold">{T.snapshotEvidence}</h1>
       {!target ? <p id={noticeId} role="alert">{T.invalidRecordLink}</p>
-        : read.isError || retrying ? <>
+        : read.isError || (retrying && read.isFetching) ? <>
           <p id={noticeId} role={read.isFetching ? "status" : "alert"}>
             {read.isFetching ? T.readingRecord : T.recordReadFailed}
           </p>
