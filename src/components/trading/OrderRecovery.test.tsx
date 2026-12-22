@@ -77,6 +77,29 @@ describe("an unresolved trade after reopening the app", () => {
     expect(screen.getByRole("button", { name: T.refresh })).toHaveFocus();
   });
 
+  it.each(["details", "history"])("redirects focus from disappearing %s to retry on a read error", control => {
+    state.attempt = pending;
+    const view = open();
+    const target = control === "details" ? screen.getByText(T.details) : screen.getByRole("link", { name: T.history });
+    target.focus();
+    expect(target).toHaveFocus();
+    state.failed = true;
+    view.rerender(<MemoryRouter><OrderRecovery /></MemoryRouter>);
+    expect(screen.getByRole("button", { name: T.refresh })).toHaveFocus();
+  });
+
+  it("does not focus retry after the user leaves the saved trade", () => {
+    state.attempt = pending;
+    const page = () => <MemoryRouter><OrderRecovery /><button>Next task</button></MemoryRouter>;
+    const view = render(page());
+    screen.getByText(T.details).focus();
+    const next = screen.getByRole("button", { name: "Next task" });
+    next.focus();
+    state.failed = true;
+    view.rerender(page());
+    expect(next).toHaveFocus();
+  });
+
   it("leaves focus outside recovery when the user moves on before the reread completes", async () => {
     state.failed = true;
     const page = () => <MemoryRouter><OrderRecovery /><button>Next task</button></MemoryRouter>;
