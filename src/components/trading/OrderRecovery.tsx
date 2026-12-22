@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId } from "react";
 import { Link } from "react-router-dom";
 import { useOrderRecovery } from "@orderbook/core/hooks/useOrderRecovery";
 import { ORDER_RECOVERY as T } from "@/copy/orderRecovery";
@@ -11,41 +11,45 @@ import { Button } from "@/ui";
 export function OrderRecovery() {
   const recovery = useOrderRecovery();
   const gate = useSigningGate();
-  const [localError, setLocalError] = useState<string | null>(null);
+  const context = useId();
   if (recovery.failed) return <section className="m-4 rounded-xl border border-border p-4">
-    <p role="alert">{T.readFailed}</p>
-    <Button variant="secondary" onClick={() => recovery.refresh()}>{T.refresh}</Button>
+    <p id={context} role="alert">{T.readFailed}</p>
+    <Button className="min-h-[44px]" aria-describedby={context} variant="secondary" onClick={() => recovery.refresh()}>{T.refresh}</Button>
   </section>;
   const attempt = recovery.attempt;
   if (!attempt) return null;
   const pending = attempt.state === "pending";
   const id = attempt.body.client_id;
   const act = async () => {
-    setLocalError(null);
     try {
       if (pending) await recovery.check(id);
       else await recovery.acknowledge(id);
-    } catch { setLocalError(id); }
+    } catch { /* The mutation exposes the failure for this request. */ }
   };
   return <section aria-label={T.title} className="m-4 rounded-xl border border-border bg-surface-2 p-4 flex flex-col gap-2 text-sm">
     <h2 className="font-semibold">{T.title}</h2>
-    <p role="status">{pending ? T.pending : T.found}</p>
-    {pending ? <><p>{T.blocked}</p><p className="text-muted">{T.missing}</p><p className="text-muted">{T.keepSite}</p></>
-      : <><p>{attempt.match && T.reports[attempt.match.outcome]}</p><p className="text-muted">{T.source}</p></>}
-    {(recovery.checkFailed || localError === id) && <p role="alert">{T.checkFailed}</p>}
-    {gate.blocked && <p role="alert">{gate.blocked}</p>}
+    <div id={context} className="flex flex-col gap-2">
+      <p role="status">{pending ? T.pending : T.found}</p>
+      {pending ? <><p>{T.blocked}</p><p className="text-muted">{T.missing}</p><p className="text-muted">{T.keepSite}</p></>
+        : <><p>{attempt.match && T.reports[attempt.match.outcome]}</p><p className="text-muted">{T.source}</p></>}
+      {recovery.checkFailed && <p role="alert">{T.checkFailed}</p>}
+      {pending && gate.blocked && <p role="alert">{gate.blocked}</p>}
+    </div>
     <details className="text-xs text-muted">
-      <summary>{T.details}</summary>
+      <summary className="min-h-[44px] py-3 cursor-pointer">{T.details}</summary>
       <dl className="flex flex-col gap-1 mt-2">
         <dt>{T.reference}</dt><dd className="font-mono break-all">{id}</dd>
-        <dt>{T.market}</dt><dd>{attempt.body.market}</dd>
+        <dt>{T.market}</dt><dd className="break-all">{attempt.body.market}</dd>
       </dl>
     </details>
     <div className="flex flex-wrap items-center gap-4">
-      <Button disabled={recovery.checking} onClick={() => pending ? gate.run(act) : act()}>
+      <Button className="min-h-[44px] aria-disabled:opacity-50" aria-describedby={context}
+        aria-disabled={recovery.checking} onClick={() => {
+          if (!recovery.checking) return pending ? gate.run(act) : act();
+        }}>
         {recovery.checking ? T.checking : pending ? T.check : T.done}
       </Button>
-      <Link to={historyLink(HISTORY_TAB.orders, { check: true })} className="text-accent-2 underline">{T.history}</Link>
+      <Link to={historyLink(HISTORY_TAB.orders, { check: true })} className="inline-flex min-h-[44px] items-center text-accent-2 underline">{T.history}</Link>
     </div>
     <UnlockModal open={gate.unlockFor !== null} account={gate.pair} purpose={T.unlock} onClose={gate.onDismiss} onUnlocked={gate.onUnlocked} />
   </section>;
