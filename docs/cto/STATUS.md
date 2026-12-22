@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-22, Iteration 262. Saved stop unlock checks passed locally. Device qualification stays open (#89). Next check inconsistent fill evidence (#56).
+
 2026-12-22, Iteration 261. Conflicting cancellations stay unknown in local checks. Copy audit remains open (#56). Next check saved stop unlock changes (#89).
 
 2026-12-22, Iteration 260. Saved stop keyboard checks passed locally. Device qualification stays open (#89). Next check conflicting cancellation responses (#56).
