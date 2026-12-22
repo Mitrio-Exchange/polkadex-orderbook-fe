@@ -95,6 +95,33 @@ describe("network record links", () => {
     expect(screen.getByRole("link", { name: "Back to transfers" })).toHaveAttribute("href", historyLink(kind === "deposit" ? HISTORY_TAB.deposits : HISTORY_TAB.withdrawals));
     expect(api.at).toHaveBeenCalledWith(blockHash);
   });
+  it.each(["deposit", "withdrawal"])("directs a broken %s link back to the right transfer list", async kind => {
+    openRecord(recordPath(kind, "bad"));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/back to transfers/i);
+    expect(alert).not.toHaveTextContent(/check again/i);
+    expect(screen.getByRole("link", { name: "Back to transfers" })).toHaveAttribute("href",
+      historyLink(kind === "deposit" ? HISTORY_TAB.deposits : HISTORY_TAB.withdrawals));
+    expect(screen.queryByRole("button", { name: "Check again" })).toBeNull();
+    expect(networkConnection).not.toHaveBeenCalled();
+  });
+
+  it.each([["deposit", "4790-0"], ["withdrawal", "9007199254740993-2"]])(
+    "explains how to check an unverified %s without repeating the transfer", async (kind, id) => {
+      const { chain } = networkFixture();
+      chain.getBlock.mockRejectedValueOnce(Error("private network detail"));
+      openRecord(recordPath(kind, id));
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent(/check again/i);
+      expect(alert).not.toHaveTextContent(/private network detail|send again|transfer again/i);
+      expect(screen.queryByText(transaction)).toBeNull();
+      expect(chain.getBlock).toHaveBeenCalledTimes(1);
+      fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+      expect(await screen.findByText(blockHash)).toBeVisible();
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(chain.getBlock).toHaveBeenCalledTimes(2);
+    });
+
   it.each(["network", "venue", "pallet", "height", "event", "oversize"])("rejects a mismatched or invalid %s link before connecting", async kind => {
     const path = recordPath("deposit", "4790-0");
     const invalid = { network: path.replace(network, headHash), venue: path.replace("/0/", "/1/"),
