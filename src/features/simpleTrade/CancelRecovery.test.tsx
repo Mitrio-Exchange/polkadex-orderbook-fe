@@ -143,7 +143,10 @@ it("restores the action after a failed close even when disabling it caused blur"
   const close = await screen.findByRole("button", { name: T.done });
   close.focus();
   fireEvent.click(close);
+  expect(close).toBeDisabled();
+  close.removeAttribute("disabled");
   close.blur();
+  expect(document.body).toHaveFocus();
   await act(async () => reject());
   await screen.findByRole("alert");
   expect(close).toHaveFocus();
