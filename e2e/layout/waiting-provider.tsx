@@ -32,8 +32,19 @@ export const useCancelRecovery = () => {
   const params = new URLSearchParams(location.search);
   const [failed, setFailed] = useState(params.has("stopReadError"));
   const [closed, setClosed] = useState(false);
-  const attempts = params.has("savedStop") && !closed
-    ? [{ id: "saved", orderId: 23, state: params.has("lockedCancel") ? "pending" : "stopped" }] : [];
+  const [change, setChange] = useState("");
+  useEffect(() => {
+    const update = (event: Event) => {
+      const kind = (event as CustomEvent<string>).detail;
+      setChange(kind);
+      if (kind === "unreadable") setFailed(true);
+    };
+    window.addEventListener("change-saved-stop", update);
+    return () => window.removeEventListener("change-saved-stop", update);
+  }, []);
+  const attempts = params.has("savedStop") && !closed && change !== "removed"
+    ? [{ id: change === "replacement" ? "new" : "saved", orderId: change === "replacement" ? 24 : 23,
+      state: params.has("lockedCancel") && change !== "receipt" ? "pending" : "stopped" }] : [];
   return { attempts, failed, refresh: () => setFailed(false), acknowledge: () => setClosed(true) };
 };
 export const useWaitingTrades = () => {

@@ -26,3 +26,28 @@ test("dismissing unlock returns to the saved stop check", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(check).toBeFocused({ timeout: 1200 });
 });
+
+for (const [change, target] of [
+  ["receipt", "Close saved result"], ["replacement", "Check this trade"],
+  ["unreadable", "Read saved requests again"], ["removed", "Show waiting trades"],
+]) {
+  test(`a saved stop ${change} during unlock releases the prompt and moves focus`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.goto("/e2e/layout/index.html?follow&savedStop&lockedCancel&text=200");
+    await page.getByRole("button", { name: "Check this trade" }).press("Enter");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.evaluate(detail => {
+      window.addEventListener("dismiss-layout-unlock", () => document.body.dataset.dismissed = "yes", { once: true });
+      window.dispatchEvent(new CustomEvent("change-saved-stop", { detail }));
+    }, change);
+    await expect(page.locator("body")).toHaveAttribute("data-dismissed", "yes", { timeout: 1500 });
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const action = page.getByRole("button", { name: target });
+    await expect(action).toBeFocused();
+    if (change === "replacement") {
+      await expect(action).toHaveAccessibleDescription(/Trade 24/);
+      await action.press("Enter");
+      await expect(page.getByRole("dialog")).toBeVisible();
+    }
+  });
+}
