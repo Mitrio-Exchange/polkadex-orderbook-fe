@@ -13,7 +13,7 @@ import { keyElsewhereMessage } from "@/lib/account/backup";
 import { otherAccountMessage, tradingKeyMessage, unlockToReadMessage } from "@/lib/account/signingGate";
 import { VenueError, rejection, refusal } from "@/venue/errors";
 import { ORDER_READINESS_MAX_AGE_MS } from "@/lib/trade/orderReadiness";
-import { orderFailureText } from "@/lib/trade/orderFailure";
+import { orderFailureText, plainReason } from "@/lib/trade/orderFailure";
 import { SEND_TO_WALLET } from "@/copy/sendToWallet";
 import { SIMPLE_TRADE } from "@/copy/simpleTrade";
 import { ORDER_OPTIONS } from "@/copy/orderOptions";
@@ -878,6 +878,35 @@ describe("a session kept for the tab", () => {
 
 describe("writes (api.md §5, §6)", () => {
   const market = async () => (await service().markets()).markets[0] as Market;
+
+  it.each([
+    [502, { reason: "bad_nonce", error: "private" }],
+    [403, { reason: "bad_nonce", error: "private" }],
+    [408, { error: "timeout" }],
+    [409, { reason: "future_reason" }],
+    [503, { reason: "rate_limited" }],
+    [202, { seq: 31, logged: true, rejected: "ProxyExpired", outcome: [{ rejected: "ProxyExpired", seq: 30 }] }],
+    [202, { seq: 31, logged: true, rejected: "ProxyExpired", outcome: [{ rejected: "InsufficientFunds", seq: 31 }] }],
+    [202, { seq: 31, logged: true, rejected: "InsufficientFunds", outcome: [{ closed: 31, reason: "Cancelled" }] }],
+  ] as const)("keeps an ambiguous order pending without another submission for %s %j", async (status, response) => {
+    const storage = memoryStorage();
+    const venue = service(storage);
+    const m = (await venue.markets()).markets[0];
+    const route = routes["POST /orders"];
+    routes["POST /orders"] = () => [status, response];
+    try {
+      const order = { market: m, side: "Bid", type: "LIMIT", price: "1.5", amount: 0.002 } as const;
+      const error = await venue.account(trader).place(order).catch(e => e);
+      const sent = called("POST", "/orders");
+      expect(sent).toHaveLength(1);
+      const reopened = service(storage).account(trader);
+      expect(reopened.orderAttempt()).toMatchObject({ state: "pending", body: sent[0].body });
+      expect(orderFailureText(error)).toBe(SIMPLE_TRADE.unknownResult);
+      expect(plainReason(failureOf(error))).toBe(SIMPLE_TRADE.unknownResult);
+      await expect(reopened.place(order)).rejects.toMatchObject({ reason: "order_pending" });
+      expect(called("POST", "/orders")).toHaveLength(1);
+    } finally { routes["POST /orders"] = route; }
+  });
 
   it("keeps a lost response across service restart and checks history without sending again", async () => {
     const storage = memoryStorage();
