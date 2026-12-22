@@ -17,6 +17,7 @@ export const STOP_TRADE = {
   busy: "The exchange is busy. Wait a moment, then check your waiting trades before trying again.",
   halted: "The exchange has stopped taking requests. Check your waiting trades when it opens again.",
   recovery: "The exchange has paused requests. Check your waiting trades when it opens again.",
+  owner: "This trade belongs to another wallet. Check the wallet and trade number.",
   pending: `Check ${CANCEL_RECOVERY.title} before trying to stop this trade again.`,
   unsent: "We did not send a stop request. Check the list and try again.",
   changed: "This list changed or is out of date. Go back and check it again.",

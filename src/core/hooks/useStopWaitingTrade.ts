@@ -20,7 +20,13 @@ function localBlock(error: VenueError) {
   }
 }
 
-function refusalMessage(kind: VenueError["kind"]) {
+function refusalMessage({ kind, reason }: VenueError) {
+  // Local checks can block a new order, but cannot establish a reply to a sent stop.
+  if (kind === "invalid" || kind === "locked" || kind === "config" || !definiteOrderFailure(kind)) return;
+  if (kind === "rejected") {
+    if (reason === "ProxyExpired") return DEVICE_TRADE.reason.expired;
+    if (reason === "NotOrderOwner") return T.owner;
+  }
   switch (kind) {
     case "rate_limited": return T.busy;
     case "venue_stopped": return T.halted;
@@ -75,6 +81,7 @@ export function useStopWaitingTrade(id: number, canSend: () => boolean) {
       const kind = error instanceof VenueError ? error.kind : null;
       const missing = kind === "no_such_order" || kind === "rejected" && error instanceof VenueError && error.reason === "OrderNotFound";
       const block = !sent && error instanceof VenueError && localBlock(error);
+      const refusal = sent && !missing && error instanceof VenueError && refusalMessage(error);
       if (block) {
         outcome = { at: "result", result: "unsent", storageMessage: block };
       } else if (error instanceof VenueError && error.status === null &&
@@ -82,8 +89,8 @@ export function useStopWaitingTrade(id: number, canSend: () => boolean) {
         if (sent) outcome = { at: "result", result: "unknown", storageMessage: T.savedUnknown };
         else outcome = { at: "result", result: "unsent",
           storageMessage: kind === "config" ? T.savedReadFailed : error.message === R.full ? R.full : R.storageHelp };
-      } else if (sent && !missing && kind && definiteOrderFailure(kind)) {
-        outcome = { at: "result", result: "refused", refusalMessage: refusalMessage(kind) };
+      } else if (refusal) {
+        outcome = { at: "result", result: "refused", refusalMessage: refusal };
       } else {
         outcome = { at: "result", result: !sent ? "unsent" : missing ? "missing" : "unknown" };
       }
