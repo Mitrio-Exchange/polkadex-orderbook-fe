@@ -35,7 +35,7 @@ export const useWaitingTrades = () => {
   return { state: rows.length ? "ready" : "empty", identity: mainAddress, refresh: async () => {
       if (!params.has("manyTrades")) return;
       setFetching(true);
-      await new Promise(resolve => setTimeout(resolve, 400));
+      await new Promise(resolve => window.addEventListener("finish-waiting-read", resolve, { once: true }));
       setFetching(false);
     },
     query: { isFetching, data: { seq: 30, complete: true, checkedAt: Date.now(), rows } } };

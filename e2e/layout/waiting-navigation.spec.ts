@@ -29,7 +29,11 @@ for (const text of [100, 200, 400]) {
     }
     await expect(more).toHaveCount(0);
     await refresh.press("Enter");
-    await expect(list.getByRole("button", { name: T.checking })).toBeVisible();
+    const checking = list.getByRole("button", { name: T.checking });
+    await expect(checking).toBeVisible();
+    await expect.soft(checking).toBeFocused({ timeout: 1000 });
+    await expect(checking).toBeDisabled();
+    await page.evaluate(() => window.dispatchEvent(new Event("finish-waiting-read")));
     await expect(refresh).toBeFocused({ timeout: 1500 });
     await page.keyboard.press("Tab");
     await expect(manage).toBeFocused();

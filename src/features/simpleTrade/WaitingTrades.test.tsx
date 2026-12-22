@@ -1061,6 +1061,22 @@ describe("waiting trades inside Simple", () => {
     expect(device).toHaveClass("waiting-trade-action");
     expect(screen.getByRole("link", { name: T.history })).toHaveAccessibleDescription(T.draft);
   });
+  it("keeps an unlock retry focusable without opening another gate during the read", async () => {
+    let finish!: (value: Snapshot) => void;
+    mock.read.mockRejectedValueOnce(new WaitingTradesError("locked"))
+      .mockReturnValueOnce(new Promise<Snapshot>(resolve => { finish = resolve; }));
+    mount();
+    const unlock = await screen.findByRole("button", { name: T.unlock });
+    unlock.focus(); fireEvent.click(unlock);
+    const checking = await screen.findByRole("button", { name: T.checking });
+    expect(checking).toHaveAttribute("aria-disabled", "true");
+    expect(checking).toBeEnabled();
+    fireEvent.click(checking);
+    expect(mock.gate).toHaveBeenCalledTimes(1);
+    expect(mock.read).toHaveBeenCalledTimes(2);
+    await act(async () => finish(sample()));
+    expect(await screen.findByRole("button", { name: T.refresh })).toHaveFocus();
+  });
   it("moves keyboard focus to the first newly shown trade when Show more disappears", async () => {
     mock.read.mockResolvedValue({ ...sample(), rows: Array.from({ length: 12 }, (_, i) => ({ ...sample().rows[0], id: 12 - i })) });
     mount();
