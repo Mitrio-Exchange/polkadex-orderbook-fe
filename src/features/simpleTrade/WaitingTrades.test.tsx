@@ -1046,6 +1046,36 @@ describe("waiting trades inside Simple", () => {
     expect(mock.read).toHaveBeenCalledTimes(2); expect(screen.getByRole("group", { name: T.trade("13") })).toBeInTheDocument();
     view.unmount();
   });
+  it("moves keyboard focus to the first newly shown trade when Show more disappears", async () => {
+    mock.read.mockResolvedValue({ ...sample(), rows: Array.from({ length: 12 }, (_, i) => ({ ...sample().rows[0], id: 12 - i })) });
+    mount();
+    const more = await screen.findByRole("button", { name: T.more });
+    more.focus(); fireEvent.click(more, { detail: 0 });
+    expect(screen.queryByRole("button", { name: T.more })).toBeNull();
+    expect(screen.getByRole("group", { name: T.trade("2") })).toHaveFocus();
+    expect(mock.gate).not.toHaveBeenCalled();
+    expect(mock.cancel).not.toHaveBeenCalled();
+  });
+  it("warns about draft loss on the manage link before leaving the waiting list", async () => {
+    mock.read.mockResolvedValue(sample()); mount();
+    await screen.findByRole("group", { name: T.trade("13") });
+    expect(screen.getByRole("link", { name: T.manage })).toHaveAccessibleDescription(T.draft);
+    expect(screen.getByRole("button", { name: T.refresh })).not.toHaveAccessibleDescription(T.draft);
+  });
+  it("explains why device access is needed and warns about the draft on the link", () => {
+    mock.issue = "missingKey"; mount();
+    expect(screen.getByRole("link", { name: T.device })).toHaveAccessibleDescription(T.keyHelp + " " + T.draft);
+    expect(mock.read).not.toHaveBeenCalled();
+  });
+  it("connects the retry control to the failure and clears it after a successful read", async () => {
+    mock.read.mockRejectedValueOnce(new WaitingTradesError("failed")); mount();
+    await screen.findByText(T.failed);
+    const retry = screen.getByRole("button", { name: T.refresh });
+    expect(retry).toHaveAccessibleDescription(T.failed);
+    mock.read.mockResolvedValue(sample()); fireEvent.click(retry);
+    await screen.findByRole("group", { name: T.trade("13") });
+    expect(retry).not.toHaveAccessibleDescription(T.failed);
+  });
   it("reports offline failure and lets the user show more of a bounded list", async () => {
     onlineManager.setOnline(false); mock.read.mockRejectedValueOnce(new WaitingTradesError("failed")); mount();
     await screen.findByText(T.failed);
