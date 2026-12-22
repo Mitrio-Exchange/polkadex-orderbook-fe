@@ -55,15 +55,44 @@ it("shows exact saved receipts and closes known results without unlocking", asyn
   await waitFor(() => expect(screen.queryByText(C.stopped)).not.toBeInTheDocument());
   expect(mock.gate).not.toHaveBeenCalled(); expect(mock.check).not.toHaveBeenCalled();
 });
+it("explains how to retry closing a known result without checking or stopping the trade", async () => {
+  mock.read.mockReturnValue([{ ...a, state: "stopped", reply: { seq: 32, logged: true, rejected: null,
+    outcome: [{ closed: 13, reason: "Cancelled" }] } }]);
+  mock.acknowledge.mockRejectedValueOnce(Error("private storage error")).mockImplementationOnce(async () => {
+    mock.read.mockReturnValue([]);
+  });
+  render(tree());
+  fireEvent.click(await screen.findByRole("button", { name: T.done }));
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent(/close saved result/i);
+  expect(alert).not.toHaveTextContent(/check this trade|private storage error/i);
+  expect(screen.getByText(C.stopped)).toBeVisible();
+  expect(mock.acknowledge).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: T.done }));
+  await waitFor(() => expect(screen.queryByText(C.stopped)).toBeNull());
+  expect(mock.acknowledge).toHaveBeenCalledTimes(2);
+  expect(mock.gate).not.toHaveBeenCalled();
+  expect(mock.check).not.toHaveBeenCalled();
+});
+
 it("shows failed local reads and retries them without pretending there are no requests", async () => {
   mock.read.mockImplementation(() => { throw Error("denied"); }); render(tree());
-  expect(await screen.findByText(T.readFailed)).toBeVisible();
+  expect(await screen.findByText(/could not read saved stop requests/i)).toHaveTextContent(/read saved requests again/i);
+  expect(mock.check).not.toHaveBeenCalled();
   mock.read.mockReturnValue([a]); fireEvent.click(screen.getByRole("button", { name: T.refresh }));
   expect(await screen.findByText(T.pending)).toBeVisible();
 });
 it("keeps a failed node check distinct from an empty or cancelled result", async () => {
   mock.check.mockRejectedValue(Error("offline")); render(tree()); fireEvent.click(await screen.findByRole("button", { name: T.check }));
-  expect(await screen.findByText(T.checkFailed)).toBeVisible(); expect(screen.getByText(T.pending)).toBeVisible();
+  expect(await screen.findByText(T.checkFailed)).toHaveTextContent(/try.*check this trade|check this trade.*again/i);
+  expect(screen.getByText(T.pending)).toBeVisible();
+  expect(mock.check).toHaveBeenCalledTimes(1);
+  mock.check.mockResolvedValue({ state: "waiting", seq: 32, checkedAt: Date.now() });
+  fireEvent.click(screen.getByRole("button", { name: T.check }));
+  expect(await screen.findByText(T.reports.waiting)).toBeVisible();
+  expect(screen.getByText(T.pending)).toBeVisible();
+  expect(mock.check).toHaveBeenCalledTimes(2);
+  expect(mock.acknowledge).not.toHaveBeenCalled();
 });
 it.each(["wallet", "key", "node", "disabled", "unmount"])("does not resume a held read after %s changes", async changed => {
   mock.defer = true; const view = render(tree()); fireEvent.click(await screen.findByRole("button", { name: T.check }));
@@ -120,5 +149,33 @@ it.each(["before", "after"])("gives a saved receipt precedence when a check fini
   if (timing === "after") await completeCheck();
   expect(screen.queryByText(T.reports.waiting)).toBeNull();
   expect(screen.queryByText(T.checked, { exact: false })).toBeNull();
+  expect(mock.acknowledge).not.toHaveBeenCalled();
+});
+
+it("names the local close action while it is in progress", async () => {
+  mock.read.mockReturnValue([{ ...a, state: "stopped" }]);
+  mock.acknowledge.mockReturnValue(new Promise(() => {}));
+  render(tree());
+  fireEvent.click(await screen.findByRole("button", { name: T.done }));
+  expect(screen.getByRole("button")).toHaveAccessibleName(/closing saved result/i);
+  expect(screen.getByRole("button")).toBeDisabled();
+  expect(mock.check).not.toHaveBeenCalled();
+});
+
+it.each(["before", "after"])("drops a failed check %s a receipt arrives from another tab", async timing => {
+  let fail!: () => void;
+  mock.check.mockReturnValue(new Promise((_, reject) => { fail = () => reject(Error("offline")); }));
+  render(tree());
+  fireEvent.click(await screen.findByRole("button", { name: T.check }));
+  if (timing === "before") {
+    await act(async () => fail());
+    expect(await screen.findByRole("alert")).toBeVisible();
+  }
+  mock.read.mockReturnValue([{ ...a, state: "stopped" }]);
+  act(() => { window.dispatchEvent(new Event("storage")); });
+  expect(await screen.findByText(C.stopped)).toBeVisible();
+  if (timing === "after") await act(async () => fail());
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByRole("button", { name: T.done })).toBeEnabled();
   expect(mock.acknowledge).not.toHaveBeenCalled();
 });

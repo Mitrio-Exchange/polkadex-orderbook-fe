@@ -5,7 +5,7 @@ import { CANCEL_JOURNAL_EVENT, type CancelCheck } from "@/venue/cancelJournal";
 import { venueService } from "../utils/orderbookService/venue/service";
 import { useTrader } from "./venueQueries";
 
-type Action = { identity: string; id: string; busy: boolean; failed: boolean; result?: CancelCheck };
+type Action = { kind: "check" | "acknowledge"; identity: string; id: string; busy: boolean; failed: boolean; result?: CancelCheck };
 export function useCancelRecovery(disabled = false) {
   const trader = useTrader();
   const config = venueConfig.ok ? venueConfig.config : null;
@@ -34,19 +34,19 @@ export function useCancelRecovery(disabled = false) {
     window.addEventListener("storage", update); window.addEventListener(CANCEL_JOURNAL_EVENT, update);
     return () => { window.removeEventListener("storage", update); window.removeEventListener(CANCEL_JOURNAL_EVENT, update); };
   }, [enabled, identity, refresh]);
-  const run = async (id: string, kind: "check" | "acknowledge") => {
+  const run = async (id: string, kind: Action["kind"]) => {
     if (!mounted.current || !enabled || live.current.disabled || live.current.epoch !== epoch || active.current) return;
     const stop = new AbortController(); active.current = stop;
-    setAction({ identity, id, busy: true, failed: false });
+    setAction({ kind, identity, id, busy: true, failed: false });
     try {
       const account = venueService().account(trader);
       const result = kind === "check" ? await account.checkCancelAttempt(id, stop.signal) : undefined;
       if (kind === "acknowledge") await account.acknowledgeCancelAttempt(id);
       if (!stop.signal.aborted && mounted.current && live.current.identity === identity) {
-        setAction({ identity, id, busy: false, failed: false, result }); await refresh();
+        setAction({ kind, identity, id, busy: false, failed: false, result }); await refresh();
       }
     } catch {
-      if (!stop.signal.aborted && mounted.current && live.current.identity === identity) setAction({ identity, id, busy: false, failed: true });
+      if (!stop.signal.aborted && mounted.current && live.current.identity === identity) setAction({ kind, identity, id, busy: false, failed: true });
     } finally { if (active.current === stop) active.current = null; }
   };
   return {
