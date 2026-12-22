@@ -55,15 +55,44 @@ it("shows exact saved receipts and closes known results without unlocking", asyn
   await waitFor(() => expect(screen.queryByText(C.stopped)).not.toBeInTheDocument());
   expect(mock.gate).not.toHaveBeenCalled(); expect(mock.check).not.toHaveBeenCalled();
 });
+it("explains how to retry closing a known result without checking or stopping the trade", async () => {
+  mock.read.mockReturnValue([{ ...a, state: "stopped", reply: { seq: 32, logged: true, rejected: null,
+    outcome: [{ closed: 13, reason: "Cancelled" }] } }]);
+  mock.acknowledge.mockRejectedValueOnce(Error("private storage error")).mockImplementationOnce(async () => {
+    mock.read.mockReturnValue([]);
+  });
+  render(tree());
+  fireEvent.click(await screen.findByRole("button", { name: T.done }));
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent(/close saved result/i);
+  expect(alert).not.toHaveTextContent(/check this trade|private storage error/i);
+  expect(screen.getByText(C.stopped)).toBeVisible();
+  expect(mock.acknowledge).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: T.done }));
+  await waitFor(() => expect(screen.queryByText(C.stopped)).toBeNull());
+  expect(mock.acknowledge).toHaveBeenCalledTimes(2);
+  expect(mock.gate).not.toHaveBeenCalled();
+  expect(mock.check).not.toHaveBeenCalled();
+});
+
 it("shows failed local reads and retries them without pretending there are no requests", async () => {
   mock.read.mockImplementation(() => { throw Error("denied"); }); render(tree());
-  expect(await screen.findByText(T.readFailed)).toBeVisible();
+  expect(await screen.findByText(T.readFailed)).toHaveTextContent(/read saved requests again/i);
+  expect(mock.check).not.toHaveBeenCalled();
   mock.read.mockReturnValue([a]); fireEvent.click(screen.getByRole("button", { name: T.refresh }));
   expect(await screen.findByText(T.pending)).toBeVisible();
 });
 it("keeps a failed node check distinct from an empty or cancelled result", async () => {
   mock.check.mockRejectedValue(Error("offline")); render(tree()); fireEvent.click(await screen.findByRole("button", { name: T.check }));
-  expect(await screen.findByText(T.checkFailed)).toBeVisible(); expect(screen.getByText(T.pending)).toBeVisible();
+  expect(await screen.findByText(T.checkFailed)).toHaveTextContent(/try.*check this trade|check this trade.*again/i);
+  expect(screen.getByText(T.pending)).toBeVisible();
+  expect(mock.check).toHaveBeenCalledTimes(1);
+  mock.check.mockResolvedValue({ state: "waiting", seq: 32, checkedAt: Date.now() });
+  fireEvent.click(screen.getByRole("button", { name: T.check }));
+  expect(await screen.findByText(T.reports.waiting)).toBeVisible();
+  expect(screen.getByText(T.pending)).toBeVisible();
+  expect(mock.check).toHaveBeenCalledTimes(2);
+  expect(mock.acknowledge).not.toHaveBeenCalled();
 });
 it.each(["wallet", "key", "node", "disabled", "unmount"])("does not resume a held read after %s changes", async changed => {
   mock.defer = true; const view = render(tree()); fireEvent.click(await screen.findByRole("button", { name: T.check }));
