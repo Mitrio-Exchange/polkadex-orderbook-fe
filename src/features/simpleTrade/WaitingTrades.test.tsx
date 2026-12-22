@@ -675,7 +675,40 @@ describe("waiting trades inside Simple", () => {
     expect(done).toHaveAccessibleDescription(/Trade 13.*We could not tell if the trade stopped.*Check your trades before trying again/i);
     expect(mock.cancel).toHaveBeenCalledTimes(1);
   });
-  it.each(["no_such_order", "rate_limited", "venue_stopped", "network", "malformed"] as const)("shows %s honestly without resending", async kind => {
+  it.each([
+    ["rate_limited", /busy|too many|asked us to wait/i, /wait.*check|check.*later/i],
+    ["venue_stopped", /exchange.*stopped|trading.*paused/i, /check.*when|when.*check/i],
+  ] as const)("gives a specific next step after a %s refusal", async (kind, reason, remedy) => {
+    mock.read.mockResolvedValue(sample());
+    mock.cancel.mockImplementation(async (_owner, _id, control) => {
+      control.beforeSign(); control.beforeSend(); throw new VenueError({ kind, message: "raw backend words" });
+    });
+    mount(); const review = await reviewStop();
+    fireEvent.click(review.getByRole("button", { name: C.confirm }));
+    await review.findByRole("button", { name: C.done });
+    const status = review.getByRole("status");
+    expect(status).toHaveTextContent(reason);
+    expect(status).toHaveTextContent(remedy);
+    expect(status).not.toHaveTextContent(/check this device|raw backend words/i);
+    expect(review.getByText(C.source)).toBeVisible();
+    expect(mock.cancel).toHaveBeenCalledTimes(1);
+    expect(review.queryByRole("button", { name: C.confirm })).toBeNull();
+  });
+  it.each([false, true])("does not call a network failure an exchange report with dispatch %s", async sent => {
+    mock.read.mockResolvedValue(sample());
+    mock.cancel.mockImplementation(async (_owner, _id, control) => {
+      control.beforeSign();
+      if (sent) control.beforeSend();
+      throw new VenueError({ kind: "network", message: "offline" });
+    });
+    mount(); const review = await reviewStop();
+    fireEvent.click(review.getByRole("button", { name: C.confirm }));
+    expect(await review.findByText(sent ? C.unknown : C.unsent)).toBeVisible();
+    expect(review.queryByText(C.source)).toBeNull();
+    expect(review.getByRole("button", { name: C.done })).not.toHaveAccessibleDescription(/report from the exchange/i);
+    expect(mock.cancel).toHaveBeenCalledTimes(1);
+  });
+  it.each(["no_such_order", "scope_expired", "network", "malformed"] as const)("shows %s honestly without resending", async kind => {
     mock.read.mockResolvedValue(sample());
     mock.cancel.mockImplementation(async (_owner, _id, control) => {
       control.beforeSign(); control.beforeSend(); throw new VenueError({ kind, message: "raw backend words" });
