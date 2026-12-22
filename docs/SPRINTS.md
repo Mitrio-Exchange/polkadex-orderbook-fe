@@ -7,6 +7,42 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 248, Saved stop recovery (#56)
+
+Saved stop requests explain how to retry a local read, check a pending trade or close a known result. Closing a saved result has its own progress and error messages. A check failure cannot replace a newer receipt from another tab.
+
+**Red run.**
+
+With .env.example, vitest run src/features/simpleTrade/CancelRecovery.test.tsx at 0dbee16e failed three recovery checks and passed 17. At 01149480 the expanded tests failed six and passed 17, including incorrect close progress and stale alerts before and after a receipt arrived.
+
+**Green run.**
+
+All 2,116 recovery, waiting trade and copy tests passed before and after probes. Full suite passed 7,563 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 170 layout, 58 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Nine mutations failed the recovery tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Remove local read, check or close guidance separately | Correct retry action |
+| Substitute check failure or busy label for close | Known result recovery and progress |
+| Change action kind while busy or failed | Close progress or retry |
+| Drop kind match | Receipt supersedes failed check |
+| Show stopped for pending | Unresolved stop stays unknown |
+
+**Pre-submission review.**
+
+Reviewed the diff against 7fc872d9, #56 and receipt precedence in e60726e9. Found that failed checks could leave an alert on a known result. Added failing tests for both update orders and recorded which action produced the message. Rechecked local refresh, explicit retry, close without unlock, wallet changes and late checks. The refresh instruction is specific to the panel that offers the button. No stop is resubmitted.
+
+**Remaining work.**
+
+Keep #56 open for the wider copy audit. Recovery tests use fixture receipts and simulated failures. Chrome covers regressions. Used tracked UX learnings because the maintained Mitrio file was absent.
+
+- TDD-red: 0dbee16e | src/features/simpleTrade/CancelRecovery.test.tsx | src/features/simpleTrade/CancelRecovery.tsx
+- TDD-red: 0dbee16e | src/features/simpleTrade/CancelRecovery.test.tsx | src/copy/cancelRecovery.ts
+- TDD-red: 01149480 | src/features/simpleTrade/CancelRecovery.test.tsx | src/core/hooks/useCancelRecovery.ts
+
 ## 2026-12-22 - Iteration 247, Transfer record access (#89)
 
 Transfer record actions have a minimum height of 44 CSS pixels and describe the relevant error. A keyboard retry keeps focus while reading and on failure. Success focuses the record heading unless the user has moved away. Pointer retries leave focus alone.
