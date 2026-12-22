@@ -120,6 +120,8 @@ describe("recoverable single-order stops", () => {
     [408, { error: "timeout" }],
     [409, { reason: "future_reason" }],
     [403, { reason: "bad_nonce" }],
+    [202, { seq: 32, logged: true, rejected: null, outcome: [{ closed: 13, reason: "Cancelled", rejected: "ProxyExpired", seq: 32 }] }],
+    [202, { seq: 32, logged: true, rejected: null, outcome: [{ closed: 13, reason: "Cancelled", effect: "unrecognized" }] }],
     [202, { seq: 32, logged: true, rejected: "  ", outcome: [] }],
     [202, { seq: 32, logged: true, rejected: "ProxyExpired", outcome: [
       { seq: 32, rejected: "ProxyExpired" }, { seq: 32, rejected: "ProxyExpired" },
@@ -1334,6 +1336,7 @@ describe("writes (api.md §5, §6)", () => {
     [403, { reason: "scope_expired", error: "that main account has not registered" }],
     [503, { reason: "venue_stopped", error: "the log could not be written" }],
     [403, { reason: "bad_nonce" }],
+    [202, { seq: 33, logged: true, rejected: "ProxyExpired", outcome: [{ rejected: "ProxyExpired", seq: 33, bulk_cancelled: 0, market: null }] }],
     [202, { seq: 33, logged: false, rejected: "OutOfScopeMarket", outcome: [] }],
     [202, { seq: 33, logged: true, rejected: "OutOfScopeMarket", outcome: [{ bulk_cancelled: 0, market: null }] }],
     [202, { seq: 33, logged: true, rejected: "ProxyExpired", outcome: [{ seq: 30, rejected: "ProxyExpired" }] }],
