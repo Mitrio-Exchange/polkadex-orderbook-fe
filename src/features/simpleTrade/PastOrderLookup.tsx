@@ -94,9 +94,17 @@ function OrderResult({ order, source, scope, withdrawn }: {
   </section>;
 }
 
+function orderIdProblem(value: string) {
+  if (!value || historyHeight(value)) return;
+  if (/[^0-9]/.test(value)) return W.orderDigits;
+  return /^0/.test(value) ? W.orderZero : W.orderTooLarge;
+}
+
 function Lookup({ url, genesis, account, market, choice }: Props) {
   const field = useId();
   const [id, setId] = useState(choice?.id ?? "");
+  const problem = orderIdProblem(id);
+  const problemId = field + "-problem";
   const [result, setResult] = useState<Found | "loading" | "failed" | "changed">();
   const found = typeof result === "object" ? result : undefined;
   const { network } = useSnapshotWithdrawals(url, genesis, found?.source);
@@ -146,7 +154,8 @@ function Lookup({ url, genesis, account, market, choice }: Props) {
   return <div className="order-history-controls min-w-0 space-y-2 border-t border-border py-3">
     <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); void lookup(); }}>
       <label htmlFor={field} className="min-w-0">{H.orderId}
-        <input id={field} inputMode="numeric" value={id} className="block w-full rounded border border-border bg-surface px-2 py-1"
+        <input id={field} inputMode="numeric" value={id} aria-invalid={problem ? true : undefined}
+          aria-describedby={problem ? problemId : undefined} className="block w-full rounded border border-border bg-surface px-2 py-1"
           onChange={event => {
             active.current?.abort(); active.current = undefined;
             setResult(undefined); setId(event.target.value);
@@ -154,6 +163,7 @@ function Lookup({ url, genesis, account, market, choice }: Props) {
       </label>
       <Button type="submit" variant="secondary" size="sm" disabled={!historyHeight(id) || result === "loading"}>{W.checkPast}</Button>
     </form>
+    {problem && <p id={problemId} role="alert">{problem}</p>}
     {result === "loading" && <p role="status">{W.pastReading}</p>}
     {result === "changed" && <p role="status">{W.pastChanged}</p>}
     {result === "failed" && <p role="status">{W.pastFailed}</p>}

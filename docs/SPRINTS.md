@@ -7,6 +7,40 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 243, Order ID access (#89)
+
+Past order lookup links a specific correction to invalid digits, leading zeros or oversized IDs. The user keeps their input and keyboard focus. Empty fields stay quiet.
+
+**Red run.**
+
+With .env.example, vitest run src/features/simpleTrade/PastOrderLookup.test.tsx at 78a95b6 failed three aria-invalid checks and passed 28. At b033d6c both Chrome widths failed the accessible description check. At 409c322 the first full run failed two reading checks in copy.test.ts (7,539 passed).
+
+**Green run.**
+
+All 31 focused tests and both keyboard Chrome cases passed. After simplifying two lines, 2,033 copy and lookup checks passed. Full suite passed 7,541 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 170 layout, 58 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Ten mutations failed the focused tests and were restored before the final full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Drop invalid state, description ID or alert separately | Field state and feedback |
+| Flag valid or empty input separately | Correction and initial state |
+| Skip submit guard or button guard | No pending lookup and disabled action |
+| Remove each specific correction separately | Leading zero, digits and overflow guidance |
+
+**Pre-submission review.**
+
+Reviewed the diff against d572621, #89, touch sizing in af31cc7, saved ID recovery in #354 and signed outcomes. Removing the submit guard initially survived because the client also validates IDs. Added a check for the transient loading state at 409c322 and confirmed it failed under mutation. Simplified two messages flagged by the reading checks. Rechecked the final diff, exact maximum ID, empty state and keyboard correction followed by Enter at 320px with 200% text and 1280px with normal text.
+
+**Remaining work.**
+
+Keep #89 open for physical screen reader and phone performance qualification. Chrome uses fixture orders. Used tracked UX learnings because the maintained Mitrio file was absent.
+
+- TDD-red: 78a95b6 | src/features/simpleTrade/PastOrderLookup.test.tsx | src/features/simpleTrade/PastOrderLookup.tsx
+- TDD-red: 78a95b6 | src/features/simpleTrade/PastOrderLookup.test.tsx | src/copy/waitingTrades.ts
+
 ## 2026-12-22 - Iteration 242, Saved order recovery (#56)
 
 When a tab cannot read a saved order ID, the notice directs the user to enter the ID and check the order. Without an index it points to the Order History link for file checks. Both messages use the visible action names.

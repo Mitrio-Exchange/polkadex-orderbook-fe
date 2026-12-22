@@ -127,6 +127,35 @@ it("removes a previous receipt when a retry contradicts its finalized block", as
   expect(screen.queryByText("Recorded outcome")).toBeNull();
 });
 
+it.each([
+  ["023", /leading zero|zero at the start/i],
+  ["-1", /digits|numbers only/i],
+  ["18446744073709551616", /too large|too long|too high/i],
+] as const)("links a correction to invalid order ID %s until corrected", (value, guidance) => {
+  const fetch = responses([]);
+  render(tree());
+  const field = screen.getByLabelText("Order ID");
+  const submit = screen.getByRole("button", { name: "Check past order" });
+  expect(field).not.toHaveAttribute("aria-invalid", "true");
+  field.focus();
+  fireEvent.change(field, { target: { value } });
+  expect(field).toHaveAttribute("aria-invalid", "true");
+  expect(field).toHaveAccessibleDescription(guidance);
+  expect(screen.getByRole("alert")).toHaveTextContent(guidance);
+  expect(field).toHaveValue(value);
+  expect(submit).toBeDisabled();
+  fireEvent.submit(submit.closest("form")!);
+  expect(screen.queryByText("Looking up this order...")).toBeNull();
+  expect(fetch).not.toHaveBeenCalled();
+  fireEvent.change(field, { target: { value: "18446744073709551615" } });
+  expect(field).toHaveFocus();
+  expect(field).not.toHaveAttribute("aria-invalid", "true");
+  expect(field).not.toHaveAccessibleDescription(guidance);
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(submit).toBeEnabled();
+  expect(fetch).not.toHaveBeenCalled();
+});
+
 it("clears a checked result on edit and requires an exact u64 order ID", async () => {
   responses([closed]); render(tree()); check();
   await screen.findByText("This order matches the file.");

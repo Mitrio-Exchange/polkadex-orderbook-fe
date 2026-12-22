@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-22, Iteration 243. Order ID access passed locally. Device checks remain open (#89). Next check past order lookup recovery (#56).
+
 2026-12-22, Iteration 242. Saved order recovery passed locally. The broader copy audit remains open (#56). Next check invalid order ID accessibility (#89).
 
 2026-12-22, Iteration 241. Order reference access passed locally. Device checks remain open (#89). Next check guidance for unreadable saved order IDs (#56).
