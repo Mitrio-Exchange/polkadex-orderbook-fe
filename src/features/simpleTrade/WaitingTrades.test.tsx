@@ -239,6 +239,21 @@ describe("waiting trades inside Simple", () => {
         expect(picker).not.toHaveAttribute("aria-describedby");
       });
 
+      it("keeps independent save and picker recovery instructions until their own retry", async () => {
+        mount(); await follow(13); open();
+        const save = screen.getByRole("button", { name: "Save order reference" });
+        const picker = screen.getByLabelText("Choose order file");
+        vi.mocked(FileSaver.saveAs).mockImplementationOnce(() => { throw Error("disk"); });
+        fireEvent.click(save);
+        choose(async () => "{");
+        await screen.findByText(/check the wallet, network and pair/i);
+        expect(save).toHaveAccessibleDescription(/keep a copy of the order ID/i);
+        expect(picker).toHaveAccessibleDescription(/check the wallet, network and pair/i);
+        fireEvent.click(save);
+        expect(save).not.toHaveAccessibleDescription(/keep a copy/i);
+        expect(picker).toHaveAccessibleDescription(/check the wallet, network and pair/i);
+      });
+
       it("carries only the scoped ID to a fresh tab and checks there without replaying a lost stop", async () => {
         const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
           const order = JSON.parse(String(init?.body)).query.includes("venueOrders");
