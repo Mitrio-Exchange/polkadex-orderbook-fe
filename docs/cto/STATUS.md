@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-22, Iteration 256. Bulk review access passed locally. Device qualification remains open (#89). Next check uncertain order submissions (#56).
+
 2026-12-22, Iteration 255. Bulk cancellation outcomes passed locally. The copy audit stays open (#56). Next check bulk review accessibility (#89).
 
 2026-12-22, Iteration 254. Single cancellation recovery passed locally. Next check bulk cancellation outcomes (#56). Device qualification remains open (#89).

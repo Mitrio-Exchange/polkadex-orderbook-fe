@@ -1,11 +1,12 @@
 import { TERMINAL } from "@/copy/terminal";
 import { TRADE_VIEW } from "@/copy/tradeView";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useCancelAllOrders } from "@orderbook/core/hooks";
 
 import { Button, Modal } from "@/ui";
 import { UnlockModal } from "@/components/account/UnlockModal";
 import { useSigningGate } from "@/lib/account/useSigningGate";
+import { useBulkCancelFocus } from "./useBulkCancelFocus";
 import { bulkCancelError } from "@/lib/orders/bulkCancelError";
 import type { CancellableOrder } from "@/lib/orders/cancellable";
 import { type CancelAllScope, cancelAllScope, cancelAllConfirm, cancelAllLabel } from "@/lib/orders/cancelAll";
@@ -66,9 +67,14 @@ function MarketCancel({ scope, marketLabel }: {
   scope: Extract<CancelAllScope, { kind: "ready" }>;
   marketLabel: string;
 }) {
+  const detailsId = useId();
+  const outcomeId = useId();
   const cancelAll = useCancelAllOrders();
   const gate = useSigningGate();
+  const busy = cancelAll.isPending || gate.unlockFor !== null;
+  const trigger = useBulkCancelFocus(busy);
   const [error, setError] = useState<string | null>(null);
+  const problem = gate.blocked || error;
   const [result, setResult] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
 
@@ -76,12 +82,12 @@ function MarketCancel({ scope, marketLabel }: {
   const confirm = cancelAllConfirm(scope, marketLabel)!;
 
   const run = async () => {
-    setError(null);
-    setResult(null);
     setConfirming(false);
     // The gate runs this immediately when nothing is locked, and holds it until
     // after a successful unlock when something is.
     await gate.run(async () => {
+      setError(null);
+      setResult(null);
       try {
         const count = await cancelAll.mutateAsync({ market: scope.market });
         setResult(count === null ? TERMINAL.unchecked : TERMINAL.cancelled(count));
@@ -96,8 +102,9 @@ function MarketCancel({ scope, marketLabel }: {
       <Button
         variant="secondary"
         className="min-h-[44px] max-w-full [overflow-wrap:anywhere]"
-        disabled={cancelAll.isPending || gate.unlockFor !== null}
-        onClick={() => setConfirming(true)}
+        disabled={busy}
+        aria-describedby={result || problem ? outcomeId : undefined}
+        onClick={event => { trigger.current = event.currentTarget; setConfirming(true); }}
       >
         {cancelAll.isPending ? TERMINAL.cancelling : label}
       </Button>
@@ -107,25 +114,25 @@ function MarketCancel({ scope, marketLabel }: {
         onClose={() => setConfirming(false)}
         title={TRADE_VIEW.cancelWaiting}
       >
-        <p className="text-sm">{confirm}</p>
-        <p className="text-sm mt-2">{TERMINAL.marketScope}</p>
-        <p className="text-xs text-muted mt-2">
-          {TRADE_VIEW.losePlace}
-        </p>
+        <div id={detailsId}>
+          <p className="text-sm">{confirm}</p>
+          <p className="text-sm mt-2">{TERMINAL.marketScope}</p>
+          <p className="text-xs text-muted mt-2">{TRADE_VIEW.losePlace}</p>
+        </div>
         <div className="flex flex-wrap gap-2 justify-end mt-4">
           <Button variant="secondary" className="min-h-[44px] max-w-full" onClick={() => setConfirming(false)}>
             {TERMINAL.keep}
           </Button>
-          <Button className="min-h-[44px] max-w-full" onClick={run}>
+          <Button className="min-h-[44px] max-w-full" aria-describedby={detailsId} onClick={run}>
             {label}
           </Button>
         </div>
       </Modal>
 
-      {result && <p role="status" className="text-xs mt-1">{result}</p>}
-      {(error || gate.blocked) && (
-        <span role="alert" className="block text-[11px] text-down mt-1">
-          {error ?? gate.blocked}
+      {!problem && result && <p id={outcomeId} role="status" className="text-xs mt-1">{result}</p>}
+      {problem && (
+        <span id={outcomeId} role="alert" className="block text-[11px] text-down mt-1">
+          {problem}
         </span>
       )}
 

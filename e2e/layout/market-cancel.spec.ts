@@ -15,6 +15,9 @@ for (const [width, height, text] of [[320, 568, 100], [320, 568, 200], [640, 360
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: TRADE_VIEW.cancelWaiting });
     await expect(dialog).toBeFocused();
+    await expect(dialog.getByRole("button", action)).toHaveAccessibleDescription(
+      [TERMINAL.marketCount(1, "Unit/VQ"), TERMINAL.marketScope, TRADE_VIEW.losePlace].join(" "), { timeout: 1200 },
+    );
     const keep = dialog.getByRole("button", { name: TERMINAL.keep });
     for (const button of [dialog.getByRole("button", { name: "Close" }), keep, dialog.getByRole("button", action)]) {
       await page.keyboard.press("Tab");

@@ -1,3 +1,4 @@
+import { TRADE_VIEW } from "@/copy/tradeView";
 import { refusal } from "@/venue/errors";
 import { TERMINAL } from "@/copy/terminal";
 import { render, screen, within } from "@testing-library/react";
@@ -6,9 +7,10 @@ import { expect, it, vi } from "vitest";
 import { AllMarketsCancel } from "./AllMarketsCancel";
 
 const bulk = vi.hoisted(() => vi.fn());
+const held = vi.hoisted(() => ({ active: false, blocked: null as string | null }));
 vi.mock("@orderbook/core/hooks", () => ({ useCancelAllOrders: () => ({mutateAsync: bulk, isPending: false}) }));
 vi.mock("@/lib/account/useSigningGate", () => ({ useSigningGate: () => ({
-  run: (action: () => Promise<void>) => action(), unlockFor: null, blocked: null,
+  run: (action: () => Promise<void>) => held.active ? undefined : action(), unlockFor: null, blocked: held.blocked,
 }) }));
 vi.mock("@/components/account/UnlockModal", () => ({ UnlockModal: () => null }));
 
@@ -70,4 +72,72 @@ it("keeps conflicting account-wide refusals unknown", async () => {
   await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", action));
   expect(screen.getByRole("alert")).toHaveTextContent(TERMINAL.unchecked);
   expect(bulk).toHaveBeenCalledOnce();
+});
+
+it("updates the account-wide confirmation description when the visible count changes", async () => {
+  bulk.mockReset();
+  const view = render(<AllMarketsCancel count={3} />);
+  await userEvent.click(screen.getByRole("button", { name: TERMINAL.bulk(3) }));
+  view.rerender(<AllMarketsCancel count={1} />);
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByRole("button", { name: TERMINAL.bulk(1) })).toHaveAccessibleDescription(
+    [TERMINAL.waiting(1), TERMINAL.scope, TRADE_VIEW.losePlace].join(" "),
+  );
+  expect(bulk).not.toHaveBeenCalled();
+});
+
+it("describes an unresolved account-wide cancellation on its trigger", async () => {
+  bulk.mockReset().mockRejectedValueOnce(new Error("offline"));
+  render(<AllMarketsCancel count={2} />);
+  const action = { name: TERMINAL.bulk(2) };
+  await userEvent.click(screen.getByRole("button", action));
+  await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", action));
+  expect(screen.getByRole("button", action)).toHaveAccessibleDescription(TERMINAL.unchecked);
+});
+
+it("keeps the prior count through dismissal and replaces it after a new cancellation", async () => {
+  bulk.mockReset().mockResolvedValueOnce(2).mockResolvedValueOnce(null);
+  render(<AllMarketsCancel count={3} />);
+  const action = { name: TERMINAL.bulk(3) };
+  const trigger = screen.getByRole("button", action);
+  const confirm = () => userEvent.click(within(screen.getByRole("dialog")).getByRole("button", action));
+  await userEvent.click(trigger); await confirm();
+  await userEvent.click(trigger);
+  await userEvent.click(screen.getByRole("button", { name: TERMINAL.keep }));
+  expect(trigger).toHaveFocus();
+  expect(trigger).toHaveAccessibleDescription(TERMINAL.cancelled(2));
+  expect(bulk).toHaveBeenCalledTimes(1);
+  await userEvent.click(trigger); await confirm();
+  expect(trigger).toHaveAccessibleDescription(TERMINAL.unchecked);
+  expect(screen.queryByText(TERMINAL.cancelled(2))).toBeNull();
+});
+
+it("retains the prior result if the account-wide gate does not run the next request", async () => {
+  bulk.mockReset().mockResolvedValueOnce(null);
+  render(<AllMarketsCancel count={2} />);
+  const action = { name: TERMINAL.bulk(2) };
+  const trigger = screen.getByRole("button", action);
+  const confirm = () => userEvent.click(within(screen.getByRole("dialog")).getByRole("button", action));
+  await userEvent.click(trigger); await confirm();
+  held.active = true;
+  try {
+    await userEvent.click(trigger); await confirm();
+    expect(trigger).toHaveAccessibleDescription(TERMINAL.unchecked);
+    expect(bulk).toHaveBeenCalledOnce();
+  } finally { held.active = false; }
+});
+
+it("describes a new device block before any older account-wide result", async () => {
+  bulk.mockReset().mockResolvedValueOnce(1);
+  const view = render(<AllMarketsCancel count={2} />);
+  const action = { name: TERMINAL.bulk(2) };
+  const trigger = screen.getByRole("button", action);
+  await userEvent.click(trigger);
+  await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", action));
+  held.blocked = "Check this device";
+  try {
+    view.rerender(<AllMarketsCancel count={2} />);
+    expect(trigger).toHaveAccessibleDescription(held.blocked);
+    expect(screen.queryByRole("status")).toBeNull();
+  } finally { held.blocked = null; }
 });

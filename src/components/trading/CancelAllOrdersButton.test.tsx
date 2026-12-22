@@ -1,3 +1,4 @@
+import { TRADE_VIEW } from "@/copy/tradeView";
 import { refusal } from "@/venue/errors";
 import { TERMINAL } from "@/copy/terminal";
 import { render, screen, within } from "@testing-library/react";
@@ -121,4 +122,72 @@ it("explains a rate limit without exposing diagnostics or resending", async () =
   expect(screen.getByRole("alert")).toHaveTextContent(/wait.*check.*waiting orders/i);
   expect(screen.getByRole("alert")).not.toHaveTextContent(/private/i);
   expect(bulk).toHaveBeenCalledOnce();
+});
+
+it("describes the single market, scope and loss of place on confirmation", async () => {
+  render(control());
+  await review();
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByRole("button", action)).toHaveAccessibleDescription(
+    [TERMINAL.marketCount(1, "PDEX/USDT"), TERMINAL.marketScope, TRADE_VIEW.losePlace].join(" "),
+  );
+  expect(dialog.getByRole("button", { name: TERMINAL.keep })).not.toHaveAccessibleDescription(/lose their place/i);
+  expect(bulk).not.toHaveBeenCalled();
+});
+
+it("associates the latest unknown count with its market trigger", async () => {
+  pair.isLocked = false;
+  bulk.mockResolvedValueOnce(null);
+  render(control());
+  await review(); await confirm();
+  expect(screen.getByRole("button", action)).toHaveAccessibleDescription(TERMINAL.unchecked);
+});
+
+it("replaces a market refusal with a confirmed zero only on the matching trigger", async () => {
+  pair.isLocked = false;
+  bulk.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(0);
+  render(<>{control()}{control("UNIT-2", "UNIT/USDT")}</>);
+  const trigger = screen.getByRole("button", action);
+  const other = screen.getByRole("button", { name: TERMINAL.marketCancel("UNIT/USDT") });
+  await review(); await confirm();
+  expect(trigger).toHaveAccessibleDescription(TERMINAL.unchecked);
+  expect(other).not.toHaveAccessibleDescription();
+  await review(); await confirm();
+  expect(trigger).toHaveAccessibleDescription(TERMINAL.cancelled(0));
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(other).not.toHaveAccessibleDescription();
+});
+
+it("preserves an unresolved market count when the next unlock is dismissed", async () => {
+  pair.isLocked = false;
+  bulk.mockResolvedValueOnce(null);
+  const view = render(control());
+  await review(); await confirm();
+  pair.isLocked = true;
+  view.rerender(control());
+  await review(); await confirm();
+  await userEvent.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  const trigger = screen.getByRole("button", action);
+  expect.soft(trigger).toHaveFocus();
+  expect(trigger).toHaveAccessibleDescription(TERMINAL.unchecked);
+  expect(bulk).toHaveBeenCalledOnce();
+});
+
+it.each([false, true])("restores focus after pending unless the user moved elsewhere (%s)", async moved => {
+  pair.isLocked = false;
+  let finish!: (value: number) => void;
+  bulk.mockReturnValueOnce(new Promise<number>(resolve => { finish = resolve; }));
+  const tree = () => <>{control()}<button>Elsewhere</button></>;
+  const view = render(tree());
+  const trigger = screen.getByRole("button", action);
+  const other = screen.getByRole("button", { name: "Elsewhere" });
+  await review(); await confirm();
+  pending = true; view.rerender(tree());
+  other.focus();
+  if (!moved) other.blur();
+  finish(1);
+  await screen.findByText(TERMINAL.cancelled(1));
+  pending = false; view.rerender(tree());
+  expect(moved ? other : trigger).toHaveFocus();
 });
