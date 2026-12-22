@@ -1,4 +1,4 @@
-import { rejection, VenueError } from "@/venue/errors";
+import { refusal, rejection, VenueError } from "@/venue/errors";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -176,6 +176,11 @@ describe("CancelOrderButton - the regression that shipped", () => {
 
   it.each([
     [new Error("Order not found on the engine"), /could not be confirmed.*check.*waiting/i],
+    [refusal(429, { error: "private" }, "DELETE /v1/orders/61"), /busy|asked us to wait/i],
+    [refusal(403, { reason: "scope_expired", error: "private" }, "DELETE /v1/orders/61"), /time limit.*check.*access/i],
+    [refusal(403, { reason: "wrong_account", error: "private" }, "DELETE /v1/orders/61"), /wrong wallet.*check/i],
+    [rejection("ProxyExpired", "DELETE /v1/orders/61"), /time limit.*check.*access/i],
+    [rejection("NotOrderOwner", "DELETE /v1/orders/61"), /another wallet.*check/i],
     [rejection("OrderNotFound", "DELETE /v1/orders/61"), /could not find.*check.*history/i],
   ] as const)("shows the next step for a single cancellation failure %s", async (error, expected) => {
     mutateAsync.mockRejectedValueOnce(error);
