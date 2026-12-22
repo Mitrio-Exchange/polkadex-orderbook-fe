@@ -7,6 +7,44 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 252, Stop refusal guidance (#56)
+
+Simple now explains how to respond when a stop request meets a rate limit, a trading pause, expired access or a wallet mismatch. Local blocks point to the relevant saved request or browser action. Unsent and uncertain outcomes no longer claim the exchange reported them.
+
+**Red run.**
+
+With .env.example, vitest run src/features/simpleTrade/WaitingTrades.test.tsx at 42b074b5 reported 4 failed and 100 passed. Guidance was generic and a lost reply carried exchange attribution. At 51ce38d6 the same suite reported 13 failed and 101 passed including local blocks and dispatch checks. The copy guard rejected a long word. At 90892064 review cases reported 5 failed and 115 passed for local errors after dispatch and two logged refusals.
+
+**Green run.**
+
+All 2,283 focused waiting trade, copy and service tests passed after restoration. Full suite passed 7,613 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 172 layout, 58 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+All 17 probes failed their intended checks and were restored.
+
+| Change | Failing check |
+| --- | --- |
+| Remove lock guidance, confuse another tab, leak diagnostics, swap saved receipt or changed record guidance separately | Local block descriptions |
+| Ignore dispatch | Direct stop hook before send |
+| Replace rate limit, halt, recovery, expiry or wrong wallet guidance individually | Specific next step |
+| Accept local errors as refusals | Local failure after dispatch |
+| Drop logged expiry, ownership or missing handling separately | Logged stop refusal |
+| Restore source on network failures | Network attribution |
+| Hide refusal guidance in the dialog | Specific next step |
+
+**Pre-submission review.**
+
+Reviewed the full diff against ba36977e, #56, iterations 250 and 251, the service send callback, journal codes and venue error definitions. Local validation can prevent a new order but cannot confirm a sent stop. Added failing checks before correcting this and handling logged account errors. Rechecked the final diff for one attempt, leaked details, missing orders, saved records and accessible descriptions.
+
+**Remaining work.**
+
+Keep #56 open for the wider copy audit. The stop flow used simulated responses. No live order was sent. Used tracked UX learnings because the maintained Mitrio file was absent.
+
+- TDD-red: 42b074b5 | src/features/simpleTrade/WaitingTrades.test.tsx | src/copy/stopTrade.ts
+- TDD-red: 51ce38d6 | src/features/simpleTrade/WaitingTrades.test.tsx | src/core/hooks/useStopWaitingTrade.ts
+- TDD-red: 42b074b5 | src/features/simpleTrade/WaitingTrades.test.tsx | src/features/simpleTrade/StopWaitingTrade.tsx
+
 ## 2026-12-22 - Iteration 251, Stop review access (#89)
 
 Simple stop review connects confirmation to the trade, remaining amount, price, held funds and risk. The return button describes the outcome and guidance. Long prices wrap, the sheet scrolls and touch actions measure at least 44 CSS pixels.
