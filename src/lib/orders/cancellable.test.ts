@@ -141,6 +141,7 @@ describe("single cancellation recovery", () => {
     ["invalid", "cancel_storage", R.storage, /did not send.*storage/i],
     ["network", "cancel_storage", R.storageAfterSend, /could not be confirmed.*waiting/i],
     ["invalid", "cancel_coordination", "internal lock details", /browser.*tabs/i],
+    ["config", "cancel_changed", R.changed, /could not be confirmed.*waiting.*saved stop requests.*simple/i],
     ["config", "cancel_storage", "failed to parse", /could not read.*could not be confirmed.*waiting.*saved stop requests.*simple/i],
   ] as const)("explains %s %s %s", (kind, reason, message, expected) => {
     expect(describeCancelError(new VenueError({ kind, reason, message }))).toMatch(expected);
