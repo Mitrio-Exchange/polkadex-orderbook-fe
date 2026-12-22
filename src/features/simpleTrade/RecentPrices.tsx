@@ -10,6 +10,7 @@ const timeText = (at: number) => new Date(at).toISOString().replace("T", " ").re
 export function RecentPrices({ marketId, base, quote }: { marketId: string; base: string; quote: string }) {
   const { state, data, busy, stale, checking, refresh } = useRecentPrices(marketId);
   const id = useId();
+  const warning = stale ? id + "-status" : undefined;
   const points = state === "ready" ? data!.points : [];
   const plot = recentPricePlot(points);
   const low = points.reduce<typeof points[number] | null>((a, p) => !a || BigInt(p.units) < BigInt(a.units) ? p : a, null);
@@ -21,9 +22,9 @@ export function RecentPrices({ marketId, base, quote }: { marketId: string; base
     <div className="flex items-center justify-between gap-2">
       <h2 id={`${id}-title`} className="font-semibold text-sm">{T.title}</h2>
       <button type="button" className="text-muted underline underline-offset-4 min-h-[44px] py-1 aria-disabled:opacity-60"
-        aria-disabled={checking || busy} onClick={refresh}>{checking ? T.checking : T.refresh}</button>
+        aria-describedby={warning} aria-disabled={checking || busy} onClick={refresh}>{checking ? T.checking : T.refresh}</button>
     </div>
-    <div role="status">
+    <div id={id + "-status"} role="status">
       {state === "loading" && <p>{T.loading}</p>}
       {state === "failed" && <p>{busy ? CHART_COPY.busy : T.failed}</p>}
       {state === "empty" && <p>{T.empty}</p>}
@@ -34,7 +35,7 @@ export function RecentPrices({ marketId, base, quote }: { marketId: string; base
         <span className="min-w-0 break-words">{T.low}: {price(low!.price)}</span>
         <span className="min-w-0 break-words text-right">{T.high}: {price(high!.price)}</span>
       </div>
-      <svg role="img" aria-labelledby={`${id}-chart`} aria-describedby={`${id}-spacing ${id}-limits`}
+      <svg role="img" aria-labelledby={`${id}-chart`} aria-describedby={[`${id}-spacing`, `${id}-limits`, warning].filter(Boolean).join(" ")}
         viewBox="0 0 300 100" className="w-full h-16 text-text" preserveAspectRatio="none">
         <title id={`${id}-chart`}>{T.chart}</title>
         {plot.length > 1 && <polyline points={plot.map((p) => `${p.x},${p.y}`).join(" ")}
