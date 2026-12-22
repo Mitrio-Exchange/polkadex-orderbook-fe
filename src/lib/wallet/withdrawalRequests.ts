@@ -18,12 +18,12 @@ const refusalStatus = new Map<string, number>([
 ]);
 export function withdrawalRefused(error: unknown): boolean {
   if (!(error instanceof VenueError) || error.endpoint !== "POST /v1/withdrawals") return false;
-  if (error.kind === "rejected") return error.status === 202 && !!error.reason;
+  if (error.kind === "rejected") return error.status === 202 && !!error.reason?.trim();
   return error.reason === error.kind && refusalStatus.get(error.kind) === error.status;
 }
 
 export function consistentWithdrawalReply(reply: WriteReply, asset: string, amount: string): boolean {
-  if (!reply.logged || reply.rejected === "") return false;
+  if (!reply.logged || !Number.isSafeInteger(reply.seq) || reply.seq <= 0 || reply.rejected?.trim() === "") return false;
   if (!reply.outcome.length) return true;
   if (reply.outcome.length !== 1) return false;
   const [effect] = reply.outcome;
