@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-22, Iteration 264. Keyboard recovery from saved trade read errors passed locally. Device checks remain open (#89). Next check conflicting trade history during recovery (#56).
+
 2026-12-22, Iteration 263. Inconsistent execution evidence stays pending in local checks. Wider copy audit remains open (#56). Next check keyboard focus during saved trade read errors (#89).
 
 2026-12-22, Iteration 262. Saved stop unlock checks passed locally. Device qualification stays open (#89). Next check inconsistent fill evidence (#56).
