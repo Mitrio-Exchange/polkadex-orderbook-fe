@@ -62,6 +62,37 @@ it("moves focus from a successful saved stop retry to the first available action
   expect(mock.check).not.toHaveBeenCalled();
 });
 
+it("skips a blocked check after closing a saved result", async () => {
+  mock.issue = "missingKey";
+  const keep = [{ ...a, id: "pending" }, { ...a, id: "last", orderId: 17, state: "stopped" }];
+  mock.read.mockReturnValue([{ ...a, state: "stopped" }, ...keep]);
+  mock.acknowledge.mockImplementationOnce(async () => { mock.read.mockReturnValue(keep); });
+  render(tree());
+  const [close, last] = await screen.findAllByRole("button", { name: T.done });
+  close.focus();
+  fireEvent.click(close);
+  await waitFor(() => expect(close).not.toBeInTheDocument());
+  expect(last).toHaveFocus();
+  expect(mock.check).not.toHaveBeenCalled();
+});
+
+it("does not take focus back from another control during a close", async () => {
+  mock.read.mockReturnValue([{ ...a, state: "stopped" }, { ...a, id: "pending" }]);
+  let finish!: () => void;
+  mock.acknowledge.mockImplementationOnce(() => new Promise<void>(resolve => {
+    finish = () => { mock.read.mockReturnValue([{ ...a, id: "pending" }]); resolve(); };
+  }));
+  render(<><button>Other</button>{tree()}</>);
+  const close = await screen.findByRole("button", { name: T.done });
+  close.focus();
+  fireEvent.click(close);
+  const other = screen.getByRole("button", { name: "Other" });
+  other.focus();
+  await act(async () => finish());
+  await waitFor(() => expect(close).not.toBeInTheDocument());
+  expect(other).toHaveFocus();
+});
+
 it("describes each pending action with its own trade, uncertainty and read-only scope", async () => {
   mock.read.mockReturnValue([a, { ...a, id: "attempt-b", orderId: 14 }]);
   mock.check.mockRejectedValueOnce(Error("offline"));

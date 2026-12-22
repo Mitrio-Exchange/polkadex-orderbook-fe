@@ -32,6 +32,7 @@ vi.mock("@orderbook/core/hooks/venueQueries", () => ({ useTrader: () => mock.tra
 vi.mock("@orderbook/core/utils/orderbookService/venue/service", () => ({ venueService: () => ({ tradeSnapshotAnchor: mock.readAnchor, account: (owner: unknown) => ({
   waitingTrades: (...args: unknown[]) => mock.read(owner, ...args), cancel: (...args: unknown[]) => mock.cancel(owner, ...args),
   cancelAttempts: () => mock.attempts(),
+  acknowledgeCancelAttempt: async () => { mock.attempts.mockReturnValue([]); },
 }) }) }));
 vi.mock("@orderbook/core/providers/public/settings", () => ({ useSettingsProvider: () => ({ onToogleConnectExtension: mock.connect }) }));
 vi.mock("@/lib/account/useSigningGate", () => ({ useSigningGate: () => ({ issue: mock.issue, unlockFor: null, onDismiss: vi.fn(),
@@ -57,6 +58,19 @@ beforeEach(() => {
 afterEach(() => { client.clear(); vi.useRealTimers(); focusManager.setFocused(undefined); onlineManager.setOnline(true); });
 
 describe("waiting trades inside Simple", () => {
+  it.each([false, true])("returns to the waiting trades toggle after closing the last saved stop, expanded=%s", async expanded => {
+    mock.attempts.mockReturnValue([{ id: "last", orderId: 13, state: "stopped", acknowledged: false }]);
+    mock.read.mockResolvedValue(sample());
+    if (expanded) mount();
+    else render(tree());
+    const close = await screen.findByRole("button", { name: R.done });
+    close.focus();
+    fireEvent.click(close);
+    await waitFor(() => expect(close).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: expanded ? T.hide : T.show })).toHaveFocus();
+    expect(mock.cancel).not.toHaveBeenCalled();
+  });
+
   it("checks one past waiting trade from Simple against its signed file without resolving a lost stop receipt", async () => {
     const owner = "0xbcacc7d73823487111245b7de2fec81641560e082173a99ac184d4c510e3b403";
     const beforeGenesis = config.genesisHash;
