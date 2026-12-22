@@ -17,6 +17,42 @@ const open = () => render(<MemoryRouter><OrderRecovery /></MemoryRouter>);
 beforeEach(() => { vi.clearAllMocks(); Object.assign(state, { attempt: null, loading: false, failed: false, checking: false, checkFailed: false }); });
 
 describe("an unresolved trade after reopening the app", () => {
+  it("describes the unresolved trade and limits of the check before keyboard activation", async () => {
+    state.attempt = pending;
+    const user = userEvent.setup();
+    open();
+    const check = screen.getByRole("button", { name: T.check });
+    expect(check).toHaveAccessibleDescription([T.pending, T.blocked, T.missing, T.keepSite].join(" "));
+    screen.getByText(T.details).focus();
+    await user.tab();
+    expect(check).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(state.check).toHaveBeenCalledTimes(1);
+    expect(state.check).toHaveBeenCalledWith(pending.body.client_id);
+    expect(state.acknowledge).not.toHaveBeenCalled();
+  });
+
+  it("includes the latest read failure in the check description", () => {
+    state.attempt = pending;
+    state.checkFailed = true;
+    open();
+    expect(screen.getByRole("button", { name: T.check })).toHaveAccessibleDescription(
+      [T.pending, T.blocked, T.missing, T.keepSite, T.checkFailed].join(" "));
+  });
+
+  it("describes the matched outcome and its source before dismissal", () => {
+    state.attempt = { ...pending, state: "matched", match: { order_id: 31, outcome: "closed", filled_lots: "1" } };
+    open();
+    expect(screen.getByRole("button", { name: T.done })).toHaveAccessibleDescription(
+      [T.found, T.reports.closed, T.source].join(" "));
+  });
+
+  it("explains why saved details must be read again on the refresh control", () => {
+    state.failed = true;
+    open();
+    expect(screen.getByRole("button", { name: T.refresh })).toHaveAccessibleDescription(T.readFailed);
+  });
+
   it("shows the saved reference and checks status without a retry or dismiss action", async () => {
     state.attempt = pending;
     open();
