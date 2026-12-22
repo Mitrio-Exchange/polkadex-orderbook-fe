@@ -147,6 +147,24 @@ describe("single cancellation recovery", () => {
     expect(describeCancelError(new VenueError({ kind, reason, message }))).toMatch(expected);
   });
 
+  it("asks the user to wait and check waiting orders before retrying a rate-limited cancel", () => {
+    const error = refusal(429, { reason: "rate_limited", error: "private" }, "DELETE /v1/orders/61");
+    expect(describeCancelError(error)).toMatch(/wait.*check.*waiting orders/i);
+  });
+
+  it.each(["rate_limited", "scope_expired", "wrong_account"])("keeps a 502 carrying %s uncertain", reason => {
+    const error = refusal(502, { reason, error: "private" }, "DELETE /v1/orders/61");
+    expect(describeCancelError(error)).toMatch(/could not be confirmed.*waiting orders/i);
+    expect(describeCancelError(error)).not.toMatch(/private|refused|wrong wallet|time limit/i);
+  });
+
+  it.each([[408, "bad_request"], [409, "future_reason"], [401, "wrong_account"], [503, "bad_nonce"]] as const)(
+    "keeps contradictory %s %s uncertain", (status, reason) => {
+      const error = refusal(status, { reason, error: "private" }, "DELETE /v1/orders/61");
+      expect(describeCancelError(error)).toMatch(/could not be confirmed/i);
+    },
+  );
+
   it("does not trust recovery labels received from a server", () => {
     expect(describeCancelError(refusal(502, { reason: "cancel_storage", error: R.storage }, "DELETE /v1/orders/61")))
       .toMatch(/could not be confirmed/i);
