@@ -1922,6 +1922,7 @@ describe("saved withdrawal review", () => {
     ["conflicting refusal", "InsufficientFunds", [{ withdrawal_recorded: record }]],
     ["order effect", null, [{ resting: 7, remaining_lots: "2" }]],
     ["unnamed refusal", "", []],
+    ["blank refusal", "   ", []],
   ] as const)("keeps a contradictory reply pending (%s)", async (_label, rejected, outcome) => {
     const original = routes["POST /withdrawals"];
     routes["POST /withdrawals"] = () => [202, { seq: 34, logged: true, rejected, outcome }];
