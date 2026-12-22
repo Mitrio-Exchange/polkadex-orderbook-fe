@@ -1354,7 +1354,7 @@ describe("writes (api.md §5, §6)", () => {
       const account = venue.account(trader);
       const market = (await venue.markets()).markets[0];
       const result = account.trade({ market, side: "Bid", type: "LIMIT", price: "1.5", amount: 0.005, tif: "ioc" });
-      if (price === "1490") await expect(result).resolves.toMatchObject({ orderId: "31" });
+      if (price === "1490") await expect(result).resolves.toMatchObject({ orderId: 31 });
       else {
         await expect(result).rejects.toMatchObject({ reason: "order_pending" });
         expect(account.orderAttempt()?.state).toBe("pending");
