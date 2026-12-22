@@ -36,6 +36,37 @@ describe("restoring an unsigned draft", () => {
     }
   });
 
+  it("describes the draft action with its exact side, amount and coin", async () => {
+    const apply = await open();
+    choose(async () => JSON.stringify(file));
+    const button = await screen.findByRole("button", { name: "Use this draft" });
+    expect(button).toHaveAccessibleDescription("Sell " + file.amount + " BASE");
+    expect(apply).not.toHaveBeenCalled();
+  });
+
+  it("moves keyboard focus to the restored status when the draft action disappears", async () => {
+    const user = userEvent.setup();
+    const apply = await open();
+    choose(async () => JSON.stringify(file));
+    const button = await screen.findByRole("button", { name: "Use this draft" });
+    button.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("status")).toHaveFocus();
+    expect(apply).toHaveBeenCalledTimes(1);
+  });
+
+  it("provides full size draft controls from opening through review", async () => {
+    await open();
+    choose(async () => JSON.stringify(file));
+    const button = await screen.findByRole("button", { name: "Use this draft" });
+    for (const control of [
+      screen.getByText("Move a draft to your wallet browser"),
+      screen.getByRole("link", { name: /market link/i }),
+      screen.getByRole("button", { name: "Save draft file" }),
+      screen.getByLabelText("Open draft file"), button,
+    ]) expect(control).toHaveClass("min-h-[44px]");
+  });
+
   it("shows the exact amount and unit for review, then applies only on an explicit click", async () => {
     const apply = await open();
     choose(async () => JSON.stringify(file));
