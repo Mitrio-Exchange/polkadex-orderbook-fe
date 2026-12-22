@@ -7,9 +7,10 @@ import { expect, it, vi } from "vitest";
 import { AllMarketsCancel } from "./AllMarketsCancel";
 
 const bulk = vi.hoisted(() => vi.fn());
+const held = vi.hoisted(() => ({ active: false }));
 vi.mock("@orderbook/core/hooks", () => ({ useCancelAllOrders: () => ({mutateAsync: bulk, isPending: false}) }));
 vi.mock("@/lib/account/useSigningGate", () => ({ useSigningGate: () => ({
-  run: (action: () => Promise<void>) => action(), unlockFor: null, blocked: null,
+  run: (action: () => Promise<void>) => held.active ? undefined : action(), unlockFor: null, blocked: null,
 }) }));
 vi.mock("@/components/account/UnlockModal", () => ({ UnlockModal: () => null }));
 
@@ -109,4 +110,19 @@ it("keeps the prior count through dismissal and replaces it after a new cancella
   await userEvent.click(trigger); await confirm();
   expect(trigger).toHaveAccessibleDescription(TERMINAL.unchecked);
   expect(screen.queryByText(TERMINAL.cancelled(2))).toBeNull();
+});
+
+it("retains the prior result if the account-wide gate does not run the next request", async () => {
+  bulk.mockReset().mockResolvedValueOnce(null);
+  render(<AllMarketsCancel count={2} />);
+  const action = { name: TERMINAL.bulk(2) };
+  const trigger = screen.getByRole("button", action);
+  const confirm = () => userEvent.click(within(screen.getByRole("dialog")).getByRole("button", action));
+  await userEvent.click(trigger); await confirm();
+  held.active = true;
+  try {
+    await userEvent.click(trigger); await confirm();
+    expect(trigger).toHaveAccessibleDescription(TERMINAL.unchecked);
+    expect(bulk).toHaveBeenCalledOnce();
+  } finally { held.active = false; }
 });

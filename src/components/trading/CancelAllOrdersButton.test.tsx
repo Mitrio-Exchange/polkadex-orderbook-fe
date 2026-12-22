@@ -173,3 +173,21 @@ it("preserves an unresolved market count when the next unlock is dismissed", asy
   expect(trigger).toHaveAccessibleDescription(TERMINAL.unchecked);
   expect(bulk).toHaveBeenCalledOnce();
 });
+
+it.each([false, true])("restores focus after pending unless the user moved elsewhere (%s)", async moved => {
+  pair.isLocked = false;
+  let finish!: (value: number) => void;
+  bulk.mockReturnValueOnce(new Promise<number>(resolve => { finish = resolve; }));
+  const tree = () => <>{control()}<button>Elsewhere</button></>;
+  const view = render(tree());
+  const trigger = screen.getByRole("button", action);
+  const other = screen.getByRole("button", { name: "Elsewhere" });
+  await review(); await confirm();
+  pending = true; view.rerender(tree());
+  trigger.blur();
+  if (moved) other.focus();
+  finish(1);
+  await screen.findByText(TERMINAL.cancelled(1));
+  pending = false; view.rerender(tree());
+  expect(moved ? other : trigger).toHaveFocus();
+});
