@@ -46,6 +46,8 @@ export const TERMINAL = {
   noMarket: "We could not find this order's market. Check the list again.",
   alreadyDone: (status: string) => `Already ${status}.`,
   cancelUnknown,
+  cancelBusy: `The exchange is busy. Wait a moment, then check your ${inSentence(TERMS.waiting)} orders before trying again.`,
+  cancelOwner: "Another wallet owns this order. Check which wallet you chose.",
   cancelMissing: `We could not find this order. Check ${TERMS.history} to see if it traded.`,
   checkSaved,
   cancelUnresolved: `${cancelUnknown} ${checkSaved}`,

@@ -1,4 +1,6 @@
 import { CANCEL_RECOVERY as R } from "@/copy/cancelRecovery";
+import { DEVICE_TRADE } from "@/copy/deviceTrade";
+import { deviceFailureProblem } from "@/lib/trade/deviceProblem";
 import { TERMINAL as T } from "@/copy/terminal";
 import { definiteOrderFailure, VenueError } from "@/venue/errors";
 
@@ -129,5 +131,9 @@ export const describeCancelError = (error: unknown): string => {
   if (status >= 500) return T.cancelUnknown;
   if (kind === "no_such_order" || (kind === "rejected" && reason === "OrderNotFound")) return T.cancelMissing;
   if (!definiteOrderFailure(kind)) return T.cancelUnknown;
+  if (kind === "rate_limited") return T.cancelBusy;
+  if (kind === "rejected" && reason === "NotOrderOwner") return T.cancelOwner;
+  const device = deviceFailureProblem(error);
+  if (device === "expired" || device === "wrongWallet") return DEVICE_TRADE.reason[device];
   return kind === "out_of_scope_market" || reason === "OutOfScopeMarket" ? T.bulkScopeRefused : T.bulkRefused;
 };
