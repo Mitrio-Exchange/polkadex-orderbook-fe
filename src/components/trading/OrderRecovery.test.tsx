@@ -53,6 +53,21 @@ describe("an unresolved trade after reopening the app", () => {
     expect(screen.getByRole("button", { name: T.refresh })).toHaveAccessibleDescription(T.readFailed);
   });
 
+  it("keeps keyboard focus while checking and prevents a second activation", async () => {
+    state.attempt = pending;
+    state.checking = true;
+    open();
+    const user = userEvent.setup();
+    screen.getByText(T.details).focus();
+    await user.tab();
+    const checking = screen.getByRole("button", { name: T.checking });
+    expect(checking).toHaveFocus();
+    expect(checking).toHaveAttribute("aria-disabled", "true");
+    await user.keyboard("{Enter} ");
+    await user.click(checking);
+    expect(state.check).not.toHaveBeenCalled();
+  });
+
   it("shows the saved reference and checks status without a retry or dismiss action", async () => {
     state.attempt = pending;
     open();
