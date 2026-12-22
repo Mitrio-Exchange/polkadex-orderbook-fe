@@ -36,6 +36,58 @@ describe("restoring an unsigned draft", () => {
     }
   });
 
+  it("describes the draft action with its exact side, amount and coin", async () => {
+    const apply = await open();
+    choose(async () => JSON.stringify(file));
+    const button = await screen.findByRole("button", { name: "Use this draft" });
+    expect(button).toHaveAccessibleDescription("Sell " + file.amount + " BASE");
+    expect(apply).not.toHaveBeenCalled();
+  });
+
+  it("moves keyboard focus to the restored status when the draft action disappears", async () => {
+    const user = userEvent.setup();
+    const apply = await open();
+    choose(async () => JSON.stringify(file));
+    const button = await screen.findByRole("button", { name: "Use this draft" });
+    button.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("status")).toHaveFocus();
+    expect(apply).toHaveBeenCalledTimes(1);
+  });
+
+  it("provides full size draft controls from opening through review", async () => {
+    await open();
+    choose(async () => JSON.stringify(file));
+    const button = await screen.findByRole("button", { name: "Use this draft" });
+    for (const control of [
+      screen.getByText("Move a draft to your wallet browser"),
+      screen.getByRole("link", { name: /market link/i }),
+      screen.getByRole("button", { name: "Save draft file" }),
+      screen.getByLabelText("Open draft file"), button,
+    ]) expect(control).toHaveClass("min-h-[44px]");
+  });
+
+  it("describes save privacy and amount errors only on the save action", async () => {
+    await open("wrong");
+    const save = screen.getByRole("button", { name: "Save draft file" });
+    expect(save).toHaveAccessibleDescription(/keep it private/i);
+    await userEvent.click(save);
+    expect(save).toHaveAccessibleDescription(/private.*valid amount/i);
+    expect(screen.getByLabelText("Open draft file")).not.toHaveAccessibleDescription(/valid amount/i);
+  });
+
+  it("links a rejected file to the picker and clears its warning after a valid selection", async () => {
+    await open();
+    const input = screen.getByLabelText("Open draft file");
+    choose(async () => JSON.stringify({ ...file, marketId: "wrong" }));
+    const warning = await screen.findByRole("alert");
+    expect(input).toHaveAccessibleDescription(warning.textContent!);
+    expect(screen.getByRole("button", { name: "Save draft file" })).not.toHaveAccessibleDescription(/market link/i);
+    choose(async () => JSON.stringify(file));
+    await screen.findByRole("button", { name: "Use this draft" });
+    expect(input).not.toHaveAttribute("aria-describedby");
+  });
+
   it("shows the exact amount and unit for review, then applies only on an explicit click", async () => {
     const apply = await open();
     choose(async () => JSON.stringify(file));
@@ -46,6 +98,7 @@ describe("restoring an unsigned draft", () => {
     expect(apply).toHaveBeenCalledWith({ side: "sell", typed: file.amount });
     expect(screen.queryByRole("button", { name: "Use this draft" })).toBeNull();
     expect(screen.getByRole("status")).toHaveTextContent(/review/i);
+    expect(screen.getByRole("status")).not.toHaveFocus();
   });
   it("rejects oversized and unreadable files without applying them and accepts a later valid file", async () => {
     const apply = await open();
