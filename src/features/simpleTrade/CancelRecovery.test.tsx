@@ -93,6 +93,44 @@ it("does not take focus back from another control during a close", async () => {
   expect(other).toHaveFocus();
 });
 
+it("offers device recovery when every remaining check is blocked", async () => {
+  mock.issue = "missingKey";
+  const pending = { ...a, id: "pending" };
+  mock.read.mockReturnValue([{ ...a, state: "stopped" }, pending]);
+  mock.acknowledge.mockImplementationOnce(async () => { mock.read.mockReturnValue([pending]); });
+  render(tree());
+  const close = await screen.findByRole("button", { name: T.done });
+  close.focus();
+  fireEvent.click(close);
+  await waitFor(() => expect(close).not.toBeInTheDocument());
+  expect(screen.getByRole("link")).toHaveFocus();
+});
+
+it("focuses the retry when local history cannot be reread after closing", async () => {
+  mock.read.mockReturnValue([{ ...a, state: "stopped" }]);
+  mock.acknowledge.mockImplementationOnce(async () => {
+    mock.read.mockImplementation(() => { throw Error("denied"); });
+  });
+  render(tree());
+  const close = await screen.findByRole("button", { name: T.done });
+  close.focus();
+  fireEvent.click(close);
+  expect(await screen.findByRole("button", { name: T.refresh })).toHaveFocus();
+});
+
+it("does not move focus into another wallet when its saved requests replace a closing row", async () => {
+  mock.read.mockReturnValue([{ ...a, state: "stopped" }]);
+  mock.acknowledge.mockReturnValueOnce(new Promise(() => {}));
+  const view = render(tree());
+  const close = await screen.findByRole("button", { name: T.done });
+  close.focus();
+  fireEvent.click(close);
+  mock.trader = { ...mock.trader, mainAddress: "wallet-b" };
+  mock.read.mockReturnValue([a]);
+  view.rerender(tree());
+  expect(await screen.findByRole("button", { name: T.check })).not.toHaveFocus();
+});
+
 it("describes each pending action with its own trade, uncertainty and read-only scope", async () => {
   mock.read.mockReturnValue([a, { ...a, id: "attempt-b", orderId: 14 }]);
   mock.check.mockRejectedValueOnce(Error("offline"));
