@@ -35,12 +35,21 @@ export const matchOrderAttempt = (body: OrderBody, history: HistoryOrder[]): His
       h.price === type.price && h.tif === type.tif && h.post_only === type.post_only) ? h : null;
 };
 
+// api.md §5: a 202 the core rejected was logged and refused; it never reads as done.
+export const consistentRejection = (reply: WriteReply, after: number) => {
+  const [effect] = reply.outcome;
+  return reply.logged && !!reply.rejected?.trim() && Number.isSafeInteger(reply.seq) && reply.seq > after &&
+    (reply.outcome.length === 0 || (reply.outcome.length === 1 && "rejected" in effect &&
+      effect.rejected === reply.rejected && effect.seq === reply.seq));
+};
+
 // Acceptance alone does not tell the user whether anything traded. Require a
 // complete, consistent outcome before clearing the durable pending record.
 export const orderReplyKnown = (reply: WriteReply, body: OrderBody, lot: bigint): boolean => {
   if (!reply.logged || reply.outcome.some((e) => "effect" in e)) return false;
+  if (reply.rejected !== null) return consistentRejection(reply, 0);
+  if (reply.outcome.some((e) => "rejected" in e || "bulk_cancelled" in e || "withdrawal_recorded" in e)) return false;
   const accepted = reply.outcome.filter((e) => "accepted" in e);
-  if (reply.rejected !== null) return reply.rejected.length > 0 && accepted.length === 0 && !reply.outcome.some((e) => "filled" in e || "resting" in e);
   if (accepted.length !== 1) return false;
   const a = accepted[0];
   if (a.accepted !== reply.seq || a.market !== body.market || a.side !== body.side ||

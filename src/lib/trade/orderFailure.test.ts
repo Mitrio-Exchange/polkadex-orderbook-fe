@@ -55,7 +55,9 @@ describe("what the Advanced form says when an order is not placed", () => {
   });
 
   it("does not trust a gateway message carrying the local form's reason", () => {
-    expect(refused(400, "internal diagnostic", "order_form_input")).toBe(T.why.other);
+    const result = refused(400, "internal diagnostic", "order_form_input");
+    expect(result).not.toContain("internal diagnostic");
+    expect(result).toBe(T.unknownResult);
   });
 
   it("never shows the text of an error that is not the venue's, nor says to try again", () => {

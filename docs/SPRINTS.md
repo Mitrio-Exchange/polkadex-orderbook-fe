@@ -7,6 +7,46 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 257, Uncertain order submissions (#56)
+
+Simple and Advanced keep a saved submission pending when a gateway status, reason or known sentence disagrees. A misleading stale nonce can no longer cause a second order. Logged refusals require matching evidence. An acceptance mixed with a refusal, bulk cancellation or withdrawal stays unknown. Confirmed refusals keep their existing guidance. Venue team files changed in src/venue/errors.ts and src/venue/orderJournal.ts. The latter now shares the cancellation rejection check.
+
+**Red run.**
+
+With .env.example, vitest run src/core/utils/orderbookService/venue/service.test.ts at 56f5ecc5 reported 8 failed and 174 passed. Expected length 1 but got 2 for a misleading nonce. Expected pending after reopening for contradictory replies. At 795c591a ten failed, then eleven at 2d937f03 including an empty conflict. Review at 987b4e50 reproduced two failures for conflicting nonce text and a bulk effect. The withdrawal case also failed at f41e050f with the partial review fix.
+
+**Green run.**
+
+After restoration the service and Advanced copy suites passed all 209 tests. Full suite passed 7,709 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 179 layout, 58 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+All 13 changes were caught and restored.
+
+| Change | Failing check |
+| --- | --- |
+| Ignore status, unknown reason, absent evidence or contradictory legacy text separately | Ambiguous order cases for misleading nonce, future reason, empty conflict and withdrawal text |
+| Drop status kind lookup | Confirmed order refusal for rate limiting |
+| Disallow legacy evidence | Nonce refresh and retry once |
+| Drop trimming, sequence or verdict checks separately | Ambiguous order cases for blank reason, stale sequence and conflicting refusal |
+| Allow a rejection, bulk cancellation or withdrawal independently beside acceptance | Mixed order cases keep the saved request pending |
+| Restore main error classifier | Advanced local form reason test at d55d8495 got order details instead of unknown |
+
+**Pre-submission review.**
+
+Compared the full diff with e1132413, #56 and the cancellation changes in #366 and #367. Traced Simple trade, Advanced placement, nonce retry, recovery after restart and both copy paths. Added tests before fixing contradictory nonce text and unrelated effects. The first full run had one obsolete expectation for a gateway impersonating local validation. Required unknown and explicit diagnostic suppression, checked against main and restored. Rechecked the final diff, real stale nonce retry and confirmed refusals.
+
+**Remaining work.**
+
+Keep #56 open for the wider vocabulary and remedy audit. A pending submission still needs matching history. A missing row proves nothing. Tests use fixtures, with no live orders. Used tracked UX learnings because the maintained Mitrio file was absent.
+
+- TDD-red: 56f5ecc5 | src/core/utils/orderbookService/venue/service.test.ts | src/venue/errors.ts
+- TDD-red: 56f5ecc5 | src/core/utils/orderbookService/venue/service.test.ts | src/venue/orderJournal.ts
+- TDD-red: 56f5ecc5 | src/core/utils/orderbookService/venue/service.test.ts | src/core/utils/orderbookService/venue/service.ts
+- TDD-red: 987b4e50 | src/core/utils/orderbookService/venue/service.test.ts | src/venue/errors.ts
+- TDD-red: 987b4e50 | src/core/utils/orderbookService/venue/service.test.ts | src/venue/orderJournal.ts
+- TDD-red: f41e050f | src/core/utils/orderbookService/venue/service.test.ts | src/venue/orderJournal.ts
+
 ## 2026-12-22 - Iteration 256, Bulk review access (#89)
 
 Market and account-wide cancel buttons now describe the current count, scope and loss of queue position before confirmation. The initiating control describes its own result or warning. Dismissing review or unlock preserves the previous result. Focus returns after unlock or submission when the original button remains available and the user has not moved elsewhere.

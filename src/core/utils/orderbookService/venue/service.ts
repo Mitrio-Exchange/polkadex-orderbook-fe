@@ -28,7 +28,7 @@ import { FUNDS } from "@/copy/funds";
 import { sameAccount, ss58, toBinding } from "@/venue/codec";
 import type { VenueConfig } from "@/venue/config";
 import { VenueError, definiteOrderFailure, rejection } from "@/venue/errors";
-import { makeOrderJournal, matchOrderAttempt, orderReplyKnown, withBrowserOrderLock, type OrderLock } from "@/venue/orderJournal";
+import { consistentRejection, makeOrderJournal, matchOrderAttempt, orderReplyKnown, withBrowserOrderLock, type OrderLock } from "@/venue/orderJournal";
 import { makeCancelJournal, cancelObservation, withBrowserCancelLock, type CancelAttempt, type CancelCheck } from "@/venue/cancelJournal";
 import { CANCEL_RECOVERY } from "@/copy/cancelRecovery";
 import { ORDER_RECOVERY } from "@/copy/orderRecovery";
@@ -443,14 +443,6 @@ export const createVenueService = (deps: {
       const asset = assetOf(c, d.asset);
       return asset ? [toDeposit(d, asset, applied)] : [];
     });
-  };
-
-  // api.md §5: a 202 the core rejected was logged and refused; it never reads as done.
-  const consistentRejection = (reply: WriteReply, after: number) => {
-    const [effect] = reply.outcome;
-    return reply.logged && !!reply.rejected?.trim() && Number.isSafeInteger(reply.seq) && reply.seq > after &&
-      (reply.outcome.length === 0 || (reply.outcome.length === 1 && "rejected" in effect &&
-        effect.rejected === reply.rejected && effect.seq === reply.seq));
   };
 
   const settled = (reply: WriteReply, endpoint: string): WriteReply => {
