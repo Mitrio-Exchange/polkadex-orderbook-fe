@@ -108,6 +108,47 @@ describe("recoverable single-order stops", () => {
       expect(account.cancelAttempts()[0]).toMatchObject({ state: "refused", reply: null });
     } finally { routes["DELETE /orders/13"] = previous; }
   });
+  it.each([
+    [502, { reason: "bad_nonce" }],
+    [503, { reason: "rate_limited" }],
+    [408, { error: "timeout" }],
+    [409, { reason: "future_reason" }],
+    [403, { reason: "bad_nonce" }],
+    [202, { seq: 32, logged: false, rejected: "ProxyExpired", outcome: [] }],
+    [202, { seq: 32, logged: true, rejected: "NotOrderOwner", outcome: [{ closed: 13, reason: "Cancelled" }] }],
+    [202, { seq: 32, logged: true, rejected: "ProxyExpired", outcome: [{ seq: 31, rejected: "ProxyExpired" }] }],
+  ] as const)("keeps a contradictory single cancel pending after %s %j", async (status, body) => {
+    const previous = routes["DELETE /orders/13"];
+    routes["DELETE /orders/13"] = () => [status, body];
+    const storage = memoryStorage();
+    const beforeSign = vi.fn();
+    try {
+      const error = await service(storage).account(trader).cancel("13", { beforeSign }).catch(e => e);
+      expect(beforeSign).toHaveBeenCalledTimes(1);
+      const reloaded = service(storage).account(trader);
+      expect(reloaded.cancelAttempts()[0].state).toBe("pending");
+      expect(describeCancelError(error)).toMatch(/could not be confirmed.*saved stop requests/i);
+      await expect(reloaded.cancel("13")).rejects.toMatchObject({ reason: "cancel_pending" });
+      expect(called("DELETE", "/orders/13")).toHaveLength(1);
+    } finally { routes["DELETE /orders/13"] = previous; }
+  });
+  it.each([
+    [429, { reason: "rate_limited" }, /wait.*check/i],
+    [503, { reason: "venue_stopped" }, /exchange.*stopped.*check/i],
+    [503, { reason: "awaiting_recovery" }, /paused.*check/i],
+    [202, { seq: 32, logged: true, rejected: "ProxyExpired", outcome: [{ seq: 32, rejected: "ProxyExpired" }] }, /time limit.*check/i],
+    [202, { seq: 32, logged: true, rejected: "NotOrderOwner", outcome: [] }, /another wallet.*check/i],
+  ] as const)("records a definite single cancel refusal after %s %j", async (status, body, remedy) => {
+    const previous = routes["DELETE /orders/13"];
+    routes["DELETE /orders/13"] = () => [status, body];
+    try {
+      const account = service().account(trader);
+      const error = await account.cancel("13").catch(e => e);
+      expect(account.cancelAttempts()[0].state).toBe("refused");
+      expect(describeCancelError(error)).toMatch(remedy);
+      expect(called("DELETE", "/orders/13")).toHaveLength(1);
+    } finally { routes["DELETE /orders/13"] = previous; }
+  });
   it("keeps one record across the existing definite stale-nonce retry", async () => {
     const previous = routes["DELETE /orders/13"]; let count = 0;
     routes["DELETE /orders/13"] = call => {

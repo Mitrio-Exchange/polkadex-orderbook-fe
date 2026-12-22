@@ -158,6 +158,13 @@ describe("single cancellation recovery", () => {
     expect(describeCancelError(error)).not.toMatch(/private|refused|wrong wallet|time limit/i);
   });
 
+  it.each([[408, "bad_request"], [409, "future_reason"], [401, "wrong_account"], [503, "bad_nonce"]] as const)(
+    "keeps contradictory %s %s uncertain", (status, reason) => {
+      const error = refusal(status, { reason, error: "private" }, "DELETE /v1/orders/61");
+      expect(describeCancelError(error)).toMatch(/could not be confirmed/i);
+    },
+  );
+
   it("does not trust recovery labels received from a server", () => {
     expect(describeCancelError(refusal(502, { reason: "cancel_storage", error: R.storage }, "DELETE /v1/orders/61")))
       .toMatch(/could not be confirmed/i);
