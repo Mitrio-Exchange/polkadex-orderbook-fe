@@ -1,3 +1,4 @@
+import { SIMPLE_GUARD_BPS } from "@/config/trading";
 import { ORDER_READINESS } from "@/copy/orderReadiness";
 import { TERMS } from "@/copy/terms";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -108,6 +109,20 @@ beforeEach(() => {
   state.chartFails = false;
   state.waitingFails = false;
   state.entryReady = true; state.busy.mockReset();
+});
+
+it.each(["buy", "sell"])("gives the %s price guard a full touch target without placing an order", async side => {
+  const user = userEvent.setup();
+  open();
+  if (side === "sell") await user.click(screen.getByRole("tab", { name: T.sell }));
+  const summary = screen.getByText(T.guardLine(String(SIMPLE_GUARD_BPS / 100)), { selector: "summary" });
+  expect(summary).toHaveClass("min-h-[44px]");
+  expect(summary.closest("details")).not.toHaveAttribute("open");
+  await user.click(summary);
+  expect(screen.getByText(T.guardMore)).toBeVisible();
+  await user.click(summary);
+  expect(summary.closest("details")).not.toHaveAttribute("open");
+  expect(state.mutateAsync).not.toHaveBeenCalled();
 });
 
 describe("Simple tab accessibility", () => {
