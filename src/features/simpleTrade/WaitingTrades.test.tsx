@@ -1,6 +1,6 @@
 import FileSaver from "file-saver";
 import { HISTORY } from "@/copy/history";
-import { act, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, within, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider, focusManager, onlineManager } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,6 +8,7 @@ import healthFixture from "@/lib/indexer/fixtures/health.json";
 import outcomeVector from "@/venue/fixtures/outcomes-vectors.json";
 import { hexToU8a } from "@polkadot/util";
 import { FollowedOrderPanel } from "./FollowedOrderPanel";
+import { useStopWaitingTrade } from "@orderbook/core/hooks/useStopWaitingTrade";
 import { WaitingTrades } from "./WaitingTrades";
 import { WAITING_TRADES as T } from "@/copy/waitingTrades";
 import { STOP_TRADE as C } from "@/copy/stopTrade";
@@ -592,6 +593,44 @@ describe("waiting trades inside Simple", () => {
     expect(screen.getByRole("button", { name: T.hide })).toBeEnabled();
     expect(mock.gate).not.toHaveBeenCalled(); expect(mock.cancel).not.toHaveBeenCalled();
   });
+  it.each([
+    [false, "unsent", C.savedReadFailed],
+    [true, "unknown", C.savedUnknown],
+  ] as const)("keeps one stop attempt when journal reads fail with dispatch %s", async (sent, result, storageMessage) => {
+    mock.cancel.mockImplementation(async (_owner, _id, control) => {
+      if (sent) control.beforeSend();
+      throw new VenueError({ kind: "config", reason: "cancel_storage", message: "private" });
+    });
+    const hook = renderHook(() => useStopWaitingTrade(13, () => true));
+    await act(async () => { await hook.result.current.send(); await hook.result.current.send(); });
+    expect(hook.result.current.stage).toEqual({ at: "result", result, storageMessage });
+    expect(mock.cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["invalid", false, R.storage, /did not send.*storage/i],
+    ["invalid", false, R.full, /full.*close known results/i],
+    ["config", false, R.readFailed, /did not send.*read saved requests again/i],
+    ["config", true, R.readFailed, /could not tell.*saved stop requests/i],
+    ["config", true, R.changed, /could not tell.*saved stop requests/i],
+    ["network", true, R.storageAfterSend, /could not tell.*saved stop requests/i],
+  ] as const)("explains %s stop storage errors with dispatch %s (%s)", async (kind, sent, message, guidance) => {
+    mock.read.mockResolvedValue(sample());
+    mock.cancel.mockImplementation(async (_owner, _id, control) => {
+      control.beforeSign();
+      if (sent) control.beforeSend();
+      throw new VenueError({ kind, reason: message === R.changed ? "cancel_changed" : "cancel_storage", message });
+    });
+    mount(); const review = await reviewStop();
+    fireEvent.click(review.getByRole("button", { name: C.confirm }));
+    const status = await review.findByText(guidance);
+    if (sent) expect(status).not.toHaveTextContent(/did not send/i);
+    if (kind === "config" && !sent) expect(status).toHaveTextContent(/reload.*read saved requests again/i);
+    expect(review.queryByText(C.source)).toBeNull();
+    expect(review.queryByRole("button", { name: C.confirm })).toBeNull();
+    expect(mock.cancel).toHaveBeenCalledTimes(1);
+  });
+
   it.each(["no_such_order", "rate_limited", "venue_stopped", "network", "malformed"] as const)("shows %s honestly without resending", async kind => {
     mock.read.mockResolvedValue(sample());
     mock.cancel.mockImplementation(async (_owner, _id, control) => {

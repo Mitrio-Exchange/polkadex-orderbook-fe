@@ -1,4 +1,4 @@
-import { rejection } from "@/venue/errors";
+import { rejection, VenueError } from "@/venue/errors";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -88,6 +88,23 @@ beforeEach(() => {
 });
 
 describe("CancelOrderButton - the regression that shipped", () => {
+  it.each([
+    ["invalid", /did not send.*storage/i],
+    ["config", /could not read.*could not be confirmed.*waiting.*saved stop requests.*simple/i],
+    ["network", /could not be confirmed.*waiting.*saved stop requests.*simple/i],
+  ] as const)("gives safe recovery for cancellation storage failure (%s)", async (kind, guidance) => {
+    mutateAsync.mockRejectedValueOnce(new VenueError({ kind, reason: "cancel_storage", message: "private diagnostic" }));
+    render(<CancelOrderButton order={{ orderId: "61", market: "PDEX-2", status: "OPEN" }} />);
+    const button = screen.getByRole("button", { name: "Cancel" });
+    await userEvent.click(button);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(guidance);
+    expect(button).toHaveAccessibleDescription(guidance);
+    expect(alert).not.toHaveTextContent(/private diagnostic|clear.*data/i);
+    if (kind !== "invalid") expect(alert).not.toHaveTextContent(/did not send|order cancelled/i);
+    expect(mutateAsync).toHaveBeenCalledTimes(1);
+  });
+
   it("IS ENABLED for a live order, given a market id", () => {
     render(
       <CancelOrderButton order={{ orderId: "0xabc", market: "PDEX-2", status: "OPEN" }} />

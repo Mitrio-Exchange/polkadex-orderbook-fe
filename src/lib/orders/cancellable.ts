@@ -115,13 +115,15 @@ export const describeCancelError = (error: unknown): string => {
     if (kind === "invalid") {
       if (reason === "cancel_coordination") return R.noLocks;
       if (reason === "cancel_pending") return error.message === R.otherTab ? R.otherTab : T.checkSaved;
-      if (reason === "cancel_storage") return error.message === R.full ? T.savedFull : R.storage;
+      if (reason === "cancel_storage") return error.message === R.full ? T.savedFull : R.storageHelp;
       if (reason === "cancel_stopped") return R.already;
       if (reason === "cancel_changed") return R.changed;
     }
-    if ((kind === "network" && reason === "cancel_storage") ||
+    if ((kind === "config" && reason === "cancel_changed") ||
+        (kind === "network" && reason === "cancel_storage") ||
         (kind === "malformed" && reason === "cancel_unknown")) return T.cancelUnresolved;
-    if (kind === "config" && reason === "cancel_storage") return R.readFailed;
+    // Reading the journal can fail while recording a reply after dispatch.
+    if (kind === "config" && reason === "cancel_storage") return T.cancelReadFailed;
     return T.cancelUnknown;
   }
   if (status >= 500) return T.cancelUnknown;

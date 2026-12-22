@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
+import { CANCEL_RECOVERY as R } from "@/copy/cancelRecovery";
+import { STOP_TRADE as T } from "@/copy/stopTrade";
 import { VenueError, definiteOrderFailure } from "@/venue/errors";
 import { confirmedStop, STOP_TRADE_TIMEOUT_MS, type StopTradeResult } from "@/lib/trade/stopTrade";
 import { venueService } from "../utils/orderbookService/venue/service";
 import { useTrader } from "./venueQueries";
 
-type Result = { at: "result"; result: StopTradeResult; seq?: number };
+type Result = { at: "result"; result: StopTradeResult; seq?: number; storageMessage?: string };
 type Stage = { at: "review" } | { at: "sending" } | Result;
 
 /** One explicit attempt. Never resend after a lost or unreadable reply. */
@@ -50,8 +52,15 @@ export function useStopWaitingTrade(id: number, canSend: () => boolean) {
     } catch (error) {
       const kind = error instanceof VenueError ? error.kind : null;
       const missing = kind === "no_such_order" || kind === "rejected" && error instanceof VenueError && error.reason === "OrderNotFound";
-      outcome = { at: "result", result: !sent ? "unsent" : missing ? "missing"
-        : kind && definiteOrderFailure(kind) ? "refused" : "unknown" };
+      if (error instanceof VenueError && error.status === null &&
+          (error.reason === "cancel_storage" || (sent && error.reason === "cancel_changed"))) {
+        if (sent) outcome = { at: "result", result: "unknown", storageMessage: T.savedUnknown };
+        else outcome = { at: "result", result: "unsent",
+          storageMessage: kind === "config" ? T.savedReadFailed : error.message === R.full ? R.full : R.storageHelp };
+      } else {
+        outcome = { at: "result", result: !sent ? "unsent" : missing ? "missing"
+          : kind && definiteOrderFailure(kind) ? "refused" : "unknown" };
+      }
     } finally { clearTimeout(timer); active.current = null; }
     if (mounted.current) setStage(outcome);
   };

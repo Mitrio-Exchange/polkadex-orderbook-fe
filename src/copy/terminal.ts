@@ -49,6 +49,7 @@ export const TERMINAL = {
   cancelMissing: `We could not find this order. Check ${TERMS.history} to see if it traded.`,
   checkSaved,
   cancelUnresolved: `${cancelUnknown} ${checkSaved}`,
+  cancelReadFailed: `${CANCEL_RECOVERY.readFailed} ${cancelUnknown} ${checkSaved}`,
   savedFull: `${CANCEL_RECOVERY.full} Open the ${TERMS.simpleView}.`,
   marketCancel: (market: string) => `Cancel all on ${market}`,
   marketCount: (count: number, market: string) =>
