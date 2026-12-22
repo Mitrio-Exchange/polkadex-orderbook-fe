@@ -50,10 +50,10 @@ export function StopWaitingTrade({ row, base, quote, snapshot, readable, onClose
           <Button full className="waiting-trade-action" variant="secondary" disabled={held} onClick={close}>{T.back}</Button>
         </> : stage.at === "sending" ? <p role="status">{T.sending}</p> : <>
           <div id={outcome} className="space-y-4">
-            <p role="status">{stage.storageMessage ?? T[stage.result]}</p>
+            <p role="status">{stage.storageMessage ?? stage.refusalMessage ?? T[stage.result]}</p>
             {stage.result === "missing" && <p>{T.missingHelp}</p>}
             {stage.result === "stopped" && <p>{T.balance}</p>}
-            {!stage.storageMessage && <p className="text-xs text-muted">{T.source}</p>}
+            {stage.result !== "unknown" && stage.result !== "unsent" && <p className="text-xs text-muted">{T.source}</p>}
           </div>
           <Button full className="waiting-trade-action" aria-describedby={`${trade} ${outcome}`} onClick={close}>{T.done}</Button>
         </>}

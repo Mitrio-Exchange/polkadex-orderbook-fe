@@ -1,13 +1,35 @@
 import { useEffect, useRef, useState } from "react";
 import { CANCEL_RECOVERY as R } from "@/copy/cancelRecovery";
 import { STOP_TRADE as T } from "@/copy/stopTrade";
+import { DEVICE_TRADE } from "@/copy/deviceTrade";
 import { VenueError, definiteOrderFailure } from "@/venue/errors";
 import { confirmedStop, STOP_TRADE_TIMEOUT_MS, type StopTradeResult } from "@/lib/trade/stopTrade";
 import { venueService } from "../utils/orderbookService/venue/service";
 import { useTrader } from "./venueQueries";
 
-type Result = { at: "result"; result: StopTradeResult; seq?: number; storageMessage?: string };
+type Result = { at: "result"; result: StopTradeResult; seq?: number; storageMessage?: string; refusalMessage?: string };
 type Stage = { at: "review" } | { at: "sending" } | Result;
+
+function localBlock(error: VenueError) {
+  if (error.status !== null || error.kind !== "invalid") return;
+  switch (error.reason) {
+    case "cancel_coordination": return R.noLocks;
+    case "cancel_pending": return error.message === R.otherTab ? R.otherTab : T.pending;
+    case "cancel_stopped": return R.already;
+    case "cancel_changed": return R.changed;
+  }
+}
+
+function refusalMessage(kind: VenueError["kind"]) {
+  switch (kind) {
+    case "rate_limited": return T.busy;
+    case "venue_stopped": return T.halted;
+    case "awaiting_recovery": return T.recovery;
+    case "scope_expired": return DEVICE_TRADE.reason.expired;
+    case "wrong_account": return DEVICE_TRADE.reason.wrongWallet;
+    default: return T.refused;
+  }
+}
 
 /** One explicit attempt. Never resend after a lost or unreadable reply. */
 export function useStopWaitingTrade(id: number, canSend: () => boolean) {
@@ -52,14 +74,18 @@ export function useStopWaitingTrade(id: number, canSend: () => boolean) {
     } catch (error) {
       const kind = error instanceof VenueError ? error.kind : null;
       const missing = kind === "no_such_order" || kind === "rejected" && error instanceof VenueError && error.reason === "OrderNotFound";
-      if (error instanceof VenueError && error.status === null &&
+      const block = !sent && error instanceof VenueError && localBlock(error);
+      if (block) {
+        outcome = { at: "result", result: "unsent", storageMessage: block };
+      } else if (error instanceof VenueError && error.status === null &&
           (error.reason === "cancel_storage" || (sent && error.reason === "cancel_changed"))) {
         if (sent) outcome = { at: "result", result: "unknown", storageMessage: T.savedUnknown };
         else outcome = { at: "result", result: "unsent",
           storageMessage: kind === "config" ? T.savedReadFailed : error.message === R.full ? R.full : R.storageHelp };
+      } else if (sent && !missing && kind && definiteOrderFailure(kind)) {
+        outcome = { at: "result", result: "refused", refusalMessage: refusalMessage(kind) };
       } else {
-        outcome = { at: "result", result: !sent ? "unsent" : missing ? "missing"
-          : kind && definiteOrderFailure(kind) ? "refused" : "unknown" };
+        outcome = { at: "result", result: !sent ? "unsent" : missing ? "missing" : "unknown" };
       }
     } finally { clearTimeout(timer); active.current = null; }
     if (mounted.current) setStage(outcome);
