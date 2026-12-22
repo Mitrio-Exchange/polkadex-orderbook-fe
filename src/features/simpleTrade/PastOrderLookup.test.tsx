@@ -92,6 +92,31 @@ it.each([
   expect(screen.queryByText(reason)).toBeNull();
 });
 
+it("keeps the lookup button focusable while pending and describes a failed retry", async () => {
+  let finish!: (value: Response) => void;
+  const pending = new Promise<Response>(resolve => { finish = resolve; });
+  const fetch = vi.fn(() => pending);
+  vi.stubGlobal("fetch", fetch);
+  render(tree());
+  const submit = screen.getByRole("button", { name: "Check past order" });
+  fireEvent.change(screen.getByLabelText("Order ID"), { target: { value: "23" } });
+  submit.focus();
+  fireEvent.click(submit);
+  expect(submit).toHaveAttribute("aria-disabled", "true");
+  expect(submit).not.toHaveAttribute("disabled");
+  expect(submit).toHaveAccessibleDescription(/looking up this order/i);
+  fireEvent.click(submit);
+  fireEvent.submit(submit.closest("form")!);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  finish(new Response(null, { status: 503 }));
+  await screen.findByText(/could not read this order/i);
+  expect(submit).toHaveFocus();
+  expect(submit).not.toHaveAttribute("aria-disabled", "true");
+  expect(submit).toHaveAccessibleDescription(/try again/i);
+  fireEvent.change(screen.getByLabelText("Order ID"), { target: { value: "24" } });
+  expect(submit).not.toHaveAttribute("aria-describedby");
+});
+
 it("suppresses a receipt outside index coverage or after another history view learns a withdrawal", async () => {
   responses([closed], false, 299); render(tree()); check();
   expect(await screen.findByText("The index has not reached this order record. Wait for the index to catch up, then check again.")).toBeVisible();
