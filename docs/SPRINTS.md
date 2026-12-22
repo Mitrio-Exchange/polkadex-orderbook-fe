@@ -7,6 +7,45 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 253, Waiting list navigation (#89)
+
+Show more moves focus to the first new waiting trade. Refresh keeps focus through the read and blocks repeated activation. Connect, retry and device controls describe the relevant help. Links that leave the page announce the draft warning. Waiting list actions use the existing 44px touch style.
+
+**Red run.**
+
+With .env.example, vitest run src/features/simpleTrade/WaitingTrades.test.tsx at 3d300a4e reported 4 failed and 120 passed for focus and descriptions. At a77f7538 six failed including connect and access. Both Chrome layouts failed on focus and targets as short as 16px. At 9bc7451e all three Chrome cases lost focus during refresh. With a controlled read at 4b5deb2d all three still failed and the unit check found no aria-disabled state.
+
+**Green run.**
+
+All 127 waiting trade checks and three focused Chrome cases passed after restoration. Full suite passed 7,620 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 175 layout, 58 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+All changes were restored.
+
+| Change | Failing check |
+| --- | --- |
+| Drop connect help or device draft warning separately | Connect and key help |
+| Remove access or history description separately | Access failure |
+| Remove manage warning | Manage draft loss |
+| Drop status ID | Retry after failure |
+| Focus second new row | Show more |
+| Drop aria-disabled or restore native pending disable separately | Unlock retry |
+| Allow repeat activation | Chrome duplicate read at all three scales |
+| Remove touch sizing from list controls | Chrome at 100% and 200% |
+
+**Pre-submission review.**
+
+Reviewed the full diff against 2b28eda8, #89, 155a2c38, 625b0eba and the private read hook. Chrome exposed focus loss from native disabling. Added red checks before fixing it. The hook prevented duplicate reads even with the button guard removed, so the unit test missed that mutation. Added a browser check at d3b0acf8 which failed with Duplicate waiting read before restoring the guard. Rechecked both list expansions, Tab order, privacy before connect, draft links and retry after a failed read.
+
+**Remaining work.**
+
+Keep #89 open. Chrome used fixture data and touch emulation at 320px with 100%, 200% and 400% text. Real screen readers, phone performance and browser zoom remain to qualify. Used tracked UX learnings because the maintained Mitrio file was absent.
+
+- TDD-red: 3d300a4e | src/features/simpleTrade/WaitingTrades.test.tsx | src/features/simpleTrade/WaitingTrades.tsx
+- TDD-red: a77f7538 | src/features/simpleTrade/WaitingTrades.test.tsx | src/features/simpleTrade/WaitingTrades.tsx
+- TDD-red: 4b5deb2d | src/features/simpleTrade/WaitingTrades.test.tsx | src/features/simpleTrade/WaitingTrades.tsx
+
 ## 2026-12-22 - Iteration 252, Stop refusal guidance (#56)
 
 Simple now explains how to respond when a stop request meets a rate limit, a trading pause, expired access or a wallet mismatch. Local blocks point to the relevant saved request or browser action. Unsent and uncertain outcomes no longer claim the exchange reported them.
