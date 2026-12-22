@@ -7,6 +7,41 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 249, Saved stop access (#89)
+
+Each saved stop action describes its own trade, status and recovery guidance. Pending checks describe the read-only scope. Reports include the last check time and coverage limits. A blocked check identifies the device link, which has a minimum height of 44 CSS pixels.
+
+**Red run.**
+
+With .env.example, vitest run src/features/simpleTrade/CancelRecovery.test.tsx at 20f3e056 failed three accessible description checks and passed 23. At c87acc77 the device case also failed (4 failed, 23 passed). At 7847da3a two checks failed for missing source qualification and 25 passed.
+
+**Green run.**
+
+All 27 focused tests passed before and after probes. Full suite passed 7,567 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 170 layout, 58 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Twelve mutations failed the focused tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Remove refresh notice ID or reuse one row ID | Local read and separate trades |
+| Drop state, scope or error ID separately | Uncertainty, no repeat and close failure |
+| Drop report, time, limits or source ID separately | Observation and receipt descriptions |
+| Drop device ID, remove pending restriction or shrink link | Blocked check and enabled close |
+
+**Pre-submission review.**
+
+Reviewed the full diff against ea0aa779, #89, receipt precedence in e60726e9 and the separate actions in #360. Found that report and receipt descriptions lacked the source qualification. Added failing tests and included the existing explanation. Rechecked two pending trades, list changes from another tab, error cleanup, blocked device access and closing a saved receipt. No changes to dispatch or signing.
+
+**Remaining work.**
+
+Keep #89 open for physical device, screen reader and performance qualification. The focused tests use fixture receipts and simulated checks. Chrome covers regressions. Used tracked UX learnings because the maintained Mitrio file was absent.
+
+- TDD-red: 20f3e056 | src/features/simpleTrade/CancelRecovery.test.tsx | src/features/simpleTrade/CancelRecovery.tsx
+- TDD-red: c87acc77 | src/features/simpleTrade/CancelRecovery.test.tsx | src/features/simpleTrade/CancelRecovery.tsx
+- TDD-red: 7847da3a | src/features/simpleTrade/CancelRecovery.test.tsx | src/features/simpleTrade/CancelRecovery.tsx
+
 ## 2026-12-22 - Iteration 248, Saved stop recovery (#56)
 
 Saved stop requests explain how to retry a local read, check a pending trade or close a known result. Closing a saved result has its own progress and error messages. A check failure cannot replace a newer receipt from another tab.

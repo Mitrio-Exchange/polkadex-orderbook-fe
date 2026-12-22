@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-22, Iteration 249. Saved stop access passed locally. Device checks remain open (#89). Next check cancellation storage guidance (#56).
+
 2026-12-22, Iteration 248. Saved stop recovery passed locally. The copy audit remains open (#56). Next check saved stop accessibility (#89).
 
 2026-12-22, Iteration 247. Transfer record access passed locally. Device checks remain open (#89). Next check saved stop request guidance (#56).

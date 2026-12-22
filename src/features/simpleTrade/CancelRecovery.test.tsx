@@ -32,6 +32,63 @@ beforeEach(() => {
 });
 afterEach(() => { client.clear(); });
 
+it("describes each pending action with its own trade, uncertainty and read-only scope", async () => {
+  mock.read.mockReturnValue([a, { ...a, id: "attempt-b", orderId: 14 }]);
+  mock.check.mockRejectedValueOnce(Error("offline"));
+  render(tree());
+  const [first, second] = await screen.findAllByRole("button", { name: T.check });
+  expect(first).toHaveAccessibleDescription(/Trade 13.*still do not know.*never sends the stop again/i);
+  expect(second).toHaveAccessibleDescription(/Trade 14.*still do not know.*never sends the stop again/i);
+  fireEvent.click(second);
+  await screen.findByRole("alert");
+  expect(second).toHaveAccessibleDescription(/could not check this trade/i);
+  expect(first).not.toHaveAccessibleDescription(/could not check this trade|Trade 14/i);
+  mock.check.mockResolvedValue({ state: "waiting", seq: 32, checkedAt: Date.now() });
+  fireEvent.click(second);
+  await screen.findByText(T.reports.waiting);
+  expect(second).toHaveAccessibleDescription(/still lists the trade as waiting.*last check/i);
+  expect(second).toHaveAccessibleDescription(/missing rows do not prove a stop/i);
+  expect(second).toHaveAccessibleDescription(/node reports.*not proof/i);
+  expect(first).not.toHaveAccessibleDescription(/still lists the trade as waiting/i);
+  mock.read.mockReturnValue([{ ...a, id: "attempt-b", orderId: 14 }]);
+  act(() => { window.dispatchEvent(new Event("storage")); });
+  await waitFor(() => expect(first).not.toBeInTheDocument());
+  expect(second).toHaveAccessibleDescription(/Trade 14.*still lists the trade as waiting/i);
+  expect(second).not.toHaveAccessibleDescription(/could not check this trade/i);
+});
+
+it("describes the known result and any close error on the matching action", async () => {
+  mock.read.mockReturnValue([{ ...a, state: "stopped" }]);
+  mock.acknowledge.mockRejectedValueOnce(Error("offline"));
+  render(tree());
+  const close = await screen.findByRole("button", { name: T.done });
+  expect(close).toHaveAccessibleDescription(/Trade 13.*rest of this trade has stopped/i);
+  expect(close).not.toHaveAccessibleDescription(/still do not know/i);
+  expect(close).toHaveAccessibleDescription(/node reports.*not proof/i);
+  fireEvent.click(close);
+  await screen.findByRole("alert");
+  expect(close).toHaveAccessibleDescription(/could not close this result/i);
+});
+
+it("links the local read warning to the refresh action", async () => {
+  mock.read.mockImplementation(() => { throw Error("denied"); });
+  render(tree());
+  expect(await screen.findByRole("button", { name: T.refresh })).toHaveAccessibleDescription(/no new stop can be sent/i);
+});
+
+it("describes device recovery only for blocked pending checks", async () => {
+  mock.issue = "missingKey";
+  mock.read.mockReturnValue([a, { ...a, id: "attempt-b", orderId: 14, state: "stopped" }]);
+  render(tree());
+  const check = await screen.findByRole("button", { name: T.check });
+  const close = screen.getByRole("button", { name: T.done });
+  expect(check).toBeDisabled();
+  expect(check).toHaveAccessibleDescription(/check this device/i);
+  expect(close).toBeEnabled();
+  expect(close).not.toHaveAccessibleDescription(/check this device|never sends the stop again/i);
+  expect(screen.getByRole("link", { name: "Check this device" })).toHaveClass("min-h-[44px]");
+});
+
 it("shows the saved request after remount without sending any check automatically", async () => {
   const view = render(tree()); expect(await screen.findByText(T.pending)).toBeVisible();
   expect(screen.getByRole("button", { name: T.check })).toBeEnabled();
