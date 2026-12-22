@@ -15,7 +15,10 @@ export const useSigningGate = () => {
       if (!params.has("lockedCancel")) throw Error("Fixture cannot sign");
       setOpen(true);
     },
-    onDismiss: () => setOpen(false),
+    onDismiss: () => {
+      setOpen(false);
+      window.dispatchEvent(new Event("dismiss-layout-unlock"));
+    },
     onUnlocked: () => { throw Error("Fixture cannot sign"); },
   };
 };

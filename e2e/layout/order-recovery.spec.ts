@@ -43,7 +43,11 @@ test("a replacement request discards the earlier unlock and can open its own", a
   const check = page.getByRole("button", { name: "Check trade status" });
   await check.press("Enter");
   await expect(page.getByRole("dialog")).toBeVisible();
-  await page.evaluate(() => window.dispatchEvent(new Event("replace-saved-order")));
+  await page.evaluate(() => {
+    window.addEventListener("dismiss-layout-unlock", () => document.body.dataset.dismissed = "yes", { once: true });
+    window.dispatchEvent(new Event("replace-saved-order"));
+  });
+  await expect(page.locator("body")).toHaveAttribute("data-dismissed", "yes", { timeout: 1500 });
   await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 1500 });
   await expect(check).toBeFocused();
   await check.press("Enter");
