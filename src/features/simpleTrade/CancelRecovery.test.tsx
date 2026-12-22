@@ -133,6 +133,36 @@ it("does not move focus into another wallet when its saved requests replace a cl
   expect(empty).not.toHaveBeenCalled();
 });
 
+it("restores the action after a failed close even when disabling it caused blur", async () => {
+  mock.read.mockReturnValue([{ ...a, state: "stopped" }]);
+  let reject!: () => void;
+  mock.acknowledge.mockImplementationOnce(() => new Promise<void>((_, fail) => {
+    reject = () => fail(Error("failed"));
+  }));
+  render(tree());
+  const close = await screen.findByRole("button", { name: T.done });
+  close.focus();
+  fireEvent.click(close);
+  close.blur();
+  await act(async () => reject());
+  await screen.findByRole("alert");
+  expect(close).toHaveFocus();
+});
+
+it("restores focus on retry even after a failed check", async () => {
+  mock.check.mockRejectedValueOnce(Error("offline"));
+  render(tree());
+  fireEvent.click(await screen.findByRole("button", { name: T.check }));
+  await screen.findByRole("alert");
+  mock.read.mockImplementation(() => { throw Error("denied"); });
+  act(() => { window.dispatchEvent(new Event("storage")); });
+  const retry = await screen.findByRole("button", { name: T.refresh });
+  retry.focus();
+  mock.read.mockReturnValue([a]);
+  fireEvent.click(retry);
+  expect(await screen.findByRole("button", { name: T.check })).toHaveFocus();
+});
+
 it("describes each pending action with its own trade, uncertainty and read-only scope", async () => {
   mock.read.mockReturnValue([a, { ...a, id: "attempt-b", orderId: 14 }]);
   mock.check.mockRejectedValueOnce(Error("offline"));
