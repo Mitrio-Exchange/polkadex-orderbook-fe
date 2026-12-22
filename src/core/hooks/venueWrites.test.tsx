@@ -244,6 +244,14 @@ it.each([{ market: "native-local:7" }, { allMarkets: true as const }])("keeps a 
   expect(cancelAll).toHaveBeenCalledTimes(1);
 });
 
+it("does not send a cancellation for a mixed market and account-wide scope", async () => {
+  const { result } = renderHook(() => useCancelAllOrders(), { wrapper });
+  const scope = { market: MARKET.id, allMarkets: true as const };
+  await act(async () => { await expect(result.current.mutateAsync(scope)).rejects.toThrow(TERMINAL.chooseMarket); });
+  expect(cancelAll).not.toHaveBeenCalled();
+  expect(toast.onHandleError).toHaveBeenCalledWith(TERMINAL.chooseMarket);
+});
+
 it.each([{ market: "native-local:7" }, { allMarkets: true as const }])("keeps inconsistent bulk counts unknown for %j", async scope => {
   const market = "market" in scope ? "native_local:7" : null;
   const effect = { bulk_cancelled: 2, market };
@@ -253,6 +261,8 @@ it.each([{ market: "native-local:7" }, { allMarkets: true as const }])("keeps in
     { ...reply, logged: false, outcome },
     { ...reply, rejected: "OutOfScopeMarket", outcome },
     { ...reply, seq: 12, outcome },
+    { ...reply, seq: Number.MAX_SAFE_INTEGER + 1, outcome },
+    { ...reply, outcome: [closed(11.5), closed(12), effect] },
     { ...reply, outcome: [effect] },
     { ...reply, outcome: [closed(11), closed(11), effect] },
     { ...reply, outcome: [closed(0), closed(12), effect] },
@@ -267,7 +277,7 @@ it.each([{ market: "native-local:7" }, { allMarkets: true as const }])("keeps in
     expect.soft(toast.onHandleInfo).toHaveBeenLastCalledWith(TERMINAL.unchecked);
     expect.soft(toast.onHandleAlert).not.toHaveBeenCalled();
   }
-  expect(cancelAll).toHaveBeenCalledTimes(11);
+  expect(cancelAll).toHaveBeenCalledTimes(13);
 });
 
 it("distinguishes a confirmed bulk refusal and gives a next step", async () => {
@@ -284,6 +294,11 @@ it("distinguishes a confirmed bulk refusal and gives a next step", async () => {
 it.each([
   [refusal(403, { reason: "out_of_scope_market" }, "DELETE /v1/orders"), /refused.*check.*markets/i],
   [refusal(403, { error: "blocked" }, "DELETE /v1/orders"), /refused.*check your waiting orders/i],
+  [refusal(503, { reason: "venue_stopped" }, "DELETE /v1/orders"), /exchange.*stopped.*check/i],
+  [refusal(503, { reason: "awaiting_recovery" }, "DELETE /v1/orders"), /paused.*check/i],
+  [refusal(403, { reason: "wrong_account" }, "DELETE /v1/orders"), /wrong wallet.*check/i],
+  [rejection("ProxyExpired", "DELETE /v1/orders"), /time limit.*check/i],
+  [refusal(404, { reason: "no_such_order" }, "DELETE /v1/orders"), /count is unknown/i],
   [refusal(429, { reason: "rate_limited" }, "DELETE /v1/orders"), /wait.*check.*waiting/i],
   [refusal(403, { reason: "bad_nonce" }, "DELETE /v1/orders"), /count is unknown/i],
   [refusal(408, { error: "timeout" }, "DELETE /v1/orders"), /count is unknown/i],

@@ -1269,6 +1269,15 @@ describe("writes (api.md §5, §6)", () => {
       expect(called("DELETE", "/orders")).toHaveLength(1);
     } finally { routes["DELETE /orders"] = previous; }
   });
+  it("preserves the logged bulk refusal when its effect and sequence agree", async () => {
+    const previous = routes["DELETE /orders"];
+    routes["DELETE /orders"] = () => [202, { seq: 33, logged: true, rejected: "OutOfScopeMarket",
+      outcome: [{ seq: 33, rejected: "OutOfScopeMarket" }] }];
+    try {
+      await expect(service().account(trader).cancelAll()).rejects.toMatchObject({ kind: "rejected", reason: "OutOfScopeMarket" });
+      expect(called("DELETE", "/orders")).toHaveLength(1);
+    } finally { routes["DELETE /orders"] = previous; }
+  });
   it("still retries one confirmed stale nonce on the same bulk market", async () => {
     const previous = routes["DELETE /orders"];
     let count = 0;
