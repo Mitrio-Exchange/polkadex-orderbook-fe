@@ -7,6 +7,39 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 242, Saved order recovery (#56)
+
+When a tab cannot read a saved order ID, the notice directs the user to enter the ID and check the order. Without an index it points to the Order History link for file checks. Both messages use the visible action names.
+
+**Red run.**
+
+With .env.example, vitest run src/features/simpleTrade/WaitingTrades.test.tsx at 382c7e9 failed both recovery text checks and passed 86. A damaged saved value and a blocked storage read both gave the same notice without a next step.
+
+**Green run.**
+
+All 88 focused tests passed before and after restoring probes. Full suite passed 7,535 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 170 layout, 58 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Six mutations failed the recovery tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Drop manual instructions or hide notice | Damaged ID on reload |
+| Remove history destination or file guidance separately | Storage unavailable without index |
+| Select the wrong notice for each index state separately | Available action in each state |
+
+**Pre-submission review.**
+
+Reviewed the diff against 9fdfc8b, #56, saved ID removal in 7bca9c6 and the reference file flow from 3ddee31. Checked the actual manual lookup control and file destination, disabled storage, no duplicate missing index notice, manual edits after forgetting and independent save and removal failures. No order or stop is sent. No further findings.
+
+**Remaining work.**
+
+Keep #56 open for the broader copy and recovery audit. Storage failures were simulated. Chrome uses fixtures. Used tracked UX learnings because the maintained Mitrio file was absent.
+
+- TDD-red: 382c7e9 | src/features/simpleTrade/WaitingTrades.test.tsx | src/features/simpleTrade/FollowedOrderPanel.tsx
+- TDD-red: 382c7e9 | src/features/simpleTrade/WaitingTrades.test.tsx | src/copy/waitingTrades.ts
+
 ## 2026-12-22 - Iteration 241, Order reference access (#89)
 
 The Follow order action describes what changes and which order it would replace. Saving an order reference describes the wallet privacy notice. Download and file selection errors stay attached to their respective controls.

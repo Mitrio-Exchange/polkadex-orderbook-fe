@@ -349,6 +349,8 @@ Iteration 240 checked draft file recovery guidance. The wider copy audit remains
 
 Iteration 241 checked order reference access. Physical device qualification remains open.
 
+Iteration 242 checked saved order recovery. The wider copy audit remains open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.
