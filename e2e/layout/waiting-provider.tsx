@@ -1,6 +1,8 @@
 import { useState } from "react";
 const mainAddress = "0x" + "ab".repeat(32);
 export const useTrader = () => ({ mainAddress, tradeAddress: mainAddress });
+// Only the simulated stop can pass this fixture's gate.
+const simulatedStops = new WeakSet<() => void>();
 const lockedPair = { isLocked: true, unlock: () => { throw Error("Fixture stays locked"); } };
 export const useSigningGate = () => {
   const [open, setOpen] = useState(false);
@@ -8,7 +10,8 @@ export const useSigningGate = () => {
   return {
     issue: null, unlockFor: open ? "fixture" : null, pair: lockedPair,
     blocked: params.has("blockedCancel") ? "Check this device before cancelling." : null,
-    run: () => {
+    run: (action: () => void) => {
+      if (params.has("stopReview") && simulatedStops.has(action)) return action();
       if (!params.has("lockedCancel")) throw Error("Fixture cannot sign");
       setOpen(true);
     },
@@ -16,11 +19,16 @@ export const useSigningGate = () => {
     onUnlocked: () => { throw Error("Fixture cannot sign"); },
   };
 };
-export const useStopWaitingTrade = () => { throw Error("Fixture cannot stop orders"); };
+export const useStopWaitingTrade = () => {
+  const [done, setDone] = useState(false);
+  const send = () => setDone(true);
+  simulatedStops.add(send);
+  return { stage: done ? { at: "result", result: "unknown" } : { at: "review" }, send };
+};
 export const useCancelRecovery = () => ({ attempts: [] });
 export const useWaitingTrades = () => {
   const rows = new URLSearchParams(location.search).has("gone") ? [] :
-    [{ id: 23, side: "sell", price: "2", remaining: "1", held: "1" }];
+    [{ id: 23, side: "sell", price: new URLSearchParams(location.search).has("stopReview") ? "2.123456789123456789" : "2", remaining: "1", held: "1" }];
   return { state: rows.length ? "ready" : "empty", identity: mainAddress, refresh: async () => {},
     query: { data: { seq: 30, complete: true, checkedAt: Date.now(), rows } } };
 };

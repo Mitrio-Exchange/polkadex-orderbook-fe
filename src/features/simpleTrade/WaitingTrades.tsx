@@ -98,7 +98,7 @@ function WaitingTradesList({ marketId, base, quote, gate, onFollow, onBusyChange
           {!row.progress && <p className="text-xs text-muted">{T.progressUnavailable}</p>}
           {onFollow && <button type="button" className="waiting-trade-action mr-3 text-accent-2 underline py-2 disabled:opacity-50"
             disabled={managing || !waitingTradeCurrent(row.id, query.data)} onClick={() => onFollow(row.id)}>{T.follow}</button>}
-          <button type="button" className="text-accent-2 underline py-2 disabled:opacity-50"
+          <button type="button" className="waiting-trade-action text-accent-2 underline py-2 disabled:opacity-50"
             disabled={managing || query.isFetching || !!gate.unlockFor || recovery.loading || recovery.failed ||
               recovery.attempts.some(a => a.orderId === row.id && ["pending", "stopped"].includes(a.state)) || !waitingTradeCurrent(row.id, query.data)}
             onClick={event => { trigger.current = event.currentTarget; setSelection({ identity, row }); }}>{STOP_TRADE.stop}</button>

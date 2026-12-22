@@ -631,6 +631,50 @@ describe("waiting trades inside Simple", () => {
     expect(mock.cancel).toHaveBeenCalledTimes(1);
   });
 
+  it("describes the exact trade and risk before a keyboard user confirms a stop", async () => {
+    mock.read.mockResolvedValue(sample()); mount(); const review = await reviewStop();
+    const confirm = review.getByRole("button", { name: C.confirm });
+    confirm.focus();
+    expect(confirm).toHaveAccessibleDescription(
+      /Buy PDEX.*Trade 13.*Still waiting.*0\.002 PDEX.*Price per coin.*1\.5 USDT.*Funds held.*0\.003 USDT.*Coins already bought.*Some may trade/i,
+    );
+    expect(mock.gate).not.toHaveBeenCalled();
+  });
+  it("uses the large touch target for each stop action", async () => {
+    mock.read.mockResolvedValue(sample()); mount();
+    for (const stop of await screen.findAllByRole("button", { name: C.stop })) {
+      expect(stop).toHaveClass("waiting-trade-action");
+    }
+    const review = await reviewStop();
+    for (const action of review.getAllByRole("button")) expect(action).toHaveClass("waiting-trade-action");
+  });
+  it("describes why a missing trade may have left and how to check", async () => {
+    mock.read.mockResolvedValue(sample());
+    mock.cancel.mockImplementation(async (_owner, _id, control) => {
+      control.beforeSign(); control.beforeSend(); throw new VenueError({ kind: "no_such_order", message: "missing" });
+    });
+    mount(); const review = await reviewStop();
+    fireEvent.click(review.getByRole("button", { name: C.confirm }));
+    const done = await review.findByRole("button", { name: C.done });
+    expect(done).toHaveAccessibleDescription(/Trade 13.*could not find.*may have traded.*Check your trades.*report from the exchange/i);
+    expect(done).toHaveClass("waiting-trade-action");
+  });
+  it("keeps the stop review scrollable for enlarged text", async () => {
+    mock.read.mockResolvedValue(sample()); mount(); await reviewStop();
+    expect(screen.getByRole("dialog", { name: C.title })).toHaveClass("max-h-[100dvh]", "overflow-y-auto");
+  });
+  it("associates the uncertain outcome with the return button after keyboard confirmation", async () => {
+    mock.read.mockResolvedValue(sample());
+    mock.cancel.mockImplementation(async (_owner, _id, control) => {
+      control.beforeSign(); control.beforeSend(); throw new VenueError({ kind: "network", message: "offline" });
+    });
+    mount(); const review = await reviewStop();
+    const confirm = review.getByRole("button", { name: C.confirm });
+    confirm.focus(); fireEvent.click(confirm, { detail: 0 });
+    const done = await review.findByRole("button", { name: C.done });
+    expect(done).toHaveAccessibleDescription(/Trade 13.*We could not tell if the trade stopped.*Check your trades before trying again/i);
+    expect(mock.cancel).toHaveBeenCalledTimes(1);
+  });
   it.each(["no_such_order", "rate_limited", "venue_stopped", "network", "malformed"] as const)("shows %s honestly without resending", async kind => {
     mock.read.mockResolvedValue(sample());
     mock.cancel.mockImplementation(async (_owner, _id, control) => {

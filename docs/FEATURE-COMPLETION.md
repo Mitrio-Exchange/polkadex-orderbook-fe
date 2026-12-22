@@ -367,6 +367,8 @@ Iteration 249 checked saved stop access. Device qualification remains open.
 
 Iteration 250 checked cancellation storage recovery. The wider copy audit remains open.
 
+Iteration 251 checked stop review keyboard and touch access. Real device qualification remains open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.
