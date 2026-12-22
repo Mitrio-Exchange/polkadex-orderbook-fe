@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react-query";
 import { historyLink, HISTORY_TAB } from "@/lib/routes/history";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter, Outlet, useLocation } from "react-router-dom";
+import { Link, MemoryRouter, Outlet, useLocation } from "react-router-dom";
 import { App } from "./App";
 
 vi.mock("@aksumite/react-providers", () => ({}));
@@ -164,6 +164,37 @@ describe("network record links", () => {
     expect(retry).toHaveFocus();
     expect(retry).not.toHaveAttribute("aria-disabled", "true");
     expect(retry).toHaveAccessibleDescription(/could not check this transfer/i);
+  });
+
+  it("does not carry a pending retry into another transfer record", async () => {
+    const { chain } = networkFixture();
+    chain.getBlock.mockRejectedValueOnce(Error("offline")).mockImplementation(() => new Promise<never>(() => {}));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[recordPath("deposit", "4790-0")]}>
+      <App /><Link to={recordPath("withdrawal", "9007199254740993-2")}>Other record</Link>
+    </MemoryRouter></QueryClientProvider>);
+    const retry = await screen.findByRole("button", { name: "Check again" });
+    retry.focus();
+    fireEvent.click(retry);
+    await screen.findByText("Looking up this transfer...");
+    fireEvent.click(screen.getByRole("link", { name: "Other record" }));
+    expect(screen.getByRole("link", { name: "Back to transfers" })).toHaveAttribute("href", historyLink(HISTORY_TAB.withdrawals));
+    expect(screen.queryByRole("button", { name: "Check again" })).toBeNull();
+    expect(screen.getByText("Looking up this transfer...")).toBeVisible();
+  });
+
+  it.each(["pointer", "tab away"])("does not move focus on success after %s", async mode => {
+    const { chain } = networkFixture();
+    chain.getBlock.mockRejectedValueOnce(Error("offline"));
+    openRecord(recordPath("deposit", "4790-0"));
+    const retry = await screen.findByRole("button", { name: "Check again" });
+    retry.focus();
+    fireEvent.click(retry, { detail: mode === "pointer" ? 1 : 0 });
+    const back = screen.getByRole("link", { name: "Back to transfers" });
+    if (mode === "tab away") back.focus();
+    await screen.findByText(blockHash);
+    expect(screen.getByRole("heading", { name: "Network record" })).not.toHaveFocus();
+    if (mode === "tab away") expect(back).toHaveFocus();
   });
 
   it.each(["network", "venue", "pallet", "height", "event", "oversize"])("rejects a mismatched or invalid %s link before connecting", async kind => {
