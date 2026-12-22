@@ -119,7 +119,8 @@ export const describeCancelError = (error: unknown): string => {
       if (reason === "cancel_stopped") return R.already;
       if (reason === "cancel_changed") return R.changed;
     }
-    if ((kind === "network" && reason === "cancel_storage") ||
+    if ((kind === "config" && reason === "cancel_changed") ||
+        (kind === "network" && reason === "cancel_storage") ||
         (kind === "malformed" && reason === "cancel_unknown")) return T.cancelUnresolved;
     // Reading the journal can fail while recording a reply after dispatch.
     if (kind === "config" && reason === "cancel_storage") return T.cancelReadFailed;

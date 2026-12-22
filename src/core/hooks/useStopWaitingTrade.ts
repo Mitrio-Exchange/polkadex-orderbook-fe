@@ -52,7 +52,8 @@ export function useStopWaitingTrade(id: number, canSend: () => boolean) {
     } catch (error) {
       const kind = error instanceof VenueError ? error.kind : null;
       const missing = kind === "no_such_order" || kind === "rejected" && error instanceof VenueError && error.reason === "OrderNotFound";
-      if (error instanceof VenueError && error.status === null && error.reason === "cancel_storage") {
+      if (error instanceof VenueError && error.status === null &&
+          (error.reason === "cancel_storage" || (sent && error.reason === "cancel_changed"))) {
         if (sent) outcome = { at: "result", result: "unknown", storageMessage: T.savedUnknown };
         else outcome = { at: "result", result: "unsent",
           storageMessage: kind === "config" ? T.savedReadFailed : error.message === R.full ? R.full : R.storageHelp };
