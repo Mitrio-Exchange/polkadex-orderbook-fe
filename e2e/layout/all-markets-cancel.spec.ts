@@ -54,6 +54,13 @@ for (const [width, height, text] of [[320, 568, 100], [320, 568, 200], [639, 360
 }
 
 for (const [route, name] of [["marketCancel", TERMINAL.marketCancel("Unit/VQ")], ["allMarketsCancel", TERMINAL.bulk(3)]]) {
+  test(`connects the device warning to the ${route} trigger`, async ({ page }) => {
+    await page.goto(`/e2e/layout/index.html?${route}&blockedCancel&connected`);
+    const warning = page.getByRole("alert");
+    await expect(warning).toBeVisible();
+    await expect(page.getByRole("button", { name, exact: true })).toHaveAccessibleDescription(await warning.innerText());
+  });
+
   test(`returns to the original ${route} trigger after dismissing unlock`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     await page.goto(`/e2e/layout/index.html?${route}&lockedCancel&connected&text=200`);
