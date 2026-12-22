@@ -640,6 +640,25 @@ describe("waiting trades inside Simple", () => {
     );
     expect(mock.gate).not.toHaveBeenCalled();
   });
+  it("uses the large touch target for each stop action", async () => {
+    mock.read.mockResolvedValue(sample()); mount();
+    for (const stop of await screen.findAllByRole("button", { name: C.stop })) {
+      expect(stop).toHaveClass("waiting-trade-action");
+    }
+    const review = await reviewStop();
+    for (const action of review.getAllByRole("button")) expect(action).toHaveClass("waiting-trade-action");
+  });
+  it("describes why a missing trade may have left and how to check", async () => {
+    mock.read.mockResolvedValue(sample());
+    mock.cancel.mockImplementation(async (_owner, _id, control) => {
+      control.beforeSign(); control.beforeSend(); throw new VenueError({ kind: "no_such_order", message: "missing" });
+    });
+    mount(); const review = await reviewStop();
+    fireEvent.click(review.getByRole("button", { name: C.confirm }));
+    const done = await review.findByRole("button", { name: C.done });
+    expect(done).toHaveAccessibleDescription(/Trade 13.*could not find.*may have traded.*Check your trades.*report from the exchange/i);
+    expect(done).toHaveClass("waiting-trade-action");
+  });
   it("keeps the stop review scrollable for enlarged text", async () => {
     mock.read.mockResolvedValue(sample()); mount(); await reviewStop();
     expect(screen.getByRole("dialog", { name: C.title })).toHaveClass("max-h-[100dvh]", "overflow-y-auto");
