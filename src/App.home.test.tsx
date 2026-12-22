@@ -122,6 +122,50 @@ describe("network record links", () => {
       expect(chain.getBlock).toHaveBeenCalledTimes(2);
     });
 
+  it("links a broken record warning to the return action and provides a full touch target", async () => {
+    openRecord(recordPath("withdrawal", "bad"));
+    const alert = await screen.findByRole("alert");
+    const back = screen.getByRole("link", { name: "Back to transfers" });
+    expect(back).toHaveAccessibleDescription(alert.textContent!);
+    expect(back).toHaveClass("min-h-[44px]");
+  });
+
+  it("describes the retry and keeps keyboard focus on the verified record after success", async () => {
+    const { chain } = networkFixture();
+    chain.getBlock.mockRejectedValueOnce(Error("offline"));
+    openRecord(recordPath("deposit", "4790-0"));
+    const retry = await screen.findByRole("button", { name: "Check again" });
+    expect(retry).toHaveAccessibleDescription(/could not check this transfer/i);
+    expect(retry).toHaveClass("min-h-[44px]");
+    retry.focus();
+    fireEvent.click(retry, { detail: 0 });
+    await screen.findByText(blockHash);
+    expect(screen.getByRole("heading", { name: "Network record" })).toHaveFocus();
+    expect(screen.getByRole("link", { name: "Back to transfers" })).not.toHaveAttribute("aria-describedby");
+  });
+
+  it("keeps the retry focused and prevents duplicate checks during a slow read", async () => {
+    const { chain } = networkFixture();
+    let reject!: (error: Error) => void;
+    chain.getBlock.mockRejectedValueOnce(Error("offline")).mockImplementationOnce(() =>
+      new Promise<never>((_, fail) => { reject = fail; }));
+    openRecord(recordPath("deposit", "4790-0"));
+    const retry = await screen.findByRole("button", { name: "Check again" });
+    retry.focus();
+    fireEvent.click(retry, { detail: 0 });
+    await screen.findByText("Looking up this transfer...");
+    expect(retry).toHaveFocus();
+    expect(retry).toHaveAttribute("aria-disabled", "true");
+    expect(retry).toHaveAccessibleDescription(/looking up this transfer/i);
+    fireEvent.click(retry);
+    expect(chain.getBlock).toHaveBeenCalledTimes(2);
+    reject(Error("still offline"));
+    await screen.findByRole("alert");
+    expect(retry).toHaveFocus();
+    expect(retry).not.toHaveAttribute("aria-disabled", "true");
+    expect(retry).toHaveAccessibleDescription(/could not check this transfer/i);
+  });
+
   it.each(["network", "venue", "pallet", "height", "event", "oversize"])("rejects a mismatched or invalid %s link before connecting", async kind => {
     const path = recordPath("deposit", "4790-0");
     const invalid = { network: path.replace(network, headHash), venue: path.replace("/0/", "/1/"),
