@@ -1,3 +1,4 @@
+import { refusal } from "@/venue/errors";
 import { TERMINAL } from "@/copy/terminal";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -97,4 +98,27 @@ it("shows a waiting order check instead of raw market cancellation diagnostics",
   expect(await screen.findByRole("alert")).toHaveTextContent(TERMINAL.unchecked);
   expect(screen.queryByText(/DELETE/)).toBeNull();
   expect(bulk).toHaveBeenCalledTimes(1);
+});
+
+it("keeps an unknown market count visible until another confirmed attempt", async () => {
+  pair.isLocked = false;
+  bulk.mockResolvedValueOnce(null).mockResolvedValueOnce(0);
+  render(control());
+  await review(); await confirm();
+  expect(screen.getByRole("status")).toHaveTextContent(TERMINAL.unchecked);
+  await review();
+  expect(screen.getByRole("status")).toHaveTextContent(TERMINAL.unchecked);
+  await confirm();
+  expect(screen.getByRole("status")).toHaveTextContent(TERMINAL.cancelled(0));
+  expect(bulk).toHaveBeenCalledTimes(2);
+});
+
+it("explains a rate limit without exposing diagnostics or resending", async () => {
+  pair.isLocked = false;
+  bulk.mockRejectedValueOnce(refusal(429, { reason: "rate_limited", error: "private" }, "DELETE /v1/orders"));
+  render(control());
+  await review(); await confirm();
+  expect(screen.getByRole("alert")).toHaveTextContent(/wait.*check.*waiting orders/i);
+  expect(screen.getByRole("alert")).not.toHaveTextContent(/private/i);
+  expect(bulk).toHaveBeenCalledOnce();
 });
