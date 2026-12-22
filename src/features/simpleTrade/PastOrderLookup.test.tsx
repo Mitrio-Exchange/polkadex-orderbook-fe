@@ -80,6 +80,8 @@ it.each([
   const reason = kind === "failed" ? /could not read this order/i :
     kind === "missing" ? /no match for this order/i : /has not reached this order/i;
   const notice = await screen.findByText(reason);
+  const action = screen.getByRole("button", { name: "Check past order" });
+  if (kind !== "behind") expect(action).toHaveAccessibleDescription(remedy);
   expect(notice).toHaveTextContent(remedy);
   expect(screen.queryByText("Recorded outcome")).toBeNull();
   expect(screen.getByLabelText("Order ID")).toHaveValue("23");
@@ -90,6 +92,7 @@ it.each([
   await screen.findByText("This order matches the file.");
   expect(retry.mock.calls.filter(([url]) => String(url) === props.url)).toHaveLength(2);
   expect(screen.queryByText(reason)).toBeNull();
+  expect(action).not.toHaveAttribute("aria-describedby");
 });
 
 it("keeps the lookup button focusable while pending and describes a failed retry", async () => {
@@ -221,6 +224,7 @@ it.each(["lower height", "older snapshot", "missing row"])(
       false, reason === "lower height" ? 4839 : 4841);
     check();
     expect(await screen.findByText("The index changed. Check this order again.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Check past order" })).toHaveAccessibleDescription(/index changed/i);
     expect(screen.queryByText("Recorded outcome")).toBeNull();
     expect(chain).toHaveBeenCalledTimes(2);
     responses([closed], false, 4842); check();
