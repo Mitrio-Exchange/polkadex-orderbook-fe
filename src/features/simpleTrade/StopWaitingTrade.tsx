@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useId, useRef } from "react";
 import { formatDisplay } from "@orderbook/format";
 import { useStopWaitingTrade } from "@orderbook/core/hooks/useStopWaitingTrade";
 import { useSigningGate } from "@/lib/account/useSigningGate";
@@ -14,6 +14,11 @@ import type { WaitingTrade, WaitingTrades } from "@/lib/trade/waitingTrades";
 export function StopWaitingTrade({ row, base, quote, snapshot, readable, onClose }: {
   row: WaitingTrade; base: string; quote: string; snapshot?: WaitingTrades; readable: boolean; onClose: (seq?: number) => void;
 }) {
+  const trade = useId();
+  const details = useId();
+  const note = useId();
+  const race = useId();
+  const outcome = useId();
   const gate = useSigningGate();
   const latest = useRef({ snapshot, readable }); latest.current = { snapshot, readable };
   const canSend = () => {
@@ -27,27 +32,30 @@ export function StopWaitingTrade({ row, base, quote, snapshot, readable, onClose
   const held = !!gate.unlockFor; const busy = stage.at === "sending" || held;
   const close = () => { gate.onDismiss(); onClose(stage.at === "result" ? stage.seq : undefined); };
   return <>
-    <Sheet open label={T.title} onClose={busy ? undefined : close}>
-      <div className="space-y-4">
+    <Sheet open scrollable label={T.title} onClose={busy ? undefined : close}>
+      <div className="space-y-4 [overflow-wrap:anywhere]">
         <h2 className="font-semibold">{T.title}</h2>
-        <p>{row.side === "buy" ? W.buy(base) : W.sell(base)}: {W.trade(formatDisplay(row.id, { maxDecimals: 0 }))}</p>
-        {stage.at !== "result" && <dl className="text-sm space-y-2">
+        <p id={trade}>{row.side === "buy" ? W.buy(base) : W.sell(base)}: {W.trade(formatDisplay(row.id, { maxDecimals: 0 }))}</p>
+        {stage.at !== "result" && <dl id={details} className="text-sm space-y-2">
           <div className="flex justify-between gap-2"><dt>{W.remaining}</dt><dd>{amountText(row.remaining, 38)} {base}</dd></div>
           <div className="flex justify-between gap-2"><dt>{W.price}</dt><dd>{amountText(row.price, 38)} {quote}</dd></div>
           <div className="flex justify-between gap-2"><dt>{W.held}</dt><dd>{amountText(row.held, 38)} {row.side === "buy" ? quote : base}</dd></div>
         </dl>}
         {stage.at === "review" ? <>
-          <p>{T.note}</p><p>{T.race}</p>
+          <p id={note}>{T.note}</p><p id={race}>{T.race}</p>
           {!canSend() && <p role="alert">{T.changed}</p>}
           {gate.blocked && <p role="alert">{gate.blocked}</p>}
-          <Button full disabled={held || !!gate.issue || !canSend()} onClick={() => { void gate.run(send); }}>{T.confirm}</Button>
-          <Button full variant="secondary" disabled={held} onClick={close}>{T.back}</Button>
+          <Button full className="waiting-trade-action" aria-describedby={`${trade} ${details} ${note} ${race}`}
+            disabled={held || !!gate.issue || !canSend()} onClick={() => { void gate.run(send); }}>{T.confirm}</Button>
+          <Button full className="waiting-trade-action" variant="secondary" disabled={held} onClick={close}>{T.back}</Button>
         </> : stage.at === "sending" ? <p role="status">{T.sending}</p> : <>
-          <p role="status">{stage.storageMessage ?? T[stage.result]}</p>
-          {stage.result === "missing" && <p>{T.missingHelp}</p>}
-          {stage.result === "stopped" && <p>{T.balance}</p>}
-          {!stage.storageMessage && <p className="text-xs text-muted">{T.source}</p>}
-          <Button full onClick={close}>{T.done}</Button>
+          <div id={outcome} className="space-y-4">
+            <p role="status">{stage.storageMessage ?? T[stage.result]}</p>
+            {stage.result === "missing" && <p>{T.missingHelp}</p>}
+            {stage.result === "stopped" && <p>{T.balance}</p>}
+            {!stage.storageMessage && <p className="text-xs text-muted">{T.source}</p>}
+          </div>
+          <Button full className="waiting-trade-action" aria-describedby={`${trade} ${outcome}`} onClick={close}>{T.done}</Button>
         </>}
       </div>
     </Sheet>
