@@ -88,6 +88,17 @@ describe("an unresolved trade after reopening the app", () => {
     expect(screen.getByRole("button", { name: T.refresh })).toHaveFocus();
   });
 
+  it("leaves focus alone after the user blurs a recovery link before a background error", () => {
+    state.attempt = pending;
+    const view = open();
+    const link = screen.getByRole("link", { name: T.history });
+    link.focus();
+    link.blur();
+    state.failed = true;
+    view.rerender(<MemoryRouter><OrderRecovery /></MemoryRouter>);
+    expect(document.body).toHaveFocus();
+  });
+
   it("does not focus retry after the user leaves the saved trade", () => {
     state.attempt = pending;
     const page = () => <MemoryRouter><OrderRecovery /><button>Next task</button></MemoryRouter>;
