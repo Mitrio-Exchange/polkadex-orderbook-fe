@@ -46,7 +46,7 @@ export const consistentRejection = (reply: WriteReply, after: number) => {
 // Acceptance alone does not tell the user whether anything traded. Require a
 // complete, consistent outcome before clearing the durable pending record.
 export const orderReplyKnown = (reply: WriteReply, body: OrderBody, lot: bigint): boolean => {
-  if (!reply.logged || reply.outcome.some((e) => "effect" in e)) return false;
+  if (!reply.logged || !Number.isSafeInteger(reply.seq) || reply.seq <= 0 || reply.outcome.some((e) => "effect" in e)) return false;
   if (reply.rejected !== null) return consistentRejection(reply, 0);
   if (reply.outcome.some((e) => "rejected" in e || "bulk_cancelled" in e || "withdrawal_recorded" in e)) return false;
   const accepted = reply.outcome.filter((e) => "accepted" in e);
@@ -56,24 +56,34 @@ export const orderReplyKnown = (reply: WriteReply, body: OrderBody, lot: bigint)
     BigInt(a.lots) * lot !== BigInt(body.order_type.qty)) return false;
   const ordered = BigInt(a.lots);
   const fills = reply.outcome.filter((e) => "filled" in e);
-  if (fills.some((e) => e.filled.taker_order_id !== reply.seq)) return false;
+  // Within one entry a maker/taker pair identifies one execution.
+  const makers = new Set<number>();
   for (const { filled: f } of fills) {
+    if (f.taker_order_id !== reply.seq || f.maker_order_id <= 0 || f.maker_order_id >= reply.seq ||
+        makers.has(f.maker_order_id)) return false;
+    makers.add(f.maker_order_id);
     const lots = BigInt(f.lots);
     const price = BigInt(f.price);
-    if (lots <= 0n || BigInt(f.base_amount) !== lots * lot || BigInt(f.quote_amount) !== lots * price ||
+    if (price <= 0n || lots <= 0n || BigInt(f.base_amount) !== lots * lot || BigInt(f.quote_amount) !== lots * price ||
+      BigInt(f.maker_fee) > BigInt(body.side === "buy" ? f.quote_amount : f.base_amount) ||
       BigInt(f.taker_fee) > BigInt(body.side === "buy" ? f.base_amount : f.quote_amount)) return false;
     if (body.order_type.type === "limit" && (body.side === "buy" ? price > BigInt(body.order_type.price) : price < BigInt(body.order_type.price))) return false;
   }
   const filled = fills.reduce((sum, e) => sum + BigInt(e.filled.lots), 0n);
   if (ordered <= 0n || filled > ordered) return false;
   const resting = reply.outcome.filter((e) => "resting" in e && e.resting === reply.seq);
-  const closed = reply.outcome.some((e) => "closed" in e && e.closed === reply.seq);
+  // Earlier maker closures are separate from the incoming order.
+  const closes = reply.outcome.filter((e) => "closed" in e).filter(e => e.closed === reply.seq);
+  if (closes.length > 1) return false;
+  const [closed] = closes;
   const canRest = body.order_type.type === "limit" && body.order_type.tif === "gtc";
   if (body.order_type.type === "limit" && (body.order_type.post_only && filled !== 0n ||
     body.order_type.tif === "fok" && filled !== 0n && filled !== ordered)) return false;
   if (resting.length) return canRest && !closed && resting.length === 1 &&
     "remaining_lots" in resting[0] && BigInt(resting[0].remaining_lots) > 0n && BigInt(resting[0].remaining_lots) + filled === ordered;
-  return closed || filled === ordered;
+  if (!closed) return filled === ordered;
+  if (closed.reason === "Filled") return filled === ordered;
+  return filled < ordered && ["Remainder", "SelfTrade", "Expired", "Cancelled"].includes(closed.reason);
 };
 
 const validBody = (body: OrderBody): boolean => {
