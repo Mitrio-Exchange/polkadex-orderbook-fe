@@ -19,8 +19,8 @@ export function RecentPrices({ marketId, base, quote }: { marketId: string; base
   return <section aria-labelledby={`${id}-title`} className="min-w-0 border-y border-border py-3 text-xs space-y-2">
     <div className="flex items-center justify-between gap-2">
       <h2 id={`${id}-title`} className="font-semibold text-sm">{T.title}</h2>
-      <button type="button" className="text-muted underline underline-offset-4 py-1 disabled:opacity-60"
-        disabled={checking} onClick={refresh}>{checking ? T.checking : T.refresh}</button>
+      <button type="button" className="text-muted underline underline-offset-4 min-h-[44px] py-1 aria-disabled:opacity-60"
+        aria-disabled={checking} onClick={refresh}>{checking ? T.checking : T.refresh}</button>
     </div>
     <div role="status">
       {state === "loading" && <p>{T.loading}</p>}
@@ -51,7 +51,7 @@ export function RecentPrices({ marketId, base, quote }: { marketId: string; base
     </>}
     <p id={`${id}-limits`} className="text-muted">{T.limited}</p>
     <details className="text-muted">
-      <summary className="cursor-pointer py-1">{T.details}</summary>
+      <summary className="cursor-pointer min-h-[44px] py-3">{T.details}</summary>
       <div className="space-y-2 pt-2">
         <p>{T.source}</p><p>{T.rounded}</p>
         {data && <p>{T.checked}: <time dateTime={new Date(data.checkedAt).toISOString()}>{timeText(data.checkedAt)}</time></p>}

@@ -359,7 +359,7 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
               ? <span>{T.feeUnknown}</span>
               : <span>{T.feeLine(amountText(quote.fee, side === "buy" ? coins.basePlaces : coins.quotePlaces, "up"), side === "buy" ? coins.base : coins.quote)}</span>)}
           <details>
-            <summary className="cursor-pointer">{T.guardLine(String(GUARD_BPS / 100))}</summary>
+            <summary className="cursor-pointer min-h-[44px] py-3">{T.guardLine(String(GUARD_BPS / 100))}</summary>
             <span>{T.guardMore}</span>
           </details>
         </div>
