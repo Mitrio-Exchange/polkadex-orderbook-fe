@@ -279,7 +279,8 @@ export type Effect =
 // An effect this client does not know is kept as text, so a logged write never reads as failed.
 const effect: Read<Effect> = (v, where) => {
   const o = object(v, where);
-  const kind = (Object.keys(EFFECTS) as (keyof typeof EFFECTS)[]).find((key) => key in o);
+  const [kind, other] = (Object.keys(EFFECTS) as (keyof typeof EFFECTS)[]).filter((key) => key in o);
+  if (other || (kind && "effect" in o)) return bad(where, "has conflicting effect tags");
   if (kind) return EFFECTS[kind](o, where);
   return { effect: typeof o.effect === "string" ? o.effect : JSON.stringify(o) };
 };
