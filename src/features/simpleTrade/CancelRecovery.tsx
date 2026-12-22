@@ -17,6 +17,7 @@ export function CancelRecovery({ disabled = false }: { disabled?: boolean }) {
   const warningId = prefix + "-read";
   const scopeId = prefix + "-scope";
   const limitsId = prefix + "-limits";
+  const sourceId = prefix + "-source";
   const deviceId = prefix + "-device";
   if (recovery.failed) return <div role="alert" className="space-y-2">
     <p id={warningId}>{T.readRecovery}</p>
@@ -39,6 +40,7 @@ export function CancelRecovery({ disabled = false }: { disabled?: boolean }) {
         action?.result && row + "-report",
         action?.result && row + "-time",
         action?.result && limitsId,
+        (!pending || action?.result) && sourceId,
         pending && gate.issue && deviceId,
       ].filter(Boolean).join(" ");
       return <div key={a.id} role="group" aria-labelledby={row + "-trade"} className="rounded-lg border border-border p-3 space-y-2">
@@ -56,7 +58,7 @@ export function CancelRecovery({ disabled = false }: { disabled?: boolean }) {
     })}
     {gate.issue && <Link id={deviceId} className="inline-flex items-center min-h-[44px] underline text-accent-2" to={WALLET.accounts}>{W.device}</Link>}
     {gate.blocked && <p role="alert">{gate.blocked}</p>}
-    <p id={scopeId}>{T.noRetry}</p><p id={limitsId}>{T.bounded}</p><p className="text-xs text-muted">{T.source}</p>
+    <p id={scopeId}>{T.noRetry}</p><p id={limitsId}>{T.bounded}</p><p id={sourceId} className="text-xs text-muted">{T.source}</p>
     <UnlockModal open={!!gate.unlockFor && !disabled} account={gate.pair} purpose={T.unlock} onClose={gate.onDismiss} onUnlocked={gate.onUnlocked} />
   </section>;
 }
