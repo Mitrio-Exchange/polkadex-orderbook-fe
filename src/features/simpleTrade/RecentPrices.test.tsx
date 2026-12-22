@@ -22,6 +22,23 @@ beforeEach(() => { client = new QueryClient(); read.mockReset(); config.gatewayU
 afterEach(() => { client.clear(); vi.useRealTimers(); focusManager.setFocused(undefined); onlineManager.setOnline(true); });
 
 describe("Simple recent prices with a real query lifecycle", () => {
+  it("provides a full touch target for price details", async () => {
+    read.mockResolvedValue(sample());
+    render(tree());
+    await screen.findByRole("img", { name: T.chart });
+    const summary = screen.getByText(T.details);
+    expect(summary).toHaveClass("min-h-[44px]");
+    fireEvent.click(summary);
+    expect(screen.getByRole("table", { name: T.table })).toBeVisible();
+  });
+
+  it("provides a full touch target for retry after a price failure", async () => {
+    read.mockRejectedValue(Error("offline"));
+    render(tree());
+    await screen.findByText(T.failed);
+    expect(screen.getByRole("button", { name: T.refresh })).toHaveClass("min-h-[44px]");
+  });
+
   it("shows loading, then a bounded chart with dates, source limits and readable prices", async () => {
     let finish!: (prices: Prices) => void;
     read.mockReturnValue(new Promise((resolve) => { finish = resolve; })); render(tree());
