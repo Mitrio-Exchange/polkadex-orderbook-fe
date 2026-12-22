@@ -145,6 +145,7 @@ it.each([
   expect(field).toHaveValue(value);
   expect(submit).toBeDisabled();
   fireEvent.submit(submit.closest("form")!);
+  expect(screen.queryByText("Looking up this order...")).toBeNull();
   expect(fetch).not.toHaveBeenCalled();
   fireEvent.change(field, { target: { value: "18446744073709551615" } });
   expect(field).toHaveFocus();
