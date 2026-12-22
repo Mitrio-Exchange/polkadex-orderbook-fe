@@ -99,6 +99,18 @@ describe("an unresolved trade after reopening the app", () => {
     expect(document.body).toHaveFocus();
   });
 
+  it("discards focus from a removed trade before a later unrelated read error", () => {
+    state.attempt = pending;
+    const view = open();
+    screen.getByText(T.details).focus();
+    state.attempt = null;
+    view.rerender(<MemoryRouter><OrderRecovery /></MemoryRouter>);
+    expect(view.container).toBeEmptyDOMElement();
+    state.failed = true;
+    view.rerender(<MemoryRouter><OrderRecovery /></MemoryRouter>);
+    expect(document.body).toHaveFocus();
+  });
+
   it("does not focus retry after the user leaves the saved trade", () => {
     state.attempt = pending;
     const page = () => <MemoryRouter><OrderRecovery /><button>Next task</button></MemoryRouter>;
