@@ -1,6 +1,9 @@
 import { HISTORY } from "./history";
 import { TERMS } from "./terms";
 
+const checkPast = "Check past order";
+const history = `View ${HISTORY.orderList}`;
+
 export const WAITING_TRADES = {
   title: "Waiting trades",
   show: "Show waiting trades",
@@ -25,7 +28,8 @@ export const WAITING_TRADES = {
   followed: (id: string) => "Followed order " + id,
   useOrder: (id: string) => "Use order " + id,
   followScope: "Follow one order per pair in this tab.",
-  followReadFailed: "Could not read the saved order ID.",
+  followReadFailed: `Could not read the saved order ID. Enter the order ID and select ${checkPast}.`,
+  followReadNoIndex: `Could not read the saved order ID. No order index is set up. Select ${history} to check an order file.`,
   followSaveFailed: "This ID could not be saved. Keep a copy before you reload.",
   followForgetFailed: "Could not forget this order. Try again.",
   reference: {
@@ -41,7 +45,7 @@ export const WAITING_TRADES = {
     replace: (id: string) => `You will stop following order ${id} in this tab.`,
     apply: (id: string) => `Follow order ${id}`,
   },
-  checkPast: "Check past order",
+  checkPast,
   pastMissing: "The index has no match for this order.",
   pastFailed: "Could not read this order from the index.",
   pastBehind: "The index has not reached this order record.",
@@ -66,7 +70,7 @@ export const WAITING_TRADES = {
   sell: (coin: string) => `Sell ${coin}`,
   more: "Show more",
   manage: "Manage waiting trades",
-  history: `View ${HISTORY.orderList}`,
+  history,
   draft: "Leaving this page clears its drafts. Note your amount and price first.",
   unlock: "Unlock to read trades",
   purpose: "read your waiting trades",

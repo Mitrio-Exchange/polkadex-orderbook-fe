@@ -21,7 +21,7 @@ function readReference(key: string | null): Reference {
     if (id === null) return { id: "" };
     if (historyHeight(id) && id !== "0") return { id };
   } catch { /* A tab can disable storage. Manual lookup still works. */ }
-  return { id: "", unreadable: true, notice: T.followReadFailed };
+  return { id: "", unreadable: true };
 }
 
 function ScopedPanel({ storageKey, scope, account, genesis, market, visible, onForget, children }: PanelProps & {
@@ -59,10 +59,14 @@ function ScopedPanel({ storageKey, scope, account, genesis, market, visible, onF
         <Button size="sm" variant="secondary" onClick={forget}>{T.forget}</Button>
       </div>}
       {scope && <OrderReferenceFile scope={scope} followed={reference.id} onFollow={remember} />}
+      {reference.unreadable && <p role="status">{indexerSetting.state === "ready" ? T.followReadFailed : T.followReadNoIndex}</p>}
       {reference.notice && <p role="status">{reference.notice}</p>}
       {indexerSetting.state === "ready"
         ? <PastOrderLookup url={indexerSetting.url} genesis={genesis} account={account} market={market} choice={choice} />
-        : <><p>{T.pastNoIndex}</p><Link className="text-accent-2 underline" to={historyLink(HISTORY_TAB.orders)}>{T.history}</Link></>}
+        : <>
+          {!reference.unreadable && <p>{T.pastNoIndex}</p>}
+          <Link className="text-accent-2 underline" to={historyLink(HISTORY_TAB.orders)}>{T.history}</Link>
+        </>}
     </div>}
     {children(storageKey ? follow : undefined)}
   </>;
