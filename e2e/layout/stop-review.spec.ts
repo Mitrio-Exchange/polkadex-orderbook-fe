@@ -18,6 +18,7 @@ for (const [width, height, text] of [[320, 480, 200], [1280, 720, 100]]) {
     await stop.press("Enter");
     const panel = page.getByRole("dialog", { name: "Stop the rest of this trade?" });
     await expect(panel).toBeFocused();
+    await expect(panel).toHaveCSS("transform", "none");
     await expect.soft.poll(() => panel.evaluate(el => el.getBoundingClientRect().top >= 0 &&
       el.getBoundingClientRect().bottom <= innerHeight + 1 && el.scrollWidth <= el.clientWidth + 1), { timeout: 1500 }).toBe(true);
     const confirm = panel.getByRole("button", { name: "Stop the rest" });
@@ -29,6 +30,7 @@ for (const [width, height, text] of [[320, 480, 200], [1280, 720, 100]]) {
     await expect(stop).toBeFocused();
     await stop.press("Enter");
     await expect(panel).toBeFocused();
+    await expect(panel).toHaveCSS("transform", "none");
     await page.keyboard.press("Tab");
     await expect(confirm).toBeFocused();
     await expect.soft(confirm).toHaveAccessibleDescription(/Sell.*Trade 23.*2.123456789123456789.*Some may trade/i, { timeout: 500 });

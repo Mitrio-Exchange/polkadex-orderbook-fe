@@ -37,6 +37,8 @@ All 17 probes failed their intended checks and were restored.
 
 Reviewed the full diff against ba36977e, #56, iterations 250 and 251, the service send callback, journal codes and venue error definitions. Local validation can prevent a new order but cannot confirm a sent stop. Added failing checks before correcting this and handling logged account errors. Rechecked the final diff for one attempt, leaked details, missing orders, saved records and accessible descriptions.
 
+CI follow-up. Run 51156526354 measured the moving back button at 43.999969482421875px on f5e3cbe9. The test now waits for the sheet transform to finish on both openings before measuring. The 44px threshold is unchanged. A temporary 43px minimum failed as expected. After restoration all eight repeated cases, all 172 layout cases and both type checks passed. Only the test and this evidence changed.
+
 **Remaining work.**
 
 Keep #56 open for the wider copy audit. The stop flow used simulated responses. No live order was sent. Used tracked UX learnings because the maintained Mitrio file was absent.
