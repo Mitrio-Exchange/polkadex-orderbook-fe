@@ -7,6 +7,46 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 254, Single cancellation recovery (#56)
+
+Single order cancellation now explains rate limits, wallet and access problems, and confirmed trading pauses. A contradictory reply keeps the request pending across reload. Only a matching stale nonce response can trigger the existing retry after dispatch.
+
+**Red run.**
+
+With .env.example, vitest run src/lib/orders/cancellable.test.ts src/components/trading/CancelOrderButton.test.tsx at 8243b86c reported 6 failed and 53 passed. The button gave generic advice. The copy check also rejected the first ownership wording. At 6e1ea656 the expanded run reported 13 failed including two signing calls instead of one for 502 and 403 responses named bad_nonce. Other uncertain replies were saved as refused. At 78eadda3 stale sequences and mismatched reasons raised this to 15 failures. At 78879a5c a blank logged verdict still cleared the pending state.
+
+**Green run.**
+
+After restoring probes, 2,402 focused tests passed across the button, helper, copy, service, write hooks and Simple waiting list. Full suite passed 7,652 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 175 layout, 58 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+All 17 changes were caught and restored.
+
+| Change | Failing check |
+| --- | --- |
+| Remove rate guidance | Rate-limited cancellation |
+| Drop ownership, wrong wallet or expiry separately | Cancel button next step |
+| Ignore HTTP status or reason separately | 502 and contradictory replies |
+| Drop halt or recovery guidance separately | Definite service refusal |
+| Let mismatched errors reach retry | One signature for contradictory cancel |
+| Omit logged, blank, stale, duplicate, reason or sequence checks separately | Pending request after reload |
+| Release all records or retain logged refusals | Pending and definite refusal tests |
+
+**Pre-submission review.**
+
+Reviewed the full diff against e8f9d98f, #56, 76d15f98 and the Simple and shared cancellation flows. Traced the notification hook through the gateway, retry and saved request logic. Reproduced a second signature after an ambiguous HTTP failure and false refusals from inconsistent logged replies. Added tests before each fix. Rechecked the existing valid 409 retry, missing order handling, no raw diagnostics, exact cancellation evidence and repeat blocking after reload.
+
+**Remaining work.**
+
+Keep #56 open. Bulk cancellation has a separate reply and retry path to check next. Service tests used simulated responses and no live cancellation. Used tracked UX learnings because the maintained Mitrio file was absent.
+
+- TDD-red: 8243b86c | src/lib/orders/cancellable.test.ts | src/copy/terminal.ts
+- TDD-red: 8243b86c | src/lib/orders/cancellable.test.ts | src/lib/orders/cancellable.ts
+- TDD-red: 6e1ea656 | src/lib/orders/cancellable.test.ts | src/lib/orders/cancellable.ts
+- TDD-red: 6e1ea656 | src/core/utils/orderbookService/venue/service.test.ts | src/core/utils/orderbookService/venue/service.ts
+- TDD-red: 78879a5c | src/core/utils/orderbookService/venue/service.test.ts | src/core/utils/orderbookService/venue/service.ts
+
 ## 2026-12-22 - Iteration 253, Waiting list navigation (#89)
 
 Show more moves focus to the first new waiting trade. Refresh keeps focus through the read and blocks repeated activation. Connect, retry and device controls describe the relevant help. Links that leave the page announce the draft warning. Waiting list actions use the existing 44px touch style.

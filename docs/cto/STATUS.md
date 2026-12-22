@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-22, Iteration 254. Single cancellation recovery passed locally. Next check bulk cancellation outcomes (#56). Device qualification remains open (#89).
+
 2026-12-22, Iteration 253. Waiting list navigation passed locally. Device checks remain open (#89). Next check single order cancellation guidance (#56).
 
 2026-12-22, Iteration 252. Stop refusal guidance passed locally. The copy audit remains open (#56). Next check waiting list navigation (#89).
