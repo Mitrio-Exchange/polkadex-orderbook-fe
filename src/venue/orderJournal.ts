@@ -45,7 +45,7 @@ export const consistentRejection = (reply: WriteReply, after: number) => {
 
 // Acceptance alone does not tell the user whether anything traded. Require a
 // complete, consistent outcome before clearing the durable pending record.
-export const orderReplyKnown = (reply: WriteReply, body: OrderBody, lot: bigint): boolean => {
+export const orderReplyKnown = (reply: WriteReply, body: OrderBody, lot: bigint, tick = 1n): boolean => {
   if (!reply.logged || !Number.isSafeInteger(reply.seq) || reply.seq <= 0 || reply.outcome.some((e) => "effect" in e)) return false;
   if (reply.rejected !== null) return consistentRejection(reply, 0);
   if (reply.outcome.some((e) => "rejected" in e || "bulk_cancelled" in e || "withdrawal_recorded" in e)) return false;
@@ -64,16 +64,19 @@ export const orderReplyKnown = (reply: WriteReply, body: OrderBody, lot: bigint)
     makers.add(f.maker_order_id);
     const lots = BigInt(f.lots);
     const price = BigInt(f.price);
-    if (price <= 0n || lots <= 0n || BigInt(f.base_amount) !== lots * lot || BigInt(f.quote_amount) !== lots * price ||
+    if (price <= 0n || tick <= 0n || price % tick !== 0n || lots <= 0n || BigInt(f.base_amount) !== lots * lot || BigInt(f.quote_amount) !== lots * price ||
       BigInt(f.maker_fee) > BigInt(body.side === "buy" ? f.quote_amount : f.base_amount) ||
       BigInt(f.taker_fee) > BigInt(body.side === "buy" ? f.base_amount : f.quote_amount)) return false;
     if (body.order_type.type === "limit" && (body.side === "buy" ? price > BigInt(body.order_type.price) : price < BigInt(body.order_type.price))) return false;
   }
   const filled = fills.reduce((sum, e) => sum + BigInt(e.filled.lots), 0n);
   if (ordered <= 0n || filled > ordered) return false;
-  const resting = reply.outcome.filter((e) => "resting" in e && e.resting === reply.seq);
+  const resting = reply.outcome.filter((e) => "resting" in e);
+  if (resting.some(e => e.resting !== reply.seq)) return false;
   // Earlier maker closures are separate from the incoming order.
-  const closes = reply.outcome.filter((e) => "closed" in e).filter(e => e.closed === reply.seq);
+  const closures = reply.outcome.filter((e) => "closed" in e);
+  if (closures.some(e => e.closed <= 0 || e.closed > reply.seq)) return false;
+  const closes = closures.filter(e => e.closed === reply.seq);
   if (closes.length > 1) return false;
   const [closed] = closes;
   const canRest = body.order_type.type === "limit" && body.order_type.tif === "gtc";
