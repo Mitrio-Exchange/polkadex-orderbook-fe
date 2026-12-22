@@ -7,6 +7,40 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 237, Simple price controls (#89)
+
+Simple buy and sell price guard summaries, recent price details and refresh controls have a 44 CSS pixel minimum height across pointer types. The refresh button retains keyboard focus during checks and announces when it is unavailable.
+
+**Red run.**
+
+With .env.example at 5592bb6, both Simple guard tests failed toHaveClass and 51 tests passed. The initial layout harness replaced the form, so the browser test moved to the hosted suite. Touch already passed. At fcff552 the mouse cases measured 32px at 320px and 16px at 1280px instead of 44px (2 failed, 4 passed). At 980517f the adjacent price controls also failed the minimum height check. At 74961a9 the pending retry failed toBeEnabled (5 failed, 62 passed).
+
+**Green run.**
+
+All 67 focused tests passed. Full suite passed 7,513 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 170 layout, 58 hosted, 22 static-site and one maintenance check.
+
+**Mutation probes.**
+
+Seven probes failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Drop guard minimum height | Buy and sell independently |
+| Drop details or refresh minimum height | Recent price details and failed check retry |
+| Restore native disabled, omit busy state or leave it set | Retry focus and availability through recovery |
+
+**Pre-submission review.**
+
+Compared the full diff with aa3db51, #89, prior Simple review work 7ae90d0 and the coarse pointer stylesheet. Chrome showed that touch rules already enlarged the guard. Verified the change on mouse and touch, with Enter, tap, 320px, doubled text and 1280x720. Review found nearby short controls and a disabled refresh that could drop focus. Added failing tests before fixes. The query hook prevents duplicate reads. No change to order submission or price limits.
+
+**Remaining work.**
+
+Keep #89 open for physical device, assistive technology and performance qualification. Chrome uses the hosted fixture and simulated input. Used tracked UX learnings because the maintained Mitrio file was absent.
+
+- TDD-red: 5592bb6 | src/features/simpleTrade/SimpleTrade.test.tsx | src/features/simpleTrade/SimpleTrade.tsx
+- TDD-red: 980517f | src/features/simpleTrade/RecentPrices.test.tsx | src/features/simpleTrade/RecentPrices.tsx
+- TDD-red: 74961a9 | src/features/simpleTrade/RecentPrices.test.tsx | src/features/simpleTrade/RecentPrices.tsx
+
 ## 2026-12-22 - Iteration 236, Faucet recipient checks (#56)
 
 Test coins now asks the user to check their wallet when a local faucet reply names a different or malformed recipient. The same account in another address format is accepted. Contradictory local and Sepolia coin or recipient replies use the existing unknown outcome guidance.
