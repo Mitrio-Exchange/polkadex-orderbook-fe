@@ -35,7 +35,9 @@ export function useOrderRecovery() {
     },
     onSettled: (_result, _error, job) => client.invalidateQueries({ queryKey: queryKey(job.trader.mainAddress) }),
   });
-  const currentAction = action.variables?.trader.mainAddress === trader.mainAddress;
+  const job = action.variables;
+  const currentAction = !!job && job.trader.mainAddress === trader.mainAddress &&
+    job.id === query.data?.body.client_id && job.kind === (query.data.state === "pending" ? "check" : "acknowledge");
   return {
     attempt: enabled && !query.data?.acknowledged ? query.data ?? null : null,
     loading: enabled && query.isPending,

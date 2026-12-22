@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 const mainAddress = "0x" + "ab".repeat(32);
 export const useTrader = () => ({ mainAddress, tradeAddress: mainAddress });
 // Only the simulated stop can pass this fixture's gate.
@@ -15,7 +15,10 @@ export const useSigningGate = () => {
       if (!params.has("lockedCancel")) throw Error("Fixture cannot sign");
       setOpen(true);
     },
-    onDismiss: () => setOpen(false),
+    onDismiss: () => {
+      setOpen(false);
+      window.dispatchEvent(new Event("dismiss-layout-unlock"));
+    },
     onUnlocked: () => { throw Error("Fixture cannot sign"); },
   };
 };
@@ -40,4 +43,24 @@ export const useWaitingTrades = () => {
       setFetching(false);
     },
     query: { isFetching, data: { seq: 30, complete: true, checkedAt: Date.now(), rows } } };
+};
+
+export const useOrderRecovery = () => {
+  const [updateKind, setUpdateKind] = useState("");
+  const matched = updateKind === "match-saved-order";
+  useEffect(() => {
+    const update = (event: Event) => setUpdateKind(event.type);
+    window.addEventListener("match-saved-order", update);
+    window.addEventListener("replace-saved-order", update);
+    return () => {
+      window.removeEventListener("match-saved-order", update);
+      window.removeEventListener("replace-saved-order", update);
+    };
+  }, []);
+  return {
+    attempt: { state: matched ? "matched" : "pending", match: matched ? { outcome: "closed" } : null,
+      body: { client_id: "0x" + (updateKind === "replace-saved-order" ? "22" : "11").repeat(16), market: "native_local:4294967295" } },
+    failed: new URLSearchParams(location.search).has("readError"),
+    checking: false, checkFailed: false,
+  };
 };

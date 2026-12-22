@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-22, Iteration 258. Saved trade recovery checks passed locally. Device qualification stays open (#89). Next check conflicting wallet send responses (#56).
+
 2026-12-22, Iteration 257. Uncertain order submissions stay pending in local checks. Wider vocabulary audit remains open (#56). Next check recovery accessibility (#89).
 
 2026-12-22, Iteration 256. Bulk review access passed locally. Device qualification remains open (#89). Next check uncertain order submissions (#56).

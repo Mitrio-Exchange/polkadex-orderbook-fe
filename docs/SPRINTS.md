@@ -7,6 +7,47 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 258, Saved trade recovery accessibility (#89)
+
+Trade and History now describe saved request status, errors and the source of a match on the relevant recovery button. The check stays focusable while busy and ignores repeat activation. Controls meet the 44 CSS pixel height target and long market codes wrap. Replacement and matching updates retire stale failures and dismiss obsolete unlock prompts.
+
+**Red run.**
+
+With .env.example, vitest run src/components/trading/OrderRecovery.test.tsx at 0c71e95f reported four failed accessible descriptions and six passed. Chrome at fbccb317 failed all three sizes with control heights of 16, 40, 20 and 42 pixels and overflow at double text. Adding src/core/hooks/useOrderRecovery.test.tsx gave six failures at 4205120b and eight at 378578d8 including stale warnings and skipped focus. At f758ce98 and abf0f7cf Chrome expected zero dialogs and received one after a match and a replacement.
+
+**Green run.**
+
+All 20 focused tests and five targeted browser cases passed. Full suite passed 7,717 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 184 layout, 58 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+All 12 changes were caught and restored.
+
+| Change | Failing check |
+| --- | --- |
+| Drop the main or refresh description separately | Unresolved trade and saved details descriptions |
+| Keep device block after match | Blocked device check |
+| Drop busy guard or disable native button | Keyboard focus and repeat activation |
+| Ignore request ID or action kind | Replacement and match failure cases |
+| Drop outcome or error separately | Matched report and latest read failure descriptions |
+| Ignore the requested ID or skip dismissing the held action | Chrome replacement dialog and dismissal event |
+| Remove details sizing | Chrome 320 and 1280 pixel touch checks |
+
+**Pre-submission review.**
+
+Compared the complete diff with 5ed6d1b9, #89 and the earlier bulk focus and order submission changes in #368 and #369. Checked Trade and History, the Home summary, the mutation hook, unlock gate and browser fixture. Review reproduced a stale unlock after another tab found or replaced a request. Added tests before correcting it and verified the held action is discarded. Rechecked keyboard activation, Escape, focus return, the source warning and repeat checks after restoring probes.
+
+**Remaining work.**
+
+Keep #89 open for real screen readers, 400% zoom, phones and performance budgets. Chrome used a simulated saved request and locked key. No live order or wallet changes. Used tracked UX learnings because the maintained Mitrio file was absent.
+
+- TDD-red: 0c71e95f | src/components/trading/OrderRecovery.test.tsx | src/components/trading/OrderRecovery.tsx
+- TDD-red: fbccb317 | e2e/layout/order-recovery.spec.ts | src/components/trading/OrderRecovery.tsx
+- TDD-red: 4205120b | src/core/hooks/useOrderRecovery.test.tsx | src/core/hooks/useOrderRecovery.ts
+- TDD-red: 378578d8 | src/core/hooks/useOrderRecovery.test.tsx | src/core/hooks/useOrderRecovery.ts
+- TDD-red: f758ce98 | e2e/layout/order-recovery.spec.ts | src/components/trading/OrderRecovery.tsx
+- TDD-red: abf0f7cf | e2e/layout/order-recovery.spec.ts | src/components/trading/OrderRecovery.tsx
+
 ## 2026-12-22 - Iteration 257, Uncertain order submissions (#56)
 
 Simple and Advanced keep a saved submission pending when a gateway status, reason or known sentence disagrees. A misleading stale nonce can no longer cause a second order. Logged refusals require matching evidence. An acceptance mixed with a refusal, bulk cancellation or withdrawal stays unknown. Confirmed refusals keep their existing guidance. Venue team files changed in src/venue/errors.ts and src/venue/orderJournal.ts. The latter now shares the cancellation rejection check.

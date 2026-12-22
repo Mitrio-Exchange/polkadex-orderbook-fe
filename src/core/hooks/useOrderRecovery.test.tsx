@@ -68,6 +68,19 @@ describe("recovery panel with its real query and mutation hooks", () => {
     expect(state.records.get(state.main)).toBe(pending);
     expect(state.place).not.toHaveBeenCalled();
   });
+  it.each(["replacement", "match"])("drops the last check failure on %s", async mode => {
+    state.records.set(state.main, pending);
+    state.check.mockRejectedValueOnce(new Error("offline"));
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: T.check }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(T.checkFailed);
+    const client_id = "0x" + "22".repeat(16);
+    state.records.set(state.main, mode === "replacement" ? { ...pending, body: { ...pending.body, client_id } }
+      : { ...pending, state: "matched", match: { outcome: "closed" } });
+    act(() => { window.dispatchEvent(new Event(ORDER_JOURNAL_EVENT)); });
+    await screen.findByText(mode === "replacement" ? client_id : T.found);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
   it("does not show a late result under a different wallet", async () => {
     state.records.set(state.main, pending);
     let finish!: (value: unknown) => void;

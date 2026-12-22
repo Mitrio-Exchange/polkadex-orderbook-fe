@@ -6,17 +6,78 @@ import { OrderRecovery } from "./OrderRecovery";
 import { ORDER_RECOVERY as T } from "@/copy/orderRecovery";
 
 const { state } = vi.hoisted(() => ({ state: {
-  attempt: null as unknown, loading: false, failed: false, checking: false, checkFailed: false,
+  blocked: null as string | null, attempt: null as unknown, loading: false, failed: false, checking: false, checkFailed: false,
   check: vi.fn(async () => undefined), acknowledge: vi.fn(async () => undefined), refresh: vi.fn(),
 } }));
 vi.mock("@orderbook/core/hooks/useOrderRecovery", () => ({ useOrderRecovery: () => state }));
-vi.mock("@/lib/account/useSigningGate", () => ({ useSigningGate: () => ({ run: (fn: () => Promise<void>) => fn(), unlockFor: null, blocked: null }) }));
+vi.mock("@/lib/account/useSigningGate", () => ({ useSigningGate: () => ({ run: (fn: () => Promise<void>) => fn(), unlockFor: null, blocked: state.blocked }) }));
 vi.mock("@/components/account/UnlockModal", () => ({ UnlockModal: () => null }));
 const pending = { state: "pending", acknowledged: false, body: { client_id: `0x${"11".repeat(16)}`, market: "native_local:7", side: "buy" } };
 const open = () => render(<MemoryRouter><OrderRecovery /></MemoryRouter>);
-beforeEach(() => { vi.clearAllMocks(); Object.assign(state, { attempt: null, loading: false, failed: false, checking: false, checkFailed: false }); });
+beforeEach(() => { vi.clearAllMocks(); Object.assign(state, { blocked: null, attempt: null, loading: false, failed: false, checking: false, checkFailed: false }); });
 
 describe("an unresolved trade after reopening the app", () => {
+  it("describes the unresolved trade and limits of the check before keyboard activation", async () => {
+    state.attempt = pending;
+    const user = userEvent.setup();
+    open();
+    const check = screen.getByRole("button", { name: T.check });
+    expect(check).toHaveAccessibleDescription([T.pending, T.blocked, T.missing, T.keepSite].join(" "));
+    screen.getByText(T.details).focus();
+    await user.tab();
+    expect(check).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(state.check).toHaveBeenCalledTimes(1);
+    expect(state.check).toHaveBeenCalledWith(pending.body.client_id);
+    expect(state.acknowledge).not.toHaveBeenCalled();
+  });
+
+  it("includes the latest read failure in the check description", () => {
+    state.attempt = pending;
+    state.checkFailed = true;
+    open();
+    expect(screen.getByRole("button", { name: T.check })).toHaveAccessibleDescription(
+      [T.pending, T.blocked, T.missing, T.keepSite, T.checkFailed].join(" "));
+  });
+
+  it("describes the matched outcome and its source before dismissal", () => {
+    state.attempt = { ...pending, state: "matched", match: { order_id: 31, outcome: "closed", filled_lots: "1" } };
+    open();
+    expect(screen.getByRole("button", { name: T.done })).toHaveAccessibleDescription(
+      [T.found, T.reports.closed, T.source].join(" "));
+  });
+
+  it("explains why saved details must be read again on the refresh control", () => {
+    state.failed = true;
+    open();
+    expect(screen.getByRole("button", { name: T.refresh })).toHaveAccessibleDescription(T.readFailed);
+  });
+
+  it("keeps keyboard focus while checking and prevents a second activation", async () => {
+    state.attempt = pending;
+    state.checking = true;
+    open();
+    const user = userEvent.setup();
+    screen.getByText(T.details).focus();
+    await user.tab();
+    const checking = screen.getByRole("button", { name: T.checking });
+    expect(checking).toHaveFocus();
+    expect(checking).toHaveAttribute("aria-disabled", "true");
+    await user.keyboard("{Enter} ");
+    await user.click(checking);
+    expect(state.check).not.toHaveBeenCalled();
+  });
+
+  it("describes a blocked device only while a check requires it", () => {
+    state.blocked = "Device unavailable";
+    state.attempt = pending;
+    const view = open();
+    expect(screen.getByRole("button", { name: T.check })).toHaveAccessibleDescription(/Device unavailable/);
+    state.attempt = { ...pending, state: "matched", match: { outcome: "closed" } };
+    view.rerender(<MemoryRouter><OrderRecovery /></MemoryRouter>);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("shows the saved reference and checks status without a retry or dismiss action", async () => {
     state.attempt = pending;
     open();

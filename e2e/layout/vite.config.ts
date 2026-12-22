@@ -18,6 +18,7 @@ export default defineConfig((env) => {
     ["@orderbook/core/hooks/venueQueries", "waiting-provider"],
     ["@orderbook/core/hooks/useWaitingTrades", "waiting-provider"],
     ["@orderbook/core/hooks/useStopWaitingTrade", "waiting-provider"],
+    ["@orderbook/core/hooks/useOrderRecovery", "waiting-provider"],
     ["@orderbook/core/hooks/useCancelRecovery", "waiting-provider"],
     ["@/lib/account/useSigningGate", "waiting-provider"],
     ["@/components/wallet/TransferForm", "body"],
