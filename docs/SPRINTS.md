@@ -7,6 +7,42 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 247, Transfer record access (#89)
+
+Transfer record actions have a minimum height of 44 CSS pixels and describe the relevant error. A keyboard retry keeps focus while reading and on failure. Success focuses the record heading unless the user has moved away. Pointer retries leave focus alone.
+
+**Red run.**
+
+With .env.example, vitest run src/App.home.test.tsx at 9c841fc2 failed three description and focus checks and passed 43. At d4e7c277 a pending retry leaked into another transfer (1 failed, 48 passed). At 1fbb62b0 a successful retry briefly changed the status into an alert (1 failed, 49 passed).
+
+**Green run.**
+
+All 50 route tests passed before and after probes. Full suite passed 7,556 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 170 layout, 58 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Eleven mutations failed the route tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Drop either description or either height separately | Broken link and retry controls |
+| Remove heading focus or pending disabled state | Keyboard success and slow retry |
+| Drop blur or pointer guard | Tab away and pointer activation |
+| Remove busy guard or restore transient alert | Slow successful read |
+| Remove path key | Navigation during retry |
+
+**Pre-submission review.**
+
+Reviewed the diff against c184618a, #89, earlier route and destination checks in f9efc86e and 047bc0e5 and the messages in #358. Found that a pending button followed navigation to a new transfer and that success briefly restored a failure alert. Added failing tests, scoped retry state by path and limited pending feedback to active reads. Rechecked repeated activation, success, failure, pointer activation, deliberate focus changes and navigation.
+
+**Remaining work.**
+
+Keep #89 open for device, screen reader and performance qualification. Transfer checks use a fixture in the application route tests. Chrome suites cover regressions. Used tracked UX learnings because the maintained Mitrio file was absent.
+
+- TDD-red: 9c841fc2 | src/App.home.test.tsx | src/pages/NetworkRecord.tsx
+- TDD-red: d4e7c277 | src/App.home.test.tsx | src/pages/NetworkRecord.tsx
+- TDD-red: 1fbb62b0 | src/App.home.test.tsx | src/pages/NetworkRecord.tsx
+
 ## 2026-12-22 - Iteration 246, Transfer record guidance (#56)
 
 An invalid transfer record link points to Back to transfers. A failed network read explains how to use Check again to read the record. Both messages use the same names as the actions on the page.
