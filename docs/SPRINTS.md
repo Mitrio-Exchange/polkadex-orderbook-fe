@@ -7,6 +7,46 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 256, Bulk review access (#89)
+
+Market and account-wide cancel buttons now describe the current count, scope and loss of queue position before confirmation. The initiating control describes its own result or warning. Dismissing review or unlock preserves the previous result. Focus returns after unlock or submission when the original button remains available and the user has not moved elsewhere.
+
+**Red run.**
+
+With .env.example, vitest run src/components/trading/CancelAllOrdersButton.test.tsx src/components/trading/AllMarketsCancel.test.tsx at 9ec998a8 reported 4 failed and 16 passed. At 6ef5e762 six failed. Chrome reported ten missing confirmation descriptions. At 90534dbc both Chrome unlock cases lost focus and the market test also lost the prior count. At 08d58a2f the held account-wide result disappeared. At 4fb9f2e1 focus stayed on the page body after pending. At 36adfe00 an older result obscured the device warning.
+
+**Green run.**
+
+After restoring probes all 27 focused tests passed. All 15 targeted Chrome cases passed. Full suite passed 7,687 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 179 layout, 58 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+All 12 changes were caught and restored.
+
+| Change | Failing check |
+| --- | --- |
+| Drop either review ID separately | Market details and changing account-wide count |
+| Remove market status, market alert or global alert ID separately | Unknown count, refusal replacement and unresolved account-wide result |
+| Clear results on opening review, holding confirmation or entering unlock separately | Dismissal, held request and unlock dismissal |
+| Show prior result alongside a device block | Device warning priority |
+| Skip focus return or take focus from another button | Pending focus cases |
+| Forget the opening button | Dismissed market unlock |
+
+**Pre-submission review.**
+
+Reviewed the full diff against 4ad13593, #89, d27a3820 and iteration 255. Checked the shared dialog, signing gate and both controls. Reproduced loss of focus at the handoff from review to unlock. Added regression tests before fixing focus and retaining earlier results until a new request runs. Rechecked keyboard navigation, live count changes, separate markets, blocked devices, no send on dismissal and the zero result.
+
+**Remaining work.**
+
+Keep #89 open for real screen readers, phones, zoom and performance budgets. Chrome used fixture data and a locked test key. No live cancellation was sent. Used tracked UX learnings because the maintained Mitrio file was absent.
+
+- TDD-red: 9ec998a8 | src/components/trading/CancelAllOrdersButton.test.tsx | src/components/trading/CancelAllOrdersButton.tsx
+- TDD-red: 9ec998a8 | src/components/trading/AllMarketsCancel.test.tsx | src/components/trading/AllMarketsCancel.tsx
+- TDD-red: 90534dbc | src/components/trading/CancelAllOrdersButton.test.tsx | src/components/trading/useBulkCancelFocus.ts
+- TDD-red: 08d58a2f | src/components/trading/AllMarketsCancel.test.tsx | src/components/trading/AllMarketsCancel.tsx
+- TDD-red: 4fb9f2e1 | src/components/trading/CancelAllOrdersButton.test.tsx | src/components/trading/useBulkCancelFocus.ts
+- TDD-red: 36adfe00 | src/components/trading/AllMarketsCancel.test.tsx | src/components/trading/AllMarketsCancel.tsx
+
 ## 2026-12-22 - Iteration 255, Bulk cancellation outcomes (#56)
 
 Market and account-wide cancellations only report a count for a logged reply with one distinct cancelled order per unit and a matching final summary. Conflicting replies leave the count unknown. A mismatched error cannot trigger a second bulk send. Both controls explain confirmed refusals, and the market control shows the result while it remains mounted.
