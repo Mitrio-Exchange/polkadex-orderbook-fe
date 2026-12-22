@@ -1046,6 +1046,21 @@ describe("waiting trades inside Simple", () => {
     expect(mock.read).toHaveBeenCalledTimes(2); expect(screen.getByRole("group", { name: T.trade("13") })).toBeInTheDocument();
     view.unmount();
   });
+  it("connects wallet help to the connect action without reading", () => {
+    mock.issue = "connect"; mount();
+    const connect = screen.getByRole("button", { name: T.connect });
+    expect(connect).toHaveAccessibleDescription(T.connectHelp);
+    expect(connect).toHaveClass("waiting-trade-action");
+    expect(mock.read).not.toHaveBeenCalled();
+  });
+  it("describes device and draft consequences after a failed access check", async () => {
+    mock.read.mockRejectedValue(new WaitingTradesError("access")); mount();
+    await screen.findByText(T.access);
+    const device = screen.getByRole("link", { name: T.device });
+    expect(device).toHaveAccessibleDescription(T.access + " " + T.draft);
+    expect(device).toHaveClass("waiting-trade-action");
+    expect(screen.getByRole("link", { name: T.history })).toHaveAccessibleDescription(T.draft);
+  });
   it("moves keyboard focus to the first newly shown trade when Show more disappears", async () => {
     mock.read.mockResolvedValue({ ...sample(), rows: Array.from({ length: 12 }, (_, i) => ({ ...sample().rows[0], id: 12 - i })) });
     mount();
