@@ -38,6 +38,7 @@ Reviewed the full diff against d67895b, #56, the file parser, earlier wallet han
 Keep #56 open for the wider vocabulary and refusal audit. File read failures were simulated in component tests. Browser checks use fixtures. Used tracked UX learnings because the maintained Mitrio file was absent.
 
 - TDD-red: 6351478 | src/features/simpleTrade/WalletDraftFile.test.tsx | src/features/simpleTrade/WalletDraftFile.tsx
+- TDD-red: 6351478 | src/features/simpleTrade/WalletDraftFile.test.tsx | src/copy/tradeView.ts
 
 ## 2026-12-22 - Iteration 239, Wallet draft access (#89)
 
