@@ -7,10 +7,10 @@ import { expect, it, vi } from "vitest";
 import { AllMarketsCancel } from "./AllMarketsCancel";
 
 const bulk = vi.hoisted(() => vi.fn());
-const held = vi.hoisted(() => ({ active: false }));
+const held = vi.hoisted(() => ({ active: false, blocked: null as string | null }));
 vi.mock("@orderbook/core/hooks", () => ({ useCancelAllOrders: () => ({mutateAsync: bulk, isPending: false}) }));
 vi.mock("@/lib/account/useSigningGate", () => ({ useSigningGate: () => ({
-  run: (action: () => Promise<void>) => held.active ? undefined : action(), unlockFor: null, blocked: null,
+  run: (action: () => Promise<void>) => held.active ? undefined : action(), unlockFor: null, blocked: held.blocked,
 }) }));
 vi.mock("@/components/account/UnlockModal", () => ({ UnlockModal: () => null }));
 
@@ -125,4 +125,19 @@ it("retains the prior result if the account-wide gate does not run the next requ
     expect(trigger).toHaveAccessibleDescription(TERMINAL.unchecked);
     expect(bulk).toHaveBeenCalledOnce();
   } finally { held.active = false; }
+});
+
+it("describes a new device block before any older account-wide result", async () => {
+  bulk.mockReset().mockResolvedValueOnce(1);
+  const view = render(<AllMarketsCancel count={2} />);
+  const action = { name: TERMINAL.bulk(2) };
+  const trigger = screen.getByRole("button", action);
+  await userEvent.click(trigger);
+  await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", action));
+  held.blocked = "Check this device";
+  try {
+    view.rerender(<AllMarketsCancel count={2} />);
+    expect(trigger).toHaveAccessibleDescription(held.blocked);
+    expect(screen.queryByRole("status")).toBeNull();
+  } finally { held.blocked = null; }
 });
