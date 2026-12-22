@@ -1339,6 +1339,32 @@ describe("writes (api.md §5, §6)", () => {
     } finally { routes["POST /orders"] = original; }
   });
 
+  it.each(["1499", "1490"])("checks execution price %s against the market tick", async price => {
+    const markets = routes["GET /markets"];
+    const placed = routes["POST /orders"];
+    routes["GET /markets"] = () => [200, { seq: 1, markets: [{ ...wireMarket(M), tick: "10" }] }];
+    routes["POST /orders"] = () => [202, { seq: 31, logged: true, rejected: null, outcome: [
+      { accepted: 31, market: M, side: "buy", lots: "5" },
+      { filled: { maker_order_id: 13, taker_order_id: 31, price, lots: "3",
+        base_amount: "3000000000", quote_amount: String(Number(price) * 3), maker_fee: "0", taker_fee: "0" } },
+      { closed: 31, reason: "Remainder" },
+    ] }];
+    try {
+      const venue = service(memoryStorage());
+      const account = venue.account(trader);
+      const market = (await venue.markets()).markets[0];
+      const result = account.trade({ market, side: "Bid", type: "LIMIT", price: "1.5", amount: 0.005, tif: "ioc" });
+      if (price === "1490") await expect(result).resolves.toMatchObject({ orderId: "31" });
+      else {
+        await expect(result).rejects.toMatchObject({ reason: "order_pending" });
+        expect(account.orderAttempt()?.state).toBe("pending");
+      }
+    } finally {
+      routes["GET /markets"] = markets;
+      routes["POST /orders"] = placed;
+    }
+  });
+
   it("reads what a Simple order did from the write's own reply", async () => {
     const m = await market();
     const placed = routes["POST /orders"];

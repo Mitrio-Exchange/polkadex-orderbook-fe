@@ -155,6 +155,12 @@ describe("a complete order outcome", () => {
     expect(orderReplyKnown({ ...reply, outcome }, body, 1000000000n)).toBe(expected);
   });
 
+  it.each([{ closed: 0, reason: "Filled" }, { closed: 32, reason: "Filled" },
+    { resting: 13, remaining_lots: "1" }])("rejects impossible companion effects %j", effect => {
+    const outcome = [accepted, { filled: fill }, closed, effect];
+    expect(orderReplyKnown({ ...reply, outcome }, body, 1000000000n)).toBe(false);
+  });
+
   it("keeps earlier maker closes separate from the new order", () => {
     const outcome = [accepted, { filled: fill }, { closed: 13, reason: "Filled" }, closed];
     expect(orderReplyKnown({ ...reply, outcome }, body, 1000000000n)).toBe(true);
