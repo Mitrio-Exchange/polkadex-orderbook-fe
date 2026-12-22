@@ -22,7 +22,28 @@ export function CancelRecovery({ disabled = false, onEmpty }: Props) {
   const sourceId = prefix + "-source";
   const deviceId = prefix + "-device";
   const panel = useRef<HTMLElement>(null);
-  const origin = useRef<{ button: HTMLButtonElement; index: number; epoch: number } | null>(null);
+  type Origin = { button: HTMLButtonElement; index: number; epoch: number };
+  const origin = useRef<Origin | null>(null);
+  const held = useRef<{ attempt: (typeof recovery.attempts)[number]; from: Origin } | null>(null);
+  const rows = recovery.attempts.filter(a => !a.acknowledged);
+  const dismiss = () => {
+    held.current = null;
+    gate.onDismiss();
+  };
+  // A password prompt may outlive the saved request it was opened for.
+  useLayoutEffect(() => {
+    const request = held.current;
+    if (!request) return;
+    const { attempt, from } = request;
+    if (!disabled && !recovery.failed && from.epoch === recovery.epoch &&
+        rows.some(row => row.id === attempt.id && row.orderId === attempt.orderId &&
+          row.createdAt === attempt.createdAt && row.state === "pending")) return;
+    held.current = null;
+    if (gate.unlockFor) {
+      origin.current = from;
+      gate.onDismiss();
+    }
+  });
   const remember = (button: HTMLButtonElement, index: number) => {
     origin.current = document.activeElement === button ? { button, index, epoch: recovery.epoch } : null;
   };
@@ -30,7 +51,7 @@ export function CancelRecovery({ disabled = false, onEmpty }: Props) {
   // enabled row, then the nearest earlier row, without stealing focus.
   useLayoutEffect(() => {
     const from = origin.current;
-    if (!from) return;
+    if (!from || gate.unlockFor) return;
     if (disabled || from.epoch !== recovery.epoch ||
         (document.activeElement !== document.body && document.activeElement !== from.button)) {
       origin.current = null;
@@ -58,7 +79,6 @@ export function CancelRecovery({ disabled = false, onEmpty }: Props) {
     <Button id={prefix + "-retry"} className="min-h-[44px]" variant="secondary" aria-describedby={warningId}
       onClick={event => { remember(event.currentTarget, 0); void recovery.refresh(); }}>{T.refresh}</Button>
   </div>;
-  const rows = recovery.attempts.filter(a => !a.acknowledged);
   if (!rows.length) return null;
   return <section ref={panel} aria-label={T.title} className="border-t border-border pt-3 mt-3 space-y-3 text-sm">
     <h3 className="font-semibold">{T.title}</h3>
@@ -87,8 +107,15 @@ export function CancelRecovery({ disabled = false, onEmpty }: Props) {
         <Button className="min-h-[44px]" variant="secondary" aria-describedby={description}
           disabled={disabled || !!recovery.action?.busy || !!gate.unlockFor || pending && !!gate.issue}
           onClick={event => {
-            if (pending) void gate.run(() => recovery.check(a.id));
-            else {
+            if (pending) {
+              const request = { attempt: a, from: { button: event.currentTarget, index, epoch: recovery.epoch } };
+              held.current = request;
+              void gate.run(async () => {
+                if (held.current !== request) return;
+                held.current = null;
+                await recovery.check(a.id);
+              });
+            } else {
               remember(event.currentTarget, index);
               void recovery.acknowledge(a.id);
             }
@@ -100,6 +127,6 @@ export function CancelRecovery({ disabled = false, onEmpty }: Props) {
     {gate.issue && <Link id={deviceId} className="inline-flex items-center min-h-[44px] underline text-accent-2" to={WALLET.accounts}>{W.device}</Link>}
     {gate.blocked && <p role="alert">{gate.blocked}</p>}
     <p id={scopeId}>{T.noRetry}</p><p id={limitsId}>{T.bounded}</p><p id={sourceId} className="text-xs text-muted">{T.source}</p>
-    <UnlockModal open={!!gate.unlockFor && !disabled} account={gate.pair} purpose={T.unlock} onClose={gate.onDismiss} onUnlocked={gate.onUnlocked} />
+    <UnlockModal open={!!gate.unlockFor && !disabled} account={gate.pair} purpose={T.unlock} onClose={dismiss} onUnlocked={gate.onUnlocked} />
   </section>;
 }

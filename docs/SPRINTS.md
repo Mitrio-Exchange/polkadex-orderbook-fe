@@ -7,6 +7,46 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 262, Saved stop unlock (#89)
+
+When a saved stop changes during unlock, Simple dismisses the obsolete prompt and returns focus to the current action. A replacement requires a new check. Reordering unchanged rows preserves the original request. The service rechecks the pending request before signing the read challenge, after opening the session and on receiving the order history.
+
+**Red run.**
+
+With .env.example, vitest run src/features/simpleTrade/CancelRecovery.test.tsx at e5c9e5f8 reported four failures and 38 passed. Expected no read but received one after the request changed. At ba1e8e9e Chrome missed the dismissal event in all four update cases. At 5936624b eight unit cases failed. Review added src/core/utils/orderbookService/venue/service.test.ts cases at 47564f89 and 943f9975. Four then six failed as a resolved or replaced request continued through the session.
+
+**Green run.**
+
+All 276 focused tests passed after restoration. The first full run had 49 failures in Trade.pro, serviceRpc and App.home during concurrent builds including five second timeouts. The full suite passed 7,791 tests in 297 files on rerun with four workers and a 15 second test timeout. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 192 layout, 58 hosted, 22 static-site and one maintenance case with additional server startup time.
+
+**Mutation probes.**
+
+All 14 changes were caught and restored.
+
+| Change | Failing check |
+| --- | --- |
+| Keep a dismissed callback | Late unlock after dismissal at 37c55bcb |
+| Drop the callback identity, failed read or pending state check separately | Held checks after a storage update |
+| Ignore order ID or creation time separately | Reused request ID |
+| Only consider the first row | Reordered saved requests |
+| Remove the initial, signing, session or final check separately | Resolution before the check, during challenge, during grant or during the history read |
+| Ignore order ID or timestamp before signing separately | Replaced metadata service tests |
+| Drop keyboard focus handoff | Chrome replacement, removal and failed read |
+
+**Pre-submission review.**
+
+Reviewed the complete diff against d1dd84a4, #89, #370 and #372. Traced Waiting trades, saved stop recovery, the unlock gate, tab updates and the read session. Review found a request could change after unlock while a challenge or history read was in flight. Added failing service tests before correcting those boundaries. Rechecked cancellation of obsolete reads, retained user focus, reordering, dismissal, unchanged pending reads and no extra stop submission.
+
+**Remaining work.**
+
+Keep #89 open for physical devices, screen readers, 400% zoom and performance budgets. Chrome used a locked fixture at 320 CSS pixels with double text. No live sessions or cancellations were submitted. Used tracked UX learnings because the maintained Mitrio file was absent.
+
+- TDD-red: e5c9e5f8 | src/features/simpleTrade/CancelRecovery.test.tsx | src/features/simpleTrade/CancelRecovery.tsx
+- TDD-red: ba1e8e9e | e2e/layout/saved-stop.spec.ts | src/features/simpleTrade/CancelRecovery.tsx
+- TDD-red: 5936624b | src/features/simpleTrade/CancelRecovery.test.tsx | src/features/simpleTrade/CancelRecovery.tsx
+- TDD-red: 47564f89 | src/core/utils/orderbookService/venue/service.test.ts | src/core/utils/orderbookService/venue/service.ts
+- TDD-red: 943f9975 | src/core/utils/orderbookService/venue/service.test.ts | src/core/utils/orderbookService/venue/service.ts
+
 ## 2026-12-22 - Iteration 261, Conflicting cancellation evidence (#56)
 
 Single and bulk cancellations now require agreement between HTTP status, named reason and any recognized gateway sentence. Contradictory nonce replies cannot trigger another cancellation. A single stop stays pending and the bulk count stays unknown. The shared reader rejects conflicting effect tags instead of choosing the first. Venue team files changed in src/venue/errors.ts and src/venue/wire.ts with their tests.

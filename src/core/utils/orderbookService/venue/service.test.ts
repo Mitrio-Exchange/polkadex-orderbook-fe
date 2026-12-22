@@ -84,6 +84,44 @@ describe("recoverable single-order stops", () => {
     release(); await flush(); await flush();
     expect(account.cancelAttempts()[0].state).toBe("pending");
   });
+  it.each(["before", "POST /auth/challenge", "POST /auth/session", "GET /orders"])(
+    "retires a saved stop check resolved at %s", async phase => {
+      const storage = memoryStorage();
+      const journal = makeCancelJournal({ genesisHash: G, venueId: 0, main: main.address, storage });
+      const attempt = journal.begin(13, 1000);
+      const account = service(storage).account(trader);
+      const sign = vi.spyOn(proxy, "sign");
+      const finish = () => journal.finish(attempt.id, "refused");
+      const previous = routes[phase];
+      if (phase === "before") finish();
+      else routes[phase] = call => { finish(); return previous(call); };
+      try {
+        await expect(account.checkCancelAttempt(attempt.id)).rejects.toThrow();
+        expect(sign).toHaveBeenCalledTimes(phase === "before" || phase === "POST /auth/challenge" ? 0 : 1);
+        expect(called("POST", "/auth/challenge")).toHaveLength(phase === "before" ? 0 : 1);
+        expect(called("POST", "/auth/session")).toHaveLength(phase === "GET /orders" || phase === "POST /auth/session" ? 1 : 0);
+        expect(called("GET", "/orders")).toHaveLength(phase === "GET /orders" ? 1 : 0);
+        expect(journal.read()[0]).toMatchObject({ state: "refused", acknowledged: false });
+        expect(calls.some(call => call.method === "DELETE")).toBe(false);
+      } finally { if (phase !== "before") routes[phase] = previous; }
+    },
+  );
+  it.each([{ orderId: 16 }, { createdAt: 1100 }])("does not sign a check for replaced metadata %j", async change => {
+    const storage = memoryStorage();
+    const journal = makeCancelJournal({ genesisHash: G, venueId: 0, main: main.address, storage });
+    const attempt = journal.begin(13, 1000);
+    const previous = routes["POST /auth/challenge"];
+    routes["POST /auth/challenge"] = call => {
+      storage.setItem(journal.key, JSON.stringify({ version: 1, attempts: [{ ...attempt, ...change }] }));
+      return previous(call);
+    };
+    const sign = vi.spyOn(proxy, "sign");
+    try {
+      await expect(service(storage).account(trader).checkCancelAttempt(attempt.id)).rejects.toThrow();
+      expect(sign).not.toHaveBeenCalled();
+      expect(called("GET", "/orders")).toHaveLength(0);
+    } finally { routes["POST /auth/challenge"] = previous; }
+  });
   it("does not sign a late read challenge after a recovery check is aborted", async () => {
     const storage = memoryStorage();
     const journal = makeCancelJournal({ genesisHash: G, venueId: 0, main: main.address, storage });

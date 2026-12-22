@@ -459,13 +459,23 @@ export const createVenueService = (deps: {
     checkCancelAttempt: (id: string, signal?: AbortSignal): Promise<CancelCheck> => transferDeadline(async stop => {
       const journal = cancelJournal(t);
       const attempt = journal.read().find(a => a.id === id);
-      if (!attempt) throw new VenueError({ kind: "invalid", message: CANCEL_RECOVERY.changed });
+      if (attempt?.state !== "pending") throw new VenueError({ kind: "invalid", message: CANCEL_RECOVERY.changed });
+      const requirePending = () => {
+        const current = journal.read().find(row => row.id === id);
+        if (current?.state !== "pending" || current.orderId !== attempt.orderId || current.createdAt !== attempt.createdAt)
+          throw new VenueError({ kind: "invalid", message: CANCEL_RECOVERY.changed });
+      };
       // A session read may need unlock, but this path never signs or sends a cancel.
       let renewed = false;
       const renew = async () => {
-        const grant = await openSession(rest, binding, keyOf(t, unlockToReadMessage()), stop);
+        const key = keyOf(t, unlockToReadMessage());
+        const grant = await openSession(rest, binding, {
+          address: key.address,
+          sign: message => { requirePending(); return key.sign(message); },
+        }, stop);
         stop.throwIfAborted();
         if (!sameAccount(grant.main, t.mainAddress)) throw new VenueError({ kind: "malformed", message: CANCEL_RECOVERY.checkFailed });
+        requirePending();
         renewed = true; return grant.token;
       };
       const token = sessionOf(t).cachedToken() ?? await renew();
@@ -477,7 +487,8 @@ export const createVenueService = (deps: {
         page = await rest.orders(await renew(), { limit: 500 }, stop);
       }
       stop.throwIfAborted();
-      if (!sameAccount(page.main, t.mainAddress) || journal.read().find(a => a.orderId === attempt.orderId)?.id !== id)
+      requirePending();
+      if (!sameAccount(page.main, t.mainAddress))
         throw new VenueError({ kind: "malformed", message: CANCEL_RECOVERY.checkFailed });
       return { state: cancelObservation(attempt.orderId, page), seq: page.seq, checkedAt: Date.now() };
     }, 15_000, signal),

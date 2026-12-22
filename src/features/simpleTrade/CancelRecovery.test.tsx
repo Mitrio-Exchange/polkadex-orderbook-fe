@@ -21,7 +21,10 @@ vi.mock("@orderbook/core/utils/orderbookService/venue/service", () => ({ venueSe
 vi.mock("@/lib/account/useSigningGate", () => ({ useSigningGate: () => ({ issue: mock.issue, unlockFor: null,
   run: async (fn: () => Promise<void>) => { mock.gate(); if (mock.defer) mock.held = fn; else await fn(); }, onDismiss: vi.fn(),
 }) }));
-vi.mock("@/components/account/UnlockModal", () => ({ UnlockModal: () => null }));
+vi.mock("@/components/account/UnlockModal", () => ({
+  UnlockModal: ({ onClose }: { onClose: () => void }) =>
+    mock.defer ? <button onClick={onClose}>Dismiss prompt</button> : null,
+}));
 let client: QueryClient;
 const a: CancelAttempt = { id: "attempt-a", orderId: 13, createdAt: 1000, state: "pending", reply: null, acknowledged: false };
 const tree = (disabled = false, onEmpty?: () => void) => <QueryClientProvider client={client}><MemoryRouter><CancelRecovery disabled={disabled} onEmpty={onEmpty} /></MemoryRouter></QueryClientProvider>;
@@ -296,6 +299,74 @@ it.each(["wallet", "key", "node", "disabled", "unmount"])("does not resume a hel
   if (changed === "unmount") view.unmount(); else view.rerender(tree(changed === "disabled"));
   await act(async () => held()); expect(mock.check).not.toHaveBeenCalled();
 });
+it.each(["receipt", "removed", "unreadable", "replacement"])(
+  "discards the held check when another tab changes the saved stop (%s)", async change => {
+    mock.defer = true;
+    render(tree());
+    const check = await screen.findByRole("button", { name: T.check });
+    fireEvent.click(check);
+    const held = mock.held!;
+    if (change === "unreadable") mock.read.mockImplementation(() => { throw Error("offline"); });
+    else if (change === "receipt") mock.read.mockReturnValue([{ ...a, state: "stopped" }]);
+    else if (change === "replacement") mock.read.mockReturnValue([{ ...a, id: "new", orderId: 24 }]);
+    else mock.read.mockReturnValue([]);
+    act(() => { window.dispatchEvent(new Event("storage")); });
+    if (change === "receipt") await screen.findByRole("button", { name: T.done });
+    else await waitFor(() => expect(check).not.toBeInTheDocument());
+    await act(async () => held());
+    expect(mock.check).not.toHaveBeenCalled();
+    expect(mock.acknowledge).not.toHaveBeenCalled();
+  },
+);
+
+it.each(["order", "time", "acknowledged", "removed and restored"])(
+  "does not revive a held read when a saved ID is reused after a change to %s", async change => {
+    mock.defer = true;
+    render(tree());
+    fireEvent.click(await screen.findByRole("button", { name: T.check }));
+    const held = mock.held!;
+    const update = async (rows: CancelAttempt[]) => {
+      mock.read.mockReturnValue(rows);
+      act(() => { window.dispatchEvent(new Event("storage")); });
+      await waitFor(() => expect(client.getQueriesData({})[0][1]).toEqual(rows));
+    };
+    if (change === "removed and restored") {
+      await update([]);
+      await waitFor(() => expect(screen.queryByText(T.pending)).toBeNull());
+      await update([a]);
+      await screen.findByText(T.pending);
+    } else {
+      await update([{ ...a, ...(change === "order" ? { orderId: 17 } :
+        change === "time" ? { createdAt: 2000 } : { acknowledged: true }) }]);
+    }
+    await act(async () => held());
+    expect(mock.check).not.toHaveBeenCalled();
+  },
+);
+
+it("keeps the held check on its own request when another row moves ahead of it", async () => {
+  mock.defer = true;
+  render(tree());
+  fireEvent.click(await screen.findByRole("button", { name: T.check }));
+  const held = mock.held!;
+  mock.read.mockReturnValue([{ ...a, id: "other", orderId: 24 }, { ...a }]);
+  act(() => { window.dispatchEvent(new Event("storage")); });
+  await screen.findByText("Trade 24");
+  await act(async () => held());
+  expect(mock.check).toHaveBeenCalledTimes(1);
+  expect(mock.check).toHaveBeenCalledWith(mock.trader, a.id, expect.any(AbortSignal));
+});
+
+it("ignores a late unlock after dismissal", async () => {
+  mock.defer = true;
+  render(tree());
+  fireEvent.click(await screen.findByRole("button", { name: T.check }));
+  const held = mock.held!;
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss prompt" }));
+  await act(async () => held());
+  expect(mock.check).not.toHaveBeenCalled();
+});
+
 it("aborts a running check on wallet change and ignores its late response", async () => {
   let finish!: (value: unknown) => void; mock.check.mockReturnValue(new Promise(resolve => { finish = resolve; }));
   const view = render(tree()); fireEvent.click(await screen.findByRole("button", { name: T.check }));
