@@ -198,6 +198,62 @@ describe("waiting trades inside Simple", () => {
       beforeEach(() => { vi.mocked(FileSaver.saveAs).mockReset(); });
       afterEach(() => { vi.unstubAllGlobals(); });
 
+      it("describes the effect and the exact order being replaced before following", async () => {
+        mount(); await follow(13); open();
+        choose(async () => JSON.stringify(record));
+        const apply = await screen.findByRole("button", { name: "Follow order 14" });
+        expect(apply).toHaveAccessibleDescription(/sends no trade and stops no order.*stop following order 13/i);
+        expect(screen.getByText("Followed order 13")).toBeVisible();
+        expect(mock.cancel).not.toHaveBeenCalled();
+      });
+
+      it("explains following a first order without a replacement warning", async () => {
+        mount(); open();
+        choose(async () => JSON.stringify(record));
+        const apply = await screen.findByRole("button", { name: "Follow order 14" });
+        expect(apply).toHaveAccessibleDescription(/sends no trade and stops no order/i);
+        expect(apply).not.toHaveAccessibleDescription(/stop following/i);
+      });
+
+      it("connects the privacy notice and any save failure only to the download", async () => {
+        mount(); await follow(13); open();
+        const save = screen.getByRole("button", { name: "Save order reference" });
+        expect(save).toHaveAccessibleDescription(/wallet address and order ID/i);
+        vi.mocked(FileSaver.saveAs).mockImplementationOnce(() => { throw Error("private"); });
+        fireEvent.click(save);
+        expect(save).toHaveAccessibleDescription(/wallet address and order ID.*keep a copy of the order ID/i);
+        expect(screen.getByLabelText("Choose order file")).not.toHaveAccessibleDescription(/keep a copy/i);
+        fireEvent.click(save);
+        expect(save).not.toHaveAccessibleDescription(/keep a copy/i);
+      });
+
+      it("connects a rejected order file to the picker until a valid selection", async () => {
+        mount(); await follow(13); open();
+        const picker = screen.getByLabelText("Choose order file");
+        choose(async () => "{");
+        const error = await screen.findByRole("alert");
+        expect(picker).toHaveAccessibleDescription(error.textContent!);
+        expect(screen.getByRole("button", { name: "Save order reference" })).not.toHaveAccessibleDescription(/check the wallet/i);
+        choose(async () => JSON.stringify(record));
+        await screen.findByRole("button", { name: "Follow order 14" });
+        expect(picker).not.toHaveAttribute("aria-describedby");
+      });
+
+      it("keeps independent save and picker recovery instructions until their own retry", async () => {
+        mount(); await follow(13); open();
+        const save = screen.getByRole("button", { name: "Save order reference" });
+        const picker = screen.getByLabelText("Choose order file");
+        vi.mocked(FileSaver.saveAs).mockImplementationOnce(() => { throw Error("disk"); });
+        fireEvent.click(save);
+        choose(async () => "{");
+        await screen.findByText(/check the wallet, network and pair/i);
+        expect(save).toHaveAccessibleDescription(/keep a copy of the order ID/i);
+        expect(picker).toHaveAccessibleDescription(/check the wallet, network and pair/i);
+        fireEvent.click(save);
+        expect(save).not.toHaveAccessibleDescription(/keep a copy/i);
+        expect(picker).toHaveAccessibleDescription(/check the wallet, network and pair/i);
+      });
+
       it("carries only the scoped ID to a fresh tab and checks there without replaying a lost stop", async () => {
         const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
           const order = JSON.parse(String(init?.body)).query.includes("venueOrders");
