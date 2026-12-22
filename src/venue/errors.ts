@@ -127,14 +127,16 @@ export const refusal = (status: number, body: unknown, endpoint: string): VenueE
   const reason = typeof name === "string" && name ? name : null;
   const kind = isNamed(reason) ? reason : classify(status, message);
   // Only a matching gateway reason or documented legacy sentence can release
-  // a signed request. A stray bad_nonce must never trigger another POST.
+  // a signed request. A stray bad_nonce must never trigger a second write.
   const withdrawal = endpoint === "POST /v1/withdrawals";
-  if (withdrawal || (endpoint === "POST /v1/orders" && definiteOrderFailure(kind))) {
+  const cancel = endpoint === "DELETE /v1/orders" || endpoint.startsWith("DELETE /v1/orders/");
+  if (cancel || withdrawal || (endpoint === "POST /v1/orders" && definiteOrderFailure(kind))) {
     const legacy = SENTENCES.find(([, start]) => message.startsWith(start));
     const matches = BY_STATUS[status] === kind || SENTENCES.some(([code, , type]) => code === status && type === kind);
     const consistent = !legacy || (legacy[0] === status && legacy[2] === kind);
     if (!consistent || !matches || (name === undefined ? !legacy : name !== kind))
-      return new VenueError({ kind: "network", message, status, endpoint, reason: withdrawal ? "withdrawal_pending" : "order_pending" });
+      return new VenueError({ kind: "network", message, status, endpoint,
+        reason: cancel ? "cancel_unknown" : withdrawal ? "withdrawal_pending" : "order_pending" });
   }
   const cap = kind === "too_many_open_orders" ? Number(/(\d+) orders resting/.exec(message)?.[1]) : NaN;
   const known = Number.isSafeInteger(cap) ? cap : null;
