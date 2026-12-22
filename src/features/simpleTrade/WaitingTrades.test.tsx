@@ -739,6 +739,32 @@ describe("waiting trades inside Simple", () => {
     expect(review.getByRole("button", { name: C.done })).not.toHaveAccessibleDescription(/report from the exchange/i);
     expect(mock.cancel).toHaveBeenCalledTimes(1);
   });
+  it.each(["invalid", "locked", "config"] as const)("does not treat local %s after dispatch as a reply", async kind => {
+    mock.read.mockResolvedValue(sample());
+    mock.cancel.mockImplementation(async (_owner, _id, control) => {
+      control.beforeSend(); throw new VenueError({ kind, message: "private", reason: "ProxyExpired" });
+    });
+    mount(); const review = await reviewStop();
+    fireEvent.click(review.getByRole("button", { name: C.confirm }));
+    await review.findByRole("button", { name: C.done });
+    expect(review.getByRole("status")).toHaveTextContent(C.unknown);
+    expect(review.queryByText(C.source)).toBeNull();
+  });
+  it.each([
+    ["ProxyExpired", /time limit has ended.*check its access/i],
+    ["NotOrderOwner", /another wallet.*check/i],
+    ["OrderNotFound", /could not find.*waiting trade/i],
+  ] as const)("explains a logged %s stop refusal", async (reason, remedy) => {
+    mock.read.mockResolvedValue(sample());
+    mock.cancel.mockImplementation(async (_owner, _id, control) => {
+      control.beforeSend(); throw new VenueError({ kind: "rejected", status: 202, reason, message: "private" });
+    });
+    mount(); const review = await reviewStop();
+    fireEvent.click(review.getByRole("button", { name: C.confirm }));
+    const done = await review.findByRole("button", { name: C.done });
+    expect(done).toHaveAccessibleDescription(remedy);
+    expect(review.getByText(C.source)).toBeVisible();
+  });
   it.each(["no_such_order", "bad_request", "network", "malformed"] as const)("shows %s honestly without resending", async kind => {
     mock.read.mockResolvedValue(sample());
     mock.cancel.mockImplementation(async (_owner, _id, control) => {
