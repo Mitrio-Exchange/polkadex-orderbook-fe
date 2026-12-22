@@ -142,3 +142,18 @@ it("associates the latest unknown count with its market trigger", async () => {
   await review(); await confirm();
   expect(screen.getByRole("button", action)).toHaveAccessibleDescription(TERMINAL.unchecked);
 });
+
+it("replaces a market refusal with a confirmed zero only on the matching trigger", async () => {
+  pair.isLocked = false;
+  bulk.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(0);
+  render(<>{control()}{control("UNIT-2", "UNIT/USDT")}</>);
+  const trigger = screen.getByRole("button", action);
+  const other = screen.getByRole("button", { name: TERMINAL.marketCancel("UNIT/USDT") });
+  await review(); await confirm();
+  expect(trigger).toHaveAccessibleDescription(TERMINAL.unchecked);
+  expect(other).not.toHaveAccessibleDescription();
+  await review(); await confirm();
+  expect(trigger).toHaveAccessibleDescription(TERMINAL.cancelled(0));
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(other).not.toHaveAccessibleDescription();
+});

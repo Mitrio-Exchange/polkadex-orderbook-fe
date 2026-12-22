@@ -93,3 +93,20 @@ it("describes an unresolved account-wide cancellation on its trigger", async () 
   await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", action));
   expect(screen.getByRole("button", action)).toHaveAccessibleDescription(TERMINAL.unchecked);
 });
+
+it("keeps the prior count through dismissal and replaces it after a new cancellation", async () => {
+  bulk.mockReset().mockResolvedValueOnce(2).mockResolvedValueOnce(null);
+  render(<AllMarketsCancel count={3} />);
+  const action = { name: TERMINAL.bulk(3) };
+  const trigger = screen.getByRole("button", action);
+  const confirm = () => userEvent.click(within(screen.getByRole("dialog")).getByRole("button", action));
+  await userEvent.click(trigger); await confirm();
+  await userEvent.click(trigger);
+  await userEvent.click(screen.getByRole("button", { name: TERMINAL.keep }));
+  expect(trigger).toHaveFocus();
+  expect(trigger).toHaveAccessibleDescription(TERMINAL.cancelled(2));
+  expect(bulk).toHaveBeenCalledTimes(1);
+  await userEvent.click(trigger); await confirm();
+  expect(trigger).toHaveAccessibleDescription(TERMINAL.unchecked);
+  expect(screen.queryByText(TERMINAL.cancelled(2))).toBeNull();
+});

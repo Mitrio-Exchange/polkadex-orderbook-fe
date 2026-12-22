@@ -22,6 +22,9 @@ for (const [width, height, text] of [[320, 568, 100], [320, 568, 200], [639, 360
     await expect(dialog).toBeFocused();
     await expect.soft(dialog).toBeInViewport({ ratio: 0.99, timeout: 700 });
     await expect.soft(dialog.getByRole("heading")).toBeInViewport({ ratio: 0.99, timeout: 700 });
+    await expect(dialog.getByRole("button", action)).toHaveAccessibleDescription(
+      [TERMINAL.waiting(3), TERMINAL.scope, TRADE_VIEW.losePlace].join(" "), { timeout: 1200 },
+    );
     const keep = dialog.getByRole("button", { name: TERMINAL.keep });
     for (const button of [keep, dialog.getByRole("button", action)]) {
       await page.keyboard.press("Tab");
