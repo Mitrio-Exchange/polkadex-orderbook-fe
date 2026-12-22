@@ -3,7 +3,7 @@ import { WAITING_TRADES as T } from "../../src/copy/waitingTrades";
 
 test.use({ hasTouch: true, viewport: { width: 320, height: 640 } });
 
-for (const text of [100, 200]) {
+for (const text of [100, 200, 400]) {
   test(`navigates waiting trades on a touch phone at ${text}% text`, async ({ page }) => {
     await page.goto(`/e2e/layout/index.html?follow&manyTrades&text=${text}`);
     await page.getByRole("button", { name: T.show }).tap();
@@ -28,7 +28,10 @@ for (const text of [100, 200]) {
       await expect(first.getByRole("button", { name: T.follow })).toBeFocused();
     }
     await expect(more).toHaveCount(0);
-    await refresh.press("Tab");
+    await refresh.press("Enter");
+    await expect(list.getByRole("button", { name: T.checking })).toBeVisible();
+    await expect(refresh).toBeFocused({ timeout: 1500 });
+    await page.keyboard.press("Tab");
     await expect(manage).toBeFocused();
     await expect(manage).toHaveAccessibleDescription(T.draft);
     await page.keyboard.press("Tab");
