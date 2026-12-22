@@ -68,9 +68,11 @@ export const useOrderRecovery = () => {
   const matched = updateKind === "match-saved-order";
   useEffect(() => {
     const update = (event: Event) => setUpdateKind(event.type);
+    window.addEventListener("fail-saved-order", update);
     window.addEventListener("match-saved-order", update);
     window.addEventListener("replace-saved-order", update);
     return () => {
+      window.removeEventListener("fail-saved-order", update);
       window.removeEventListener("match-saved-order", update);
       window.removeEventListener("replace-saved-order", update);
     };
@@ -78,7 +80,8 @@ export const useOrderRecovery = () => {
   return {
     attempt: { state: matched ? "matched" : "pending", match: matched ? { outcome: "closed" } : null,
       body: { client_id: "0x" + (updateKind === "replace-saved-order" ? "22" : "11").repeat(16), market: "native_local:4294967295" } },
-    failed: new URLSearchParams(location.search).has("readError"),
+    failed: updateKind === "fail-saved-order" || (!updateKind && new URLSearchParams(location.search).has("readError")),
+    refresh: () => setUpdateKind("read-saved-order"),
     checking: false, checkFailed: false,
   };
 };
