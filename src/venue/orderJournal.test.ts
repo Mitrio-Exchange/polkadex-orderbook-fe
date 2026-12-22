@@ -124,6 +124,56 @@ describe("a complete order outcome", () => {
   ])("keeps inconsistent or out-of-bounds fills unresolved: %j", (change) => {
     expect(orderReplyKnown({ ...reply, outcome: [accepted, { filled: { ...fill, ...change } }, closed] }, body, 1000000000n)).toBe(false);
   });
+  it("does not count a repeated maker fill twice to complete an order", () => {
+    const outcome = [accepted, { filled: fill }, { filled: fill }];
+    expect(orderReplyKnown({ ...reply, outcome }, body, 1000000000n)).toBe(false);
+    const other = { filled: { ...fill, maker_order_id: 14 } };
+    expect(orderReplyKnown({ ...reply, outcome: [accepted, { filled: fill }, other] }, body, 1000000000n)).toBe(true);
+  });
+
+  it.each(["buy", "sell"] as const)("bounds the maker fee in the coin received opposite a %s", side => {
+    const limit = BigInt(side === "buy" ? fill.quote_amount : fill.base_amount);
+    const known = (fee: bigint) => orderReplyKnown({ ...reply, outcome: [
+      { ...accepted, side }, { filled: { ...fill, maker_fee: fee.toString() } }, closed,
+    ] }, { ...body, side }, 1000000000n);
+    expect(known(limit)).toBe(true);
+    expect(known(limit + 1n)).toBe(false);
+  });
+
+  it.each([0, Number.MAX_SAFE_INTEGER + 1])("requires a positive entry within safe bounds for a resting order %s", seq => {
+    const resting = { ...reply, seq, outcome: [
+      { ...accepted, accepted: seq }, { resting: seq, remaining_lots: "2" },
+    ] };
+    const order = { ...body, order_type: { type: "limit", qty: "2000000000", price: "1500", tif: "gtc", post_only: false } } as const;
+    expect(orderReplyKnown(resting, order, 1000000000n)).toBe(false);
+  });
+
+  it("requires a positive entry number even without fills", () => {
+    expect(orderReplyKnown({ ...reply, seq: 0, outcome: [
+      { ...accepted, accepted: 0 }, { ...closed, closed: 0 },
+    ] }, body, 1000000000n)).toBe(false);
+  });
+
+  it.each([
+    ["Filled", "1", false], ["Filled", "2", true], ["Remainder", "2", false],
+    ["SelfTrade", "1", true], ["Expired", "1", true], ["FutureReason", "1", false],
+  ] as const)("checks the closing reason %s against %s filled lots", (reason, lots, expected) => {
+    const execution = { ...fill, lots, base_amount: String(BigInt(lots) * 1000000000n), quote_amount: String(BigInt(lots) * 1500n) };
+    const outcome = [accepted, { filled: execution }, { ...closed, reason }];
+    expect(orderReplyKnown({ ...reply, outcome }, body, 1000000000n)).toBe(expected);
+  });
+
+  it.each([{ closed: 0, reason: "Filled" }, { closed: 32, reason: "Filled" },
+    { resting: 13, remaining_lots: "1" }])("rejects impossible companion effects %j", effect => {
+    const outcome = [accepted, { filled: fill }, closed, effect];
+    expect(orderReplyKnown({ ...reply, outcome }, body, 1000000000n)).toBe(false);
+  });
+
+  it("keeps earlier maker closes separate from the new order", () => {
+    const outcome = [accepted, { filled: fill }, { closed: 13, reason: "Filled" }, closed];
+    expect(orderReplyKnown({ ...reply, outcome }, body, 1000000000n)).toBe(true);
+  });
+
   it("accepts resting GTC quantities but never a resting IOC or partial FOK", () => {
     const resting = { ...reply, outcome: [accepted, { resting: 31, remaining_lots: "2" }] };
     expect(orderReplyKnown(resting, { ...body, order_type: { ...body.order_type, tif: "gtc" } as never }, 1000000000n)).toBe(true);

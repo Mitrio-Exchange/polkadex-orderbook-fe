@@ -618,7 +618,7 @@ export const createVenueService = (deps: {
             throw error;
           }
           let recorded;
-          try { recorded = journal.reply(client_id, reply, orderReplyKnown(reply, body, terms.lot)); }
+          try { recorded = journal.reply(client_id, reply, orderReplyKnown(reply, body, terms.lot, terms.tick)); }
           catch { throw new VenueError({ kind: "network", reason: "order_storage", message: ORDER_RECOVERY.storageAfterSend }); }
           if (recorded.state === "pending") throw new VenueError({ kind: "network", reason: "order_pending", message: ORDER_RECOVERY.pending });
           return settled(reply, "POST /v1/orders");
