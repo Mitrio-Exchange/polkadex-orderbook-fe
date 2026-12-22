@@ -888,6 +888,10 @@ describe("writes (api.md §5, §6)", () => {
     [409, { reason: "future_reason", error: "the nonce must be greater" }],
     [202, { seq: 31, logged: true, rejected: null, outcome: [
       { accepted: 31, market: M, side: "buy", lots: "2" }, { resting: 31, remaining_lots: "2" },
+      { withdrawal_recorded: { index: 3, asset: "local:7", amount: "100" } },
+    ] }],
+    [202, { seq: 31, logged: true, rejected: null, outcome: [
+      { accepted: 31, market: M, side: "buy", lots: "2" }, { resting: 31, remaining_lots: "2" },
       { bulk_cancelled: 1, market: null },
     ] }],
     [409, { reason: "future_reason" }],
