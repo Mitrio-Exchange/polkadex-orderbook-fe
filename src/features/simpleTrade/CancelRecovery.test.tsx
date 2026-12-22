@@ -24,7 +24,7 @@ vi.mock("@/lib/account/useSigningGate", () => ({ useSigningGate: () => ({ issue:
 vi.mock("@/components/account/UnlockModal", () => ({ UnlockModal: () => null }));
 let client: QueryClient;
 const a: CancelAttempt = { id: "attempt-a", orderId: 13, createdAt: 1000, state: "pending", reply: null, acknowledged: false };
-const tree = (disabled = false) => <QueryClientProvider client={client}><MemoryRouter><CancelRecovery disabled={disabled} /></MemoryRouter></QueryClientProvider>;
+const tree = (disabled = false, onEmpty?: () => void) => <QueryClientProvider client={client}><MemoryRouter><CancelRecovery disabled={disabled} onEmpty={onEmpty} /></MemoryRouter></QueryClientProvider>;
 beforeEach(() => {
   client = new QueryClient(); mock.read.mockReset().mockReturnValue([a]); mock.check.mockReset(); mock.acknowledge.mockReset(); mock.gate.mockReset();
   mock.trader = { mainAddress: "wallet-a", tradeAddress: "key-a", pair: () => undefined };
@@ -121,14 +121,16 @@ it("focuses the retry when local history cannot be reread after closing", async 
 it("does not move focus into another wallet when its saved requests replace a closing row", async () => {
   mock.read.mockReturnValue([{ ...a, state: "stopped" }]);
   mock.acknowledge.mockReturnValueOnce(new Promise(() => {}));
-  const view = render(tree());
+  const empty = vi.fn();
+  const view = render(tree(false, empty));
   const close = await screen.findByRole("button", { name: T.done });
   close.focus();
   fireEvent.click(close);
   mock.trader = { ...mock.trader, mainAddress: "wallet-b" };
   mock.read.mockReturnValue([a]);
-  view.rerender(tree());
+  view.rerender(tree(false, empty));
   expect(await screen.findByRole("button", { name: T.check })).not.toHaveFocus();
+  expect(empty).not.toHaveBeenCalled();
 });
 
 it("describes each pending action with its own trade, uncertainty and read-only scope", async () => {
