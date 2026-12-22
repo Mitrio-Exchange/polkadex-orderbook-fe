@@ -50,7 +50,6 @@ export const TERMINAL = {
   checkSaved,
   cancelUnresolved: `${cancelUnknown} ${checkSaved}`,
   cancelReadFailed: `${CANCEL_RECOVERY.readFailed} ${cancelUnknown} ${checkSaved}`,
-  cancelSaveFailed: `${CANCEL_RECOVERY.storage} Check that this site can use browser storage. Keep this site's data.`,
   savedFull: `${CANCEL_RECOVERY.full} Open the ${TERMS.simpleView}.`,
   marketCancel: (market: string) => `Cancel all on ${market}`,
   marketCount: (count: number, market: string) =>

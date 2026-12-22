@@ -115,7 +115,7 @@ export const describeCancelError = (error: unknown): string => {
     if (kind === "invalid") {
       if (reason === "cancel_coordination") return R.noLocks;
       if (reason === "cancel_pending") return error.message === R.otherTab ? R.otherTab : T.checkSaved;
-      if (reason === "cancel_storage") return error.message === R.full ? T.savedFull : T.cancelSaveFailed;
+      if (reason === "cancel_storage") return error.message === R.full ? T.savedFull : R.storageHelp;
       if (reason === "cancel_stopped") return R.already;
       if (reason === "cancel_changed") return R.changed;
     }

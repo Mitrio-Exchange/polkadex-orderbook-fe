@@ -1,3 +1,5 @@
+import { CANCEL_RECOVERY } from "./cancelRecovery";
+
 export const STOP_TRADE = {
   stop: "Stop trade",
   title: "Stop the rest of this trade?",
@@ -14,6 +16,8 @@ export const STOP_TRADE = {
   refused: "The exchange refused the stop request. Check this device or try again later.",
   unsent: "We did not send a stop request. Check the list and try again.",
   changed: "This list changed or is out of date. Go back and check it again.",
+  savedReadFailed: `We did not send a stop request. ${CANCEL_RECOVERY.readRecovery}`,
+  savedUnknown: `We could not tell if the trade stopped. Check ${CANCEL_RECOVERY.title} and your waiting trades before trying again.`,
   done: "Back to waiting trades",
   purpose: "stop the rest of this trade",
   source: "This is a report from the exchange, not proof from the network.",

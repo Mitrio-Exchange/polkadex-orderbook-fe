@@ -3,6 +3,8 @@ const check = "Check this trade";
 const done = "Close saved result";
 const readFailed = "We could not read saved stop requests. No new stop can be sent.";
 
+const storage = "We could not save this stop request. We did not send it.";
+
 export const CANCEL_RECOVERY = {
   title: "Saved stop requests",
   pending: "We still do not know if this stop request worked.",
@@ -10,7 +12,8 @@ export const CANCEL_RECOVERY = {
   already: "This trade has a saved stop receipt. Check your waiting trades again.",
   readFailed,
   readRecovery: `${readFailed} Select ${refresh} to try again.`,
-  storage: "We could not save this stop request. We did not send it.",
+  storage,
+  storageHelp: `${storage} Check that this site can use browser storage. Keep this site's data.`,
   storageAfterSend: "We could not save the reply. The stop may have reached the node.",
   changed: "This saved stop request changed. Read it again.",
   full: "Saved stop requests are full. Read and close known results before a new stop.",
