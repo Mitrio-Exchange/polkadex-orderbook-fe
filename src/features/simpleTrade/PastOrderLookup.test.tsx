@@ -86,9 +86,9 @@ it.each([
   const indexReads = fetch.mock.calls.filter(([url]) => String(url) === props.url);
   expect(indexReads).toHaveLength(kind === "failed" ? 1 : 2);
   const retry = responses([closed]);
-  expect(retry).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Check past order" }));
   await screen.findByText("This order matches the file.");
+  expect(retry.mock.calls.filter(([url]) => String(url) === props.url)).toHaveLength(2);
   expect(screen.queryByText(reason)).toBeNull();
 });
 
