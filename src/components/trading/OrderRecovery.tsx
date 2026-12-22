@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useEffect, useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { useOrderRecovery } from "@orderbook/core/hooks/useOrderRecovery";
 import { ORDER_RECOVERY as T } from "@/copy/orderRecovery";
@@ -12,11 +12,18 @@ export function OrderRecovery() {
   const recovery = useOrderRecovery();
   const gate = useSigningGate();
   const context = useId();
+  const [requested, setRequested] = useState<string | null>(null);
+  const attempt = recovery.attempt;
+  const current = !recovery.failed && attempt?.state === "pending" && requested === attempt.body.client_id;
+  // A history read or another tab may resolve or replace the request during unlock.
+  const { unlockFor, onDismiss } = gate;
+  useEffect(() => {
+    if (unlockFor !== null && !current) onDismiss();
+  }, [current, unlockFor, onDismiss]);
   if (recovery.failed) return <section className="m-4 rounded-xl border border-border p-4">
     <p id={context} role="alert">{T.readFailed}</p>
     <Button className="min-h-[44px]" aria-describedby={context} variant="secondary" onClick={() => recovery.refresh()}>{T.refresh}</Button>
   </section>;
-  const attempt = recovery.attempt;
   if (!attempt) return null;
   const pending = attempt.state === "pending";
   const id = attempt.body.client_id;
@@ -45,12 +52,15 @@ export function OrderRecovery() {
     <div className="flex flex-wrap items-center gap-4">
       <Button className="min-h-[44px] aria-disabled:opacity-50" aria-describedby={context}
         aria-disabled={recovery.checking} onClick={() => {
-          if (!recovery.checking) return pending ? gate.run(act) : act();
+          if (recovery.checking) return;
+          if (!pending) return act();
+          setRequested(id);
+          return gate.run(act);
         }}>
         {recovery.checking ? T.checking : pending ? T.check : T.done}
       </Button>
       <Link to={historyLink(HISTORY_TAB.orders, { check: true })} className="inline-flex min-h-[44px] items-center text-accent-2 underline">{T.history}</Link>
     </div>
-    <UnlockModal open={gate.unlockFor !== null} account={gate.pair} purpose={T.unlock} onClose={gate.onDismiss} onUnlocked={gate.onUnlocked} />
+    <UnlockModal open={current && unlockFor !== null} account={gate.pair} purpose={T.unlock} onClose={gate.onDismiss} onUnlocked={gate.onUnlocked} />
   </section>;
 }
