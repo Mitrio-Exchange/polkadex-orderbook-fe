@@ -1246,6 +1246,15 @@ describe("writes (api.md §5, §6)", () => {
     routes["POST /orders"] = placed;
   });
 
+  it.each([undefined, "native-local:7"])("does not resend a bulk cancel after a 502 named bad_nonce for %s", async market => {
+    const previous = routes["DELETE /orders"];
+    routes["DELETE /orders"] = () => [502, { reason: "bad_nonce", error: "private" }];
+    try {
+      await expect(service().account(trader).cancelAll(market)).rejects.toThrow();
+      expect(called("DELETE", "/orders")).toHaveLength(1);
+    } finally { routes["DELETE /orders"] = previous; }
+  });
+
   it("cancels one order by its id, and every order of one market", async () => {
     const venue = service();
     await venue.account(trader).cancel("13");

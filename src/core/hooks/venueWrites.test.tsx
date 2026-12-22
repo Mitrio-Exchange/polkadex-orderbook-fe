@@ -243,6 +243,24 @@ it.each([{ market: "native-local:7" }, { allMarkets: true as const }])("keeps a 
   expect(cancelAll).toHaveBeenCalledTimes(1);
 });
 
+it.each([{ market: "native-local:7" }, { allMarkets: true as const }])("keeps inconsistent bulk counts unknown for %j", async scope => {
+  const market = "market" in scope ? "native_local:7" : null;
+  const effect = { bulk_cancelled: 2, market };
+  const { result } = renderHook(() => useCancelAllOrders(), { wrapper });
+  for (const response of [
+    { ...reply, logged: false, outcome: [effect] },
+    { ...reply, rejected: "OutOfScopeMarket", outcome: [effect] },
+    { ...reply, outcome: [effect, { ...effect, bulk_cancelled: 5 }] },
+    { ...reply, outcome: [effect, { rejected: "ProxyExpired", seq: reply.seq }] },
+  ]) {
+    cancelAll.mockResolvedValueOnce(response);
+    await act(async () => { expect.soft(await result.current.mutateAsync(scope)).toBeNull(); });
+    expect.soft(toast.onHandleInfo).toHaveBeenLastCalledWith(TERMINAL.unchecked);
+    expect.soft(toast.onHandleAlert).not.toHaveBeenCalled();
+  }
+  expect(cancelAll).toHaveBeenCalledTimes(4);
+});
+
 it("distinguishes a confirmed bulk refusal and gives a next step", async () => {
   const denied = rejection("OutOfScopeMarket", "DELETE /v1/orders");
   cancelAll.mockRejectedValueOnce(denied);
