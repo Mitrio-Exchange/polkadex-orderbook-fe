@@ -56,6 +56,10 @@ export function withdrawalRequests(config: { genesisHash: string; venueId: numbe
           !Number.isInteger(decimals) || decimals < 0 || decimals > 38 || !["pending", "requested", "refused"].includes(state) ||
           (state === "requested" ? seq === null || !Number.isSafeInteger(seq) || seq < 0 : seq !== null)) throw Error();
         last = nonce;
+        // Earlier clients saved zero as a confirmed request. Keep the send
+        // blocked without writing to storage during a read.
+        if (state === "requested" && seq === 0)
+          return { main, nonce, asset, amount, ticker, decimals, state: "pending", seq: null };
         return { main, nonce, asset, amount, ticker, decimals, state, seq };
       });
     } catch { return fail("withdrawal_storage", S.readFailed); }

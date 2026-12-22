@@ -133,7 +133,7 @@ export const refusal = (status: number, body: unknown, endpoint: string): VenueE
     const legacy = SENTENCES.find(([, start]) => message.startsWith(start));
     const matches = BY_STATUS[status] === kind || SENTENCES.some(([code, , type]) => code === status && type === kind);
     const consistent = !legacy || (legacy[0] === status && legacy[2] === kind);
-    if (!consistent || !matches || (name == null ? !legacy : name !== kind))
+    if (!consistent || !matches || (name === undefined ? !legacy : name !== kind))
       return new VenueError({ kind: "network", message, status, endpoint, reason: withdrawal ? "withdrawal_pending" : "order_pending" });
   }
   const cap = kind === "too_many_open_orders" ? Number(/(\d+) orders resting/.exec(message)?.[1]) : NaN;
