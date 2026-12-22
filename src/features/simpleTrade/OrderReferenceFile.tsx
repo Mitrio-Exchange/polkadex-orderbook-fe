@@ -29,18 +29,23 @@ export function OrderReferenceFile({ scope, followed, onFollow }: {
   const [preview, setPreview] = useState("");
   const [saveError, setSaveError] = useState("");
   const [readError, setReadError] = useState("");
-  const id = useId();
-  const privacyId = id + "-privacy";
-  const saveErrorId = id + "-save";
-  const readErrorId = id + "-read";
-  const effectId = id + "-effect";
-  const replaceId = id + "-replace";
-  const replacing = followed && followed !== preview;
   const [reading, setReading] = useState(false);
+  const prefix = useId();
+  const privacyId = prefix + "-privacy";
+  const saveErrorId = prefix + "-save";
+  const readErrorId = prefix + "-read";
+  const effectId = prefix + "-effect";
+  const replaceId = prefix + "-replace";
+  const replacing = followed && followed !== preview;
+
+  function clearSelection() {
+    generation.current++;
+    setPreview(""); setReadError(""); setReading(false);
+  }
 
   function clear() {
-    generation.current++;
-    setPreview(""); setReadError(""); setSaveError(""); setReading(false);
+    clearSelection();
+    setSaveError("");
   }
 
   // A scope change remounts the panel. A follow or forget in this same panel
@@ -60,7 +65,7 @@ export function OrderReferenceFile({ scope, followed, onFollow }: {
   }
 
   async function choose(file?: File) {
-    clear();
+    clearSelection();
     const ticket = generation.current;
     if (!file) return;
     if (file.size > MAX_BYTES) { setReadError(T.invalid); return; }
@@ -90,10 +95,10 @@ export function OrderReferenceFile({ scope, followed, onFollow }: {
       <label className="flex flex-col gap-1 w-full">{T.open}
         <input type="file" aria-describedby={readError ? readErrorId : undefined}
           accept=".json,application/json" className="min-h-[44px] w-full" onChange={event => {
-          const file = event.currentTarget.files?.[0];
-          event.currentTarget.value = "";
-          void choose(file);
-        }} />
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = "";
+            void choose(file);
+          }} />
       </label>
       {reading && <p role="status">{T.reading}</p>}
       {readError && <p id={readErrorId} role="alert">{readError}</p>}
@@ -102,10 +107,10 @@ export function OrderReferenceFile({ scope, followed, onFollow }: {
         {replacing && <p id={replaceId}>{T.replace(followed)}</p>}
         <Button type="button" size="sm" aria-describedby={replacing ? `${effectId} ${replaceId}` : effectId}
           className="max-w-full" onClick={() => {
-          setPreview("");
-          onFollow(preview);
-          summary.current?.focus();
-        }}>{T.apply(preview)}</Button>
+            setPreview("");
+            onFollow(preview);
+            summary.current?.focus();
+          }}>{T.apply(preview)}</Button>
       </>}
     </div>
   </details>;
