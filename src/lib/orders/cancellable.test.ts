@@ -113,7 +113,9 @@ describe("describeCancelError", () => {
   });
 
   it("gives a next step for a confirmed refusal without exposing gateway text", () => {
-    const error = refusal(403, { error: "internal details" }, "DELETE /v1/orders/61");
+    expect(describeCancelError(refusal(403, { error: "internal details" }, "DELETE /v1/orders/61")))
+      .toMatch(/could not be confirmed/i);
+    const error = refusal(403, { reason: "forbidden", error: "internal details" }, "DELETE /v1/orders/61");
     expect(describeCancelError(error)).toMatch(/refused.*check/i);
     expect(describeCancelError(error)).not.toContain(error.message);
   });

@@ -197,6 +197,15 @@ describe("replies, as api.md gives them", () => {
     const unknown = { seq: 15, logged: true, rejected: null, outcome: [{ something_new: 1 }] };
     expect(parseWriteReply(unknown, "reply").outcome).toEqual([{ effect: '{"something_new":1}' }]);
   });
+  it.each([
+    { closed: 13, reason: "Cancelled", rejected: "ProxyExpired", seq: 14 },
+    { rejected: "ProxyExpired", seq: 14, bulk_cancelled: 0, market: null },
+    { closed: 13, reason: "Cancelled", effect: "future" },
+    { withdrawal_recorded: { index: 1, asset: "native", amount: "12" }, rejected: "NoFunds", seq: 14 },
+  ])("never chooses the first of two effect tags in %j", entry => {
+    const reply = { seq: 14, logged: true, rejected: null, outcome: [entry] };
+    expect(malformed(() => parseWriteReply(reply, "reply"))).toMatch(/effect/i);
+  });
 });
 
 describe("§7 a withdrawal proof", () => {

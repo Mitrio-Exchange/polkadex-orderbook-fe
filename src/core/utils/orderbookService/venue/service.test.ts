@@ -109,11 +109,19 @@ describe("recoverable single-order stops", () => {
     } finally { routes["DELETE /orders/13"] = previous; }
   });
   it.each([
+    [409, { reason: "bad_nonce", error: "the withdrawal is refused" }],
+    [409, { reason: null, error: "the nonce must be greater than the last one" }],
+    [409, { reason: "", error: "the nonce must be greater than the last one" }],
+    [409, {}],
+    [403, { reason: "scope_expired", error: "that main account has not registered" }],
+    [503, { reason: "venue_stopped", error: "the log could not be written" }],
     [502, { reason: "bad_nonce" }],
     [503, { reason: "rate_limited" }],
     [408, { error: "timeout" }],
     [409, { reason: "future_reason" }],
     [403, { reason: "bad_nonce" }],
+    [202, { seq: 32, logged: true, rejected: null, outcome: [{ closed: 13, reason: "Cancelled", rejected: "ProxyExpired", seq: 32 }] }],
+    [202, { seq: 32, logged: true, rejected: null, outcome: [{ closed: 13, reason: "Cancelled", effect: "unrecognized" }] }],
     [202, { seq: 32, logged: true, rejected: "  ", outcome: [] }],
     [202, { seq: 32, logged: true, rejected: "ProxyExpired", outcome: [
       { seq: 32, rejected: "ProxyExpired" }, { seq: 32, rejected: "ProxyExpired" },
@@ -1321,7 +1329,14 @@ describe("writes (api.md §5, §6)", () => {
   });
 
   it.each([
+    [409, { reason: "bad_nonce", error: "the withdrawal is refused" }],
+    [409, { reason: null, error: "the nonce must be greater than the last one" }],
+    [409, { reason: "", error: "the nonce must be greater than the last one" }],
+    [409, {}],
+    [403, { reason: "scope_expired", error: "that main account has not registered" }],
+    [503, { reason: "venue_stopped", error: "the log could not be written" }],
     [403, { reason: "bad_nonce" }],
+    [202, { seq: 33, logged: true, rejected: "ProxyExpired", outcome: [{ rejected: "ProxyExpired", seq: 33, bulk_cancelled: 0, market: null }] }],
     [202, { seq: 33, logged: false, rejected: "OutOfScopeMarket", outcome: [] }],
     [202, { seq: 33, logged: true, rejected: "OutOfScopeMarket", outcome: [{ bulk_cancelled: 0, market: null }] }],
     [202, { seq: 33, logged: true, rejected: "ProxyExpired", outcome: [{ seq: 30, rejected: "ProxyExpired" }] }],

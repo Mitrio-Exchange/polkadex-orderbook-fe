@@ -226,3 +226,8 @@ describe("exit refusals (pallet spec §18.14 ruling 82)", () => {
     }
   });
 });
+
+it.each(["DELETE /v1/orders", "DELETE /v1/orders/61"])("identifies an uncertain cancellation on %s", endpoint => {
+  expect(refusal(409, { reason: "bad_nonce", error: "the withdrawal is refused" }, endpoint))
+    .toMatchObject({ kind: "network", reason: "cancel_unknown", status: 409, endpoint });
+});

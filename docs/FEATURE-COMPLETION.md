@@ -387,6 +387,8 @@ Iteration 259 checked conflicting wallet send evidence and duplicate prevention.
 
 Iteration 260 checked saved stop keyboard focus. Device qualification remains open.
 
+Iteration 261 checked conflicting cancellation evidence. The broader copy audit remains open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.

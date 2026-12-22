@@ -7,6 +7,44 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 261, Conflicting cancellation evidence (#56)
+
+Single and bulk cancellations now require agreement between HTTP status, named reason and any recognized gateway sentence. Contradictory nonce replies cannot trigger another cancellation. A single stop stays pending and the bulk count stays unknown. The shared reader rejects conflicting effect tags instead of choosing the first. Venue team files changed in src/venue/errors.ts and src/venue/wire.ts with their tests.
+
+**Red run.**
+
+With .env.example, vitest run src/core/utils/orderbookService/venue/service.test.ts at 0b3e0da7 reported 12 failed and 207 passed. Expected one signing step but got two. Expected pending but received refused. Adding Simple, Advanced, bulk and copy cases at b2e84778 gave 18 failed and 441 passed. Review at a9569b9e gave 7 failed and 474 passed including expected a malformed reply for conflicting effect tags.
+
+**Green run.**
+
+After restoration all 534 focused tests passed. The full suite passed 7,775 tests in 297 files with five workers. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 188 layout, 58 hosted, 22 static-site and one maintenance case. The hosted and static-site servers exceeded 60 seconds on the first startup. Retried with a temporary 240 second server startup allowance and unchanged tests.
+
+**Mutation probes.**
+
+All 11 changes were caught and restored. The cancellation reason mutation initially survived the service test because the service replaces the low-level error. Added direct assertions at e1bd42d9 and observed them fail with the mutation.
+
+| Change | Failing check |
+| --- | --- |
+| Skip the single or bulk endpoint separately | Simple stop confirmation and bulk outcome notification |
+| Ignore legacy conflicts, null or empty reasons separately | Contradictory single and bulk responses |
+| Allow an empty conflict | Unknown bulk count |
+| Remove typed status lookup | Single cancellation rate limit guidance |
+| Disallow legacy nonce evidence | Single confirmed retry keeps one record |
+| Allow two known effects or an extra fallback tag separately | Contradictory single stop and write reply reader |
+| Report the wrong pending reason | Uncertain cancellation on both endpoints |
+
+**Pre-submission review.**
+
+Reviewed the full diff against 617b4543, #56 and earlier changes in #366, #367, #369 and #371. Traced Simple confirmation, Advanced row cancellation, market and account-wide controls, the saved stop and the retry boundary. Identified a reply combining a successful close with a refusal in one effect. Added failing tests before tightening the reader. Rechecked the final diff, known and legacy refusals, retry count, unknown copy and mixed results.
+
+**Remaining work.**
+
+Keep #56 open for the wider wording and remedy audit. Uncertain requests still need a history check. Tests used simulated responses. No live cancellations were sent. Used tracked UX learnings because the maintained Mitrio file was absent.
+
+- TDD-red: 0b3e0da7 | src/core/utils/orderbookService/venue/service.test.ts | src/venue/errors.ts
+- TDD-red: b2e84778 | src/components/trading/CancelOrderButton.test.tsx | src/venue/errors.ts
+- TDD-red: a9569b9e | src/venue/wire.test.ts | src/venue/wire.ts
+
 ## 2026-12-22 - Iteration 260, Saved stop keyboard focus (#89)
 
 Simple keeps keyboard focus in saved stop requests after closing a result or retrying a read. It prefers the next available action, then the previous one. Device help, a failed read or the Waiting trades toggle provide a destination when no row can be used. A wallet change or a move to another control cancels the focus handoff. Buttons have a 44 CSS pixel minimum height.

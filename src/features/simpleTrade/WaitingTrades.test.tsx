@@ -13,7 +13,7 @@ import { WaitingTrades } from "./WaitingTrades";
 import { WAITING_TRADES as T } from "@/copy/waitingTrades";
 import { STOP_TRADE as C } from "@/copy/stopTrade";
 import { WaitingTradesError, type WaitingTrades as Snapshot } from "@/lib/trade/waitingTrades";
-import { VenueError } from "@/venue/errors";
+import { VenueError, refusal } from "@/venue/errors";
 import { STOP_TRADE_TIMEOUT_MS } from "@/lib/trade/stopTrade";
 import { CANCEL_RECOVERY as R } from "@/copy/cancelRecovery";
 
@@ -704,6 +704,19 @@ describe("waiting trades inside Simple", () => {
     expect(done).toHaveAccessibleDescription(remedy);
     expect(done).not.toHaveAccessibleDescription(/private|report from the exchange/i);
     expect(review.queryByRole("button", { name: C.confirm })).toBeNull();
+  });
+  it("describes a contradictory stop response as unknown after confirmation", async () => {
+    mock.read.mockResolvedValue(sample());
+    mock.cancel.mockImplementation(async (_owner, _id, control) => {
+      control.beforeSend();
+      throw refusal(409, { reason: "bad_nonce", error: "the withdrawal is refused" }, "DELETE /v1/orders/13");
+    });
+    mount();
+    const review = await reviewStop();
+    fireEvent.click(review.getByRole("button", { name: C.confirm }));
+    const done = await review.findByRole("button", { name: C.done });
+    expect(done).toHaveAccessibleDescription(/could not tell if the trade stopped/i);
+    expect(mock.cancel).toHaveBeenCalledTimes(1);
   });
   it.each([false, true])("only identifies a stop refusal after dispatch %s", async sent => {
     mock.cancel.mockImplementation(async (_owner, _id, control) => {
