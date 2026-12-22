@@ -7,6 +7,39 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 244, Past order recovery (#56)
+
+Past order lookup gives a specific next step when an order is missing, the index cannot be read or the index is behind. Users can check the ID and pair or retry the lookup later. None of these states establishes an outcome.
+
+**Red run.**
+
+With .env.example, vitest run src/features/simpleTrade/PastOrderLookup.test.tsx at 336c4b2 failed three missing recovery checks and passed 31. At ec44a85 the lookup, waiting trades and copy run failed seven checks and passed 2,117. Chrome failed the updated missing order guidance after keyboard submission.
+
+**Green run.**
+
+All 2,124 focused tests and the keyboard Chrome case passed. Full suite passed 7,544 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 170 layout, 58 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Six mutations failed the focused tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Drop each remedy separately | Missing order, failed read and delayed index guidance |
+| Discard successful result | Verified outcome after retry |
+| Clear ID on failed read | ID retained for retry |
+| Add an extra lookup | Request counts before retry |
+
+**Pre-submission review.**
+
+Reviewed the diff against c59e3d2, #56, saved ID recovery in #354 and keyboard correction in #355. Replaced an assertion on a fresh mock with a count of the actual retry reads. Rechecked the public lookup with no trading key, keyboard submission, retained ID, absence of a premature recorded outcome and explicit retry through a verified file. Only the shared messages changed in production.
+
+**Remaining work.**
+
+Keep #56 open for the wider copy audit. Index and network responses use fixtures. Used tracked UX learnings because the maintained Mitrio file was absent.
+
+- TDD-red: 336c4b2 | src/features/simpleTrade/PastOrderLookup.test.tsx | src/copy/waitingTrades.ts
+
 ## 2026-12-22 - Iteration 243, Order ID access (#89)
 
 Past order lookup links a specific correction to invalid digits, leading zeros or oversized IDs. The user keeps their input and keyboard focus. Empty fields stay quiet.
