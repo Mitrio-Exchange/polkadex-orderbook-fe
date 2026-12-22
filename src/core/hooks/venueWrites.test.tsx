@@ -298,6 +298,8 @@ it.each([
   [refusal(503, { reason: "awaiting_recovery" }, "DELETE /v1/orders"), /paused.*check/i],
   [refusal(403, { reason: "wrong_account" }, "DELETE /v1/orders"), /wrong wallet.*check/i],
   [rejection("ProxyExpired", "DELETE /v1/orders"), /time limit.*check/i],
+  [rejection("OrderNotFound", "DELETE /v1/orders"), /count is unknown/i],
+  [rejection("NotOrderOwner", "DELETE /v1/orders"), /count is unknown/i],
   [refusal(404, { reason: "no_such_order" }, "DELETE /v1/orders"), /count is unknown/i],
   [refusal(429, { reason: "rate_limited" }, "DELETE /v1/orders"), /wait.*check.*waiting/i],
   [refusal(403, { reason: "bad_nonce" }, "DELETE /v1/orders"), /count is unknown/i],
