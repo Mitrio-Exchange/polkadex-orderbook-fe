@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { formatDisplay } from "@orderbook/format";
 import { useCancelRecovery } from "@orderbook/core/hooks/useCancelRecovery";
@@ -10,7 +10,9 @@ import { WAITING_TRADES as W } from "@/copy/waitingTrades";
 import { WALLET } from "@/lib/routes/wallet";
 import { Button } from "@/ui";
 
-export function CancelRecovery({ disabled = false }: { disabled?: boolean }) {
+type Props = { disabled?: boolean; onEmpty?: () => void };
+
+export function CancelRecovery({ disabled = false, onEmpty }: Props) {
   const recovery = useCancelRecovery(disabled);
   const gate = useSigningGate();
   const prefix = useId();
@@ -19,13 +21,46 @@ export function CancelRecovery({ disabled = false }: { disabled?: boolean }) {
   const limitsId = prefix + "-limits";
   const sourceId = prefix + "-source";
   const deviceId = prefix + "-device";
+  const panel = useRef<HTMLElement>(null);
+  const origin = useRef<{ button: HTMLButtonElement; index: number; epoch: number } | null>(null);
+  const remember = (button: HTMLButtonElement, index: number) => {
+    origin.current = document.activeElement === button ? { button, index, epoch: recovery.epoch } : null;
+  };
+  // A refresh can remove the focused retry or receipt. Prefer the next
+  // enabled row, then the nearest earlier row, without stealing focus.
+  useLayoutEffect(() => {
+    const from = origin.current;
+    if (!from) return;
+    if (disabled || from.epoch !== recovery.epoch ||
+        (document.activeElement !== document.body && document.activeElement !== from.button)) {
+      origin.current = null;
+      return;
+    }
+    if (recovery.action?.busy) return;
+    if (from.button.isConnected) {
+      if (recovery.action?.failed && recovery.action.kind === "acknowledge" && !recovery.failed) {
+        origin.current = null;
+        from.button.focus();
+      }
+      return;
+    }
+    origin.current = null;
+    const actions = Array.from(panel.current?.querySelectorAll<HTMLButtonElement>("button") ?? []);
+    const target = actions.slice(from.index).find(button => !button.disabled) ??
+      actions.slice(0, from.index).reverse().find(button => !button.disabled);
+    if (target) target.focus();
+    else if (recovery.failed) document.getElementById(prefix + "-retry")?.focus();
+    else if (gate.issue && actions.length) document.getElementById(deviceId)?.focus();
+    else onEmpty?.();
+  });
   if (recovery.failed) return <div role="alert" className="space-y-2">
     <p id={warningId}>{T.readRecovery}</p>
-    <Button variant="secondary" aria-describedby={warningId} onClick={() => { void recovery.refresh(); }}>{T.refresh}</Button>
+    <Button id={prefix + "-retry"} className="min-h-[44px]" variant="secondary" aria-describedby={warningId}
+      onClick={event => { remember(event.currentTarget, 0); void recovery.refresh(); }}>{T.refresh}</Button>
   </div>;
   const rows = recovery.attempts.filter(a => !a.acknowledged);
   if (!rows.length) return null;
-  return <section aria-label={T.title} className="border-t border-border pt-3 mt-3 space-y-3 text-sm">
+  return <section ref={panel} aria-label={T.title} className="border-t border-border pt-3 mt-3 space-y-3 text-sm">
     <h3 className="font-semibold">{T.title}</h3>
     <p>{T.scope}</p><p>{T.keep}</p>
     {rows.map((a, index) => {
@@ -49,9 +84,15 @@ export function CancelRecovery({ disabled = false }: { disabled?: boolean }) {
         {pending && action?.result && <><p id={row + "-report"} role="status">{T.reports[action.result.state]}</p>
           <p id={row + "-time"} className="text-xs text-muted">{T.checked}: <time dateTime={new Date(action.result.checkedAt).toISOString()}>{new Date(action.result.checkedAt).toLocaleString()}</time></p></>}
         {action?.failed && <p id={row + "-error"} role="alert">{pending ? T.checkFailed : T.closeFailed}</p>}
-        <Button variant="secondary" aria-describedby={description}
+        <Button className="min-h-[44px]" variant="secondary" aria-describedby={description}
           disabled={disabled || !!recovery.action?.busy || !!gate.unlockFor || pending && !!gate.issue}
-          onClick={() => { if (pending) void gate.run(() => recovery.check(a.id)); else void recovery.acknowledge(a.id); }}>
+          onClick={event => {
+            if (pending) void gate.run(() => recovery.check(a.id));
+            else {
+              remember(event.currentTarget, index);
+              void recovery.acknowledge(a.id);
+            }
+          }}>
           {action?.busy ? (pending ? T.checking : T.closing) : (pending ? T.check : T.done)}
         </Button>
       </div>;

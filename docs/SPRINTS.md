@@ -7,6 +7,50 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 260, Saved stop keyboard focus (#89)
+
+Simple keeps keyboard focus in saved stop requests after closing a result or retrying a read. It prefers the next available action, then the previous one. Device help, a failed read or the Waiting trades toggle provide a destination when no row can be used. A wallet change or a move to another control cancels the focus handoff. Buttons have a 44 CSS pixel minimum height.
+
+**Red run.**
+
+With .env.example, vitest run src/features/simpleTrade/CancelRecovery.test.tsx at f29eb45f reported four failed focus assertions and 27 passed. Chrome at 0544a262 found 42 pixel buttons and inactive controls in three cases. Adding WaitingTrades.test.tsx at 10aa4e69 gave seven failed and 155 passed. Review at 06f763c2 and 5e93147e showed missing device and retry focus and a spurious empty callback on wallet change. At e65ab46d a prior check failure prevented retry focus. At 8732223a a failed close also lost focus after simulated browser blur.
+
+**Green run.**
+
+All 167 focused tests passed. Full suite passed 7,749 tests in 297 files. The initial parallel run under high load had 48 failures in App.home and Trade.pro including a timeout. Three workers left one Trade.pro failure. All 69 Trade.pro tests passed in isolation and a clean full run passed with five workers. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 188 layout, 58 hosted, 22 static-site and one maintenance case. Allowed extra local server startup time.
+
+**Mutation probes.**
+
+All 12 changes were caught and restored.
+
+| Change | Failing check |
+| --- | --- |
+| Forget the read trigger | Successful saved stop retry |
+| Start at the first row or skip reversing the earlier rows | Closing the middle or last row |
+| Use the next disabled action | Skips a blocked check |
+| Ignore intervening focus | Other control during close |
+| Drop device or storage fallback separately | All checks blocked and failed reread |
+| Freeze the recovery context | Wallet replacement |
+| Skip failed close focus or honor stale check failure | Blur on failure and retry after failure |
+| Drop the toggle callback | Final result in collapsed and expanded panels |
+| Remove minimum height from both buttons | Chrome retry and close at 320 and 1280 pixels |
+
+**Pre-submission review.**
+
+Reviewed the complete diff against 27338c8b, #89 and earlier recovery and focus work in #370 and #368. Traced the Waiting trades toggle, saved result, local retry and unlock dismissal. Added failing tests before addressing blocked controls, storage errors, wallet changes and stale failures. Rechecked focus after a failed close, next and previous selection, independent navigation and the empty state after restoring probes.
+
+**Remaining work.**
+
+Keep #89 open for physical devices, screen readers, 400% zoom and performance budgets. The Chrome harness used a simulated saved result and locked key. No live cancellations were sent. Used tracked UX learnings because the maintained Mitrio file was absent.
+
+- TDD-red: f29eb45f | src/features/simpleTrade/CancelRecovery.test.tsx | src/features/simpleTrade/CancelRecovery.tsx
+- TDD-red: 0544a262 | e2e/layout/saved-stop.spec.ts | src/features/simpleTrade/CancelRecovery.tsx
+- TDD-red: 10aa4e69 | src/features/simpleTrade/WaitingTrades.test.tsx | src/features/simpleTrade/WaitingTrades.tsx
+- TDD-red: 06f763c2 | src/features/simpleTrade/CancelRecovery.test.tsx | src/features/simpleTrade/CancelRecovery.tsx
+- TDD-red: 5e93147e | src/features/simpleTrade/CancelRecovery.test.tsx | src/core/hooks/useCancelRecovery.ts
+- TDD-red: e65ab46d | src/features/simpleTrade/CancelRecovery.test.tsx | src/features/simpleTrade/CancelRecovery.tsx
+- TDD-red: 8732223a | src/features/simpleTrade/CancelRecovery.test.tsx | src/features/simpleTrade/CancelRecovery.tsx
+
 ## 2026-12-22 - Iteration 259, Uncertain wallet sends (#56)
 
 Send to wallet keeps conflicting gateway evidence pending. A misleading nonce refusal cannot trigger another signature. Only a matching reason or documented legacy sentence can establish a refusal. Blank verdicts and nonpositive sequence numbers stay unknown. Older zero records block a duplicate send without rewriting storage on read. Explicit null reasons also cannot cause order retries. Changed venue team file src/venue/errors.ts.

@@ -38,7 +38,7 @@ export function WaitingTrades({ disabled = false, onBusyChange, ...props }: Prop
           <WaitingTradesGate {...props} onFollow={onFollow} onBusyChange={reportBusy} />}
         </FollowedOrderPanel>)}
     </div>
-    <CancelRecovery disabled={disabled || managing} />
+    <CancelRecovery disabled={disabled || managing} onEmpty={() => toggle.current?.focus()} />
   </section>;
 }
 

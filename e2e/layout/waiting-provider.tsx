@@ -28,7 +28,14 @@ export const useStopWaitingTrade = () => {
   simulatedStops.add(send);
   return { stage: done ? { at: "result", result: "unknown" } : { at: "review" }, send };
 };
-export const useCancelRecovery = () => ({ attempts: [] });
+export const useCancelRecovery = () => {
+  const params = new URLSearchParams(location.search);
+  const [failed, setFailed] = useState(params.has("stopReadError"));
+  const [closed, setClosed] = useState(false);
+  const attempts = params.has("savedStop") && !closed
+    ? [{ id: "saved", orderId: 23, state: params.has("lockedCancel") ? "pending" : "stopped" }] : [];
+  return { attempts, failed, refresh: () => setFailed(false), acknowledge: () => setClosed(true) };
+};
 export const useWaitingTrades = () => {
   const params = new URLSearchParams(location.search);
   const [isFetching, setFetching] = useState(false);
