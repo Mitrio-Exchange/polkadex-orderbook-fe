@@ -316,6 +316,44 @@ it.each(["receipt", "removed", "unreadable", "replacement"])(
   },
 );
 
+it.each(["order", "time", "acknowledged", "removed and restored"])(
+  "does not revive a held read when a saved ID is reused after a change to %s", async change => {
+    mock.defer = true;
+    render(tree());
+    fireEvent.click(await screen.findByRole("button", { name: T.check }));
+    const held = mock.held!;
+    const update = async (rows: CancelAttempt[]) => {
+      mock.read.mockReturnValue(rows);
+      act(() => { window.dispatchEvent(new Event("storage")); });
+      await waitFor(() => expect(client.getQueriesData({})[0][1]).toEqual(rows));
+    };
+    if (change === "removed and restored") {
+      await update([]);
+      await waitFor(() => expect(screen.queryByText(T.pending)).toBeNull());
+      await update([a]);
+      await screen.findByText(T.pending);
+    } else {
+      await update([{ ...a, ...(change === "order" ? { orderId: 17 } :
+        change === "time" ? { createdAt: 2000 } : { acknowledged: true }) }]);
+    }
+    await act(async () => held());
+    expect(mock.check).not.toHaveBeenCalled();
+  },
+);
+
+it("keeps the held check on its own request when another row moves ahead of it", async () => {
+  mock.defer = true;
+  render(tree());
+  fireEvent.click(await screen.findByRole("button", { name: T.check }));
+  const held = mock.held!;
+  mock.read.mockReturnValue([{ ...a, id: "other", orderId: 24 }, { ...a }]);
+  act(() => { window.dispatchEvent(new Event("storage")); });
+  await screen.findByText("Trade 24");
+  await act(async () => held());
+  expect(mock.check).toHaveBeenCalledTimes(1);
+  expect(mock.check).toHaveBeenCalledWith(mock.trader, a.id, expect.any(AbortSignal));
+});
+
 it("aborts a running check on wallet change and ignores its late response", async () => {
   let finish!: (value: unknown) => void; mock.check.mockReturnValue(new Promise(resolve => { finish = resolve; }));
   const view = render(tree()); fireEvent.click(await screen.findByRole("button", { name: T.check }));
