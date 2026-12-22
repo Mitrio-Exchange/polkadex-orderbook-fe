@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { TRADE_VIEW } from "../../src/copy/tradeView";
 import { PRICE_DRAFT } from "../../src/copy/priceDraft";
 import { PRICED_ORDER } from "../../src/copy/pricedOrder";
 import { ORDER_OPTIONS, SIMPLE_TRADE, TERMS } from "../lib/words";
@@ -31,6 +32,20 @@ for (const side of ["Buy", "Sell"] as const) {
       await expect(amount).toHaveValue(exactAmount);
       await expect(wallet.getByRole("tab", { name: side, exact: true })).toHaveAttribute("aria-selected", "true");
       await expect(wallet.getByRole("textbox", { name: new RegExp(side === "Buy" ? "VQ" : "Unit", "i") })).toHaveValue(exactAmount);
+      const draft = TRADE_VIEW.file;
+      await wallet.getByLabel(draft.open).setInputFiles({ name: "trade.json", mimeType: "application/json", buffer: contents });
+      const apply = wallet.getByRole("button", { name: draft.apply });
+      await expect(apply).toBeVisible();
+      for (const control of [
+        wallet.getByText(draft.title), wallet.getByRole("link", { name: /market link/i }),
+        wallet.getByRole("button", { name: draft.save }), wallet.getByLabel(draft.open), apply,
+      ]) expect.soft((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect.soft(apply).toHaveAccessibleDescription(side === "Buy"
+        ? draft.buy(exactAmount, "VQ", "Unit") : draft.sell(exactAmount, "Unit"), { timeout: 500 });
+      await apply.press("Enter");
+      await expect(wallet.getByText(draft.applied)).toBeFocused({ timeout: 1000 });
+      await expect(amount).toHaveValue(exactAmount);
+      await expect(wallet.getByRole("dialog")).toHaveCount(0);
       await expect(wallet).toHaveURL(link);
     } finally {
       await destination.close();
