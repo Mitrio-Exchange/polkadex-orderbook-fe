@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useOrderRecovery } from "@orderbook/core/hooks/useOrderRecovery";
 import { ORDER_RECOVERY as T } from "@/copy/orderRecovery";
@@ -21,15 +21,24 @@ export function OrderRecovery() {
     if (unlockFor !== null && !current) onDismiss();
   }, [current, unlockFor, onDismiss]);
   const actions = useRef<HTMLDivElement>(null);
-  const secondary = useRef<HTMLElement | null>(null);
+  const lostFocus = useRef(false);
+  // Check focus at removal. A previous focus event may already be stale.
+  const controls = useMemo(() => {
+    const track = () => {
+      let element: HTMLElement | null = null;
+      return (next: HTMLElement | null) => {
+        if (!next && element === document.activeElement) lostFocus.current = true;
+        element = next;
+      };
+    };
+    return { details: track(), history: track() };
+  }, []);
   useLayoutEffect(() => {
     const button = actions.current?.querySelector("button");
-    const previous = secondary.current;
-    secondary.current = null;
+    const restore = lostFocus.current;
+    lostFocus.current = false;
     if (!button) return;
-    if (recovery.failed && previous && !previous.isConnected && document.activeElement === document.body) {
-      button.focus();
-    }
+    if (recovery.failed && restore && document.activeElement === document.body) button.focus();
     // Restoring details can push the still-focused button below the viewport.
     if (document.activeElement === button) button.scrollIntoView?.({ block: "nearest" });
   }, [recovery.failed]);
@@ -59,7 +68,7 @@ export function OrderRecovery() {
       {pending && gate.blocked && <p role="alert">{gate.blocked}</p>}
     </div>
     <details className="text-xs text-muted">
-      <summary onFocus={event => { secondary.current = event.currentTarget; }} className="min-h-[44px] py-3 cursor-pointer">{T.details}</summary>
+      <summary ref={controls.details} className="min-h-[44px] py-3 cursor-pointer">{T.details}</summary>
       <dl className="flex flex-col gap-1 mt-2">
         <dt>{T.reference}</dt><dd className="font-mono break-all">{id}</dd>
         <dt>{T.market}</dt><dd className="break-all">{attempt.body.market}</dd>
@@ -75,7 +84,7 @@ export function OrderRecovery() {
         }}>
         {recovery.checking ? T.checking : pending ? T.check : T.done}
       </Button>
-      <Link onFocus={event => { secondary.current = event.currentTarget; }} to={historyLink(HISTORY_TAB.orders, { check: true })} className="inline-flex min-h-[44px] items-center text-accent-2 underline">{T.history}</Link>
+      <Link ref={controls.history} to={historyLink(HISTORY_TAB.orders, { check: true })} className="inline-flex min-h-[44px] items-center text-accent-2 underline">{T.history}</Link>
     </div>
     <UnlockModal open={current && unlockFor !== null} account={gate.pair} purpose={T.unlock} onClose={gate.onDismiss} onUnlocked={gate.onUnlocked} />
   </section>;
