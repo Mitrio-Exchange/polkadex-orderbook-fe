@@ -888,6 +888,11 @@ describe("writes (api.md §5, §6)", () => {
     [202, { seq: 31, logged: true, rejected: "ProxyExpired", outcome: [{ rejected: "ProxyExpired", seq: 30 }] }],
     [202, { seq: 31, logged: true, rejected: "ProxyExpired", outcome: [{ rejected: "InsufficientFunds", seq: 31 }] }],
     [202, { seq: 31, logged: true, rejected: "InsufficientFunds", outcome: [{ closed: 31, reason: "Cancelled" }] }],
+    [202, { seq: 31, logged: true, rejected: "   ", outcome: [] }],
+    [202, { seq: 31, logged: true, rejected: null, outcome: [
+      { accepted: 31, market: M, side: "buy", lots: "2" }, { resting: 31, remaining_lots: "2" },
+      { rejected: "ProxyExpired", seq: 31 },
+    ] }],
   ] as const)("keeps an ambiguous order pending without another submission for %s %j", async (status, response) => {
     const storage = memoryStorage();
     const venue = service(storage);
@@ -904,6 +909,24 @@ describe("writes (api.md §5, §6)", () => {
       expect(orderFailureText(error)).toBe(SIMPLE_TRADE.unknownResult);
       expect(plainReason(failureOf(error))).toBe(SIMPLE_TRADE.unknownResult);
       await expect(reopened.place(order)).rejects.toMatchObject({ reason: "order_pending" });
+      expect(called("POST", "/orders")).toHaveLength(1);
+    } finally { routes["POST /orders"] = route; }
+  });
+
+  it.each([
+    [403, "scope_expired"], [429, "rate_limited"], [429, "too_many_open_orders"],
+    [503, "order_entry_closed"], [503, "venue_stopped"], [503, "entry_budget_reached"], [503, "awaiting_recovery"],
+  ] as const)("preserves the confirmed order refusal %s %s", async (status, reason) => {
+    const venue = service(memoryStorage());
+    const m = (await venue.markets()).markets[0];
+    const route = routes["POST /orders"];
+    routes["POST /orders"] = () => [status, { reason, error: "private" }];
+    try {
+      const account = venue.account(trader);
+      const error = await account.trade({ market: m, side: "Bid", type: "MARKET", price: "0", amount: 0.002 }).catch(e => e);
+      expect(account.orderAttempt()).toMatchObject({ state: "refused", refusal: { status, reason } });
+      expect(orderFailureText(error)).not.toBe(SIMPLE_TRADE.unknownResult);
+      expect(plainReason(failureOf(error))).not.toContain("private");
       expect(called("POST", "/orders")).toHaveLength(1);
     } finally { routes["POST /orders"] = route; }
   });
