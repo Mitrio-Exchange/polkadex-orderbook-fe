@@ -7,6 +7,42 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 251, Stop review access (#89)
+
+Simple stop review connects confirmation to the trade, remaining amount, price, held funds and risk. The return button describes the outcome and guidance. Long prices wrap, the sheet scrolls and touch actions measure at least 44 CSS pixels.
+
+**Red run.**
+
+With .env.example, vitest run src/features/simpleTrade/WaitingTrades.test.tsx at 6eda0fd9 reported 3 failed and 96 passed. Both descriptions and sheet scrolling were missing. At 2cd395e2 the missing trade guidance and target checks raised this to 5 failed. Chrome failed both layouts at 73a20c1d and again with touch enabled at 64b7bb35. At 320px the panel overflowed. At 1280px the four controls measured 36, 40, 42 and 40px high.
+
+**Green run.**
+
+All 101 waiting trade tests and both new Chrome cases passed. Full suite passed 7,589 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 172 layout, 58 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Each change failed its check and was restored.
+
+| Change | Failing check |
+| --- | --- |
+| Remove details or race ID separately | Exact trade and risk |
+| Remove trade ID | Uncertain outcome |
+| Remove outcome ID | Missing trade help |
+| Disable sheet scrolling | Enlarged text |
+| Drop target class on opener or back separately | Large touch targets |
+| Omit long price wrapping | Chrome 320px at 200% text |
+
+**Pre-submission review.**
+
+Reviewed the diff against 265e165c, #89, 8920a1b8, iteration 250 and the shared sheet. Corrected the browser test to emulate touch and wait for the opening animation, then repeated red before applying the fix. Restricted the fixture gate to simulated stop callbacks. Rechecked buy and sell terms, missing and unknown results, Tab, Shift+Tab, Escape and return focus. The actual signing and dispatch checks are unchanged.
+
+**Remaining work.**
+
+Keep #89 open for real screen reader, phone, zoom and performance qualification. Chrome used fixture data and simulated a lost reply. No live stop was sent. Generic exchange attribution after a lost reply needs a separate #56 copy check. Used tracked UX learnings because the maintained Mitrio file was absent.
+
+- TDD-red: 6eda0fd9 | src/features/simpleTrade/WaitingTrades.test.tsx | src/features/simpleTrade/StopWaitingTrade.tsx
+- TDD-red: 2cd395e2 | src/features/simpleTrade/WaitingTrades.test.tsx | src/features/simpleTrade/WaitingTrades.tsx
+
 ## 2026-12-22 - Iteration 250, Cancellation storage recovery (#56)
 
 Cancellation guidance now distinguishes a failed local save before sending from a lost or unreadable record after sending. Simple uses the actual send boundary. The shared Cancel control treats an unreadable record conservatively and points to waiting orders and saved requests.
