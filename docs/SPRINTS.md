@@ -7,6 +7,48 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 255, Bulk cancellation outcomes (#56)
+
+Market and account-wide cancellations only report a count for a logged reply with one distinct cancelled order per unit and a matching final summary. Conflicting replies leave the count unknown. A mismatched error cannot trigger a second bulk send. Both controls explain confirmed refusals, and the market control shows the result while it remains mounted.
+
+**Red run.**
+
+With .env.example, vitest run src/core/hooks/venueWrites.test.tsx src/core/utils/orderbookService/venue/service.test.ts at 8ff62efa reported 4 failed and 196 passed. An HTTP 502 named bad_nonce caused two sends and contradictory results reported two cancellations. At 78706b61 eleven failed. Adding both control suites at 161202d6 gave 14 failed and 210 passed. Review tests at 827d4940 exposed six mixed scope or guidance failures. At 6ed3b410 two single-order replies still produced inappropriate advice.
+
+**Green run.**
+
+After restoration 233 focused checks passed across both controls, write hooks and service. Full suite passed 7,676 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 175 layout, 58 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+All 19 changes were caught and restored.
+
+| Change | Failing check |
+| --- | --- |
+| Ignore logged state, rejection or safe sequence separately | Inconsistent counts in both scopes |
+| Ignore market, total or close reason separately | Inconsistent counts in both scopes |
+| Accept fractional, zero, stale or duplicate IDs separately | Inconsistent counts in both scopes |
+| Allow mixed scope | No cancellation on conflicting input |
+| Retry a mismatched error or block the legitimate retry | 502 single send and 409 stale nonce |
+| Accept conflicting rejection effects | Ambiguous bulk refusal |
+| Omit market result | Unknown count then confirmed zero |
+| Drop guidance, missing order filter, owner filter or refusal check separately | Typed bulk outcomes |
+
+**Pre-submission review.**
+
+Reviewed the full diff against d21c84a2, #56, 41e68918 and iteration 254. Checked the [pinned API](https://github.com/Mitrio-Exchange/mitra-venue/blob/d36488f821a916600e412c1cffe37564d8cd8aab/docs/engine/api.md#L436-L462) and [matching implementation](https://github.com/Mitrio-Exchange/mitra-venue/blob/d36488f821a916600e412c1cffe37564d8cd8aab/engine/venue-core/src/matching.rs). Corrected summary-only positive fixtures to include the required closes. Added tests before fixing mixed scope and single-order messages. Rechecked zero, wrong market, repeated sends, refusal evidence, both controls and the shared single cancellation validation.
+
+**Remaining work.**
+
+Keep #56 open for the wider copy audit. Responses were simulated against the pinned contract. No live orders were sent. Used tracked UX learnings because the maintained Mitrio file was absent.
+
+- TDD-red: 8ff62efa | src/core/hooks/venueWrites.test.tsx | src/core/hooks/useCancelAllOrders.ts
+- TDD-red: 8ff62efa | src/core/utils/orderbookService/venue/service.test.ts | src/core/utils/orderbookService/venue/service.ts
+- TDD-red: 78706b61 | src/core/hooks/venueWrites.test.tsx | src/lib/orders/bulkCancelError.ts
+- TDD-red: 161202d6 | src/components/trading/CancelAllOrdersButton.test.tsx | src/components/trading/CancelAllOrdersButton.tsx
+- TDD-red: 827d4940 | src/core/hooks/venueWrites.test.tsx | src/core/hooks/useCancelAllOrders.ts
+- TDD-red: 6ed3b410 | src/core/hooks/venueWrites.test.tsx | src/lib/orders/bulkCancelError.ts
+
 ## 2026-12-22 - Iteration 254, Single cancellation recovery (#56)
 
 Single order cancellation now explains rate limits, wallet and access problems, and confirmed trading pauses. A contradictory reply keeps the request pending across reload. Only a matching stale nonce response can trigger the existing retry after dispatch.
