@@ -20,8 +20,20 @@ for (const [width, text] of [[320, 200], [1280, 100]]) {
       route.fulfill({ body: Buffer.from(vector.outcomes_scale.slice(2), "hex"), contentType: "application/octet-stream" }));
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`/e2e/layout/index.html?waitingOutcome&signed&account=${owner}&text=${text}`);
-    await page.getByLabel("Order ID").fill("23");
-    await page.getByRole("button", { name: "Check past order" }).click();
+    const field = page.getByLabel("Order ID");
+    await field.fill("023");
+    await expect(field).toHaveAccessibleDescription(/leading zero|zero at the start/i, { timeout: 1500 });
+    await expect(page.getByRole("button", { name: "Check past order" })).toBeDisabled();
+    const alert = page.getByRole("alert");
+    await expect(alert).toBeVisible();
+    expect(await alert.evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
+      el.getBoundingClientRect().right <= document.documentElement.clientWidth + 1)).toBe(true);
+    await field.press("Home");
+    await field.press("Delete");
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue("23");
+    await expect(alert).toHaveCount(0);
+    await field.press("Enter");
     const group = page.getByRole("group", { name: "Past order 23" });
     await expect(group.getByText("This order matches the file.")).toBeVisible();
     await expect(group.getByText("Expired")).toBeVisible();
