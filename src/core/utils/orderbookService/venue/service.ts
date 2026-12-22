@@ -38,6 +38,7 @@ import { SEND_TO_WALLET } from "@/copy/sendToWallet";
 import { SIMPLE_TRADE } from "@/copy/simpleTrade";
 import { ORDER_OPTIONS } from "@/copy/orderOptions";
 import { confirmedCancelRefusal } from "@/lib/orders/cancellable";
+import { TERMINAL } from "@/copy/terminal";
 import { STOP_TRADE } from "@/copy/stopTrade";
 import { confirmedStop, STOP_TRADE_TIMEOUT_MS } from "@/lib/trade/stopTrade";
 import { nonceKeepers, withNonce, type NonceKeepers } from "@/venue/nonce";
@@ -445,6 +446,13 @@ export const createVenueService = (deps: {
   };
 
   // api.md §5: a 202 the core rejected was logged and refused; it never reads as done.
+  const consistentRejection = (reply: WriteReply, after: number) => {
+    const [effect] = reply.outcome;
+    return reply.logged && !!reply.rejected?.trim() && Number.isSafeInteger(reply.seq) && reply.seq > after &&
+      (reply.outcome.length === 0 || (reply.outcome.length === 1 && "rejected" in effect &&
+        effect.rejected === reply.rejected && effect.seq === reply.seq));
+  };
+
   const settled = (reply: WriteReply, endpoint: string): WriteReply => {
     if (reply.rejected) throw rejection(reply.rejected, endpoint);
     return reply;
@@ -653,10 +661,7 @@ export const createVenueService = (deps: {
           });
           stop.throwIfAborted();
           if (reply.rejected) {
-            const [effect] = reply.outcome;
-            if (!reply.logged || !reply.rejected.trim() || !Number.isSafeInteger(reply.seq) || reply.seq <= order_id ||
-                reply.outcome.length > 1 ||
-                (effect && (!("rejected" in effect) || effect.rejected !== reply.rejected || effect.seq !== reply.seq))) throw unknown();
+            if (!consistentRejection(reply, order_id)) throw unknown();
             uncertain = false;
             throw rejection(reply.rejected, endpoint);
           }
@@ -676,8 +681,15 @@ export const createVenueService = (deps: {
       const market = marketId === undefined ? undefined : venueMarketId(marketId);
       const reply = await withNonce(noncesOf(t).trading, async (nonce) => {
         await checkedChallenge(rest, binding, t.tradeAddress);
-        return rest.cancelAll(await signBulkCancel(binding, key, { main: t.mainAddress, proxy: t.tradeAddress, market, nonce }));
+        const body = await signBulkCancel(binding, key, { main: t.mainAddress, proxy: t.tradeAddress, market, nonce });
+        try { return await rest.cancelAll(body); }
+        catch (error) {
+          if (confirmedCancelRefusal(error)) throw error;
+          throw new VenueError({ kind: "malformed", endpoint: "DELETE /v1/orders", message: TERMINAL.unchecked });
+        }
       });
+      if (reply.rejected !== null && !consistentRejection(reply, 0))
+        throw new VenueError({ kind: "malformed", endpoint: "DELETE /v1/orders", message: TERMINAL.unchecked });
       return settled(reply, "DELETE /v1/orders");
     },
     withdrawalAttempts: () => withdrawalRequests(config, t.mainAddress, deps.orderStorage).read(),

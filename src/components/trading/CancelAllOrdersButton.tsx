@@ -69,6 +69,7 @@ function MarketCancel({ scope, marketLabel }: {
   const cancelAll = useCancelAllOrders();
   const gate = useSigningGate();
   const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
 
   const label = cancelAllLabel(scope, marketLabel)!;
@@ -76,15 +77,15 @@ function MarketCancel({ scope, marketLabel }: {
 
   const run = async () => {
     setError(null);
+    setResult(null);
     setConfirming(false);
     // The gate runs this immediately when nothing is locked, and holds it until
     // after a successful unlock when something is.
     await gate.run(async () => {
       try {
-        await cancelAll.mutateAsync({ market: scope.market });
+        const count = await cancelAll.mutateAsync({ market: scope.market });
+        setResult(count === null ? TERMINAL.unchecked : TERMINAL.cancelled(count));
       } catch (e) {
-        // The engine's own wording. It is the only thing that tells the user
-        // whether the orders are still live.
         setError(bulkCancelError(e));
       }
     });
@@ -121,6 +122,7 @@ function MarketCancel({ scope, marketLabel }: {
         </div>
       </Modal>
 
+      {result && <p role="status" className="text-xs mt-1">{result}</p>}
       {(error || gate.blocked) && (
         <span role="alert" className="block text-[11px] text-down mt-1">
           {error ?? gate.blocked}

@@ -1,11 +1,14 @@
 import { TERMINAL } from "@/copy/terminal";
-import { definiteOrderFailure, VenueError } from "@/venue/errors";
+import { VenueError } from "@/venue/errors";
+import { confirmedCancelRefusal, describeCancelError } from "./cancellable";
 
 export function bulkCancelError(error: unknown): string {
-  if (!(error instanceof VenueError) || !definiteOrderFailure(error.kind) || error.status === null || error.status >= 500) {
+  // A bulk request names no order. A missing order cannot establish its count.
+  if (!(error instanceof VenueError) || !confirmedCancelRefusal(error) || error.kind === "no_such_order") {
     return TERMINAL.unchecked;
   }
-  return error.kind === "out_of_scope_market" || error.reason === "OutOfScopeMarket"
-    ? TERMINAL.bulkScopeRefused
-    : TERMINAL.bulkRefused;
+  if (error.kind === "rejected" && (error.reason === "OrderNotFound" || error.reason === "NotOrderOwner")) {
+    return TERMINAL.unchecked;
+  }
+  return describeCancelError(error);
 }

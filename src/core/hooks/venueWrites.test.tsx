@@ -60,6 +60,7 @@ let client: QueryClient;
 const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 const stale = (key: unknown[]) => client.getQueryState(key)?.isInvalidated;
 const reply = { seq: 61, logged: true, rejected: null, outcome: [] };
+const closed = (id: number) => ({ closed: id, reason: "Cancelled" });
 const rested = { orderId: 61, base: "0", quote: "0", fee: "0", feeIn: "base", outcome: "resting", restingBase: "0.002" };
 
 beforeEach(() => {
@@ -199,7 +200,7 @@ describe("useCreateOrder", () => {
 describe("useCancelOrder and useCancelAllOrders", () => {
   it("cancel an order by its id, and one market's orders by its id", async () => {
     cancel.mockResolvedValue(reply);
-    cancelAll.mockResolvedValue({ ...reply, outcome: [{ bulk_cancelled: 2, market: "native_local:7" }] });
+    cancelAll.mockResolvedValue({ ...reply, outcome: [closed(11), closed(12), { bulk_cancelled: 2, market: "native_local:7" }] });
     const one = renderHook(() => useCancelOrder(), { wrapper });
     await act(() => one.result.current.mutateAsync({ orderId: "61", base: "native", quote: "local:7" }));
     expect(cancel).toHaveBeenCalledWith("61");
@@ -216,7 +217,7 @@ describe("useCancelOrder and useCancelAllOrders", () => {
 it("uses the account-wide operation only on explicit request and reports the actual venue count", async () => {
   const all = renderHook(() => useCancelAllOrders(), { wrapper });
   for (const count of [1, 0, 3]) {
-    cancelAll.mockResolvedValue({ ...reply, outcome: [{ bulk_cancelled: count, market: null }] });
+    cancelAll.mockResolvedValue({ ...reply, outcome: [...Array.from({ length: count }, (_, i) => closed(i + 1)), { bulk_cancelled: count, market: null }] });
     let result;
     await act(async () => { result = await all.result.current.mutateAsync({ allMarkets: true }); });
     expect(cancelAll).toHaveBeenLastCalledWith(undefined);
@@ -243,6 +244,42 @@ it.each([{ market: "native-local:7" }, { allMarkets: true as const }])("keeps a 
   expect(cancelAll).toHaveBeenCalledTimes(1);
 });
 
+it("does not send a cancellation for a mixed market and account-wide scope", async () => {
+  const { result } = renderHook(() => useCancelAllOrders(), { wrapper });
+  const scope = { market: MARKET.id, allMarkets: true as const };
+  await act(async () => { await expect(result.current.mutateAsync(scope)).rejects.toThrow(TERMINAL.chooseMarket); });
+  expect(cancelAll).not.toHaveBeenCalled();
+  expect(toast.onHandleError).toHaveBeenCalledWith(TERMINAL.chooseMarket);
+});
+
+it.each([{ market: "native-local:7" }, { allMarkets: true as const }])("keeps inconsistent bulk counts unknown for %j", async scope => {
+  const market = "market" in scope ? "native_local:7" : null;
+  const effect = { bulk_cancelled: 2, market };
+  const { result } = renderHook(() => useCancelAllOrders(), { wrapper });
+  const outcome = [closed(11), closed(12), effect];
+  for (const response of [
+    { ...reply, logged: false, outcome },
+    { ...reply, rejected: "OutOfScopeMarket", outcome },
+    { ...reply, seq: 12, outcome },
+    { ...reply, seq: Number.MAX_SAFE_INTEGER + 1, outcome },
+    { ...reply, outcome: [closed(11.5), closed(12), effect] },
+    { ...reply, outcome: [effect] },
+    { ...reply, outcome: [closed(11), closed(11), effect] },
+    { ...reply, outcome: [closed(0), closed(12), effect] },
+    { ...reply, outcome: [closed(11), { closed: 12, reason: "Expired" }, effect] },
+    { ...reply, outcome: [closed(11), closed(12), { ...effect, market: "native_local:9" }] },
+    { ...reply, outcome: [closed(11), closed(12), { ...effect, bulk_cancelled: 1 }] },
+    { ...reply, outcome: [effect, { ...effect, bulk_cancelled: 5 }] },
+    { ...reply, outcome: [effect, { rejected: "ProxyExpired", seq: reply.seq }] },
+  ]) {
+    cancelAll.mockResolvedValueOnce(response);
+    await act(async () => { expect.soft(await result.current.mutateAsync(scope)).toBeNull(); });
+    expect.soft(toast.onHandleInfo).toHaveBeenLastCalledWith(TERMINAL.unchecked);
+    expect.soft(toast.onHandleAlert).not.toHaveBeenCalled();
+  }
+  expect(cancelAll).toHaveBeenCalledTimes(13);
+});
+
 it("distinguishes a confirmed bulk refusal and gives a next step", async () => {
   const denied = rejection("OutOfScopeMarket", "DELETE /v1/orders");
   cancelAll.mockRejectedValueOnce(denied);
@@ -257,6 +294,16 @@ it("distinguishes a confirmed bulk refusal and gives a next step", async () => {
 it.each([
   [refusal(403, { reason: "out_of_scope_market" }, "DELETE /v1/orders"), /refused.*check.*markets/i],
   [refusal(403, { error: "blocked" }, "DELETE /v1/orders"), /refused.*check your waiting orders/i],
+  [refusal(503, { reason: "venue_stopped" }, "DELETE /v1/orders"), /exchange.*stopped.*check/i],
+  [refusal(503, { reason: "awaiting_recovery" }, "DELETE /v1/orders"), /paused.*check/i],
+  [refusal(403, { reason: "wrong_account" }, "DELETE /v1/orders"), /wrong wallet.*check/i],
+  [rejection("ProxyExpired", "DELETE /v1/orders"), /time limit.*check/i],
+  [rejection("OrderNotFound", "DELETE /v1/orders"), /count is unknown/i],
+  [rejection("NotOrderOwner", "DELETE /v1/orders"), /count is unknown/i],
+  [refusal(404, { reason: "no_such_order" }, "DELETE /v1/orders"), /count is unknown/i],
+  [refusal(429, { reason: "rate_limited" }, "DELETE /v1/orders"), /wait.*check.*waiting/i],
+  [refusal(403, { reason: "bad_nonce" }, "DELETE /v1/orders"), /count is unknown/i],
+  [refusal(408, { error: "timeout" }, "DELETE /v1/orders"), /count is unknown/i],
   [refusal(502, { reason: "bad_nonce" }, "DELETE /v1/orders"), /count is unknown/i],
   [refusal(502, { error: "lost" }, "DELETE /v1/orders"), /count is unknown/i],
 ] as const)("uses the typed bulk outcome for %s", async (error, expected) => {

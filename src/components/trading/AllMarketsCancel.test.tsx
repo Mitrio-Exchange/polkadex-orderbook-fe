@@ -1,3 +1,4 @@
+import { refusal } from "@/venue/errors";
 import { TERMINAL } from "@/copy/terminal";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -59,4 +60,14 @@ it("keeps all-market actions touch sized and restores focus on dismissal", async
   await userEvent.click(keep);
   expect(trigger).toHaveFocus();
   expect(bulk).not.toHaveBeenCalled();
+});
+
+it("keeps conflicting account-wide refusals unknown", async () => {
+  bulk.mockReset().mockRejectedValueOnce(refusal(403, { reason: "bad_nonce", error: "private" }, "DELETE /v1/orders"));
+  render(<AllMarketsCancel count={3} />);
+  const action = { name: TERMINAL.bulk(3) };
+  await userEvent.click(screen.getByRole("button", action));
+  await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", action));
+  expect(screen.getByRole("alert")).toHaveTextContent(TERMINAL.unchecked);
+  expect(bulk).toHaveBeenCalledOnce();
 });

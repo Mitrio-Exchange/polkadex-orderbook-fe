@@ -340,7 +340,8 @@ const routes: Record<string, Route> = {
     ] }];
   },
   "DELETE /orders/13": () => [202, { seq: 32, logged: true, rejected: null, outcome: [{ closed: 13, reason: "Cancelled" }] }],
-  "DELETE /orders": () => [202, { seq: 33, logged: true, rejected: null, outcome: [{ bulk_cancelled: 3, market: M }] }],
+  "DELETE /orders": () => [202, { seq: 33, logged: true, rejected: null, outcome: [
+    ...[11, 12, 13].map(closed => ({ closed, reason: "Cancelled" })), { bulk_cancelled: 3, market: M }] }],
   "GET /healthz": () => [200, { role: "sequencer", last_ingress_nonce: 40, chain_lag: 0, order_entry_open: true, fatal: false }],
   "POST /withdrawals": () => [202, { seq: 34, logged: true, rejected: null, outcome: [] }],
   "GET /withdrawals/2/0/proof": () => [
@@ -1244,6 +1245,51 @@ describe("writes (api.md §5, §6)", () => {
     await service().account(trader).place({ market: m, side: "Bid", type: "LIMIT", price: "1", amount: 1 });
     expect(called("POST", "/orders").map((c) => c.body?.nonce)).toEqual([5, 10]);
     routes["POST /orders"] = placed;
+  });
+
+  it.each([undefined, "native-local:7"])("does not resend a bulk cancel after a 502 named bad_nonce for %s", async market => {
+    const previous = routes["DELETE /orders"];
+    routes["DELETE /orders"] = () => [502, { reason: "bad_nonce", error: "private" }];
+    try {
+      await expect(service().account(trader).cancelAll(market)).rejects.toThrow();
+      expect(called("DELETE", "/orders")).toHaveLength(1);
+    } finally { routes["DELETE /orders"] = previous; }
+  });
+
+  it.each([
+    [403, { reason: "bad_nonce" }],
+    [202, { seq: 33, logged: false, rejected: "OutOfScopeMarket", outcome: [] }],
+    [202, { seq: 33, logged: true, rejected: "OutOfScopeMarket", outcome: [{ bulk_cancelled: 0, market: null }] }],
+    [202, { seq: 33, logged: true, rejected: "ProxyExpired", outcome: [{ seq: 30, rejected: "ProxyExpired" }] }],
+  ] as const)("keeps an ambiguous bulk refusal unknown for %s %j", async (status, body) => {
+    const previous = routes["DELETE /orders"];
+    routes["DELETE /orders"] = () => [status, body];
+    try {
+      await expect(service().account(trader).cancelAll()).rejects.toMatchObject({ kind: "malformed" });
+      expect(called("DELETE", "/orders")).toHaveLength(1);
+    } finally { routes["DELETE /orders"] = previous; }
+  });
+  it("preserves the logged bulk refusal when its effect and sequence agree", async () => {
+    const previous = routes["DELETE /orders"];
+    routes["DELETE /orders"] = () => [202, { seq: 33, logged: true, rejected: "OutOfScopeMarket",
+      outcome: [{ seq: 33, rejected: "OutOfScopeMarket" }] }];
+    try {
+      await expect(service().account(trader).cancelAll()).rejects.toMatchObject({ kind: "rejected", reason: "OutOfScopeMarket" });
+      expect(called("DELETE", "/orders")).toHaveLength(1);
+    } finally { routes["DELETE /orders"] = previous; }
+  });
+  it("still retries one confirmed stale nonce on the same bulk market", async () => {
+    const previous = routes["DELETE /orders"];
+    let count = 0;
+    routes["DELETE /orders"] = call => {
+      if (count++) return previous(call);
+      state.nonce = 9;
+      return [409, { reason: "bad_nonce" }];
+    };
+    try {
+      await service().account(trader).cancelAll("native-local:7");
+      expect(called("DELETE", "/orders").map(c => [c.body?.nonce, c.body?.market])).toEqual([[5, M], [10, M]]);
+    } finally { routes["DELETE /orders"] = previous; }
   });
 
   it("cancels one order by its id, and every order of one market", async () => {
