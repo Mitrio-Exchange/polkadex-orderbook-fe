@@ -114,6 +114,10 @@ describe("recoverable single-order stops", () => {
     [408, { error: "timeout" }],
     [409, { reason: "future_reason" }],
     [403, { reason: "bad_nonce" }],
+    [202, { seq: 32, logged: true, rejected: "  ", outcome: [] }],
+    [202, { seq: 32, logged: true, rejected: "ProxyExpired", outcome: [
+      { seq: 32, rejected: "ProxyExpired" }, { seq: 32, rejected: "ProxyExpired" },
+    ] }],
     [202, { seq: 13, logged: true, rejected: "ProxyExpired", outcome: [] }],
     [202, { seq: 32, logged: true, rejected: "ProxyExpired", outcome: [{ seq: 32, rejected: "OrderNotFound" }] }],
     [202, { seq: 32, logged: false, rejected: "ProxyExpired", outcome: [] }],
