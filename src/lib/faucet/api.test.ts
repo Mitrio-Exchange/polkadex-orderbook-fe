@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { FAUCET } from "@/copy/faucet";
 import { describe, it, expect, vi, afterEach } from "vitest";
 
