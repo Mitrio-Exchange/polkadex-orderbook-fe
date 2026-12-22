@@ -1954,6 +1954,32 @@ describe("saved withdrawal review", () => {
   });
 });
 
+it.each([
+  [409, { reason: "bad_nonce", error: "the withdrawal is refused" }],
+  [409, { reason: "bad_withdrawal", error: "the nonce must be greater than the last one" }],
+  [409, { reason: "", error: "the nonce must be greater than the last one" }],
+  [503, { reason: "withdrawals_closed", error: "the log could not be written" }],
+  [202, { seq: 34, logged: true, rejected: "   ", outcome: [] }],
+  [202, { seq: 0, logged: true, rejected: "InsufficientFunds", outcome: [] }],
+  [202, { seq: 0, logged: true, rejected: null, outcome: [] }],
+] as const)("keeps conflicting wallet send evidence pending after reopening (%s %j)", async (status, body) => {
+  const original = routes["POST /withdrawals"];
+  routes["POST /withdrawals"] = () => [status, body];
+  try {
+    const storage = memoryStorage();
+    const key = keyFromPair(main);
+    const sign = vi.spyOn(key, "sign");
+    const send = { asset: "local:7", amount: "2" };
+    await expect(service(storage).account(trader).withdraw(send, key)).rejects.toThrow();
+    expect(sign).toHaveBeenCalledOnce();
+    const reopened = service(storage).account(trader);
+    expect(reopened.withdrawalAttempts()).toMatchObject([{ state: "pending", seq: null }]);
+    await expect(reopened.withdraw(send, key)).rejects.toMatchObject({ reason: "withdrawal_pending" });
+    expect(sign).toHaveBeenCalledOnce();
+    expect(called("POST", "/withdrawals")).toHaveLength(1);
+  } finally { routes["POST /withdrawals"] = original; }
+});
+
 it.each([[503, "bad_nonce"], [409, "unrecognized_retry_reason"], [500, "bad_withdrawal"]])(
   "keeps an ambiguous HTTP response pending without a new signature (%s %s)", async (status, reason) => {
     const original = routes["POST /withdrawals"];
