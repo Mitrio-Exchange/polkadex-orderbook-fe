@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 const mainAddress = "0x" + "ab".repeat(32);
 export const useTrader = () => ({ mainAddress, tradeAddress: mainAddress });
 // Only the simulated stop can pass this fixture's gate.
@@ -42,8 +42,17 @@ export const useWaitingTrades = () => {
     query: { isFetching, data: { seq: 30, complete: true, checkedAt: Date.now(), rows } } };
 };
 
-export const useOrderRecovery = () => ({
-  attempt: { state: "pending", body: { client_id: "0x" + "11".repeat(16), market: "native_local:4294967295" } },
-  failed: new URLSearchParams(location.search).has("readError"),
-  checking: false, checkFailed: false,
-});
+export const useOrderRecovery = () => {
+  const [matched, setMatched] = useState(false);
+  useEffect(() => {
+    const update = () => setMatched(true);
+    window.addEventListener("match-saved-order", update);
+    return () => window.removeEventListener("match-saved-order", update);
+  }, []);
+  return {
+    attempt: { state: matched ? "matched" : "pending", match: matched ? { outcome: "closed" } : null,
+      body: { client_id: "0x" + "11".repeat(16), market: "native_local:4294967295" } },
+    failed: new URLSearchParams(location.search).has("readError"),
+    checking: false, checkFailed: false,
+  };
+};

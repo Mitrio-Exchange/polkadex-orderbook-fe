@@ -26,3 +26,14 @@ for (const [width, text] of [[320, 100], [320, 200], [1280, 100]]) {
     expect(await refresh.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
   });
 }
+
+test("a matching history update retires a pending unlock and returns focus to Done", async ({ page }) => {
+  await page.goto("/e2e/layout/index.html?recoverOrder&lockedCancel");
+  await page.getByRole("button", { name: "Check trade status" }).press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event("match-saved-order")));
+  await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 1500 });
+  const done = page.getByRole("button", { name: "Done" });
+  await expect(done).toBeFocused();
+  await expect(done).toHaveAccessibleDescription(/request ended.*chain proof/i);
+});
