@@ -592,6 +592,27 @@ describe("waiting trades inside Simple", () => {
     expect(screen.getByRole("button", { name: T.hide })).toBeEnabled();
     expect(mock.gate).not.toHaveBeenCalled(); expect(mock.cancel).not.toHaveBeenCalled();
   });
+  it.each([
+    ["invalid", false, R.storage, /did not send.*storage/i],
+    ["invalid", false, R.full, /full.*close known results/i],
+    ["config", false, R.readFailed, /did not send.*read saved requests again/i],
+    ["config", true, R.readFailed, /could not tell.*saved stop requests/i],
+    ["network", true, R.storageAfterSend, /could not tell.*saved stop requests/i],
+  ] as const)("explains %s stop storage errors with dispatch %s (%s)", async (kind, sent, message, guidance) => {
+    mock.read.mockResolvedValue(sample());
+    mock.cancel.mockImplementation(async (_owner, _id, control) => {
+      control.beforeSign();
+      if (sent) control.beforeSend();
+      throw new VenueError({ kind, reason: "cancel_storage", message });
+    });
+    mount(); const review = await reviewStop();
+    fireEvent.click(review.getByRole("button", { name: C.confirm }));
+    const status = await review.findByText(guidance);
+    if (sent) expect(status).not.toHaveTextContent(/did not send/i);
+    expect(review.queryByRole("button", { name: C.confirm })).toBeNull();
+    expect(mock.cancel).toHaveBeenCalledTimes(1);
+  });
+
   it.each(["no_such_order", "rate_limited", "venue_stopped", "network", "malformed"] as const)("shows %s honestly without resending", async kind => {
     mock.read.mockResolvedValue(sample());
     mock.cancel.mockImplementation(async (_owner, _id, control) => {
