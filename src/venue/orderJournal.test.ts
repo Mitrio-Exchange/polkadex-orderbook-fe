@@ -140,6 +140,14 @@ describe("a complete order outcome", () => {
     expect(known(limit + 1n)).toBe(false);
   });
 
+  it.each([0, Number.MAX_SAFE_INTEGER + 1])("requires a positive entry within safe bounds for a resting order %s", seq => {
+    const resting = { ...reply, seq, outcome: [
+      { ...accepted, accepted: seq }, { resting: seq, remaining_lots: "2" },
+    ] };
+    const order = { ...body, order_type: { type: "limit", qty: "2000000000", price: "1500", tif: "gtc", post_only: false } } as const;
+    expect(orderReplyKnown(resting, order, 1000000000n)).toBe(false);
+  });
+
   it("requires a positive entry number even without fills", () => {
     expect(orderReplyKnown({ ...reply, seq: 0, outcome: [
       { ...accepted, accepted: 0 }, { ...closed, closed: 0 },
