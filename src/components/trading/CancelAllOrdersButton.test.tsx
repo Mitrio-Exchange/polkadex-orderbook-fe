@@ -184,8 +184,8 @@ it.each([false, true])("restores focus after pending unless the user moved elsew
   const other = screen.getByRole("button", { name: "Elsewhere" });
   await review(); await confirm();
   pending = true; view.rerender(tree());
-  trigger.blur();
-  if (moved) other.focus();
+  other.focus();
+  if (!moved) other.blur();
   finish(1);
   await screen.findByText(TERMINAL.cancelled(1));
   pending = false; view.rerender(tree());
