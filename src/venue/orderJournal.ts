@@ -48,7 +48,7 @@ export const consistentRejection = (reply: WriteReply, after: number) => {
 export const orderReplyKnown = (reply: WriteReply, body: OrderBody, lot: bigint): boolean => {
   if (!reply.logged || reply.outcome.some((e) => "effect" in e)) return false;
   if (reply.rejected !== null) return consistentRejection(reply, 0);
-  if (reply.outcome.some(e => "rejected" in e)) return false;
+  if (reply.outcome.some((e) => "rejected" in e || "bulk_cancelled" in e || "withdrawal_recorded" in e)) return false;
   const accepted = reply.outcome.filter((e) => "accepted" in e);
   if (accepted.length !== 1) return false;
   const a = accepted[0];
