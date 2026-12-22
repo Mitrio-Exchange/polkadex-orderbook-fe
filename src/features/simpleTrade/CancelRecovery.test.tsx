@@ -21,7 +21,10 @@ vi.mock("@orderbook/core/utils/orderbookService/venue/service", () => ({ venueSe
 vi.mock("@/lib/account/useSigningGate", () => ({ useSigningGate: () => ({ issue: mock.issue, unlockFor: null,
   run: async (fn: () => Promise<void>) => { mock.gate(); if (mock.defer) mock.held = fn; else await fn(); }, onDismiss: vi.fn(),
 }) }));
-vi.mock("@/components/account/UnlockModal", () => ({ UnlockModal: () => null }));
+vi.mock("@/components/account/UnlockModal", () => ({
+  UnlockModal: ({ onClose }: { onClose: () => void }) =>
+    mock.defer ? <button onClick={onClose}>Dismiss prompt</button> : null,
+}));
 let client: QueryClient;
 const a: CancelAttempt = { id: "attempt-a", orderId: 13, createdAt: 1000, state: "pending", reply: null, acknowledged: false };
 const tree = (disabled = false, onEmpty?: () => void) => <QueryClientProvider client={client}><MemoryRouter><CancelRecovery disabled={disabled} onEmpty={onEmpty} /></MemoryRouter></QueryClientProvider>;
@@ -352,6 +355,16 @@ it("keeps the held check on its own request when another row moves ahead of it",
   await act(async () => held());
   expect(mock.check).toHaveBeenCalledTimes(1);
   expect(mock.check).toHaveBeenCalledWith(mock.trader, a.id, expect.any(AbortSignal));
+});
+
+it("ignores a late unlock after dismissal", async () => {
+  mock.defer = true;
+  render(tree());
+  fireEvent.click(await screen.findByRole("button", { name: T.check }));
+  const held = mock.held!;
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss prompt" }));
+  await act(async () => held());
+  expect(mock.check).not.toHaveBeenCalled();
 });
 
 it("aborts a running check on wallet change and ignores its late response", async () => {
