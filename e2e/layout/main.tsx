@@ -1,3 +1,4 @@
+import { OrderRecovery } from "../../src/components/trading/OrderRecovery";
 import { Deposit } from "../../src/pages/Deposit";
 import { RpcUnavailable } from "../../src/components/common/RpcUnavailable";
 import { Faucet } from "../../src/pages/Faucet";
@@ -127,6 +128,8 @@ createRoot(document.getElementById("root")!).render(
                 reason: params.get("result"), message: "" } }}
               onDone={() => {}} onAgain={() => {}} />
           </Sheet>
+        ) : params.has("recoverOrder") ? (
+          <OrderRecovery />
         ) : params.has("follow") ? (
           <QueryClientProvider client={new QueryClient()}>
             <WaitingTrades marketId="native-local:1" base="Unit" quote="Q" />

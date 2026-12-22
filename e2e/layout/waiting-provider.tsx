@@ -41,3 +41,9 @@ export const useWaitingTrades = () => {
     },
     query: { isFetching, data: { seq: 30, complete: true, checkedAt: Date.now(), rows } } };
 };
+
+export const useOrderRecovery = () => ({
+  attempt: { state: "pending", body: { client_id: "0x" + "11".repeat(16), market: "native_local:4294967295" } },
+  failed: new URLSearchParams(location.search).has("readError"),
+  checking: false, checkFailed: false,
+});
