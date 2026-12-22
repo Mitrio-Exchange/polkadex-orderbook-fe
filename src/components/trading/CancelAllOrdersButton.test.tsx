@@ -157,3 +157,19 @@ it("replaces a market refusal with a confirmed zero only on the matching trigger
   expect(screen.queryByRole("alert")).toBeNull();
   expect(other).not.toHaveAccessibleDescription();
 });
+
+it("preserves an unresolved market count when the next unlock is dismissed", async () => {
+  pair.isLocked = false;
+  bulk.mockResolvedValueOnce(null);
+  const view = render(control());
+  await review(); await confirm();
+  pair.isLocked = true;
+  view.rerender(control());
+  await review(); await confirm();
+  await userEvent.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  const trigger = screen.getByRole("button", action);
+  expect.soft(trigger).toHaveFocus();
+  expect(trigger).toHaveAccessibleDescription(TERMINAL.unchecked);
+  expect(bulk).toHaveBeenCalledOnce();
+});

@@ -1,3 +1,4 @@
+import { UNLOCK } from "../../src/copy/unlock";
 import { expect, test } from "@playwright/test";
 import { TERMINAL } from "../../src/copy/terminal";
 import { TRADE_VIEW } from "../../src/copy/tradeView";
@@ -49,5 +50,20 @@ for (const [width, height, text] of [[320, 568, 100], [320, 568, 200], [639, 360
     await page.keyboard.press("Enter");
     await expect(dialog).toHaveCount(0);
     await expect(trigger).toBeFocused();
+  });
+}
+
+for (const [route, name] of [["marketCancel", TERMINAL.marketCancel("Unit/VQ")], ["allMarketsCancel", TERMINAL.bulk(3)]]) {
+  test(`returns to the original ${route} trigger after dismissing unlock`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto(`/e2e/layout/index.html?${route}&lockedCancel&connected&text=200`);
+    const trigger = page.getByRole("button", { name, exact: true });
+    await trigger.press("Enter");
+    const dialog = page.getByRole("dialog", { name: TRADE_VIEW.cancelWaiting });
+    await dialog.getByRole("button", { name, exact: true }).press("Enter");
+    await expect(page.getByLabel(UNLOCK.password, { exact: true })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(trigger).toBeFocused({ timeout: 1200 });
   });
 }
