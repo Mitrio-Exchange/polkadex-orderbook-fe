@@ -8,6 +8,7 @@ import { cryptoWaitReady, sr25519Verify } from "@polkadot/util-crypto";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { onStreamReconnected } from "@orderbook/core/helpers/streamHealth";
+import { describeCancelError } from "@/lib/orders/cancellable";
 import { keyElsewhereMessage } from "@/lib/account/backup";
 import { otherAccountMessage, tradingKeyMessage, unlockToReadMessage } from "@/lib/account/signingGate";
 import { VenueError, rejection, refusal } from "@/venue/errors";
@@ -140,6 +141,23 @@ describe("recoverable single-order stops", () => {
       await expect(reloaded.cancel("13")).rejects.toMatchObject({ reason: "cancel_pending" });
       expect(calls.filter(c => c.method === "DELETE")).toHaveLength(1);
     } finally { routes["DELETE /orders/13"] = previous; }
+  });
+  it("keeps cancellation uncertain when saved requests become unreadable after dispatch", async () => {
+    const storage = memoryStorage();
+    const account = service(storage).account(trader);
+    const getItem = storage.getItem;
+    const error = await account.cancel("13", { beforeSend: () => {
+      storage.getItem = () => { throw Error("private storage detail"); };
+    } }).catch(reason => reason);
+    storage.getItem = getItem;
+    expect(error).toMatchObject({ kind: "config", reason: "cancel_storage" });
+    expect(called("DELETE", "/orders/13")).toHaveLength(1);
+    expect(account.cancelAttempts()[0].state).toBe("pending");
+    const message = describeCancelError(error);
+    expect(message).toMatch(/could not be confirmed.*waiting.*saved stop requests.*simple/i);
+    expect(message).not.toMatch(/private storage detail|did not send|order cancelled/i);
+    await expect(account.cancel("13")).rejects.toMatchObject({ reason: "cancel_pending" });
+    expect(called("DELETE", "/orders/13")).toHaveLength(1);
   });
   it("never dispatches when durable storage is unavailable", async () => {
     const storage = memoryStorage(); storage.setItem = () => { throw Error("full"); };

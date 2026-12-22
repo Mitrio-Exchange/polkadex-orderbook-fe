@@ -92,7 +92,7 @@ describe("CancelOrderButton - the regression that shipped", () => {
     ["invalid", /did not send.*storage/i],
     ["config", /could not read.*could not be confirmed.*waiting.*saved stop requests.*simple/i],
     ["network", /could not be confirmed.*waiting.*saved stop requests.*simple/i],
-  ] as const)("gives safe recovery for a %s cancellation storage failure", async (kind, guidance) => {
+  ] as const)("gives safe recovery for cancellation storage failure (%s)", async (kind, guidance) => {
     mutateAsync.mockRejectedValueOnce(new VenueError({ kind, reason: "cancel_storage", message: "private diagnostic" }));
     render(<CancelOrderButton order={{ orderId: "61", market: "PDEX-2", status: "OPEN" }} />);
     const button = screen.getByRole("button", { name: "Cancel" });
