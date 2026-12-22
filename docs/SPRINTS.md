@@ -7,6 +7,45 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 250, Cancellation storage recovery (#56)
+
+Cancellation guidance now distinguishes a failed local save before sending from a lost or unreadable record after sending. Simple uses the actual send boundary. The shared Cancel control treats an unreadable record conservatively and points to waiting orders and saved requests.
+
+**Red run.**
+
+With .env.example, vitest run src/components/trading/CancelOrderButton.test.tsx src/lib/orders/cancellable.test.ts at 86da40a3 failed four and passed 45. The service test at 22c0a162 failed after one simulated DELETE. At 26663f8b five Simple cases lacked storage guidance. At acfcf783 five checks caught incorrect source attribution or missing reload guidance. At bb78ad4a both changed record checks failed.
+
+**Green run.**
+
+All 2,304 focused checks passed after restoring probes. Full suite passed 7,584 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 170 layout, 58 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Eleven changes were caught and restored.
+
+| Change | Failing check |
+| --- | --- |
+| Drop storage help, claim unsent or expose diagnostics | Cancel control recovery |
+| Restore generic read failure | Service dispatch test |
+| Lose full list, send boundary or read remedy | Simple stop messages |
+| Restore exchange attribution or remove specific status | Simple dialog |
+| Ignore changed records separately in both paths | Unknown outcome and saved request guidance |
+
+**Pre-submission review.**
+
+Reviewed the full diff against be4aa731, #56, 59ce0548, the journal, notification hook and both controls. Reproduced a read failure while recording a reply. The previous Simple flow could call that a refusal. Added tests for local attribution, recovery when refresh is unavailable and records changed after dispatch. The guard required closer hook coverage. Added direct tests at f9345746 and confirmed both failed with the original hook restored temporarily. Rechecked full storage, one dispatch, repeat blocking and no raw diagnostics.
+
+**Remaining work.**
+
+Keep #56 open for the wider copy audit. Tests use simulated dispatch and storage failures. No live order was sent. Used tracked UX learnings because the maintained Mitrio file was absent.
+
+- TDD-red: 86da40a3 | src/lib/orders/cancellable.test.ts | src/lib/orders/cancellable.ts
+- TDD-red: 86da40a3 | src/lib/orders/cancellable.test.ts | src/copy/terminal.ts
+- TDD-red: 26663f8b | src/features/simpleTrade/WaitingTrades.test.tsx | src/copy/cancelRecovery.ts
+- TDD-red: 26663f8b | src/features/simpleTrade/WaitingTrades.test.tsx | src/copy/stopTrade.ts
+- TDD-red: 26663f8b | src/features/simpleTrade/WaitingTrades.test.tsx | src/core/hooks/useStopWaitingTrade.ts
+- TDD-red: 26663f8b | src/features/simpleTrade/WaitingTrades.test.tsx | src/features/simpleTrade/StopWaitingTrade.tsx
+
 ## 2026-12-22 - Iteration 249, Saved stop access (#89)
 
 Each saved stop action describes its own trade, status and recovery guidance. Pending checks describe the read-only scope. Reports include the last check time and coverage limits. A blocked check identifies the device link, which has a minimum height of 44 CSS pixels.
