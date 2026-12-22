@@ -100,6 +100,27 @@ describe("restoring an unsigned draft", () => {
     expect(screen.getByRole("status")).toHaveTextContent(/review/i);
     expect(screen.getByRole("status")).not.toHaveFocus();
   });
+  it.each(["oversized", "unreadable", "malformed"])("offers a recovery step for %s files without applying them", async kind => {
+    const apply = await open();
+    const read = vi.fn(async () => {
+      if (kind === "unreadable") throw new Error("private file detail");
+      return "private file detail";
+    });
+    choose(read, kind === "oversized" ? 4097 : 250);
+    const alert = await screen.findByRole("alert");
+    if (kind === "oversized") {
+      expect(read).not.toHaveBeenCalled();
+      expect(alert).toHaveTextContent(/too large|too big/i);
+    } else {
+      expect(alert).not.toHaveTextContent(/too large|too big/i);
+    }
+    expect(alert).toHaveTextContent(kind === "unreadable" ? /try.*again/i : /choose.*draft.*saved|choose.*saved.*draft/i);
+    expect(alert).not.toHaveTextContent("private file detail");
+    expect(screen.getByLabelText("Open draft file")).toHaveAccessibleDescription(alert.textContent!);
+    expect(screen.queryByRole("button", { name: "Use this draft" })).toBeNull();
+    expect(apply).not.toHaveBeenCalled();
+  });
+
   it("rejects oversized and unreadable files without applying them and accepts a later valid file", async () => {
     const apply = await open();
     const read = vi.fn(async () => JSON.stringify(file));

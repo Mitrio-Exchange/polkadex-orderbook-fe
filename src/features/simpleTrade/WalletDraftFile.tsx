@@ -45,13 +45,13 @@ export function WalletDraftFile({ venue, market, draft, onApply }: {
     const ticket = ++generation.current;
     setText(null); setSaveError(""); setReadError(""); setStatus("");
     if (!file) return;
-    if (file.size > MAX_DRAFT_FILE_BYTES) { setReadError(T.invalid); return; }
+    if (file.size > MAX_DRAFT_FILE_BYTES) { setReadError(T.tooLarge); return; }
     setStatus(T.reading);
     try {
       const contents = await file.text();
       if (ticket === generation.current) { setText(contents); setStatus(""); }
     } catch {
-      if (ticket === generation.current) { setReadError(T.invalid); setStatus(""); }
+      if (ticket === generation.current) { setReadError(T.unreadable); setStatus(""); }
     }
   }
 

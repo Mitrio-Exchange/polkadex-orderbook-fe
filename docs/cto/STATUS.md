@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-22, Iteration 240. Draft file recovery passed locally. The wider copy audit remains open (#56). Next check order reference accessibility (#89).
+
 2026-12-22, Iteration 239. Wallet draft access passed locally. Device checks remain open (#89). Next check invalid file guidance (#56).
 
 2026-12-22, Iteration 238. Simple price recovery passed locally. The copy audit remains open (#56). Next check wallet draft controls (#89).
