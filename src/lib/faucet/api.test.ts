@@ -77,3 +77,20 @@ it("rejects a different local recipient with wallet check guidance", async () =>
   vi.spyOn(globalThis, "fetch").mockResolvedValue(reply({ success: true, asset: "USDC", address: "different" }));
   await expect(faucetDrip("5Grw...", "USDC")).rejects.toThrow(FAUCET.unknown);
 });
+
+it("accepts a local recipient in another spelling of the same account", async () => {
+  const address = "esqZdrqhgH8zy1wqYh1aLKoRyoRWLFbX9M62eKfaTAoK67pJ5";
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(reply({ success: true, address, asset: "USDC" }));
+  await expect(faucetDrip("5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY", "USDC"))
+    .resolves.toMatchObject({ address });
+});
+
+it.each([{ address: 17 }, { address: null }, { token: "USDT" }])("keeps contradictory Sepolia replies unknown %j", async fields => {
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(reply({ success: true, ...fields }));
+  await expect(faucetDripSepolia("0x" + "a".repeat(40), "USDC")).rejects.toThrow(FAUCET.unknown);
+});
+
+it("uses wallet check guidance for an unexpected local coin", async () => {
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(reply({ success: true, asset: "USDT" }));
+  await expect(faucetDrip("5Grw...", "USDC")).rejects.toThrow(FAUCET.unknown);
+});
