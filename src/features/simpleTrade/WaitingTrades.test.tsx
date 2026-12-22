@@ -106,7 +106,7 @@ describe("waiting trades inside Simple", () => {
       expect(screen.getByText(T.keyHelp)).toBeVisible();
       fireEvent.change(screen.getByLabelText("Order ID"), { target: { value: "26" } });
       fireEvent.click(screen.getByRole("button", { name: "Check past order" }));
-      await screen.findByText("The index has no match for this order.");
+      await screen.findByText("The index has no match for this order. Check the order ID and pair, then try again.");
       expect(fetch).toHaveBeenCalledTimes(2);
       expect(mock.read).not.toHaveBeenCalled();
       expect(mock.gate).not.toHaveBeenCalled();
