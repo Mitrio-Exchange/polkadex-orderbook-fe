@@ -1,20 +1,28 @@
+const refresh = "Read saved requests again";
+const check = "Check this trade";
+const done = "Close saved result";
+const readFailed = "We could not read saved stop requests. No new stop can be sent.";
+
 export const CANCEL_RECOVERY = {
   title: "Saved stop requests",
   pending: "We still do not know if this stop request worked.",
   blocked: "This trade has a saved stop request. Check it below before any new stop.",
   already: "This trade has a saved stop receipt. Check your waiting trades again.",
-  readFailed: "We could not read saved stop requests. No new stop can be sent.",
+  readFailed,
+  readRecovery: `${readFailed} Select ${refresh} to try again.`,
   storage: "We could not save this stop request. We did not send it.",
   storageAfterSend: "We could not save the reply. The stop may have reached the node.",
   changed: "This saved stop request changed. Read it again.",
   full: "Saved stop requests are full. Read and close known results before a new stop.",
   noLocks: "This browser cannot guard stop requests across tabs. Use a browser with this support.",
   otherTab: "A stop request is in use in another tab. Wait, then read it again.",
-  check: "Check this trade",
+  check,
   checking: "Checking this trade...",
-  checkFailed: "We could not check this trade. The saved request stays here.",
-  refresh: "Read saved requests again",
-  done: "Close saved result",
+  checkFailed: `We could not check this trade. The saved request stays here. Select ${check} to try again.`,
+  refresh,
+  done,
+  closing: "Closing saved result...",
+  closeFailed: `We could not close this result. Select ${done} to try again.`,
   unlock: "check a saved stop request",
   scope: "Saved in this browser on this site, for this wallet and trading network.",
   keep: "Keep this site's data. Another site or browser will not have these saved requests.",
