@@ -675,7 +675,97 @@ describe("waiting trades inside Simple", () => {
     expect(done).toHaveAccessibleDescription(/Trade 13.*We could not tell if the trade stopped.*Check your trades before trying again/i);
     expect(mock.cancel).toHaveBeenCalledTimes(1);
   });
-  it.each(["no_such_order", "rate_limited", "venue_stopped", "network", "malformed"] as const)("shows %s honestly without resending", async kind => {
+  it.each([
+    ["cancel_coordination", "private", /browser.*across tabs/i],
+    ["cancel_pending", R.otherTab, /another tab.*wait/i],
+    ["cancel_pending", "private", /saved stop requests.*before/i],
+    ["cancel_stopped", "private", /saved stop receipt.*check/i],
+    ["cancel_changed", "private", /changed.*read/i],
+  ] as const)("explains a local %s block (%s) before sending", async (reason, message, remedy) => {
+    mock.read.mockResolvedValue(sample());
+    mock.cancel.mockRejectedValue(new VenueError({ kind: "invalid", reason, message }));
+    mount(); const review = await reviewStop();
+    fireEvent.click(review.getByRole("button", { name: C.confirm }));
+    const done = await review.findByRole("button", { name: C.done });
+    expect(done).toHaveAccessibleDescription(remedy);
+    expect(done).not.toHaveAccessibleDescription(/private|report from the exchange/i);
+    expect(review.queryByRole("button", { name: C.confirm })).toBeNull();
+  });
+  it.each([false, true])("only identifies a stop refusal after dispatch %s", async sent => {
+    mock.cancel.mockImplementation(async (_owner, _id, control) => {
+      if (sent) control.beforeSend();
+      throw new VenueError({ kind: "rate_limited", status: 429, message: "private" });
+    });
+    const hook = renderHook(() => useStopWaitingTrade(13, () => true));
+    await act(async () => { await hook.result.current.send(); await hook.result.current.send(); });
+    expect(hook.result.current.stage).toEqual(sent
+      ? { at: "result", result: "refused", refusalMessage: expect.stringMatching(/wait.*check/i) }
+      : { at: "result", result: "unsent" });
+    expect(mock.cancel).toHaveBeenCalledTimes(1);
+  });
+  it.each([
+    ["scope_expired", /time limit has ended/i, /check its access/i],
+    ["wrong_account", /wrong wallet/i, /check your chosen wallet/i],
+    ["awaiting_recovery", /paused|recover/i, /check.*when|when.*check/i],
+    ["rate_limited", /busy|too many|asked us to wait/i, /wait.*check|check.*later/i],
+    ["venue_stopped", /exchange.*stopped|trading.*paused/i, /check.*when|when.*check/i],
+  ] as const)("gives a specific next step after a %s refusal", async (kind, reason, remedy) => {
+    mock.read.mockResolvedValue(sample());
+    mock.cancel.mockImplementation(async (_owner, _id, control) => {
+      control.beforeSign(); control.beforeSend(); throw new VenueError({ kind, message: "raw backend words" });
+    });
+    mount(); const review = await reviewStop();
+    fireEvent.click(review.getByRole("button", { name: C.confirm }));
+    await review.findByRole("button", { name: C.done });
+    const status = review.getByRole("status");
+    expect(status).toHaveTextContent(reason);
+    expect(status).toHaveTextContent(remedy);
+    expect(status).not.toHaveTextContent(/check this device|raw backend words/i);
+    expect(review.getByText(C.source)).toBeVisible();
+    expect(mock.cancel).toHaveBeenCalledTimes(1);
+    expect(review.queryByRole("button", { name: C.confirm })).toBeNull();
+  });
+  it.each([false, true])("does not call a network failure an exchange report with dispatch %s", async sent => {
+    mock.read.mockResolvedValue(sample());
+    mock.cancel.mockImplementation(async (_owner, _id, control) => {
+      control.beforeSign();
+      if (sent) control.beforeSend();
+      throw new VenueError({ kind: "network", message: "offline" });
+    });
+    mount(); const review = await reviewStop();
+    fireEvent.click(review.getByRole("button", { name: C.confirm }));
+    expect(await review.findByText(sent ? C.unknown : C.unsent)).toBeVisible();
+    expect(review.queryByText(C.source)).toBeNull();
+    expect(review.getByRole("button", { name: C.done })).not.toHaveAccessibleDescription(/report from the exchange/i);
+    expect(mock.cancel).toHaveBeenCalledTimes(1);
+  });
+  it.each(["invalid", "locked", "config"] as const)("does not treat local %s after dispatch as a reply", async kind => {
+    mock.read.mockResolvedValue(sample());
+    mock.cancel.mockImplementation(async (_owner, _id, control) => {
+      control.beforeSend(); throw new VenueError({ kind, message: "private", reason: "ProxyExpired" });
+    });
+    mount(); const review = await reviewStop();
+    fireEvent.click(review.getByRole("button", { name: C.confirm }));
+    await review.findByRole("button", { name: C.done });
+    expect(review.getByRole("status")).toHaveTextContent(C.unknown);
+    expect(review.queryByText(C.source)).toBeNull();
+  });
+  it.each([
+    ["ProxyExpired", /time limit has ended.*check its access/i],
+    ["NotOrderOwner", /another wallet.*check/i],
+    ["OrderNotFound", /could not find.*waiting trade/i],
+  ] as const)("explains a logged %s stop refusal", async (reason, remedy) => {
+    mock.read.mockResolvedValue(sample());
+    mock.cancel.mockImplementation(async (_owner, _id, control) => {
+      control.beforeSend(); throw new VenueError({ kind: "rejected", status: 202, reason, message: "private" });
+    });
+    mount(); const review = await reviewStop();
+    fireEvent.click(review.getByRole("button", { name: C.confirm }));
+    const done = await review.findByRole("button", { name: C.done });
+    expect(done).toHaveAccessibleDescription(remedy);
+    expect(review.getByText(C.source)).toBeVisible();
+  });
+  it.each(["no_such_order", "bad_request", "network", "malformed"] as const)("shows %s honestly without resending", async kind => {
     mock.read.mockResolvedValue(sample());
     mock.cancel.mockImplementation(async (_owner, _id, control) => {
       control.beforeSign(); control.beforeSend(); throw new VenueError({ kind, message: "raw backend words" });
