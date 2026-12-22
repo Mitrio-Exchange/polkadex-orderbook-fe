@@ -83,3 +83,26 @@ test("Sepolia success actions remain reachable with large text", async ({ page }
   }
   expect.soft(await main.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 });
+
+for (const same of [true, false]) {
+  test(`local faucet recipient matches the requested account: ${same}`, async ({ page }) => {
+    const address = "esqZdrqhgH8zy1wqYh1aLKoRyoRWLFbX9M62eKfaTAoK67pJ5";
+    const recipient = same ? "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY"
+      : "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty";
+    await page.route("**/faucet-api/**", route => route.fulfill({ json:
+      route.request().url().endsWith("/register") ? { success: true, address }
+        : { success: true, address: recipient, asset: "USDC", amount: "7" },
+    }));
+    await page.goto("/e2e/layout/index.html?testCoins");
+    const main = page.getByRole("main");
+    await main.getByRole("combobox").last().selectOption("USDC");
+    await main.getByRole("textbox").fill(address);
+    await main.getByRole("button").click();
+    const next = main.getByRole("link", { name: FAUCET.addToTrade });
+    if (same) await expect(next).toBeVisible();
+    else {
+      await expect(main.getByRole("alert")).toHaveText(FAUCET.unknown);
+      await expect(next).toHaveCount(0);
+    }
+  });
+}

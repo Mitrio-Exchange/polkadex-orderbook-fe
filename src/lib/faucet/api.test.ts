@@ -1,3 +1,5 @@
+// @vitest-environment node
+import { FAUCET } from "@/copy/faucet";
 import { describe, it, expect, vi, afterEach } from "vitest";
 
 import { faucetEnabled, faucetDrip, faucetDripSepolia, faucetRegister } from "./api";
@@ -70,4 +72,26 @@ it("accepts a matching Sepolia reply with checksum casing", async () => {
     success: true, address: "0x" + "A".repeat(40), token: "USDC", amount: "1",
   }));
   await expect(faucetDripSepolia(address, "USDC")).resolves.toMatchObject({ success: true });
+});
+
+it("rejects a different local recipient with wallet check guidance", async () => {
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(reply({ success: true, asset: "USDC", address: "different" }));
+  await expect(faucetDrip("5Grw...", "USDC")).rejects.toThrow(FAUCET.unknown);
+});
+
+it("accepts a local recipient in another spelling of the same account", async () => {
+  const address = "esqZdrqhgH8zy1wqYh1aLKoRyoRWLFbX9M62eKfaTAoK67pJ5";
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(reply({ success: true, address, asset: "USDC" }));
+  await expect(faucetDrip("5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY", "USDC"))
+    .resolves.toMatchObject({ address });
+});
+
+it.each([{ address: 17 }, { address: null }, { token: "USDT" }])("keeps contradictory Sepolia replies unknown %j", async fields => {
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(reply({ success: true, ...fields }));
+  await expect(faucetDripSepolia("0x" + "a".repeat(40), "USDC")).rejects.toThrow(FAUCET.unknown);
+});
+
+it("uses wallet check guidance for an unexpected local coin", async () => {
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(reply({ success: true, asset: "USDT" }));
+  await expect(faucetDrip("5Grw...", "USDC")).rejects.toThrow(FAUCET.unknown);
 });

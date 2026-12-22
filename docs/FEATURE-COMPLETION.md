@@ -337,6 +337,8 @@ Iteration 234 checked collection error guidance. The wider copy audit remains op
 
 Iteration 235 checked saved funding touch targets. Device qualification remains open.
 
+Iteration 236 checked contradictory faucet replies. Live delivery is unverified.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.

@@ -7,6 +7,42 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 236, Faucet recipient checks (#56)
+
+Test coins now asks the user to check their wallet when a local faucet reply names a different or malformed recipient. The same account in another address format is accepted. Contradictory local and Sepolia coin or recipient replies use the existing unknown outcome guidance.
+
+**Red run.**
+
+With .env.example and Node 22, vitest run src/pages/Faucet.test.tsx src/lib/faucet/api.test.ts at 821dec7 had 5 failures and 32 passes. Four contradictory recipients triggered success and the client resolved a different address. At 18c0c49, review exposed four inconsistent error messages including a Sepolia type error. An equivalent address also failed in jsdom. At 6bce72f the API tests used Node like the address tests, leaving 4 failed and 38 passed.
+
+**Green run.**
+
+All 42 focused tests and 7,508 tests in 297 files passed. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 52 hosted, 22 static-site and one maintenance check. The initial layout run passed 169 and missed the first recent trade after Home at 320px. All 170 passed on a separate full rerun without changes, including both faucet recipient cases.
+
+**Mutation probes.**
+
+Seven mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Bypass local recipient check | Contradictory destination in the form |
+| Compare local text literally | Same account in another format |
+| Require the optional address | Own origin request with no recipient echo |
+| Ignore a different asset | Unexpected local coin |
+| Ignore a different token or drop the address type check | Contradictory Sepolia replies |
+| Compare Sepolia casing literally | Checksum casing |
+
+**Pre-submission review.**
+
+Compared the full diff with 18821a7, #56, d337e80, registration checks and both request paths. Review found malformed Sepolia recipients could raise a type error. Reproduced this and inconsistent coin messages before fixing. Checked real Chrome with intercepted replies for alternate account formats and a different valid account. No automatic retries, changed endpoints or extra requests.
+
+**Remaining work.**
+
+Keep #56 open for the wider copy audit. The optional recipient can be checked only when supplied. Tests use fixtures and do not confirm live delivery. The intermittent recent trades viewport check remains a follow-up for #89. Used tracked UX learnings because the maintained Mitrio file was absent.
+
+- TDD-red: 821dec7 | src/lib/faucet/api.test.ts | src/lib/faucet/api.ts
+- TDD-red: 18c0c49 | src/lib/faucet/api.test.ts | src/lib/faucet/api.ts
+
 ## 2026-12-12 - Iteration 235, Saved funding touch targets (#89)
 
 Simple funding gives the saved transfer disclosure a minimum height of 44 CSS pixels when reopened or restored. The History link for an unmatched transfer has the same minimum height.

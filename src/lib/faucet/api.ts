@@ -1,3 +1,5 @@
+import { FAUCET } from "@/copy/faucet";
+import { sameAddress } from "@/lib/account/sameAddress";
 import { activeNetwork } from "@/config/activeNetwork";
 import { FAUCET_PATH } from "@/config/datafeedProxy";
 
@@ -65,6 +67,7 @@ export type RegisterResult = {
 };
 
 export type DripResult = {
+  address?: string;
   success: boolean;
   asset: string;
   txHash: string;
@@ -146,7 +149,10 @@ export const faucetRegister = (address: string): Promise<RegisterResult> =>
 
 export const faucetDrip = async (address: string, asset: string): Promise<DripResult> => {
   const reply = await post<DripResult>("/api/drip", { address, asset });
-  if (reply.asset !== undefined && reply.asset !== asset) throw new Error("Unexpected faucet asset");
+  if (reply.address !== undefined && (typeof reply.address !== "string" || !sameAddress(address, reply.address))) {
+    throw new Error(FAUCET.unknown);
+  }
+  if (reply.asset !== undefined && reply.asset !== asset) throw new Error(FAUCET.unknown);
   return reply;
 };
 
@@ -156,8 +162,8 @@ export const faucetDripSepolia = async (
 ): Promise<DripSepoliaResult> => {
   const reply = await post<DripSepoliaResult>("/api/drip/sepolia", { address, token });
   if ((reply.token !== undefined && reply.token !== token) ||
-      (reply.address !== undefined && reply.address?.toLowerCase() !== address.toLowerCase())) {
-    throw new Error("Unexpected Sepolia faucet reply");
+      (reply.address !== undefined && (typeof reply.address !== "string" || reply.address.toLowerCase() !== address.toLowerCase()))) {
+    throw new Error(FAUCET.unknown);
   }
   return reply;
 };
