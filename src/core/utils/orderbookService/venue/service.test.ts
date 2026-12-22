@@ -884,6 +884,12 @@ describe("writes (api.md §5, §6)", () => {
     [403, { reason: "bad_nonce", error: "private" }],
     [408, { error: "timeout" }],
     [409, {}],
+    [409, { reason: "bad_nonce", error: "the withdrawal is refused" }],
+    [409, { reason: "future_reason", error: "the nonce must be greater" }],
+    [202, { seq: 31, logged: true, rejected: null, outcome: [
+      { accepted: 31, market: M, side: "buy", lots: "2" }, { resting: 31, remaining_lots: "2" },
+      { bulk_cancelled: 1, market: null },
+    ] }],
     [409, { reason: "future_reason" }],
     [503, { reason: "rate_limited" }],
     [202, { seq: 31, logged: true, rejected: "ProxyExpired", outcome: [{ rejected: "ProxyExpired", seq: 30 }] }],
