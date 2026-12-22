@@ -37,6 +37,7 @@ import { COLLECT } from "@/copy/collect";
 import { SEND_TO_WALLET } from "@/copy/sendToWallet";
 import { SIMPLE_TRADE } from "@/copy/simpleTrade";
 import { ORDER_OPTIONS } from "@/copy/orderOptions";
+import { confirmedCancelRefusal } from "@/lib/orders/cancellable";
 import { STOP_TRADE } from "@/copy/stopTrade";
 import { confirmedStop, STOP_TRADE_TIMEOUT_MS } from "@/lib/trade/stopTrade";
 import { nonceKeepers, withNonce, type NonceKeepers } from "@/venue/nonce";
@@ -630,8 +631,8 @@ export const createVenueService = (deps: {
         const key = keyOf(t, unlockToSignMessage());
         let attempt: CancelAttempt | undefined;
         let dispatched = false; let uncertain = false;
-        const refused = (error: unknown) => error instanceof VenueError &&
-          (error.kind === "no_such_order" || definiteOrderFailure(error.kind));
+        const endpoint = `DELETE /v1/orders/${orderId}`;
+        const unknown = () => new VenueError({ kind: "malformed", reason: "cancel_unknown", endpoint, message: STOP_TRADE.unknown });
         let reply: WriteReply;
         try {
           reply = await withNonce(noncesOf(t).trading, async nonce => {
@@ -644,16 +645,23 @@ export const createVenueService = (deps: {
             dispatched = true; uncertain = true;
             try { return await rest.cancelOrder(body, stop); }
             catch (error) {
-              if (refused(error)) uncertain = false;
+              // Do not pass a contradictory bad_nonce to withNonce.
+              if (!confirmedCancelRefusal(error)) throw unknown();
+              uncertain = false;
               throw error;
             }
           });
           stop.throwIfAborted();
-          settled(reply, `DELETE /v1/orders/${orderId}`);
-          if (!confirmedStop(reply, order_id)) throw new VenueError({ kind: "malformed", reason: "cancel_unknown",
-            endpoint: `DELETE /v1/orders/${orderId}`, message: STOP_TRADE.unknown });
+          if (reply.rejected) {
+            const [effect] = reply.outcome;
+            if (!reply.logged || !Number.isSafeInteger(reply.seq) || reply.seq <= order_id || reply.outcome.length > 1 ||
+                (effect && (!("rejected" in effect) || effect.rejected !== reply.rejected || effect.seq !== reply.seq))) throw unknown();
+            uncertain = false;
+            throw rejection(reply.rejected, endpoint);
+          }
+          if (!confirmedStop(reply, order_id)) throw unknown();
         } catch (error) {
-          if (!stop.aborted && attempt && (!dispatched || !uncertain || refused(error)))
+          if (!stop.aborted && attempt && (!dispatched || !uncertain))
             journal.finish(attempt.id, dispatched ? "refused" : "unsent");
           throw error;
         }
