@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import FileSaver from "file-saver";
 import type { Market } from "@orderbook/core/utils/orderbookService/types";
 import { TRADE_VIEW } from "@/copy/tradeView";
@@ -17,6 +17,13 @@ export function WalletDraftFile({ venue, market, draft, onApply }: {
   const [text, setText] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
+  const previewId = useId();
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  const followApply = useRef(false);
+  useLayoutEffect(() => {
+    if (status === T.applied && followApply.current) statusRef.current?.focus();
+    followApply.current = false;
+  }, [status]);
   const generation = useRef(0);
   useEffect(() => () => { generation.current++; }, []);
   const preview = text === null ? null : readWalletDraftFile(text, venue, market);
@@ -46,28 +53,29 @@ export function WalletDraftFile({ venue, market, draft, onApply }: {
   }
 
   return <details className="mt-2 text-sm">
-    <summary className="cursor-pointer text-accent-2 font-semibold">{T.title}</summary>
+    <summary className="cursor-pointer min-h-[44px] py-3 text-accent-2 font-semibold">{T.title}</summary>
     <div className="mt-2 flex flex-col items-start gap-2">
       <p>{T.help}</p>
       <p>{T.privacy}</p>
-      <a className="underline" target="_blank" rel="noopener noreferrer" href={href}>
+      <a className="flex items-center min-h-[44px] underline" target="_blank" rel="noopener noreferrer" href={href}>
         {T.marketLink(market.baseAsset.ticker, market.quoteAsset.ticker)}
       </a>
-      <Button size="sm" variant="secondary" onClick={save}>{T.save}</Button>
+      <Button size="sm" variant="secondary" className="min-h-[44px]" onClick={save}>{T.save}</Button>
       <label className="w-full min-w-0 flex flex-col gap-1">{T.open}
-        <input type="file" accept=".json,application/json" className="w-full min-w-0 max-w-full" onChange={e => {
+        <input type="file" accept=".json,application/json" className="w-full min-w-0 max-w-full min-h-[44px] file:min-h-[44px]" onChange={e => {
           const file = e.currentTarget.files?.[0];
           e.currentTarget.value = "";
           void choose(file);
         }} />
       </label>
       {problem && <p role="alert">{problem}</p>}
-      {status && <p role="status">{status}</p>}
+      {status && <p role="status" tabIndex={-1} ref={statusRef}>{status}</p>}
       {preview?.kind === "ready" && <>
-        <p className="break-all">{preview.draft.side === "sell"
+        <p id={previewId} className="break-all">{preview.draft.side === "sell"
           ? T.sell(preview.draft.typed, market.baseAsset.ticker)
           : T.buy(preview.draft.typed, market.quoteAsset.ticker, market.baseAsset.ticker)}</p>
-        <Button size="sm" onClick={() => {
+        <Button size="sm" className="min-h-[44px]" aria-describedby={previewId} onClick={event => {
+          followApply.current = event.detail === 0 && document.activeElement === event.currentTarget;
           onApply(preview.draft); setText(null); setError(""); setStatus(T.applied);
         }}>{T.apply}</Button>
       </>}
