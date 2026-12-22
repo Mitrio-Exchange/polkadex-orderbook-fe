@@ -41,7 +41,7 @@ export function OrderRecovery() {
     if (recovery.failed && restore && document.activeElement === document.body) button.focus();
     // Restoring details can push the still-focused button below the viewport.
     if (document.activeElement === button) button.scrollIntoView?.({ block: "nearest" });
-  }, [recovery.failed]);
+  }, [recovery.failed, !!attempt]);
   // Keep the same action button mounted across read errors, including while a dialog returns focus.
   if (recovery.failed) return <section className="m-4 rounded-xl border border-border p-4">
     <p id={context} role="alert">{T.readFailed}</p>
