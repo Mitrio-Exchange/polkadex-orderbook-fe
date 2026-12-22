@@ -7,6 +7,42 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 238, Simple price recovery (#56, #89)
+
+Simple recent prices explain when the feed is busy and when cached updates are paused. The chart and refresh button describe the warning. Manual checks, focus and reconnection respect the existing one minute wait after a rate limit.
+
+**Red run.**
+
+With .env.example, vitest run src/features/simpleTrade/RecentPrices.test.tsx at eb3a000 had 3 failures and 14 passes. Both busy cases showed generic errors and a retry made two calls instead of one. At 4162d54 the retry failed toHaveAccessibleDescription (1 failed, 18 passed).
+
+**Green run.**
+
+All 19 focused tests passed. Full suite passed 7,518 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 170 layout, 58 hosted, 22 static-site and one maintenance check.
+
+**Mutation probes.**
+
+Twelve mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Ignore 429 or remove either busy message | First read and retained price guidance |
+| Allow early manual or focus checks or drop disabled state | Manual retry and focus |
+| Allow early reconnect or delay focus recovery | Hidden wait and resume |
+| Shorten the interval | Existing rate limit polling test |
+| Drop control warning, chart warning or spacing description | Accessible cached chart through retry |
+
+**Pre-submission review.**
+
+Reviewed the full diff against c8609af, #56, #89, the venue read, original polling in f105471 and keyboard behavior in #349. Initial review found the warning was absent from the control and chart descriptions. Added a failing test before fixing and rechecked retained data, ordinary failures, focus after skipped polling, reconnect, no private diagnostics and automatic recovery.
+
+**Remaining work.**
+
+Keep #56 and #89 open for broader copy and device checks. The wait belongs to the current query and does not persist across reloads. Rate limit and timer tests use simulated reads and time. Used tracked UX learnings because the maintained Mitrio file was absent.
+
+- TDD-red: eb3a000 | src/features/simpleTrade/RecentPrices.test.tsx | src/core/hooks/useRecentPrices.ts
+- TDD-red: eb3a000 | src/features/simpleTrade/RecentPrices.test.tsx | src/features/simpleTrade/RecentPrices.tsx
+- TDD-red: 4162d54 | src/features/simpleTrade/RecentPrices.test.tsx | src/features/simpleTrade/RecentPrices.tsx
+
 ## 2026-12-22 - Iteration 237, Simple price controls (#89)
 
 Simple buy and sell price guard summaries, recent price details and refresh controls have a 44 CSS pixel minimum height across pointer types. The refresh button retains keyboard focus during checks and announces when it is unavailable.
