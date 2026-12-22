@@ -1,3 +1,4 @@
+import { TRADE_VIEW } from "@/copy/tradeView";
 import { refusal } from "@/venue/errors";
 import { TERMINAL } from "@/copy/terminal";
 import { render, screen, within } from "@testing-library/react";
@@ -70,4 +71,25 @@ it("keeps conflicting account-wide refusals unknown", async () => {
   await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", action));
   expect(screen.getByRole("alert")).toHaveTextContent(TERMINAL.unchecked);
   expect(bulk).toHaveBeenCalledOnce();
+});
+
+it("updates the account-wide confirmation description when the visible count changes", async () => {
+  bulk.mockReset();
+  const view = render(<AllMarketsCancel count={3} />);
+  await userEvent.click(screen.getByRole("button", { name: TERMINAL.bulk(3) }));
+  view.rerender(<AllMarketsCancel count={1} />);
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByRole("button", { name: TERMINAL.bulk(1) })).toHaveAccessibleDescription(
+    [TERMINAL.waiting(1), TERMINAL.scope, TRADE_VIEW.losePlace].join(" "),
+  );
+  expect(bulk).not.toHaveBeenCalled();
+});
+
+it("describes an unresolved account-wide cancellation on its trigger", async () => {
+  bulk.mockReset().mockRejectedValueOnce(new Error("offline"));
+  render(<AllMarketsCancel count={2} />);
+  const action = { name: TERMINAL.bulk(2) };
+  await userEvent.click(screen.getByRole("button", action));
+  await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", action));
+  expect(screen.getByRole("button", action)).toHaveAccessibleDescription(TERMINAL.unchecked);
 });

@@ -1,3 +1,4 @@
+import { TRADE_VIEW } from "@/copy/tradeView";
 import { refusal } from "@/venue/errors";
 import { TERMINAL } from "@/copy/terminal";
 import { render, screen, within } from "@testing-library/react";
@@ -121,4 +122,23 @@ it("explains a rate limit without exposing diagnostics or resending", async () =
   expect(screen.getByRole("alert")).toHaveTextContent(/wait.*check.*waiting orders/i);
   expect(screen.getByRole("alert")).not.toHaveTextContent(/private/i);
   expect(bulk).toHaveBeenCalledOnce();
+});
+
+it("describes the single market, scope and loss of place on confirmation", async () => {
+  render(control());
+  await review();
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByRole("button", action)).toHaveAccessibleDescription(
+    [TERMINAL.marketCount(1, "PDEX/USDT"), TERMINAL.marketScope, TRADE_VIEW.losePlace].join(" "),
+  );
+  expect(dialog.getByRole("button", { name: TERMINAL.keep })).not.toHaveAccessibleDescription(/lose their place/i);
+  expect(bulk).not.toHaveBeenCalled();
+});
+
+it("associates the latest unknown count with its market trigger", async () => {
+  pair.isLocked = false;
+  bulk.mockResolvedValueOnce(null);
+  render(control());
+  await review(); await confirm();
+  expect(screen.getByRole("button", action)).toHaveAccessibleDescription(TERMINAL.unchecked);
 });
