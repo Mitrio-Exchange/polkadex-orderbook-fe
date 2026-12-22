@@ -33,7 +33,7 @@ export const useCancelAllOrders = () => {
     mutationFn: async (scope: Scope) => {
       const global = "allMarkets" in scope && scope.allMarkets === true;
       const market = "market" in scope ? scope.market : undefined;
-      if (!global && !market?.trim()) throw new MissingMarket(TERMINAL.chooseMarket);
+      if (global ? "market" in scope : !market?.trim()) throw new MissingMarket(TERMINAL.chooseMarket);
       onHandleInfo?.(TERMINAL.cancelling);
       const reply = await venueService().account(trader).cancelAll(market);
       const expected = market ? venueMarketId(market) : null;
