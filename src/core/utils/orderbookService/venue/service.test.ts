@@ -883,6 +883,7 @@ describe("writes (api.md §5, §6)", () => {
     [502, { reason: "bad_nonce", error: "private" }],
     [403, { reason: "bad_nonce", error: "private" }],
     [408, { error: "timeout" }],
+    [409, {}],
     [409, { reason: "future_reason" }],
     [503, { reason: "rate_limited" }],
     [202, { seq: 31, logged: true, rejected: "ProxyExpired", outcome: [{ rejected: "ProxyExpired", seq: 30 }] }],
