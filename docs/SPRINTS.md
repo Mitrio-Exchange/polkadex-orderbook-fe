@@ -7,6 +7,38 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 240, Draft file recovery (#56)
+
+Simple trade explains how to recover from a rejected draft file. Oversized files are rejected before reading. For oversized or malformed files the picker asks for the saved draft. A read failure offers a retry.
+
+**Red run.**
+
+With .env.example, vitest run src/features/simpleTrade/WalletDraftFile.test.tsx at 6351478 failed all three new alert text checks and passed the existing ten. Each failure used the same message without a recovery step.
+
+**Green run.**
+
+All 13 focused tests passed before and after restoring probes. Full suite passed 7,528 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 170 layout, 58 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Six mutations failed the recovery tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Return generic invalid message for size or read failure separately | Size reason or retry |
+| Remove each of the three next steps separately | Recovery action for each refusal |
+| Display the read exception | Private file detail absent |
+
+**Pre-submission review.**
+
+Reviewed the full diff against d67895b, #56, the file parser, earlier wallet handoffs and picker descriptions in #351. Confirmed that a failed selection cannot apply a trade, the picker clears for retry, later choices win and wrong market and network still have dedicated guidance. The alerts remain linked to the file field. No changes to signing or uncertain write outcomes. No further findings.
+
+**Remaining work.**
+
+Keep #56 open for the wider vocabulary and refusal audit. File read failures were simulated in component tests. Browser checks use fixtures. Used tracked UX learnings because the maintained Mitrio file was absent.
+
+- TDD-red: 6351478 | src/features/simpleTrade/WalletDraftFile.test.tsx | src/features/simpleTrade/WalletDraftFile.tsx
+
 ## 2026-12-22 - Iteration 239, Wallet draft access (#89)
 
 Wallet draft controls have a minimum height of 44 CSS pixels. Use this draft describes the exact trade preview. Keyboard activation focuses the restored status. Save describes file privacy and any save failure. File selection describes its own errors.
