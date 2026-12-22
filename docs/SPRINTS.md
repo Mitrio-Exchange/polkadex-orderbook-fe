@@ -7,6 +7,40 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 246, Transfer record guidance (#56)
+
+An invalid transfer record link points to Back to transfers. A failed network read explains how to use Check again to read the record. Both messages use the same names as the actions on the page.
+
+**Red run.**
+
+With .env.example, vitest run src/App.home.test.tsx at 8463cb4b failed four alert text checks and passed 39. Broken links and failed reads lacked the next action for both deposits and withdrawals.
+
+**Green run.**
+
+All 2,045 route and copy checks passed before and after probes. Full suite passed 7,549 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 170 layout, 58 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Six mutations failed the route tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Drop either remedy separately | Invalid link or read failure guidance |
+| Suggest sending again | Read only recovery |
+| Swap deposit and withdrawal destinations | Correct transfer list |
+| Expose raw network error | Private details absent |
+| Disable retry handler | Explicit retry loads the block |
+
+**Pre-submission review.**
+
+Reviewed the full diff against 6ce2fe28, #56, shared record routes in f9efc86e and destination checks in 047bc0e5. Verified that invalid links make no connection, valid links retain their scope and a failed read shows no transaction. Confirmed both transfer kinds recover through one requested retry. Only the copy deck changed in production. No further findings.
+
+**Remaining work.**
+
+Keep #56 open for the wider copy audit. The network fixture exercises the application route without a live transfer. Used tracked UX learnings because the maintained Mitrio file was absent.
+
+- TDD-red: 8463cb4b | src/App.home.test.tsx | src/copy/history.ts
+
 ## 2026-12-22 - Iteration 245, Order lookup focus (#89)
 
 Check past order keeps keyboard focus while the index is being read. The button describes pending, missing, changed and failed reads. Repeated submissions share the existing guard. An edit or successful retry removes stale feedback.
