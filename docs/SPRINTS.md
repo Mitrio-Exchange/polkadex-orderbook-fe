@@ -7,6 +7,41 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 239, Wallet draft access (#89)
+
+Wallet draft controls have a minimum height of 44 CSS pixels. Use this draft describes the exact trade preview. Keyboard activation focuses the restored status. Save describes file privacy and any save failure. File selection describes its own errors.
+
+**Red run.**
+
+With .env.example, vitest run src/features/simpleTrade/WalletDraftFile.test.tsx at 59691ae had 3 failures and 5 passes. The action lacked a description, keyboard focus was lost and sizing failed. At e84724a both fresh browser cases failed with 20 to 38 pixel controls, empty descriptions and inactive status. At 8176406 the save and file controls failed toHaveAccessibleDescription (2 failed, 8 passed).
+
+**Green run.**
+
+All 10 focused tests and both focused Chrome handoffs passed. Full suite passed 7,523 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 170 layout, 58 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+Twelve mutations failed tests and were restored before the full suite.
+
+| Change | Failing check |
+| --- | --- |
+| Drop summary, link, save, picker or apply height separately | Full size draft controls |
+| Remove preview association | Exact trade description |
+| Skip focus or drop the pointer guard | Keyboard restore and explicit click |
+| Drop privacy or amount warning association | Save description |
+| Lose picker warning or retain a stale ID | Rejected file followed by a valid choice |
+
+**Pre-submission review.**
+
+Reviewed the full diff against 182f6d0, #89, earlier reflow work f3b9b8b, market links and wallet change resets. The first change left save privacy and error messages disconnected from the controls. Added failing tests and split save and read errors. Rechecked both trading sides in fresh Chrome contexts, pointer and Enter activation, exact amounts, replacement files, clean URLs and no order dialog.
+
+**Remaining work.**
+
+Keep #89 open for physical device, assistive technology and performance qualification. Chrome uses fixture markets. Invalid file guidance still needs a remedy (#56). Used tracked UX learnings because the maintained Mitrio file was absent.
+
+- TDD-red: 59691ae | src/features/simpleTrade/WalletDraftFile.test.tsx | src/features/simpleTrade/WalletDraftFile.tsx
+- TDD-red: 8176406 | src/features/simpleTrade/WalletDraftFile.test.tsx | src/features/simpleTrade/WalletDraftFile.tsx
+
 ## 2026-12-22 - Iteration 238, Simple price recovery (#56, #89)
 
 Simple recent prices explain when the feed is busy and when cached updates are paused. The chart and refresh button describe the warning. Manual checks, focus and reconnection respect the existing one minute wait after a rate limit.
