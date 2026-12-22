@@ -1,5 +1,8 @@
 import { TERMS } from "./terms";
 
+const retryRecord = "Check again";
+const backToTransfers = "Back to transfers";
+
 export const HISTORY = {
   lastPageHeight: "Last page height",
   lastPageTarget: "Last page target height",
@@ -89,11 +92,11 @@ export const HISTORY = {
   fillReportedOnce: "Size and quote sum appear once per trade ID.",
   amountNote: "Amount note",
   viewNetworkRecord: "View network record",
-  invalidRecordLink: "This link does not match a transfer on the configured network.",
-  recordReadFailed: "We could not check this transfer on the network.",
+  invalidRecordLink: `This link does not match a transfer on the configured network. Select ${backToTransfers} to find the right record.`,
+  recordReadFailed: `We could not check this transfer on the network. Select ${retryRecord} to read the record once more.`,
   readingRecord: "Looking up this transfer...",
-  retryRecord: "Check again",
-  backToTransfers: "Back to transfers",
+  retryRecord,
+  backToTransfers,
   recordType: "Transfer",
   recordDeposit: "Funds added",
   recordCollection: "Collected send",
