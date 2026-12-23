@@ -57,18 +57,19 @@ const finalized = async (api: ApiPromise, config: BindingConfig) => {
  *
  * A development chain can run with no BABE constant and a timestamp minimum
  * period of 0, so no constant says how long a block takes. The chain's own
- * clock still does: `timestamp.now` at the finalized head, and 50 and 100
- * blocks before it.
+ * clock still does: `timestamp.now` at the finalized head, and 25, 50, 75 and
+ * 100 blocks before it.
  *
  * A person reads the result, as hours and days, before approving a key. An
  * average hides a stall: 11.5 hours stopped would turn a 12 hour limit into
- * about 840. So the two halves must agree, and anything that prevents the
+ * about 840. So the four quarters must agree, and anything that prevents the
  * measurement, or makes it doubtful or slow, keeps the block time unknown. The
  * review then says it could not check, rather than guessing.
  */
 export const MEASURE_BLOCKS = 100;
-/** The halves may differ by this share of the shorter one: a late block passes, a stall does not. */
-const HALVES_AGREE = 0.1;
+const QUARTER = MEASURE_BLOCKS / 4;
+/** The quarters may differ by this share of the shortest: a late block passes, a stall does not. */
+const QUARTERS_AGREE = 0.1;
 /** Well inside the setup check's own limit, so a slow measurement never fails the setup. */
 const MEASURE_TIMEOUT_MS = 3_000;
 type ClockAt = { query: { timestamp?: { now?: () => Promise<Codec> } } };
@@ -79,12 +80,12 @@ const measuredBlockTime = async (api: ApiPromise, at: ClockAt, block: number): P
   const timeBefore = async (blocks: number): Promise<number> =>
     timeAt(await api.at(await api.rpc.chain.getBlockHash(block - blocks)) as unknown as ClockAt);
   const measure = async (): Promise<number | null> => {
-    const times = await Promise.all([timeBefore(MEASURE_BLOCKS), timeBefore(MEASURE_BLOCKS / 2), timeAt(at)]);
+    const times = await Promise.all([timeAt(at), ...[1, 2, 3, 4].map((quarters) => timeBefore(quarters * QUARTER))]);
     if (!times.every((time) => Number.isSafeInteger(time))) return null;
-    const [first, middle, last] = times;
-    const shorter = Math.min(middle - first, last - middle), longer = Math.max(middle - first, last - middle);
-    if (shorter <= 0 || longer - shorter > shorter * HALVES_AGREE) return null;
-    return Math.round((last - first) / MEASURE_BLOCKS);
+    const quarters = times.slice(1).map((time, i) => times[i] - time);
+    const shortest = Math.min(...quarters);
+    if (shortest <= 0 || Math.max(...quarters) - shortest > shortest * QUARTERS_AGREE) return null;
+    return Math.round((times[0] - times[4]) / MEASURE_BLOCKS);
   };
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -103,6 +104,11 @@ export const readDeviceSetup = (api: ApiPromise, config: BindingConfig, main: st
   if (!constants?.registrationDeposit || !constants?.proxyDeposit || !constants?.dailyWindow) {
     return fail("config", "This network's setup costs or limits are not available.");
   }
+  const blockTime = (at.consts ?? api.consts).babe?.expectedBlockTime;
+  const minimumPeriod = (at.consts ?? api.consts).timestamp?.minimumPeriod;
+  const published = blockTime ? integer(blockTime) : minimumPeriod ? integer(minimumPeriod) * 2 : 0;
+  // Beside the account reads, not after them. It never rejects.
+  const blockTimeMs = published > 0 ? published : measuredBlockTime(api, at as unknown as ClockAt, block);
   const [account, minimums] = await Promise.all([pallet.accounts(main), pallet.sponsorMinimum()]);
   const registered = (account as unknown as { isSome: boolean }).isSome;
   const qualifies = await Promise.all(Array.from(minimums as unknown as Iterable<[
@@ -120,13 +126,9 @@ export const readDeviceSetup = (api: ApiPromise, config: BindingConfig, main: st
     } else return false;
     return balance >= BigInt(minimum.toString());
   }));
-  const blockTime = (at.consts ?? api.consts).babe?.expectedBlockTime;
-  const minimumPeriod = (at.consts ?? api.consts).timestamp?.minimumPeriod;
-  const published = blockTime ? integer(blockTime) : minimumPeriod ? integer(minimumPeriod) * 2 : 0;
-  const blockTimeMs = published > 0 ? published : await measuredBlockTime(api, at as unknown as ClockAt, block);
   return {
     block, registered, sponsorEligible: qualifies.some(Boolean), dailyWindow: integer(constants.dailyWindow),
-    blockTimeMs,
+    blockTimeMs: await blockTimeMs,
     deposit: (BigInt(constants.proxyDeposit.toString()) + (registered ? 0n : BigInt(constants.registrationDeposit.toString()))).toString(),
   };
 })());
