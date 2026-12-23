@@ -130,6 +130,16 @@ describe("the Pro terminal", () => {
     expect(data.place).not.toHaveBeenCalled();
   });
 
+  it("returns to the trade step guidance if dismissal finds a busy market selector", async () => {
+    data.placing = true;
+    await renderPro();
+    expect(screen.getByRole("combobox", { name: MARKET_SWITCH.label })).toBeDisabled();
+    screen.getByTestId("trade-recovery").focus();
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByText("Finish or close this trade step to switch views.")).toHaveFocus();
+    expect(data.place).not.toHaveBeenCalled();
+  });
+
   it("keeps the same precise last price in the summary and Advanced book", async () => {
     data.markets = [{ ...MARKET, last: "9007199254740993.000001" }];
     await renderPro();

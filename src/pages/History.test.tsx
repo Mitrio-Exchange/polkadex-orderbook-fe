@@ -130,13 +130,16 @@ beforeEach(() => {
 });
 
 describe("each Activity tab shows its rows once the list is ready", () => {
-  it.each([HISTORY_TAB.orders, HISTORY_TAB.open])("returns from saved trade dismissal to the current %s list", async tab => {
+  it.each(HISTORY_TABS)("returns from saved trade dismissal to the current %s list", async tab => {
     render(<MemoryRouter initialEntries={[historyLink(tab)]}><History /></MemoryRouter>);
     const user = userEvent.setup();
     screen.getByTestId("trade-recovery").focus();
     await user.keyboard("{Enter}");
     const nav = screen.getByRole("navigation", { name: tab === HISTORY_TAB.open ? "History sections" : "History lists" });
     expect(within(nav).getByRole("link", { current: "page" })).toHaveFocus();
+    for (const link of within(nav).getAllByRole("link")) {
+      expect(link).toHaveClass("min-h-[44px]", "min-w-[44px]");
+    }
   });
 
   it("opens order history from an uncertain trade and warns that missing rows are not a result", () => {
