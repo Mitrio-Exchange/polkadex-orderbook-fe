@@ -1,4 +1,5 @@
 import { TransferRangeDetails, transferPageCells, type TransferReportScope } from "@/components/wallet/TransferRangeDetails";
+import { TERMINAL } from "@/copy/terminal";
 import { RecentTransferDetails, transferPageHeaders } from "@/components/wallet/RecentTransferDetails";
 import { LastRead } from "@/components/wallet/HistoryLastRead";
 import { TransferRecordLink } from "@/components/wallet/TransferRecordLink";
@@ -303,7 +304,7 @@ function OpenOrders() {
         <ExportCsvButton
           rows={rows}
           filenameLabel={TERMS.waiting}
-          headers={[HISTORY.orderId, "Pair", "Side", "Price", WAITING_TRADES.remaining, HISTORY.baseCoin, HISTORY.quoteCoin, "Status", HISTORY.dateColumn, HISTORY.coverageColumn]}
+          headers={[HISTORY.orderId, TERMINAL.pair, HISTORY.side, HISTORY.tradePrice, WAITING_TRADES.remaining, HISTORY.baseCoin, HISTORY.quoteCoin, HISTORY.orderStatus, HISTORY.dateColumn, HISTORY.coverageColumn]}
           toRow={({ order, market, id, pair, side, price, remaining, status }) => [
             id,
             pair,
@@ -318,7 +319,7 @@ function OpenOrders() {
           ]}
         />
       </div>
-      <HeadRow grid={grid} items={["Pair", "Side", "~Price", `~${WAITING_TRADES.remaining}`, "~Status", "~Action"]} />
+      <HeadRow grid={grid} items={[TERMINAL.pair, HISTORY.side, `~${HISTORY.tradePrice}`, `~${WAITING_TRADES.remaining}`, `~${HISTORY.orderStatus}`, `~${TERMINAL.action}`]} />
       {rows.map(({ order, market, id, pair, side, price, remaining, status }, i) => (
         <div key={id ?? i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50 items-center`}>
           <span>{pair}<RowDate timestamp={order.timestamp} /></span>
@@ -378,7 +379,7 @@ function OrderHistoryRows({ range }: { range?: IndexedHistoryRange }) {
           rows={orderHistory}
           label={range ? HISTORY.exportRecentOrders : undefined}
           filenameLabel="order history"
-          headers={["Pair", "Side", "Price", "Amount", "Status", HISTORY.orderId, HISTORY.recordedFill, HISTORY.baseCoin, HISTORY.quoteCoin, HISTORY.dateColumn, HISTORY.coverageColumn, HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.lastReadColumn, HISTORY.earliestRead, HISTORY.latestRead, HISTORY.snapshotEvidence]}
+          headers={[TERMINAL.pair, HISTORY.side, HISTORY.tradePrice, HISTORY.orderAmount, HISTORY.orderStatus, HISTORY.orderId, HISTORY.recordedFill, HISTORY.baseCoin, HISTORY.quoteCoin, HISTORY.dateColumn, HISTORY.coverageColumn, HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.lastReadColumn, HISTORY.earliestRead, HISTORY.latestRead, HISTORY.snapshotEvidence]}
           toRow={(o: any) => [
             marketLabel(o.market, o.symbol),
             tradeSide(o.side),
@@ -400,7 +401,7 @@ function OrderHistoryRows({ range }: { range?: IndexedHistoryRange }) {
           ]}
         />
       </div>
-      <HeadRow grid={grid} items={["Pair", "Side", "~Price", "~Amount", "~Status"]} />
+      <HeadRow grid={grid} items={[TERMINAL.pair, HISTORY.side, `~${HISTORY.tradePrice}`, `~${HISTORY.orderAmount}`, `~${HISTORY.orderStatus}`]} />
       {orderHistory.map((o: any, i: number) => (
         <div key={i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50`}>
           <span className="min-w-0">
@@ -488,7 +489,7 @@ function TradeHistoryContent({ recent, connected, indexed, indexRead, snapshotSc
           rows={trades}
           label={indexed !== undefined ? HISTORY.exportRecentTrades : undefined}
           filenameLabel="trade history"
-          headers={["Pair", "Side", "Price", "Amount", HISTORY.baseCoin, HISTORY.quoteTotal, HISTORY.quoteCoin, HISTORY.receivedCoin, HISTORY.beforeFee, HISTORY.tradeFee, HISTORY.afterFee, HISTORY.dateColumn, HISTORY.coverageColumn, HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.lastReadColumn, HISTORY.earliestRead, HISTORY.latestRead, HISTORY.snapshotEvidence]}
+          headers={[TERMINAL.pair, HISTORY.side, HISTORY.tradePrice, HISTORY.orderAmount, HISTORY.baseCoin, HISTORY.quoteTotal, HISTORY.quoteCoin, HISTORY.receivedCoin, HISTORY.beforeFee, HISTORY.tradeFee, HISTORY.afterFee, HISTORY.dateColumn, HISTORY.coverageColumn, HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.lastReadColumn, HISTORY.earliestRead, HISTORY.latestRead, HISTORY.snapshotEvidence]}
           toRow={(t: any) => [
             marketLabel(t.market, t.symbol),
             tradeSide(t.side),
@@ -514,7 +515,7 @@ function TradeHistoryContent({ recent, connected, indexed, indexRead, snapshotSc
       </div>
       {indexedList}
       {indexed && separate.length > 0 && <p className="px-4 py-2 text-sm text-muted">{HISTORY.unmatchedTrades}</p>}
-      {separate.length > 0 && <HeadRow grid={grid} items={["Pair", "Side", "~Price", "~Amount"]} />}
+      {separate.length > 0 && <HeadRow grid={grid} items={[TERMINAL.pair, HISTORY.side, `~${HISTORY.tradePrice}`, `~${HISTORY.orderAmount}`]} />}
       {separate.map((t: RecentTrade, i: number) => (
         <div key={i} className={`grid ${grid} gap-2 px-4 py-3 border-b border-border/50`}>
           <span className="min-w-0">
@@ -760,7 +761,7 @@ function TxList({ items, tab, range, hasUndated, checkedAt, coverage, pageRead }
         <ExportCsvButton
           rows={items}
           filenameLabel={tab}
-          headers={["Asset", "Amount", "Status", HISTORY.dateColumn, HISTORY.coverageColumn, referenceLabel, ...(isSend ? [] : [HISTORY.depositLogBlock]), HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.lastReadColumn, ...(isSend ? [HISTORY.collectionDateColumn, HISTORY.unitsColumn] : hasDepositEvents ? [HISTORY.depositEvent, HISTORY.collectionTransaction, HISTORY.unitsColumn] : []), ...pageHeaders]}
+          headers={[HISTORY.asset, HISTORY.orderAmount, HISTORY.orderStatus, HISTORY.dateColumn, HISTORY.coverageColumn, referenceLabel, ...(isSend ? [] : [HISTORY.depositLogBlock]), HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.lastReadColumn, ...(isSend ? [HISTORY.collectionDateColumn, HISTORY.unitsColumn] : hasDepositEvents ? [HISTORY.depositEvent, HISTORY.collectionTransaction, HISTORY.unitsColumn] : []), ...pageHeaders]}
           toRow={(t: any) => [
             t.asset?.ticker ?? t.asset ?? t.ticker,
             transferAmount(t),
@@ -777,7 +778,7 @@ function TxList({ items, tab, range, hasUndated, checkedAt, coverage, pageRead }
           ]}
         />
       </div>
-      <HeadRow grid={grid} items={["Asset", "~Amount", "~Status"]} />
+      <HeadRow grid={grid} items={[HISTORY.asset, `~${HISTORY.orderAmount}`, `~${HISTORY.orderStatus}`]} />
       {items.map((t: any, i: number) => {
         const reference = referenceOf(t);
         const logBlock = logBlockOf(t);

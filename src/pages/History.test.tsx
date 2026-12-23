@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { HISTORY } from "@/copy/history";
+import { TERMINAL } from "@/copy/terminal";
 import { hexToU8a } from "@polkadot/util";
 import { blake2AsHex } from "@polkadot/util-crypto";
 import { compact, concat, u128 } from "@/venue/scale";
@@ -1144,6 +1146,7 @@ describe("waiting orders on screen and in CSV", () => {
     const [heading, ...rows] = await downloadHistoryCsv();
     const columns = heading.replace(/^\uFEFF/, "").split(",");
     const fields = ["Order ID", "Pair", "Side", "Price", "Still waiting", "Base coin", "Quote coin", "Status", "Date (UTC)", "Rows shown"];
+    expect([TERMINAL.pair, HISTORY.side, HISTORY.tradePrice, HISTORY.orderStatus]).toEqual([fields[1], fields[2], fields[3], fields[7]]);
     expect(columns).toEqual(expect.arrayContaining(fields));
     expect(rows.map(row => fields.map(field => row.split(",")[columns.indexOf(field)]))).toEqual([
       ["61", "Unit/VQ", "Buy", price, remaining, "Unit", "VQ", "OPEN", eventTime, "Orders still on the book."],

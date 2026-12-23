@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { SHELL } from "@/copy/shell";
 import { FALLBACK_TITLE, isUnusableTitle, toastTitle } from "./toastTitle";
 
 /*
@@ -19,6 +20,7 @@ describe("toastTitle - THE bug", () => {
     // This is the crash, verbatim: title.toString() where title is undefined.
     expect(() => toastTitle(undefined)).not.toThrow();
     expect(() => toastTitle(null)).not.toThrow();
+    expect(FALLBACK_TITLE).toBe(SHELL.wentWrong);
     expect(toastTitle(undefined)).toBe(FALLBACK_TITLE);
     expect(toastTitle(null)).toBe(FALLBACK_TITLE);
   });

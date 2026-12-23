@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TypeRegistry } from "@polkadot/types/create";
@@ -25,6 +25,7 @@ vi.mock("@orderbook/core/helpers", () => ({ getAddressFromMnemonic: () => h.prox
 vi.mock("../providers/public/settings", () => ({ useSettingsProvider: () => ({ onPushNotification: h.notification }) }));
 vi.mock("../providers/user/profile", () => ({ useProfile: () => ({ onUserSelectTradingAddress: h.selected }) }));
 vi.mock("./venueQueries", () => ({ refreshAccounts: async () => {} }));
+import { setupFailure } from "@/lib/account/setupFailure";
 import { useAddProxyAccount } from "./useAddProxyAccount";
 
 const registry = new TypeRegistry();
@@ -307,4 +308,14 @@ it("surfaces a lost setup reply without logging the underlying wallet error", as
   await reviewAndConfirm();
   expect(await screen.findByRole("alert")).toHaveTextContent(T.pending);
   expect(console.log).not.toHaveBeenCalled();
+});
+
+it("asks for a review of the limits before any key is made without one", async () => {
+  const failed = vi.fn();
+  const { result } = renderHook(() => useAddProxyAccount({ onSuccess: h.success, onError: failed }), {
+    wrapper: ({ children }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>,
+  });
+  await expect(result.current.mutateAsync({ mnemonic: "test", name: "device", selectedWallet: { address: h.main, signer: {} } as never })).rejects.toThrow();
+  expect(setupFailure(failed.mock.calls[0][0])).toEqual({ text: T.reviewFirst, uncertain: false });
+  expect(h.added).not.toHaveBeenCalled();
 });

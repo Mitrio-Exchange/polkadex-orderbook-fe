@@ -1,6 +1,7 @@
 import { useReducer, useEffect, useCallback } from "react";
 import { endOfDay, startOfMonth } from "date-fns";
 import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
+import { SHELL } from "@/copy/shell";
 
 import { useProfile } from "../profile";
 
@@ -24,7 +25,7 @@ export const SessionProvider: T.SessionComponent = ({ children }) => {
       const dateTo = endOfDay(now); // adds 2 hours to current time
       dispatch(A.userSessionData({ dateFrom, dateTo }));
     } catch (error) {
-      onHandleError((error as Error)?.message ?? error);
+      onHandleError(SHELL.loadFailed);
       dispatch(A.userSessionError(error as Error));
     }
   }, [onHandleError]);

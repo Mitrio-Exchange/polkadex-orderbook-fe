@@ -59,7 +59,7 @@ export function useAddProxyAccount({
 
       // Every key is added with the limits the user reviewed. The path that called addProxy with
       // no scope, an unlimited key, is gone (review of sprint 4).
-      if (!deviceApproval) throw new VenueError({ kind: "invalid", message: T.reviewFirst });
+      if (!deviceApproval) throw new VenueError({ kind: "invalid", reason: "setup_review_first", message: T.reviewFirst });
       const venue = venueService();
 
       if (resumeProxy && !deviceApproval.checkOnly) throw new VenueError({ kind: "invalid", reason: "setup_pending", message: T.checkSaved });

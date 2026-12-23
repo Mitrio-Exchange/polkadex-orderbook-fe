@@ -1,3 +1,4 @@
+import { SHELL } from "@/copy/shell";
 import { describe, it, expect } from "vitest";
 
 import {
@@ -294,7 +295,8 @@ describe("the empty state", () => {
   it("names the reason, not just the absence", () => {
     // Learnings 5.3. "No notifications" leaves someone who expected a fill
     // notice unable to tell a broken feature from a fill that never happened.
-    expect(EMPTY_LOG_MESSAGE).toMatch(/fills/i);
+    expect(EMPTY_LOG_MESSAGE).toMatch(/trades and transfers/i);
     expect(EMPTY_LOG_MESSAGE).toMatch(/another tab/i);
+    expect(EMPTY_LOG_MESSAGE).toBe(SHELL.noNotices);
   });
 });

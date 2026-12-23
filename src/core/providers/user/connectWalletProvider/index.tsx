@@ -35,6 +35,7 @@ import { pairOrUndefined } from "../../../helpers/keyringPair";
 import { venueService } from "../../../utils/orderbookService/venue/service";
 import type { RemovalAttempt } from "@/lib/account/deviceRemoval";
 import { DEVICE_REMOVAL } from "@/copy/deviceRemoval";
+import { setupFailure } from "@/lib/account/setupFailure";
 import { downloadKeyBackup } from "@/lib/account/downloadBackup";
 
 // Mirrors react-query's status union. v5 renamed the in-flight state from
@@ -262,7 +263,7 @@ export const ConnectWalletProvider = ({
     mutateAsync: onRegisterTradeAccount,
     status: registerStatus,
   } = useAddProxyAccount({
-    onError: (e: Error) => onHandleError(e.message),
+    onError: (e: Error) => onHandleError(setupFailure(e).text),
     onSuccess: (msg) => msg && onHandleAlert(msg),
   });
 

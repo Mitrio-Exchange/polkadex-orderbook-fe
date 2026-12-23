@@ -62,11 +62,11 @@ export function NotificationsPanel() {
         onClick={() => setOpen((v) => !v)}
         /*
           The count is IN the accessible name, not only in the badge. A badge is
-          a coloured dot to a screen reader; "Notifications, 3 unread" is the
+          a coloured dot to a screen reader; "Notices, 3 unread" is the
           same information the sighted user gets from looking at it.
         */
         aria-label={
-          unread > 0 ? `Notifications, ${unread} unread` : "Notifications, none unread"
+          unread > 0 ? SHELL.noticesUnread(unread) : SHELL.noticesRead
         }
         aria-expanded={open}
         className="relative grid place-items-center w-9 h-9 rounded-lg text-muted hover:text-text hover:bg-surface-2 transition"
@@ -96,10 +96,10 @@ export function NotificationsPanel() {
           <div
             className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] z-50 bg-surface border border-border rounded-xl shadow-2xl overflow-hidden"
             role="dialog"
-            aria-label="Notifications"
+            aria-label={SHELL.notices}
           >
             <div className="flex items-center justify-between px-4 py-3 border-b border-border">
-              <span className="text-sm font-bold">Notifications</span>
+              <span className="text-sm font-bold">{SHELL.notices}</span>
               <div className="flex items-center gap-1">
                 {unread > 0 && (
                   <button
@@ -115,7 +115,7 @@ export function NotificationsPanel() {
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  aria-label="Close notifications"
+                  aria-label={SHELL.closeNotices}
                   className="grid place-items-center w-8 h-8 rounded-lg text-muted hover:text-text hover:bg-surface-2"
                 >
                   <RiCloseLine className="w-4 h-4" />
@@ -143,7 +143,7 @@ export function NotificationsPanel() {
                 </ul>
                 <div className="px-4 py-3 border-t border-border">
                   <Button variant="ghost" size="sm" full onClick={onClearNotifications}>
-                    Clear all
+                    {SHELL.clearNotices}
                   </Button>
                 </div>
               </>
@@ -206,7 +206,7 @@ function Row({
               }}
               className="text-[10px] text-accent-2 hover:underline"
             >
-              View
+              {SHELL.openNotice}
             </Link>
           )}
           {entry.active && (
@@ -215,7 +215,7 @@ function Row({
               onClick={onRead}
               className="text-[10px] text-muted hover:text-text hover:underline"
             >
-              Mark read
+              {SHELL.readNotice}
             </button>
           )}
         </div>
@@ -223,7 +223,7 @@ function Row({
       <button
         type="button"
         onClick={onRemove}
-        aria-label={`Dismiss: ${entry.message}`}
+        aria-label={SHELL.dismissNotice(entry.message)}
         className="grid place-items-center w-6 h-6 shrink-0 rounded text-muted hover:text-text"
       >
         <RiCloseLine className="w-3.5 h-3.5" />

@@ -25,6 +25,8 @@ import { useOrderbookService } from "@orderbook/core/providers/public/orderbookS
 import { decimalPlaces, getCurrentMarket } from "@orderbook/core/helpers";
 
 import type { VenueError } from "@/venue/errors";
+import { SHELL } from "@/copy/shell";
+import { streamNotice } from "@/lib/notify/streamNotice";
 
 import { useProfile } from "../profile";
 import { useSettingsProvider } from "../../public/settings";
@@ -117,10 +119,8 @@ export const SubscriptionProvider: T.SubscriptionComponent = ({
         void queryClient.invalidateQueries({
           predicate: ({ queryKey }) => HISTORY.has(String(queryKey[1])),
         });
-      } catch (error) {
-        onHandleError(
-          `Order updates channel ${(error as Error)?.message ?? error}`
-        );
+      } catch {
+        onHandleError(SHELL.newTradesFailed);
       }
     },
     [
@@ -188,7 +188,7 @@ export const SubscriptionProvider: T.SubscriptionComponent = ({
   // A stream that cannot go on as configured: no trading key here, or one the
   // chain no longer knows. What clears by itself is ridden out, not reported.
   const onStreamFailure = useCallback(
-    (error: VenueError) => onHandleError(error.message),
+    (error: VenueError) => onHandleError(streamNotice(error)),
     [onHandleError]
   );
 

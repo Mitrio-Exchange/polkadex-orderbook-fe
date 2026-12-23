@@ -1,4 +1,5 @@
 import { BRAND } from "@/config/brand";
+import { SHELL } from "@/copy/shell";
 import { LEGAL_ROUTES } from "@/lib/routes/legal";
 
 /**
@@ -20,7 +21,7 @@ import { LEGAL_ROUTES } from "@/lib/routes/legal";
  * and the correct one is not a fallback but an equal: this is the one setting
  * where a silent miss costs the most.
  *
- * Import-free apart from the brand config.
+ * Imports only the brand config, the copy deck and the legal routes.
  */
 
 export type MaintenanceState =
@@ -49,9 +50,7 @@ export const isOn = (value: string | null | undefined): boolean =>
  * nothing of theirs is at risk, and that there is nothing for them to fix. The
  * last is the one usually left out, and it is why people retry for ten minutes.
  */
-export const DEFAULT_MAINTENANCE_MESSAGE =
-  `${BRAND.name} is down for scheduled maintenance and will be back shortly. ` +
-  `Your funds and your orders are unaffected - there is nothing you need to do.`;
+export const DEFAULT_MAINTENANCE_MESSAGE = SHELL.maintenance(BRAND.name);
 
 /**
  * Read the two keys and decide.

@@ -18,6 +18,7 @@ export const HISTORY = {
   exportOrderRange: "Export orders for these dates",
   exportRecentOrders: "Export recent orders",
   orderRangeFile: "orders for these dates",
+  asset: "Asset",
   orderAmount: "Amount",
   orderStatus: "Status",
   sharedOrderSource: "Shared order IDs use the latest record from the index for these dates.",

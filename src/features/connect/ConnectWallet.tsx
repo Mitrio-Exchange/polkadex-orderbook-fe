@@ -8,7 +8,7 @@ import { getAddressFromMnemonic } from "@orderbook/core/helpers";
 import { estimateDeviceSetup, refreshDeviceSetupFacts, useDeviceSetup } from "@orderbook/core/hooks/useDeviceSetup";
 import type { DeviceApproval, DeviceSetupFacts } from "@orderbook/core/utils/orderbookService/venue/deviceRegistration";
 import { DEVICE_SETUP as T } from "@/copy/deviceSetup";
-import { WALLET_DOWNLOADS } from "@/config/walletDownloads";
+import { WALLET_DOWNLOADS, WALLET_NAMES } from "@/config/walletDownloads";
 import { CONNECT_WALLET as C } from "@/copy/connectWallet";
 import { afterConnectPath, originMarket } from "@/lib/connect/afterConnect";
 import { setupEntry } from "@/lib/connect/setupEntry";
@@ -287,8 +287,8 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
               <li>{mobile ? C.mobileStep : C.returnStep}</li>
             </ol>
             <div className="flex flex-wrap gap-4 text-accent-2 underline">
-              <a className="inline-flex items-center min-h-[44px]" href={mobile ? WALLET_DOWNLOADS.nova : WALLET_DOWNLOADS.talisman} target="_blank" rel="noopener noreferrer">{mobile ? "Nova Wallet" : "Talisman"}</a>
-              <a className="inline-flex items-center min-h-[44px]" href={WALLET_DOWNLOADS.subwallet} target="_blank" rel="noopener noreferrer">SubWallet</a>
+              <a className="inline-flex items-center min-h-[44px]" href={mobile ? WALLET_DOWNLOADS.nova : WALLET_DOWNLOADS.talisman} target="_blank" rel="noopener noreferrer">{mobile ? WALLET_NAMES.nova : WALLET_NAMES.talisman}</a>
+              <a className="inline-flex items-center min-h-[44px]" href={WALLET_DOWNLOADS.subwallet} target="_blank" rel="noopener noreferrer">{WALLET_NAMES.subwallet}</a>
             </div>
             {mobile && <p>{C.mobileNote}</p>}
             {mobile && market && <WalletMarketLink key={market} market={market} />}

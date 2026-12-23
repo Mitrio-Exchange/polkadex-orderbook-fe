@@ -25,9 +25,10 @@
  *    now keeps the newest sixteen. Sorting by date here is still right for the
  *    same reason as 2: stored lists from before the fix.
  *
- * Import-free apart from the route modules (lib/routes), which are import-free too.
+ * Imports only the route modules (lib/routes) and the copy deck.
  */
 
+import { SHELL } from "@/copy/shell";
 import { notificationHref } from "@/lib/routes/notificationHref";
 
 export type RawNotification = {
@@ -228,7 +229,4 @@ export const relativeTime = (date: number, now: number = Date.now()): string | n
  * leaves a user who expected a fill notice wondering whether the feature is
  * broken or the fill never happened - and those need different responses.
  */
-export const EMPTY_LOG_MESSAGE =
-  "Nothing yet. Fills, cancellations and completed transfers appear here, so " +
-  "anything that happens while you are on another tab is still here when you " +
-  "come back.";
+export const EMPTY_LOG_MESSAGE = SHELL.noNotices;

@@ -90,7 +90,7 @@ export function TourCard({
               to a person who has not traded overstates their progress.
             */}
             <span>
-              Step {completed + 1} of {total}
+              {TOUR.step(completed + 1, total)}
             </span>
             <span className="flex gap-1" aria-hidden>
               {Array.from({ length: total }).map((_, i) => (

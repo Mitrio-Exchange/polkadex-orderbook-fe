@@ -14,3 +14,9 @@ it("names the close action for readers and dismisses the first-run guide", async
   expect(dismiss).toHaveBeenCalledOnce();
   expect(screen.queryByRole("button", { name: "Close this guide" })).toBeNull();
 });
+
+it("counts the step a person is on, not the steps behind them", () => {
+  const facts = { isConnected: false, hasTradingAccount: false, hasBalance: false, hasTraded: false };
+  render(<MemoryRouter><TourCard facts={facts} onDismissed={() => {}} /></MemoryRouter>);
+  expect(screen.getByText(/^Step 1 of [23]$/)).toBeInTheDocument();
+});

@@ -1,3 +1,4 @@
+import { SHELL } from "@/copy/shell";
 import { Button } from "@/ui";
 import { toCsv, csvFilename, hasRows } from "@/lib/export/csv";
 
@@ -49,7 +50,7 @@ export function ExportCsvButton<T>({
 
   return (
     <Button className="history-csv" variant="secondary" size="sm" onClick={download}>
-      {label ?? "Export CSV"}
+      {label ?? SHELL.exportCsv}
     </Button>
   );
 }

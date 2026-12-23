@@ -9,6 +9,7 @@ import {
   useId,
 } from "react";
 import { RiCloseLine } from "@remixicon/react";
+import { SHELL } from "@/copy/shell";
 
 export const cn = cx;
 
@@ -114,7 +115,7 @@ export function Modal({
         {title && (
           <div className="flex items-center justify-between px-[20px] py-[16px] border-b border-border">
             <div id={titleId} className="font-bold text-base">{title}</div>
-            <IconButton onClick={onClose} aria-label="Close" className="min-w-[44px] min-h-[44px]">
+            <IconButton onClick={onClose} aria-label={SHELL.close} className="min-w-[44px] min-h-[44px]">
               <RiCloseLine className="w-[20px] h-[20px]" />
             </IconButton>
           </div>
@@ -260,7 +261,7 @@ export function Segmented({
  * that does. A missing role breaks the test loudly.
  */
 export const Spinner = ({ className }: { className?: string }) => (
-  <div className={cn("spinner", className)} role="status" aria-label="Loading" />
+  <div className={cn("spinner", className)} role="status" aria-label={SHELL.loading} />
 );
 
 export function Badge({ children, tone = "accent" }: PropsWithChildren<{ tone?: "accent" | "up" | "down" | "muted" }>) {
