@@ -1,6 +1,6 @@
 # Decisions that bind the Orderbook front-end workstream
 
-Newest first, dated, one or two lines each. Copied from the CTO's master log and from decisions recorded in the status file. To change one, comment on issue #104.
+Decisions up to 2026-12-08, newest first. Newer ones are closed "[Decision] ..." items in the GitHub Project, https://github.com/orgs/Mitrio-Exchange/projects/1; add nothing here.
 
 - 2026-12-08 (CEO, #81): use the spot sanctions eligibility rule for the mainnet interface. Use https://orderbook.polkadex.ee as the destination for former ocex users. Counsel review remains open.
 

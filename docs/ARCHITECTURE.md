@@ -19,9 +19,9 @@ keep a record that exists nowhere else (objective O1 in `PRODUCT.md`).
                  └───────┬──────────────┬───────────────┬──────────────┬────────┘
                          │              │               │              │
                  venue gateway     Polkadex chain    indexer        datafeed
-                 (live: book,      (custody: funds,  (history:      (reference
-                 trades, orders,   accounts, fills   trades,        prices for
-                 balances)         per snapshot)     transfers)     majors, USD)
+                 (live: book,      (custody: funds,  (history:      (chart candles,
+                 trades, orders,   accounts, fills   trades,        reference
+                 balances)         per snapshot)     transfers)     prices in USD)
 ```
 
 | Piece | Who runs it | Holds | If it is down |
@@ -30,7 +30,7 @@ keep a record that exists nowhere else (objective O1 in `PRODUCT.md`).
 | Polkadex chain | The network | Funds, accounts, devices, snapshots and withdrawals; the fingerprints the validators sign over each snapshot's balances, orders and trades | Nothing works; nothing is lost |
 | Indexer (SubQuery) | Anyone; we run one for mainnet and one for testnet | A query cache of the chain and of each snapshot's published trades and order outcomes, checked against the fingerprints on chain, rebuildable at any time | History shows what the browser already cached, labelled with its age |
 | Public archive (IPFS mirror) | The venue's archiver | Order log segments, and per snapshot the ledger and the trades and order outcomes, each committed on chain | Exit and the indexer can use any other copy; every file is checked against the chain |
-| Datafeed (`orderbook-addons/crypto-data-gateway-be`) | Us, on a small box | A cache of third-party reference prices only | USD estimates show "not known" (P5); trading is unaffected |
+| Datafeed (`orderbook-addons/crypto-data-gateway-be`) | Us, on a small box | A cache of third-party prices only: the Advanced chart's candles and reference prices | The chart says "We could not load price history" and offers a retry, or keeps the candles it has and says updates are paused; USD estimates show "not known" (P5); trading is unaffected |
 
 There is no row for "our database". That is objective O1.
 
@@ -42,7 +42,8 @@ There is no row for "our database". That is objective O1.
 |---|---|---|---|
 | Markets, prices, 24h change | Gateway `ticker` stream | Indexer trades (for 24h when the gateway window is short) | Last values, for the first paint only |
 | Order book | Gateway `book` stream | none (the book is live by nature) | no |
-| Market trades and candles | Gateway `trades` stream | Indexer trades by market | Candles per market and interval |
+| Market trades | Gateway `trades` stream | Indexer trades by market | no |
+| Chart candles (Advanced) | Datafeed, polled through the app's own `/datafeed` path | Datafeed, the same path | no; held in memory while the chart is open |
 | Your balances | Gateway `balances` stream | Chain (exit and checks) | Last values, marked stale when offline |
 | Your open orders | Gateway `orders` stream | none (open orders are live by nature) | no |
 | Your trades | Gateway `trades` (recent) | **Indexer, from each snapshot's signed trades file (3.2)**, merged with the gateway's recent trades (3.4) | Yes, incremental by log position |
@@ -53,6 +54,11 @@ There is no row for "our database". That is objective O1.
 
 The gateway is used only for what is live. Anything the user may come back to
 next month comes from the chain through the indexer.
+
+Chart candles are the one exception (CEO decision, 2026-12-22, issue #382): they
+come from the datafeed, not from this market's own trades. A market the datafeed
+does not know, such as a test pair, has no candles. The Simple view's line of
+recent prices uses the venue's own trades.
 
 ---
 
@@ -179,7 +185,7 @@ every chain.
 | `VENUE_GATEWAY_URL`, `VENUE_RPC_URL`, `VENUE_GENESIS_HASH`, `VENUE_ID`, `VENUE_PALLET` | The venue and its chain | yes |
 | `VENUE_GATEWAY_WS_URL`, `VENUE_NATIVE_SYMBOL`, `VENUE_NATIVE_DECIMALS`, `VENUE_SPONSORED_REGISTRATION` | Venue details | no |
 | `INDEXER_URL` | The SubQuery GraphQL endpoint for history | no; empty means gateway-only history, labelled |
-| `SERVER_BASE_URL` | The datafeed (reference prices) | no; empty means no USD estimates |
+| `SERVER_BASE_URL` | The datafeed (chart candles and reference prices) | no; empty means no candles, which the chart says, and no USD estimates |
 | `IS_BRIDGE_ENABLED`, `HYPERBRIDGE_*`, `BRIDGE_*` | Adding funds from other networks | no |
 
 `.env.example` documents each key in full. A build missing a required key stops

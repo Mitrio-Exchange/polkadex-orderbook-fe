@@ -597,7 +597,7 @@ smallest units must match. A matching result supplies the collection time,
 block number and optional transaction hash. An empty response describes that
 lookup only. This contract still needs verification against the venue handlers.
 
-**A market's trades for candles:** `venueTrades` filtered by `market` and
+**A market's trades:** `venueTrades` filtered by `market` and
 `tsMs: { greaterThanOrEqualTo: $fromMs }`, ordered by `[SEQ_ASC, FILL_ASC]`. `$fromMs` is declared `BigFloat!`: SubQuery stores a `BigInt` field as Postgres `numeric`, which PostGraphile exposes as `BigFloat`, so a `BigInt!` variable fails validation.
 
 **Health:** `_metadata { lastProcessedHeight targetHeight genesisHash deployments }`, which
