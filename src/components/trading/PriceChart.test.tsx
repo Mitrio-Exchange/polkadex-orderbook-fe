@@ -30,6 +30,7 @@ vi.mock("lightweight-charts", () => ({
 type Reply =
   | { kind: "bars"; bars: Bar[]; dropped: number; status: number | null }
   | { kind: "empty"; status: number | null }
+  | { kind: "unlisted"; status: number | null }
   | { kind: "error"; message: string; status: number | null };
 
 const fetchHistory = vi.fn<(a: { resolution: string; fromMs: number; toMs: number }) => Promise<Reply>>();
@@ -160,6 +161,39 @@ describe("polling", () => {
     const poll = fetchHistory.mock.calls[2][0];
     expect(poll.toMs - poll.fromMs).toBe(2 * 3_600_000);
     expect(screen.getByRole("img")).toBeVisible();
+  });
+
+  it("says a market the feed does not list has no history, and stops asking", async () => {
+    vi.useFakeTimers();
+    fetchHistory.mockResolvedValue({ kind: "unlisted", status: 404 });
+    const view = render(<PriceChart marketName="UNIT/VQ" />);
+    await flush();
+    expect(screen.getByText(CHART_COPY.unsupported)).toBeVisible();
+    // Nothing is wrong with the connection, and trying again cannot help.
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("button", { name: CHART_COPY.retry })).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(600_000); });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await act(async () => { await vi.advanceTimersByTimeAsync(600_000); });
+    expect(fetchHistory).toHaveBeenCalledTimes(1);
+    view.rerender(<PriceChart marketName="WETH/USDT" />);
+    await flush();
+    expect(fetchHistory).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the candles and keeps asking if a listed market goes missing", async () => {
+    vi.useFakeTimers();
+    fetchHistory.mockResolvedValueOnce({ kind: "bars", bars: bars(2), dropped: 0, status: 200 })
+      .mockResolvedValueOnce({ kind: "unlisted", status: 404 })
+      .mockResolvedValueOnce({ kind: "bars", bars: bars(3), dropped: 0, status: 200 });
+    render(<PriceChart marketName="WETH/USDT" />);
+    await flush();
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(screen.getByRole("img")).toBeVisible();
+    expect(screen.getByText(CHART_COPY.stale)).toBeVisible();
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(screen.queryByText(CHART_COPY.stale)).toBeNull();
+    expect(fetchHistory).toHaveBeenCalledTimes(3);
   });
 
   it("withdraws an empty claim when the next read fails and recovers on a good read", async () => {
