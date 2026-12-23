@@ -9529,7 +9529,7 @@ Terms, Privacy and Trading risks are reachable while signed out, trading, in mai
 
 ## 2026-12-08 - Iteration 24, frontend security hardening (#80)
 
-Started from PR #129 at `d92afd7`. The Project slot is October 15 through October 28, 2027. Work started early. [Security review record](SECURITY-REVIEW.md) lists all 12 remaining advisory IDs, evidence for wallet and origin isolation, package licences and the external decisions. FC-03 and FC-15 remain Partial.
+Started from PR #129 at `d92afd7`. The Project slot is October 15 through October 28, 2027. Work started early. The security review record (kept privately) lists all 12 remaining advisory IDs, evidence for wallet and origin isolation, package licences and the external decisions. FC-03 and FC-15 remain Partial.
 
 - TDD-red: 7343b8f | scripts/browserSecurity.test.mjs | scripts/browserSecurity.mjs
 - TDD-red: 7343b8f | scripts/dependencyAudit.test.mjs | scripts/dependencyAudit.mjs
@@ -10960,7 +10960,7 @@ Branch `sprint-00-handover`, from `main` at `3af42c4`.
 
 Done:
 
-- `reviews/2026-11-18-full-review.md`: an independent review of the whole
+- The 18 Nov 2026 review (kept privately): an independent review of the whole
   repository against O1, O2, O3 and rebrandability, with a state map, defects
   by file and line, the backlog and this sprint order.
 - `HANDOVER.md`: the project summary for Vivek.
@@ -10979,7 +10979,7 @@ the note at the top of the review).
 ## Sprint 1: journey defects
 
 Branch `sprint-01-journey-defects`, from `sprint-00-handover`. Stories A1 and
-D6. Defect IDs are those in `reviews/2026-11-18-full-review.md`.
+D6. Defect IDs are those in the 18 Nov 2026 review (kept privately).
 
 Done:
 
