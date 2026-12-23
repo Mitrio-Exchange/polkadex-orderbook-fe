@@ -30,7 +30,7 @@ export const CANCEL_RECOVERY = {
   keep: "Keep this site's data. Another site or browser will not have these saved requests.",
   bounded: "This check reads recent trades only. Missing rows do not prove a stop.",
   noRetry: "This check never sends the stop again.",
-  source: "Saved replies and new reports come from your trading service. They are not proof of the result.",
+  source: "Saved replies and new reports come from your trading service. They are not proof from the network.",
   checked: "Last check",
   reports: {
     waiting: "The report still lists the trade as waiting. We do not know if the stop worked.",
