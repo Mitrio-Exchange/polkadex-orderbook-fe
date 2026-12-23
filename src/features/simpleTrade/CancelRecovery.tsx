@@ -59,6 +59,7 @@ export function CancelRecovery({ disabled = false, onEmpty }: Props) {
     }
     if (recovery.action?.busy) return;
     if (from.button.isConnected) {
+      if (recovery.action?.kind === "check") origin.current = null;
       if (recovery.action?.failed && recovery.action.kind === "acknowledge" && !recovery.failed) {
         origin.current = null;
         from.button.focus();
@@ -116,6 +117,7 @@ export function CancelRecovery({ disabled = false, onEmpty }: Props) {
               void gate.run(async () => {
                 if (held.current !== request) return;
                 held.current = null;
+                remember(request.from.button, request.from.index);
                 await recovery.check(a.id);
               });
             } else {
