@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 const mainAddress = "0x" + "ab".repeat(32);
 export const useTrader = () => ({ mainAddress, tradeAddress: mainAddress });
-// Only the simulated stop can pass this fixture's gate.
+// The saved read and stop fixtures use simulated actions only.
 const simulatedStops = new WeakSet<() => void>();
 const lockedPair = { isLocked: true, unlock: () => { throw Error("Fixture stays locked"); } };
 export const useSigningGate = () => {
@@ -40,6 +40,7 @@ export const useCancelRecovery = () => {
       const kind = (event as CustomEvent<string>).detail;
       setChange(kind);
       if (kind === "failure" || kind === "success") setRead(kind);
+      if (kind === "removed") setRead("");
       if (kind === "unreadable") setFailed(true);
     };
     window.addEventListener("change-saved-stop", update);

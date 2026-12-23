@@ -72,3 +72,18 @@ for (const outcome of ["success", "failure"]) {
     await expect(page.locator("body")).toHaveAttribute("data-checks", "2");
   });
 }
+
+for (const blur of [false, true]) {
+  test(`a busy saved stop disappears with focus ${blur ? "released" : "retained"}`, async ({ page }) => {
+    await page.goto("/e2e/layout/index.html?follow&savedStop&checkRead");
+    await page.getByRole("button", { name: "Check this trade" }).press("Enter");
+    const busy = page.getByRole("button", { name: "Checking this trade..." });
+    await expect(busy).toBeFocused();
+    if (blur) await busy.blur();
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("change-saved-stop", { detail: "removed" })));
+    await expect(busy).toHaveCount(0);
+    const next = page.getByRole("button", { name: "Show waiting trades" });
+    if (blur) await expect(next).not.toBeFocused();
+    else await expect(next).toBeFocused({ timeout: 1200 });
+  });
+}
