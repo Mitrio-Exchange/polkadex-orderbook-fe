@@ -395,6 +395,8 @@ Iteration 263 checked conflicting execution reports and blocked repeat orders af
 
 Iteration 264 checked saved trade read errors and keyboard recovery locally. Physical device and assistive technology checks remain open.
 
+Iteration 265 checked conflicting history and open orders after reopening with local responses. Live qualification remains open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.

@@ -7,6 +7,53 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 265, Conflicting trade history (#56)
+
+Check trade status leaves the request pending if the history entry conflicts with the signed order, the submitted lot size or a visible open order. New requests keep their original lot size locally so recovery can check quantities even when the market list is offline. A missing open row alone proves nothing.
+
+**Red run.**
+
+With .env.example, vitest run src/core/utils/orderbookService/venue/service.test.ts at 2edf737b returned matched instead of pending in five cases with 236 passes. Adding src/venue/orderJournal.test.ts at 98ec4679 gave 18 failures. At 8eb990d2 there were 26 failures including inconsistent unread matches and corrupt lots. After 307 passed, review added ee904c5f with seven failures on book conflicts, impossible legacy fills and invalid lots before sending. After 313 passed, 7ca126be showed an active order with a changed expiry still matched.
+
+**Green run.**
+
+All 314 focused cases passed after restoration. The full suite passed 7,857 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 195 layout, 58 hosted, 22 static-site and one maintenance case with extra server startup time.
+
+**Mutation probes.**
+
+Caught and restored all 27 changes.
+
+| Change | Failing check |
+| --- | --- |
+| Allow zero or duplicate history IDs | Lost Simple request after restart |
+| Allow resting immediate limits or resting market orders | Entry outcome matrix and market close |
+| Ignore post-only or fill-or-kill restrictions | Impossible entry outcomes |
+| Accept traded rejections or fractional legacy lot sizes | Legacy refusal and full fill |
+| Ignore full or partial quantity boundaries | Short fills, overfills and closed quantities |
+| Reopen dismissed matches or skip lot checks when recording | Legacy dismissal and stored lot recheck |
+| Omit lot validation on read or creation | Corrupt storage and before-send tests |
+| Omit lot at submission, lot at recovery or active page at recovery | Offline market check and lost Simple order |
+| Allow duplicate active rows | Repeated resting observation |
+| Ignore active ID, outcome or expiry independently | Open identity and expiry |
+| Drop market, client reference, side or price checks separately | Conflicting open row with markets offline |
+| Allow zero remaining or ignore entry fills in remaining amount | Open quantity after partial fills |
+
+**Pre-submission review.**
+
+Reviewed the full diff against 083d25d9 and #56, #369, #375 and #376. Traced Simple trade, Advanced place, saved request reload, Check trade status and repeat submission blocking. Review found that a returned open row could contradict history and that lot validation was needed before persistence. Added failing tests before fixing those and a later expiry mismatch. Rechecked valid partial fills, a paged book, legacy records, unread and dismissed matches and single submission counts.
+
+**Remaining work.**
+
+Keep #56 open for the wider copy and navigation audit. Venue files src/venue/orderJournal.ts and its test use the entry-time history model in mapping.ts. The optional local lot field leaves signed requests unchanged. Older records lack exact lot bounds and use only inferable constraints. Checks cover the returned page and cannot prove execution on chain. No live orders. Used tracked UX learnings because the maintained Mitrio file was absent.
+
+- TDD-red: 2edf737b | src/core/utils/orderbookService/venue/service.test.ts | src/venue/orderJournal.ts
+- TDD-red: 98ec4679 | src/venue/orderJournal.test.ts | src/venue/orderJournal.ts
+- TDD-red: 98ec4679 | src/core/utils/orderbookService/venue/service.test.ts | src/core/utils/orderbookService/venue/service.ts
+- TDD-red: 8eb990d2 | src/venue/orderJournal.test.ts | src/venue/orderJournal.ts
+- TDD-red: ee904c5f | src/venue/orderJournal.test.ts | src/venue/orderJournal.ts
+- TDD-red: ee904c5f | src/core/utils/orderbookService/venue/service.test.ts | src/core/utils/orderbookService/venue/service.ts
+- TDD-red: 7ca126be | src/venue/orderJournal.test.ts | src/venue/orderJournal.ts
+
 ## 2026-12-22 - Iteration 264, Saved trade read focus (#89)
 
 When a saved trade becomes unreadable, keyboard users can continue with Read saved trade again. On a successful read the same button becomes Check trade status or Done. If request details or View History had focus when removed, focus moves to retry. The focused action scrolls into view after the details return.

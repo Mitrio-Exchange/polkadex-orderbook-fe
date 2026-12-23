@@ -508,7 +508,7 @@ export const createVenueService = (deps: {
         const page = await read(t, (token) => rest.orders(token, { limit: 500 }));
         if (!sameAccount(page.main, t.mainAddress)) throw new VenueError({ kind: "malformed", message: ORDER_RECOVERY.checkFailed });
         noncesOf(t).observe(page);
-        const match = matchOrderAttempt(attempt.body, page.history);
+        const match = matchOrderAttempt(attempt.body, page.history, attempt.lot, page.orders);
         if (!match || match.order_id > page.seq) return attempt;
         return journal.match(id, match);
       });
@@ -607,7 +607,7 @@ export const createVenueService = (deps: {
           checkApproval();
           const body = await signOrder(binding, key, { main: t.mainAddress, proxy: t.tradeAddress, ...fields, nonce, client_id });
           checkApproval();
-          journal.begin(body, Date.now());
+          journal.begin(body, Date.now(), terms.lot);
           let reply: WriteReply;
           try { reply = await rest.placeOrder(body); }
           catch (error) {
