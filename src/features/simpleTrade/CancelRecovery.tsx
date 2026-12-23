@@ -87,6 +87,7 @@ export function CancelRecovery({ disabled = false, onEmpty }: Props) {
       const pending = a.state === "pending";
       const kind = pending ? "check" : "acknowledge";
       const action = recovery.action?.id === a.id && recovery.action.kind === kind ? recovery.action : null;
+      const checking = pending && !!action?.busy;
       const row = prefix + "-" + index;
       const description = [
         row + "-trade", row + "-state",
@@ -104,9 +105,11 @@ export function CancelRecovery({ disabled = false, onEmpty }: Props) {
         {pending && action?.result && <><p id={row + "-report"} role="status">{T.reports[action.result.state]}</p>
           <p id={row + "-time"} className="text-xs text-muted">{T.checked}: <time dateTime={new Date(action.result.checkedAt).toISOString()}>{new Date(action.result.checkedAt).toLocaleString()}</time></p></>}
         {action?.failed && <p id={row + "-error"} role="alert">{pending ? T.checkFailed : T.closeFailed}</p>}
-        <Button className="min-h-[44px]" variant="secondary" aria-describedby={description}
-          disabled={disabled || !!recovery.action?.busy || !!gate.unlockFor || pending && !!gate.issue}
+        <Button className="min-h-[44px] aria-disabled:opacity-50" variant="secondary" aria-describedby={description}
+          aria-busy={checking} aria-disabled={checking || undefined}
+          disabled={disabled || (!!recovery.action?.busy && !checking) || !!gate.unlockFor || pending && !!gate.issue}
           onClick={event => {
+            if (checking) return;
             if (pending) {
               const request = { attempt: a, from: { button: event.currentTarget, index, epoch: recovery.epoch } };
               held.current = request;
