@@ -14,7 +14,8 @@ import { Trade } from "./Trade";
 vi.mock("@orderbook/core/hooks/useOrderReadiness", () => ({ useOrderReadiness: () => ({
   state: "open", ready: true, checking: false, canSubmit: () => true, refresh: vi.fn(),
 }) }));
-vi.mock("@/components/trading/OrderRecovery", () => ({ OrderRecovery: () => <div data-testid="trade-recovery" /> }));
+vi.mock("@/components/trading/OrderRecovery", () => ({ OrderRecovery: ({ onEmpty }: { onEmpty?: () => void }) =>
+  <button data-testid="trade-recovery" onClick={onEmpty}>Dismiss saved trade</button> }));
 
 /*
  * The Pro terminal's book and open orders, as a trader reads them.
@@ -121,6 +122,14 @@ const renderPro = async () => {
 };
 
 describe("the Pro terminal", () => {
+  it("returns from saved trade dismissal to the market selector", async () => {
+    await renderPro();
+    screen.getByTestId("trade-recovery").focus();
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByRole("combobox", { name: MARKET_SWITCH.label })).toHaveFocus();
+    expect(data.place).not.toHaveBeenCalled();
+  });
+
   it("keeps the same precise last price in the summary and Advanced book", async () => {
     data.markets = [{ ...MARKET, last: "9007199254740993.000001" }];
     await renderPro();

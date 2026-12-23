@@ -83,3 +83,23 @@ for (const control of ["summary", "a"]) {
     await expect(page.getByRole("button", { name: "Read saved trade again" })).toBeFocused({ timeout: 1500 });
   });
 }
+
+for (const action of ["done", "unlock"]) {
+  test(`returns focus to the market after the last trade disappears during ${action}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.goto("/e2e/layout/index.html?recoverOrder&lockedCancel&text=200");
+    if (action === "done") {
+      await page.evaluate(() => window.dispatchEvent(new Event("match-saved-order")));
+      await page.getByRole("button", { name: "Done" }).press("Enter");
+    } else {
+      await page.getByRole("button", { name: "Check trade status" }).press("Enter");
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await page.evaluate(() => window.dispatchEvent(new Event("clear-saved-order")));
+    }
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Check your last trade" })).toHaveCount(0);
+    const resume = page.getByRole("button", { name: "Resume market" });
+    await expect(resume).toBeFocused({ timeout: 1500 });
+    await expect(resume).toBeInViewport();
+  });
+}
