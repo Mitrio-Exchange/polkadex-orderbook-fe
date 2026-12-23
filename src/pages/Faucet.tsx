@@ -53,6 +53,9 @@ const TOKEN_FIELD_ID = "faucet-token";
  * post an address to an HTTP endpoint. The Sepolia address is pasted instead.
  * The Polkadex address autofills, because the profile is already mounted.
  */
+/** The faucet's reply is not trusted to name a link: only an https address is one. */
+const httpsLink = (url: string): string | undefined => /^https:\/\//i.test(url) ? url : undefined;
+
 export function Faucet() {
   if (!faucetEnabled()) return <FaucetUnavailable />;
   return (
@@ -219,7 +222,7 @@ function FaucetForm() {
         setResult({
           ...summary,
           remaining: null,
-          explorerUrl: drip.explorerUrl || undefined,
+          explorerUrl: httpsLink(drip.explorerUrl),
         });
         toast.success(summary.title, { description: summary.body });
       }

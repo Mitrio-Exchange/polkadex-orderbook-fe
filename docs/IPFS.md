@@ -98,7 +98,9 @@ build skips the app-server announcement request. Both builds serve IBM Plex
 Sans and Mono from bundled WOFF2 files. Font licenses ship in `fonts/`.
 The static HTML enforces a Content-Security-Policy before loading assets.
 `yarn verify:ipfs` checks its position and directives. The nginx example
-enforces the response header and also blocks framing. The nginx example lists origins. Operators must add their specific indexer,
+enforces the response header and also blocks framing. A policy in the page
+cannot block framing, so the app itself refuses to open inside another page in
+every build. The nginx example lists origins. Operators must add their specific indexer,
 archive nodes and optional reporting host before enabling them. The portable
 IPFS policy permits HTTPS and secure WebSocket connections for configured
 services and for an archive node chosen during recovery.
