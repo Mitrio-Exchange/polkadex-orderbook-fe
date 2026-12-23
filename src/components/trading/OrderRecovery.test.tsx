@@ -40,6 +40,24 @@ describe("an unresolved trade after reopening the app", () => {
       [T.pending, T.blocked, T.missing, T.keepSite, T.checkFailed].join(" "));
   });
 
+  it("explains the limits of a missing trade in everyday words before a check", () => {
+    state.attempt = pending;
+    open();
+    const check = screen.getByRole("button", { name: T.check });
+    expect(check).toHaveAccessibleDescription(/recent trades only/i);
+    expect(check).toHaveAccessibleDescription(/does not prove the trade failed/i);
+    expect(check).not.toHaveAccessibleDescription(/node|chain/i);
+  });
+
+  it("distinguishes the trading service's report from independent proof", () => {
+    state.attempt = { ...pending, state: "matched", match: { outcome: "filled" } };
+    open();
+    const done = screen.getByRole("button", { name: T.done });
+    expect(done).toHaveAccessibleDescription(/trading service/i);
+    expect(done).toHaveAccessibleDescription(/not proof/i);
+    expect(done).not.toHaveAccessibleDescription(/node|chain/i);
+  });
+
   it("describes the matched outcome and its source before dismissal", () => {
     state.attempt = { ...pending, state: "matched", match: { order_id: 31, outcome: "closed", filled_lots: "1" } };
     open();

@@ -187,7 +187,7 @@ it("describes each pending action with its own trade, uncertainty and read-only 
   await screen.findByText(T.reports.waiting);
   expect(second).toHaveAccessibleDescription(/still lists the trade as waiting.*last check/i);
   expect(second).toHaveAccessibleDescription(/missing rows do not prove a stop/i);
-  expect(second).toHaveAccessibleDescription(/node reports.*not proof/i);
+  expect(second).toHaveAccessibleDescription(/trading service.*not proof/i);
   expect(first).not.toHaveAccessibleDescription(/still lists the trade as waiting/i);
   mock.read.mockReturnValue([{ ...a, id: "attempt-b", orderId: 14 }]);
   act(() => { window.dispatchEvent(new Event("storage")); });
@@ -203,7 +203,7 @@ it("describes the known result and any close error on the matching action", asyn
   const close = await screen.findByRole("button", { name: T.done });
   expect(close).toHaveAccessibleDescription(/Trade 13.*rest of this trade has stopped/i);
   expect(close).not.toHaveAccessibleDescription(/still do not know/i);
-  expect(close).toHaveAccessibleDescription(/node reports.*not proof/i);
+  expect(close).toHaveAccessibleDescription(/trading service.*not proof/i);
   fireEvent.click(close);
   await screen.findByRole("alert");
   expect(close).toHaveAccessibleDescription(/could not close this result/i);

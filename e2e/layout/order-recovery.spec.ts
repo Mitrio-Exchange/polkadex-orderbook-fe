@@ -35,7 +35,7 @@ test("a matching history update retires a pending unlock and returns focus to Do
   await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 1500 });
   const done = page.getByRole("button", { name: "Done" });
   await expect(done).toBeFocused();
-  await expect(done).toHaveAccessibleDescription(/request ended.*chain proof/i);
+  await expect(done).toHaveAccessibleDescription(/request ended.*trading service.*not proof/i);
 });
 
 test("a replacement request discards the earlier unlock and can open its own", async ({ page }) => {
