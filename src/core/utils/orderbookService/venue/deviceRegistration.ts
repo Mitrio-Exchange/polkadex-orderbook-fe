@@ -53,27 +53,47 @@ const finalized = async (api: ApiPromise, config: BindingConfig) => {
 };
 
 /**
- * Blocks the block time is measured over when the chain publishes none.
+ * Measuring the block time when the chain publishes none.
  *
  * A development chain can run with no BABE constant and a timestamp minimum
  * period of 0, so no constant says how long a block takes. The chain's own
- * clock still does: `timestamp.now` at the finalized head and this many blocks
- * before it. It is an average, which is why the setup review says "about".
- * Anything that stops the measurement keeps the block time unknown, and the
- * review says it could not check, rather than guessing.
+ * clock still does: `timestamp.now` at the finalized head, and 50 and 100
+ * blocks before it.
+ *
+ * A person reads the result, as hours and days, before approving a key. An
+ * average hides a stall: 11.5 hours stopped would turn a 12 hour limit into
+ * about 840. So the two halves must agree, and anything that prevents the
+ * measurement, or makes it doubtful or slow, keeps the block time unknown. The
+ * review then says it could not check, rather than guessing.
  */
 export const MEASURE_BLOCKS = 100;
+/** The halves may differ by this share of the shorter one: a late block passes, a stall does not. */
+const HALVES_AGREE = 0.1;
+/** Well inside the setup check's own limit, so a slow measurement never fails the setup. */
+const MEASURE_TIMEOUT_MS = 3_000;
 type ClockAt = { query: { timestamp?: { now?: () => Promise<Codec> } } };
 const measuredBlockTime = async (api: ApiPromise, at: ClockAt, block: number): Promise<number | null> => {
-  if (block < MEASURE_BLOCKS || !at.query.timestamp?.now) return null;
+  // Genesis has no timestamp, so the earliest block read is block 1.
+  if (block <= MEASURE_BLOCKS) return null;
+  const timeAt = async (state: ClockAt): Promise<number> => Number((await state.query.timestamp?.now?.())?.toString());
+  const timeBefore = async (blocks: number): Promise<number> =>
+    timeAt(await api.at(await api.rpc.chain.getBlockHash(block - blocks)) as unknown as ClockAt);
+  const measure = async (): Promise<number | null> => {
+    const times = await Promise.all([timeBefore(MEASURE_BLOCKS), timeBefore(MEASURE_BLOCKS / 2), timeAt(at)]);
+    if (!times.every((time) => Number.isSafeInteger(time))) return null;
+    const [first, middle, last] = times;
+    const shorter = Math.min(middle - first, last - middle), longer = Math.max(middle - first, last - middle);
+    if (shorter <= 0 || longer - shorter > shorter * HALVES_AGREE) return null;
+    return Math.round((last - first) / MEASURE_BLOCKS);
+  };
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const earlier = await api.at(await api.rpc.chain.getBlockHash(block - MEASURE_BLOCKS)) as unknown as ClockAt;
-    const [now, then] = await Promise.all([at.query.timestamp.now(), earlier.query.timestamp?.now?.()]);
-    const ms = Math.round((Number(now.toString()) - Number(then?.toString())) / MEASURE_BLOCKS);
-    return Number.isSafeInteger(ms) && ms > 0 ? ms : null;
+    return await Promise.race([measure(), new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), MEASURE_TIMEOUT_MS);
+    })]);
   } catch {
     return null;
-  }
+  } finally { clearTimeout(timer); }
 };
 
 // All registration and eligibility reads use one finalized state, never the best unconfirmed head.
