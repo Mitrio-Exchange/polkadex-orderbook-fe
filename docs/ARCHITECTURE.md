@@ -209,9 +209,11 @@ pallet (`ProxyOwner`, `ProxyScope`). Under decision K1's default, which applies
 until Ajeesh decides otherwise:
 
 - **Where it lives.** The key is generated in this browser and stored in this
-  origin's local keyring (`localStorage`) **with no password**: setup and
-  import both store it with an empty one. It is not encrypted in any way that
-  matters, and no screen, copy deck or legal page may say it is (sprint 4 checked
+  origin's local keyring (`localStorage`) **with no password**: setup, and
+  adding a key from its recovery phrase, store it with an empty one. A key
+  restored from a backup file is the exception: it is stored under that file's
+  password and asks for it after each page load. A key with no password is not
+  encrypted in any way that matters, and no screen, copy deck or legal page may say it is (sprint 4 checked
   `src/copy`, the components and `src/config/legal.ts`; `UNLOCK` says only that
   the key is in this browser and what it can do).
 - **Who can use it.** Any script that runs on this origin, and any browser

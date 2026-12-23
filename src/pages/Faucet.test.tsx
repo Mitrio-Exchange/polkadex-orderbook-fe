@@ -167,6 +167,15 @@ describe("test coin outcomes", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/check.*address/i);
   });
 
+  it.each([
+    ["https://sepolia.etherscan.io/tx/0xab", 1], ["javascript:alert(1)", 0], ["javascript:open('https://example.com')", 0], ["http://example.com/tx", 0], ["//example.com", 0], ["", 0], [7, 0],
+  ])("links the faucet's record only at an https address: %s", async (explorerUrl, links) => {
+    send.mockResolvedValueOnce(response({ success: true, token: "USDC", amount: "12", address: "0x" + "A".repeat(40), explorerUrl }));
+    await request(true);
+    expect(screen.getByText(/12 USDC/)).toBeVisible();
+    expect(screen.queryAllByRole("link", { name: FAUCET.details })).toHaveLength(links);
+  });
+
   it("reports a confirmed Sepolia send and clears it on network change", async () => {
     send.mockResolvedValueOnce(response({ success: true, token: "USDC", amount: "12", address: "0x" + "A".repeat(40) }));
     const user = await request(true);

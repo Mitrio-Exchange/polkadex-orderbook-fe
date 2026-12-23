@@ -66,6 +66,17 @@ describe("wallet isolation before providers mount", () => {
     expect(mounted).not.toHaveBeenCalled();
     expect(screen.queryByText("Wallet tree")).not.toBeInTheDocument();
   });
+  it.each(["ipfs", "production"])("never mounts wallet providers inside another page, in %s", (mode) => {
+    mounted.mockClear();
+    // A page that is not framed is its own parent.
+    vi.spyOn(window, "parent", "get").mockReturnValue({} as Window);
+    render(<HostingBoundary pathname="/" mode={mode}><WalletTree /></HostingBoundary>);
+    vi.restoreAllMocks();
+    expect(screen.getByRole("heading", { name: HOSTING.framedTitle })).toBeVisible();
+    expect(screen.getByRole("link", { name: HOSTING.framedOpen })).toHaveAttribute("href", window.location.href);
+    expect(screen.getByRole("link", { name: HOSTING.framedOpen })).toHaveAttribute("target", "_blank");
+    expect(mounted).not.toHaveBeenCalled();
+  });
 });
 
 it.each([

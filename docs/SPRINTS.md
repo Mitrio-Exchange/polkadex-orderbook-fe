@@ -7,6 +7,38 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-23 - Framed pages, faucet link and CI actions (#80)
+
+The app refuses to open inside another site's page, in every build, and offers a link to open it in its own tab. This device's key trades with no wallet prompt, nginx already refuses frames with a header, and a static gateway cannot send one. The test coin page links the faucet's record only at an https address. CI has read access only and runs third-party actions by commit. ARCHITECTURE section 8 now says that a key restored from a backup file is stored under that file's password.
+
+**Red run.**
+
+At 0a070b0 with .env.example, vitest run src/providers/AppRouter.test.tsx src/pages/Faucet.test.tsx had 7 failures and 49 passes: both builds mounted the wallet providers inside a frame, and five addresses that are not https became links. node --test scripts/securityWorkflow.test.mjs failed on the unpinned actions and on the missing CI permissions, and passed 3.
+
+**Green run.**
+
+8,127 tests passed in 305 files. TypeScript, guards and build passed with the existing chunk warning. Local Chrome passed 201 layout, 58 hosted, 23 static-site and one maintenance case. One hosted case timed out once while the full unit suite ran beside it, and passed alone. The new static-site case frames the real release and checks that nothing in it can be pressed.
+
+**Mutation probes.**
+
+| Change | Failing check |
+| --- | --- |
+| Refuse frames in the static build only, or never | HostingBoundary cases |
+| Accept http, drop the start of the pattern, or drop the link | Faucet record cases |
+| Use a version tag for an action, drop the CI permissions, or add a write permission | securityWorkflow |
+
+**Pre-submission review.**
+
+A separate reviewer who did not write the change checked every entry to the app, compared each pinned commit with its version tag, and ran its own mutations. It found one gap, an https address in the middle of another address, which has a case now. Wallet connection windows sit inside this app and are not affected. A tool that shows this app inside its own page now gets the refusal on static and development builds; the hosted build refused it already.
+
+**Remaining work.**
+
+#80 stays open: the decision on how the device key is protected (#99), the checks on deployed hosts, the open advisories, and the licences. Findings of the independent read of 2026-12-23 are tracked privately.
+
+- TDD-red: 0a070b0 | src/providers/AppRouter.test.tsx | src/providers/AppRouter.tsx
+- TDD-red: 0a070b0 | src/providers/AppRouter.test.tsx | src/copy/hosting.ts
+- TDD-red: 0a070b0 | src/pages/Faucet.test.tsx | src/pages/Faucet.tsx
+
 ## 2026-12-23 - Words typed in screens, and raw errors in notices (#56)
 
 Notices showed the exchange's, wallet's or runtime's own error text when a live stream stopped, an order update could not be read, a chosen key or wallet was missing, or device setup failed. They now show a sentence from the decks, chosen by the kind of failure. The notice panel, settings, guide, export button, dialogs and maintenance page read their words from the decks too. "Notifications" is now "Notices", the word the panel's own button already used; the longer word fails the reading check.

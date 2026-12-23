@@ -51,6 +51,15 @@ export function AppRouter({ children, mode = import.meta.env.MODE }: { children:
 // Outside Providers, so blocked pages never open the key store or ask a wallet.
 export function HostingBoundary({ children, mode = import.meta.env.MODE, pathname = window.location.pathname }:
   { children: ReactNode; mode?: string; pathname?: string }) {
+  // This device's key trades with no wallet prompt, so a page that frames this one could steer a
+  // click into a trade. nginx refuses frames with a header; a static gateway has no way to.
+  if (window.parent !== window) return <main className="min-h-screen grid place-items-center bg-bg text-text p-6">
+    <section className="max-w-lg flex flex-col gap-4" role="alert">
+      <h1 className="text-xl font-semibold">{T.framedTitle}</h1>
+      <p>{T.framedReason}</p>
+      <a className="min-h-[44px] inline-flex items-center underline" href={window.location.href} target="_blank" rel="noopener noreferrer">{T.framedOpen}</a>
+    </section>
+  </main>;
   if (!isIpfsMode(mode) || !isSharedGatewayPath(pathname)) return <>{children}</>;
   return <main className="min-h-screen grid place-items-center bg-bg text-text p-6">
     <section className="max-w-lg flex flex-col gap-4" role="alert">
