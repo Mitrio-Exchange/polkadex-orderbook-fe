@@ -177,7 +177,7 @@ describe("setup reads", () => {
       const { api, finalized } = fixture();
       api.consts.babe = undefined;
       api.rpc.chain.getBlockHash.mockReturnValue(new Promise<never>(() => undefined));
-      finalized.query.venueSettlement.accounts.mockReturnValue(new Promise((resolve) => setTimeout(() => resolve({ isSome: false }), 13_000)));
+      finalized.query.venueSettlement.accounts.mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve({ isSome: false }), 13_000)));
       const setup = readDeviceSetup(api as never, { genesisHash, pallet: "VenueSettlement" }, main)
         .then((facts) => facts.blockTimeMs, (error: Error) => error.message);
       await vi.advanceTimersByTimeAsync(15_000);
