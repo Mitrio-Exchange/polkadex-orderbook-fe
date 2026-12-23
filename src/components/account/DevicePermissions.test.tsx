@@ -9,6 +9,11 @@ const assets = [{ id: "native", ticker: "PDEX", name: "Polkadex", decimal: 12 },
 const open = (s: DeviceScope | null = scope, block = "1000", coins = assets) => render(<DevicePermissions scope={s} block={block} dailyWindow="7200" assets={coins} />);
 
 describe("installed device permissions", () => {
+  it("gives network details a touch target at least 44 pixels tall", () => {
+    open();
+    expect(screen.getByText(T.details, { selector: "summary" })).toHaveClass("min-h-[44px]");
+  });
+
   it("shows exact limits in the price coin and never guesses remaining usage", () => {
     open();
     expect(screen.getByText("PDEX / USDT")).toBeInTheDocument();
