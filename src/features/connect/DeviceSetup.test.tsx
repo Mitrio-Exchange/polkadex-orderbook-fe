@@ -144,6 +144,15 @@ describe("the one setup screen", () => {
     expect(confirm).not.toHaveBeenCalled();
   });
 
+  it("explains an unmet payment rule without guessing a low balance", async () => {
+    const { confirm } = open({ facts: { ...facts, sponsorEligible: false } });
+    await userEvent.click(await screen.findByRole("button", { name: S.changeLimits }));
+    expect(screen.getByText(T.notEligible)).toHaveTextContent(/balance rule.*pay from your wallet/i);
+    expect(screen.queryByRole("radio", { name: T.sponsored })).toBeNull();
+    expect(screen.getByRole("radio", { name: T.direct })).toBeChecked();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
   it("states D7's limits in the market's coin and confirms every market priced in it", async () => {
     const { confirm } = open();
     const review = await screen.findByRole("region", { name: S.title });

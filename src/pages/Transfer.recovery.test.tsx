@@ -214,6 +214,8 @@ it("connects only on an explicit custom-node check after the default node fails"
   mock.saved = saved; mock.check.mockRejectedValueOnce(Error("offline")); open();
   await userEvent.click(await screen.findByRole("button", { name: T.more })); await screen.findByText(T.checkFailed);
   await userEvent.click(screen.getByText(T.nodeTitle));
+  expect(screen.getByText(T.nodeDefault)).toHaveTextContent(T.check);
+  expect(screen.getByText(T.nodeDefault)).toHaveTextContent(T.more);
   expect(screen.getByLabelText(T.nodeLabel)).toHaveAccessibleName(/server link/i);
   expect(screen.getByLabelText(T.nodeLabel)).toHaveAccessibleDescription(/hides.*link.*error reports.*server.*connection/i);
   expect(screen.getByRole("button", { name: T.nodeCheck })).toHaveAccessibleDescription(/trust.*wrong answers/i);
