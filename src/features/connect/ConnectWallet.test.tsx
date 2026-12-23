@@ -1,3 +1,4 @@
+import { WALLET_NAMES } from "@/config/walletDownloads";
 import { KeyWalletMismatch, KeyCheckUnavailable } from "@/lib/account/importedKey";
 import { FUNDS } from "@/copy/funds";
 import { TERMS } from "@/copy/terms";
@@ -1067,8 +1068,9 @@ describe("getting a wallet", () => {
     wallet.status = {};
     Object.defineProperty(window, "injectedWeb3", { value: undefined, configurable: true });
     render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
-    expect(screen.getByRole("link", { name: "Talisman" })).toHaveAttribute("href", "https://talisman.xyz/");
-    expect(screen.getByRole("link", { name: "SubWallet" })).toHaveAttribute("href", "https://www.subwallet.app/");
+    expect(WALLET_NAMES).toEqual({ nova: "Nova Wallet", talisman: "Talisman", subwallet: "SubWallet" });
+    expect(screen.getByRole("link", { name: WALLET_NAMES.talisman })).toHaveAttribute("href", "https://talisman.xyz/");
+    expect(screen.getByRole("link", { name: WALLET_NAMES.subwallet })).toHaveAttribute("href", "https://www.subwallet.app/");
     expect(screen.getAllByRole("listitem")).toHaveLength(3);
     expect(window.injectedWeb3).toBeUndefined();
   });

@@ -15,6 +15,8 @@ const SCREENS = import.meta.glob<string>(
 );
 
 const SPOKEN = new Set(["title", "subtitle", "aria-label", "aria-description", "placeholder", "label", "alt", "caption", "hint", "desc", "emptyText"]);
+/** Props that take a list of column names. */
+const LISTS = new Set(["headers", "items"]);
 const isWord = (text: string) => /[A-Za-z]{2,}/.test(text);
 
 const typedWords = (source: string): string[] => {
@@ -42,6 +44,10 @@ const typedWords = (source: string): string[] => {
       if (ts.isStringLiteral(node.initializer)) add(node.initializer.text);
       else if (ts.isJsxExpression(node.initializer) && node.initializer.expression) produced(node.initializer.expression);
     }
+    if (ts.isJsxAttribute(node) && LISTS.has(node.name.getText()) && node.initializer && ts.isJsxExpression(node.initializer)
+      && node.initializer.expression && ts.isArrayLiteralExpression(node.initializer.expression)) {
+      node.initializer.expression.elements.forEach((e) => { if (!ts.isSpreadElement(e)) produced(e); });
+    }
     // items={[{ value: "dark", label: "Dark" }]}: the same props as object keys.
     if (ts.isPropertyAssignment(node) && SPOKEN.has(node.name.getText().replace(/["']/g, ""))) produced(node.initializer);
     ts.forEachChild(node, visit);
@@ -60,7 +66,15 @@ describe("the reader finds what the line scanner cannot", () => {
     ["<b aria-label={n > 0 ? `Notices, ${n}` : words.none} />", "Notices,"],
     ["<Row label=\"Appearance\" />", "Appearance"],
     ["<Pick items={[{ value: 'dark', label: 'Dark' }]} />", "Dark"],
+    ["<Head items={[T.side, '~Price']} />", "~Price"],
+    ["<Csv headers={[T.orderId, ...rest, 'Pair']} />", "Pair"],
   ])("%s", (jsx, word) => expect(typedWords(`const a = ${jsx};`)).toEqual([word]));
+
+  it.each([...SPOKEN])("reads the %s prop as text, as a value and as an object key", (prop) => {
+    expect(typedWords(`const a = <Row ${prop}="Close it" />;`)).toEqual(["Close it"]);
+    expect(typedWords(`const a = <Row ${prop}={open ? "Close it" : T.open} />;`)).toEqual(["Close it"]);
+    expect(typedWords(`const a = [{ "${prop}": "Close it" }];`)).toEqual(["Close it"]);
+  });
 
   it.each([
     "<b>{T.clear}</b>",

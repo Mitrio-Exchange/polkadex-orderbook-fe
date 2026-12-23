@@ -20,7 +20,7 @@ vi.mock("../../../utils/orderbookService/venue/service", () => ({ venueService: 
 beforeEach(() => void seen.error.mockClear());
 
 it.each([
-  [new VenueError({ kind: "rate_limited", message: "429 at /v1/sponsor/register" }), DEVICE_SETUP.errors.rate_limited],
+  [new VenueError({ kind: "invalid", reason: "setup_review_first", message: "scope missing" }), DEVICE_SETUP.reviewFirst],
   [new Error("1010: Invalid Transaction: Inability to pay some fees"), DEVICE_SETUP.pending],
 ])("words a setup failure from the deck: %s", (error, words) => {
   renderHook(useConnectWalletProvider, { wrapper: ConnectWalletProvider });

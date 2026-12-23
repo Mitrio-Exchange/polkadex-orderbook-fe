@@ -101,7 +101,9 @@ describe("linked keys page with its real query hook", () => {
     expect(await review.findByText("0.000000000001 UNIT")).toBeInTheDocument();
     expect(state.estimate).toHaveBeenCalledWith(state.main, state.proxy);
     expect(state.remove).not.toHaveBeenCalled();
-    await userEvent.type(review.getByRole("textbox"), "REMOVE");
+    expect(review.getByRole("textbox")).toHaveAttribute("placeholder", R.removeWord);
+    // Case does not matter; the word does.
+    await userEvent.type(review.getByRole("textbox"), " Remove ");
     await userEvent.click(review.getByRole("button", { name: "Remove from the exchange" }));
     expect(state.remove).toHaveBeenCalledWith(expect.objectContaining({ review: expect.objectContaining({ fee: "1", main: state.main, proxy: state.proxy }) }));
   });

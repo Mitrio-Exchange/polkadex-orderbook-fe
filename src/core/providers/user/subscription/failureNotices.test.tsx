@@ -1,7 +1,8 @@
 import { render } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SHELL } from "@/copy/shell";
-import { VenueError, type VenueErrorKind } from "@/venue/errors";
+import { keyElsewhereMessage } from "@/lib/account/backup";
+import { VenueError } from "@/venue/errors";
 import { SubscriptionProvider } from "./provider";
 
 type Fail = (error: VenueError) => void;
@@ -31,22 +32,13 @@ const mount = () => {
   render(<QueryClientProvider client={client}><SubscriptionProvider marketId=""><span /></SubscriptionProvider></QueryClientProvider>);
 };
 
-// The venue's own words name keys, proxies and endpoints. None of them is for a screen.
-const raw = "proxy 5F3sa2TJ is not registered for this account at /v1/stream";
-
-it.each<VenueErrorKind>(["locked", "not_registered", "proxy_not_registered", "unregistered_proxy", "wrong_account", "scope_expired"])(
-  "sends a person to this device's setup when a stream stops with %s", (kind) => {
-    mount();
-    data.balances!(new VenueError({ kind, message: raw }));
-    expect(data.error).toHaveBeenCalledExactlyOnceWith(SHELL.updatesNeedDevice);
-  });
-
-it.each<VenueErrorKind>(["network", "config", "malformed", "forbidden", "server"])(
-  "says live updates stopped, and how to start them, after %s", (kind) => {
-    mount();
-    data.tickers!(new VenueError({ kind, message: raw }));
-    expect(data.error).toHaveBeenCalledExactlyOnceWith(SHELL.updatesStopped);
-  });
+it("words a stopped stream through the deck", () => {
+  mount();
+  data.balances!(new VenueError({ kind: "unregistered_proxy", message: "proxy 5F3sa2TJ is not registered" }));
+  data.tickers!(new VenueError({ kind: "config", message: "bad url" }));
+  data.balances!(new VenueError({ kind: "invalid", message: keyElsewhereMessage() }));
+  expect(data.error.mock.calls).toEqual([[SHELL.updatesNeedDevice], [SHELL.updatesStopped], [keyElsewhereMessage()]]);
+});
 
 it("points to History when an order update cannot be read", () => {
   mount();

@@ -10,6 +10,7 @@ describe("setupFailure", () => {
   it.each([
     ["setup_storage", T.storage], ["setup_other_tab", T.otherTab], ["setup_no_locks", T.noLocks],
     ["setup_store_unavailable", T.keyStoreUnavailable], ["setup_wallet_missing", T.walletMissing], ["setup_restore_key", T.restoreKey],
+    ["setup_review_first", T.reviewFirst],
   ])("names the fix for %s, which stopped before anything was sent", (reason, text) => {
     expect(setupFailure(venue("locked", reason))).toEqual({ text, uncertain: false });
   });

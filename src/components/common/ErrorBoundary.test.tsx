@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 
+import { SHELL } from "@/copy/shell";
 import { ErrorBoundary } from "./ErrorBoundary";
 
 /*
@@ -94,7 +95,7 @@ describe("ErrorBoundary", () => {
     restore();
     return (async () => {
       await userEvent.click(screen.getByText("fix it"));
-      await userEvent.click(screen.getByText("Try again"));
+      await userEvent.click(screen.getByRole("button", { name: SHELL.tryAgain }));
       expect(screen.getByText("recovered")).toBeInTheDocument();
     })();
   });

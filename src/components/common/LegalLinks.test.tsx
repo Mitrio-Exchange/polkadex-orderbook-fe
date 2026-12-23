@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 
+import { SHELL } from "@/copy/shell";
 import { LegalLinks } from "./LegalLinks";
 import { LEGAL } from "@/lib/routes/legal";
 import { LEGAL_DOCS } from "@/config/legal";
@@ -19,6 +20,11 @@ describe("LegalLinks", () => {
 
     const hrefs = links.map((a) => a.getAttribute("href")).sort();
     expect(hrefs).toEqual(["/privacy", "/risks", "/terms"]);
+  });
+
+  it("is named for people who move by landmark", () => {
+    render(<LegalLinks />);
+    expect(screen.getByRole("navigation", { name: SHELL.legal })).toBeVisible();
   });
 
   it("uses each document's own title, so a rename cannot strand a label", () => {
