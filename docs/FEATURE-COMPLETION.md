@@ -393,6 +393,8 @@ Iteration 262 checked saved stop updates during unlock. Device qualification rem
 
 Iteration 263 checked conflicting execution reports and blocked repeat orders after reopening with local responses. Live qualification remains open.
 
+Iteration 264 checked saved trade read errors and keyboard recovery locally. Physical device and assistive technology checks remain open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.

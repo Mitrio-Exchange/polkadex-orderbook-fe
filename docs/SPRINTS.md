@@ -7,6 +7,47 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 264, Saved trade read focus (#89)
+
+When a saved trade becomes unreadable, keyboard users can continue with Read saved trade again. On a successful read the same button becomes Check trade status or Done. If request details or View History had focus when removed, focus moves to retry. The focused action scrolls into view after the details return.
+
+**Red run.**
+
+Using .env.example, vitest run src/components/trading/OrderRecovery.test.tsx at cec1ecb4 had three toHaveFocus failures and 13 passes. Chrome at 4f7b43fd reported inactive retry and check buttons during unlock. At 0f7fe578 two unit cases lost focus when details and History disappeared. Three Chrome cases failed, including Check trade status with viewport ratio 0. At b570c7b5 retry wrongly took focus after blur. At 0383862a a later error picked up focus from a removed trade. Each failed before its fix.
+
+**Green run.**
+
+All 21 focused unit tests passed after restoration. The full suite passed 7,824 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 195 layout, 58 hosted, 22 static-site and one maintenance case with additional server startup time.
+
+**Mutation probes.**
+
+Caught and restored all eight changes.
+
+| Change | Failing check |
+| --- | --- |
+| Drop shared action keys | Focus after rereading pending or matched trades |
+| Remove details or History tracking separately | Removed summary and link focus cases |
+| Ignore the active element on removal | Blur before a background read failure |
+| Force retry focus on every failure | User moved to the next task |
+| Ignore the empty trade transition | Later unrelated read failure |
+| Skip focusing the retry action | Removed details and History |
+| Skip scrolling the restored button | Chrome viewport after retry during unlock |
+
+**Pre-submission review.**
+
+Reviewed the full diff against f61ac24f, #89, #370, #372 and #374. Traced Trade and History through saved trade reads, unlock dismissal, refresh, matched results and pending checks. Review found that losing details or History dropped focus, a restored action could fall below the viewport and earlier focus could outlive a blur or empty state. Added failing tests before each fix. Rechecked movement outside the panel, unchanged actions, keyboard unlock after retry and that rereading does not trigger a check or acknowledgement.
+
+**Remaining work.**
+
+Keep #89 open for physical devices, screen readers, 400% zoom and performance budgets. The local Chrome fixture used a locked account, 320 CSS pixels and double text. No live orders. This covers read failures and restored actions. Focus after final dismissal still needs separate verification. Used tracked UX learnings because the maintained Mitrio file was absent.
+
+- TDD-red: cec1ecb4 | src/components/trading/OrderRecovery.test.tsx | src/components/trading/OrderRecovery.tsx
+- TDD-red: 4f7b43fd | e2e/layout/order-recovery.spec.ts | src/components/trading/OrderRecovery.tsx
+- TDD-red: 0f7fe578 | src/components/trading/OrderRecovery.test.tsx | src/components/trading/OrderRecovery.tsx
+- TDD-red: 0f7fe578 | e2e/layout/order-recovery.spec.ts | src/components/trading/OrderRecovery.tsx
+- TDD-red: b570c7b5 | src/components/trading/OrderRecovery.test.tsx | src/components/trading/OrderRecovery.tsx
+- TDD-red: 0383862a | src/components/trading/OrderRecovery.test.tsx | src/components/trading/OrderRecovery.tsx
+
 ## 2026-12-22 - Iteration 263, Uncertain fill evidence (#56)
 
 Simple and Advanced keep a trade pending when its execution evidence conflicts. Duplicate, invalid or out-of-sequence makers, invalid prices, oversized maker fees and contradictory closing effects cannot clear the saved request. A second placement stays blocked after reopening.

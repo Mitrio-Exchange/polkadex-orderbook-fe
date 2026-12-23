@@ -53,6 +53,91 @@ describe("an unresolved trade after reopening the app", () => {
     expect(screen.getByRole("button", { name: T.refresh })).toHaveAccessibleDescription(T.readFailed);
   });
 
+  it.each(["pending", "matched"])("returns focus to the %s action after a successful reread", async kind => {
+    state.failed = true;
+    const view = open();
+    const refresh = screen.getByRole("button", { name: T.refresh });
+    refresh.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(state.refresh).toHaveBeenCalledTimes(1);
+    state.failed = false;
+    state.attempt = kind === "pending" ? pending : { ...pending, state: kind, match: { outcome: "closed" } };
+    view.rerender(<MemoryRouter><OrderRecovery /></MemoryRouter>);
+    expect(screen.getByRole("button", { name: kind === "pending" ? T.check : T.done })).toHaveFocus();
+    expect(state.check).not.toHaveBeenCalled();
+    expect(state.acknowledge).not.toHaveBeenCalled();
+  });
+
+  it("keeps the recovery path reachable when the saved trade becomes unreadable", () => {
+    state.attempt = pending;
+    const view = open();
+    screen.getByRole("button", { name: T.check }).focus();
+    state.failed = true;
+    view.rerender(<MemoryRouter><OrderRecovery /></MemoryRouter>);
+    expect(screen.getByRole("button", { name: T.refresh })).toHaveFocus();
+  });
+
+  it.each(["details", "history"])("redirects focus from disappearing %s to retry on a read error", control => {
+    state.attempt = pending;
+    const view = open();
+    const target = control === "details" ? screen.getByText(T.details) : screen.getByRole("link", { name: T.history });
+    target.focus();
+    expect(target).toHaveFocus();
+    state.failed = true;
+    view.rerender(<MemoryRouter><OrderRecovery /></MemoryRouter>);
+    expect(screen.getByRole("button", { name: T.refresh })).toHaveFocus();
+  });
+
+  it("leaves focus alone after the user blurs a recovery link before a background error", () => {
+    state.attempt = pending;
+    const view = open();
+    const link = screen.getByRole("link", { name: T.history });
+    link.focus();
+    link.blur();
+    state.failed = true;
+    view.rerender(<MemoryRouter><OrderRecovery /></MemoryRouter>);
+    expect(document.body).toHaveFocus();
+  });
+
+  it("discards focus from a removed trade before a later unrelated read error", () => {
+    state.attempt = pending;
+    const view = open();
+    screen.getByText(T.details).focus();
+    state.attempt = null;
+    view.rerender(<MemoryRouter><OrderRecovery /></MemoryRouter>);
+    expect(view.container).toBeEmptyDOMElement();
+    state.failed = true;
+    view.rerender(<MemoryRouter><OrderRecovery /></MemoryRouter>);
+    expect(document.body).toHaveFocus();
+  });
+
+  it("does not focus retry after the user leaves the saved trade", () => {
+    state.attempt = pending;
+    const page = () => <MemoryRouter><OrderRecovery /><button>Next task</button></MemoryRouter>;
+    const view = render(page());
+    screen.getByText(T.details).focus();
+    const next = screen.getByRole("button", { name: "Next task" });
+    next.focus();
+    state.failed = true;
+    view.rerender(page());
+    expect(next).toHaveFocus();
+  });
+
+  it("leaves focus outside recovery when the user moves on before the reread completes", async () => {
+    state.failed = true;
+    const page = () => <MemoryRouter><OrderRecovery /><button>Next task</button></MemoryRouter>;
+    const view = render(page());
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: T.refresh }));
+    await user.tab();
+    const next = screen.getByRole("button", { name: "Next task" });
+    expect(next).toHaveFocus();
+    state.failed = false;
+    state.attempt = pending;
+    view.rerender(page());
+    expect(next).toHaveFocus();
+  });
+
   it("keeps keyboard focus while checking and prevents a second activation", async () => {
     state.attempt = pending;
     state.checking = true;

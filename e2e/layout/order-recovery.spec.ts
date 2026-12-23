@@ -53,3 +53,33 @@ test("a replacement request discards the earlier unlock and can open its own", a
   await check.press("Enter");
   await expect(page.getByRole("dialog")).toBeVisible();
 });
+
+test("a failed read during unlock returns focus to retry and then the saved trade", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("/e2e/layout/index.html?recoverOrder&lockedCancel&text=200");
+  const check = page.getByRole("button", { name: "Check trade status" });
+  await check.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event("fail-saved-order")));
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const retry = page.getByRole("button", { name: "Read saved trade again" });
+  await expect.soft(retry).toBeFocused({ timeout: 1500 });
+  await expect.soft(retry).toBeInViewport({ timeout: 1000 });
+  await retry.press("Enter");
+  await expect(check).toBeFocused({ timeout: 1500 });
+  await expect(check).toBeInViewport({ timeout: 1000 });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+});
+
+for (const control of ["summary", "a"]) {
+  test(`a read failure removes the focused ${control} and leads to retry`, async ({ page }) => {
+    await page.goto("/e2e/layout/index.html?recoverOrder");
+    const target = page.locator("section").locator(control);
+    await target.focus();
+    await expect(target).toBeFocused();
+    await page.evaluate(() => window.dispatchEvent(new Event("fail-saved-order")));
+    await expect(page.getByRole("button", { name: "Read saved trade again" })).toBeFocused({ timeout: 1500 });
+  });
+}
