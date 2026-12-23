@@ -137,6 +137,19 @@ describe("bounded history is evidence, not a receipt lookup", () => {
     expect(journal().read()?.state).toBe("matched");
   });
 
+  it("compares open order identity and expiry and allows later partial fills", () => {
+    const order = { ...body, order_type: { type: "limit", qty: history.qty, price: "1500", tif: "gtc", post_only: false } } as const;
+    const entry = { ...history, tif: "gtc", outcome: "resting", filled_lots: "0" } as const;
+    const active = { ...entry, price: "1500", remaining_lots: "1", reserved: "1500", expires_at_ms: null };
+    const match = (change: Partial<{ order_id: number; expires_at_ms: number }>) =>
+      matchOrderAttempt(order, [entry], "1000000000", [{ ...active, ...change }]);
+    expect(match({})).toEqual(entry);
+    expect(match({ order_id: 32 })).toBeNull();
+    expect(match({ expires_at_ms: 1790000000099 })).toBeNull();
+    expect(matchOrderAttempt(order, [{ ...entry, outcome: "closed" }], "1000000000", [active])).toBeNull();
+    expect(matchOrderAttempt(order, [entry], "1000000000", [])).toEqual(entry);
+  });
+
   it("leaves missing and duplicate references unresolved", () => {
     expect(matchOrderAttempt(body, [])).toBeNull();
     expect(matchOrderAttempt(body, [history, { ...history, order_id: 32 }])).toBeNull();
