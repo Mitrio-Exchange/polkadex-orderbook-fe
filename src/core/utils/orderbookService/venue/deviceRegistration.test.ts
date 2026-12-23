@@ -145,6 +145,8 @@ describe("setup reads", () => {
     ["the chain stopped for hours in the older half", (f: Fixture) => f.time.mockImplementation(stalled(920, 41_400_000))],
     ["the chain stopped for a minute", (f: Fixture) => f.time.mockImplementation(stalled(980, 60_000))],
     ["the chain is shorter than the measurement", (f: Fixture) => { f.head.number = 99; }],
+    ["the chain stopped twice for the same time", (f: Fixture) => f.time.mockImplementation((block) => stalled(920, 20_700_000)(block) + (block > 970 ? 20_700_000 : 0))],
+    ["the chain stopped twice for a minute", (f: Fixture) => f.time.mockImplementation((block) => stalled(920, 60_000)(block) + (block > 970 ? 60_000 : 0))],
     ["an earlier block reports no time", (f: Fixture) => f.time.mockImplementation((block) => (block === 900 ? 0 : 1_700_000_000_000 + block * 6000))],
     ["the clock did not move", (f: Fixture) => f.time.mockReturnValue(1_700_000_000_000)],
     ["the clock went backwards", (f: Fixture) => f.time.mockImplementation((block) => 1_700_000_000_000 - block * 6000)],
@@ -167,6 +169,20 @@ describe("setup reads", () => {
     f.time.mockImplementation((block) => (block === 0 ? 0 : 1_700_000_000_000 + block * 6000));
     expect((await readDeviceSetup(f.api as never, { genesisHash, pallet: "VenueSettlement" }, main)).blockTimeMs).toBeNull();
     expect(f.api.rpc.chain.getBlockHash).not.toHaveBeenCalled();
+  });
+
+  it("does not add the measurement's wait to slow account reads", async () => {
+    vi.useFakeTimers();
+    try {
+      const { api, finalized } = fixture();
+      api.consts.babe = undefined;
+      api.rpc.chain.getBlockHash.mockReturnValue(new Promise<never>(() => undefined));
+      finalized.query.venueSettlement.accounts.mockReturnValue(new Promise((resolve) => setTimeout(() => resolve({ isSome: false }), 13_000)));
+      const setup = readDeviceSetup(api as never, { genesisHash, pallet: "VenueSettlement" }, main)
+        .then((facts) => facts.blockTimeMs, (error: Error) => error.message);
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(await setup).toBeNull();
+    } finally { vi.useRealTimers(); }
   });
 
   it("leaves no timer running after a measurement", async () => {
