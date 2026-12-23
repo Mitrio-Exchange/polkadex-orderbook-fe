@@ -22,7 +22,7 @@ export function CancelRecovery({ disabled = false, onEmpty }: Props) {
   const sourceId = prefix + "-source";
   const deviceId = prefix + "-device";
   const panel = useRef<HTMLElement>(null);
-  type Origin = { button: HTMLButtonElement; index: number; epoch: number };
+  type Origin = { button: HTMLButtonElement; index: number; epoch: number; check?: boolean };
   const origin = useRef<Origin | null>(null);
   const held = useRef<{ attempt: (typeof recovery.attempts)[number]; from: Origin } | null>(null);
   const rows = recovery.attempts.filter(a => !a.acknowledged);
@@ -44,8 +44,8 @@ export function CancelRecovery({ disabled = false, onEmpty }: Props) {
       gate.onDismiss();
     }
   });
-  const remember = (button: HTMLButtonElement, index: number) => {
-    origin.current = document.activeElement === button ? { button, index, epoch: recovery.epoch } : null;
+  const remember = (button: HTMLButtonElement, index: number, check = false) => {
+    origin.current = document.activeElement === button ? { button, index, epoch: recovery.epoch, check } : null;
   };
   // A refresh can remove the focused retry or receipt. Prefer the next
   // enabled row, then the nearest earlier row, without stealing focus.
@@ -59,7 +59,7 @@ export function CancelRecovery({ disabled = false, onEmpty }: Props) {
     }
     if (recovery.action?.busy) return;
     if (from.button.isConnected) {
-      if (recovery.action?.kind === "check") origin.current = null;
+      if (from.check) origin.current = null;
       if (recovery.action?.failed && recovery.action.kind === "acknowledge" && !recovery.failed) {
         origin.current = null;
         from.button.focus();
@@ -120,7 +120,7 @@ export function CancelRecovery({ disabled = false, onEmpty }: Props) {
               void gate.run(async () => {
                 if (held.current !== request) return;
                 held.current = null;
-                remember(request.from.button, request.from.index);
+                remember(request.from.button, request.from.index, true);
                 await recovery.check(a.id);
               });
             } else {
