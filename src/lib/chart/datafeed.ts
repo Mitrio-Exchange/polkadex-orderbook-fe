@@ -25,7 +25,14 @@ export const chartConfigured = (): boolean => CONFIGURED;
  */
 export const REQUEST_TIMEOUT_MS = 20_000;
 
-export type FetchResult = UdfResult & { status: number | null };
+export type FetchResult = (UdfResult | { kind: "unlisted" }) & { status: number | null };
+
+/** The feed's own 404: it answered, and it has no such market. A web server's 404 page is not this. */
+const isUnlisted = (status: number, body: string): boolean => {
+  if (status !== 404) return false;
+  try { return /^symbol not found/i.test(String((JSON.parse(body) as { errmsg?: unknown } | null)?.errmsg)); }
+  catch { return false; }
+};
 
 /**
  * Fetch one window of history. Never throws: every outcome is a value, because
@@ -61,6 +68,7 @@ export const fetchHistory = async (args: {
     const response = await fetch(url, { signal: timeout.signal });
     if (!response.ok) {
       const body = await response.text().catch(() => "");
+      if (isUnlisted(response.status, body)) return { kind: "unlisted", status: response.status };
       return {
         kind: "error",
         status: response.status,
