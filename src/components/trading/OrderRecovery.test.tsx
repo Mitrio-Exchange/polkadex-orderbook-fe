@@ -45,6 +45,7 @@ describe("an unresolved trade after reopening the app", () => {
     open();
     const check = screen.getByRole("button", { name: T.check });
     expect(check).toHaveAccessibleDescription(/recent trades only/i);
+    expect(check).toHaveAccessibleDescription(/never sends the trade again/i);
     expect(check).toHaveAccessibleDescription(/does not prove the trade failed/i);
     expect(check).not.toHaveAccessibleDescription(/node|chain/i);
   });
@@ -54,7 +55,7 @@ describe("an unresolved trade after reopening the app", () => {
     open();
     const done = screen.getByRole("button", { name: T.done });
     expect(done).toHaveAccessibleDescription(/trading service/i);
-    expect(done).toHaveAccessibleDescription(/not proof/i);
+    expect(done).toHaveAccessibleDescription(/not proof from the network/i);
     expect(done).not.toHaveAccessibleDescription(/node|chain/i);
   });
 
