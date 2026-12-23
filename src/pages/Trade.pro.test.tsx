@@ -131,8 +131,10 @@ describe("the Pro terminal", () => {
   });
 
   it("returns to the trade step guidance if dismissal finds a busy market selector", async () => {
-    data.placing = true;
     await renderPro();
+    await userEvent.type(screen.getByRole("textbox", { name: /Amount/ }), "3");
+    await userEvent.click(screen.getByRole("button", { name: "Use ask price 1 VQ" }));
+    await userEvent.click(screen.getByRole("button", { name: "Buy Unit" }));
     expect(screen.getByRole("combobox", { name: MARKET_SWITCH.label })).toBeDisabled();
     screen.getByTestId("trade-recovery").focus();
     await userEvent.keyboard("{Enter}");
