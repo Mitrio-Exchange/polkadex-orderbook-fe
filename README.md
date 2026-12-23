@@ -97,7 +97,7 @@ From a browser on a Mac, one tunnel carries the page and the node (ports 5173 an
 be free on the Mac):
 
 ```bash
-ssh -N -L 5173:127.0.0.1:5173 -L 9944:127.0.0.1:9944 build@68.168.218.97
+ssh -N -L 5173:127.0.0.1:5173 -L 9944:127.0.0.1:9944 build@<testnet host>
 ```
 
 Then open http://127.0.0.1:5173.
