@@ -7,6 +7,54 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Device setup measures block time on a chain that publishes none (#386)
+
+On a chain with no BABE constant and a timestamp minimum period of 0 (the venue dev chain), the setup review said "It works for 90 time windows. We could not check how long that is." The review now measures the block time from the chain's own clock and says how long the device key lasts. A published constant still wins. When the last 100 blocks were not steady, as after a stall, it still says it could not check. Found while capturing the polkadex.ee tour screenshots.
+
+**Red run.**
+
+At 6cbe9a9, `npx vitest run src/core/utils/orderbookService/venue/deviceRegistration.test.ts` with `.env.example` sourced had 2 failures and 24 passes. The measurement case expected `getBlockHash(900)` and was never called. The rounding case expected 6000 and received null. The five cases that keep the block time unknown passed already, because unknown was the old behavior for every chain without a constant.
+
+At 4be9a4d, after the independent review below, the same command had 6 failures and 31 passes. An 11.5 hour stall gave 420,000 ms a block instead of unknown, a one minute stall 6,600 ms, a missing earlier time 17,000,060,000 ms and block 100 a number measured from genesis. A measurement that never answered failed the whole setup check.
+
+At 377d6fa, after a second review, it had 3 failures and 37 passes. Two equal stalls, one in each half of the blocks, gave 420,000 ms or 7,200 ms instead of unknown, and the wait for a hung measurement was added to slow account reads.
+
+**Green run.**
+
+All 40 focused cases passed. The full suite passed 7,905 tests in 297 files. TypeScript, guards and build passed. On the venue dev chain, 100 finalized blocks took 599,999 ms, so the review uses 6,000 ms per block.
+
+**Mutation probes.**
+
+| Change | Failing case |
+| --- | --- |
+| Drop the positive guard | Unknown when the clock did not move, and when it went backwards |
+| Measure from the previous block instead of 100 back | Measures the block time from finalized timestamps |
+| Let a failed read throw | Unknown when the earlier block cannot be read |
+| Always measure, ignoring the published constant | Reads finalized storage; uses the published block time |
+| Measure from genesis | Never measures from genesis |
+| Round up, or round down | Rounds just under and just over 6,000 ms a block |
+| Drop the check that the four quarters agree | Unknown after a stall of hours, or of a minute |
+| Compare two halves only | Unknown after two equal stalls |
+| Allow a 45% difference | Unknown after a stall of a minute |
+| Allow only a 5% difference | Still measures when one block came a few seconds late |
+| Wait longer than the setup check allows | Finishes the setup check when the measurement never answers; does not add to slow account reads |
+| Wait for the measurement before the account reads | Does not add to slow account reads |
+| Leave the timer running | Leaves no timer running |
+| Do not double the minimum period | Reads a published minimum period as half a block |
+| Drop the number check | Unknown when the chain has no clock |
+
+**Pre-submission review.**
+
+A separate reviewer who did not write the change read it, ran it and tried its own mutations. It found that an average over 100 blocks hides a stall and then errs in the unsafe direction: after an 11.5 hour stop the person approving a key would read about 840 hours where the truth is 12. It also found that a read that never answers failed the whole setup, which worked before this change, and that block 100 measured from genesis. All three are fixed, tests first. A second pass found that two similar stalls could still agree and that the wait was added to slow reads; both are fixed the same way. The four quarters of the 100 blocks must now agree within a tenth, the measurement runs beside the account reads with its own 3 second limit, and it needs more than 100 blocks. A third pass found nothing that blocks the merge and one test whose timer started too early; the test now starts it when the read is asked for. Known limit: four similar stops, one in each quarter of the last 100 blocks, would still agree. A chain that is evenly slow for all 100 blocks is reported as it is. The block time is only shown; the expiry written on chain counts blocks and never used it.
+
+**Remaining work.**
+
+None in this change.
+
+- TDD-red: 6cbe9a9 | src/core/utils/orderbookService/venue/deviceRegistration.test.ts | src/core/utils/orderbookService/venue/deviceRegistration.ts
+- TDD-red: 4be9a4d | src/core/utils/orderbookService/venue/deviceRegistration.test.ts | src/core/utils/orderbookService/venue/deviceRegistration.ts
+- TDD-red: 377d6fa | src/core/utils/orderbookService/venue/deviceRegistration.test.ts | src/core/utils/orderbookService/venue/deviceRegistration.ts
+
 ## 2026-12-22 - Iteration 269, Recovery servers and device setup (#56)
 
 Saved transfers and key removals name the server used for a check and the actions that use the default server. The warnings still cover trust, wrong answers and connection privacy. Device setup and linked keys use the same network height for expiry. Setup explains who pays. All five remaining Simple decks now pass the ordinary copy checks without jargon exceptions.
