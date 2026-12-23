@@ -1023,6 +1023,10 @@ describe("writes (api.md §5, §6)", () => {
   it.each([
     ["resting IOC", "resting", "0"],
     ["filled without any lots", "filled", "0"],
+    ["short fill", "filled", "1"],
+    ["overfill", "filled", "3"],
+    ["closed with all lots", "closed", "2"],
+    ["closed with excess lots", "closed", "3"],
     ["refusal with a fill", "rejected", "1"],
     ["zero order ID", "closed", "1"],
     ["conflicting order ID", "closed", "1"],
@@ -1047,6 +1051,33 @@ describe("writes (api.md §5, §6)", () => {
       await expect(afterCheck.place(order)).rejects.toMatchObject({ reason: "order_pending" });
       expect(called("POST", "/orders")).toHaveLength(1);
     } finally { routes["POST /orders"] = route; }
+  });
+
+  it("uses the signed order's original lot size for recovery even when markets are offline", async () => {
+    const storage = memoryStorage();
+    const venue = service(storage);
+    const market = (await venue.markets()).markets[0];
+    const submit = routes["POST /orders"];
+    const list = routes["GET /markets"];
+    try {
+      routes["POST /orders"] = () => { throw new Error("response lost"); };
+      await expect(venue.account(trader).place({ market, side: "Bid", type: "LIMIT", price: "1.5", amount: 0.002, tif: "gtc" }))
+        .rejects.toMatchObject({ kind: "network" });
+      routes["GET /markets"] = () => [503, {}];
+      const reopened = service(storage).account(trader);
+      const id = reopened.orderAttempt()!.body.client_id;
+      const row: HistoryOrder = { ...past(31, "resting", "2"), side: "buy", price: "1500", qty: "2000000000", client_id: id };
+      state.history = [row];
+      state.seq = 32;
+      expect((await reopened.checkOrderAttempt(id)).state).toBe("pending");
+      state.history = [{ ...row, filled_lots: "1" }];
+      expect((await reopened.checkOrderAttempt(id)).state).toBe("matched");
+      expect(service(storage).account(trader).orderAttempt()?.match).toEqual(state.history[0]);
+      expect(called("POST", "/orders")).toHaveLength(1);
+    } finally {
+      routes["POST /orders"] = submit;
+      routes["GET /markets"] = list;
+    }
   });
 
   it("does not send an order when its exact request cannot be saved", async () => {

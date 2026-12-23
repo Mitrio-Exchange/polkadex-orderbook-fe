@@ -77,6 +77,30 @@ describe("bounded history is evidence, not a receipt lookup", () => {
   ])("does not match changed terms: %j", (change) => {
     expect(matchOrderAttempt(body, [{ ...history, ...change } as HistoryOrder])).toBeNull();
   });
+  it.each([
+    ["ioc", false, "resting", "0"], ["fok", false, "resting", "0"],
+    ["fok", false, "closed", "1"], ["gtc", true, "resting", "1"],
+    ["gtc", true, "filled", "2"], ["gtc", true, "closed", "1"],
+  ] as const)("rejects impossible entry outcomes for %s post-only %s %s %s", (tif, post_only, outcome, filled_lots) => {
+    const order = { ...body, order_type: { type: "limit", qty: history.qty, price: "1500", tif, post_only } } as const;
+    expect(matchOrderAttempt(order, [{ ...history, tif, post_only, outcome, filled_lots }])).toBeNull();
+  });
+
+  it("does not match a resting market order but allows a partial market close", () => {
+    const order = { ...body, order_type: { type: "market", qty: history.qty } } as const;
+    const row = { ...history, price: null, tif: null, post_only: null };
+    expect(matchOrderAttempt(order, [row])).toEqual(row);
+    expect(matchOrderAttempt(order, [{ ...row, outcome: "resting" }])).toBeNull();
+  });
+
+  it("keeps a legacy request pending if history claims a rejection traded", () => {
+    journal().begin(body, 1000);
+    expect(() => journal().match(body.client_id, { ...history, outcome: "rejected" })).toThrow();
+    expect(journal().read()?.state).toBe("pending");
+    journal().match(body.client_id, { ...history, outcome: "rejected", filled_lots: "0" });
+    expect(journal().read()?.state).toBe("matched");
+  });
+
   it("leaves missing and duplicate references unresolved", () => {
     expect(matchOrderAttempt(body, [])).toBeNull();
     expect(matchOrderAttempt(body, [history, { ...history, order_id: 32 }])).toBeNull();
