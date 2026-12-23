@@ -60,6 +60,21 @@ describe("fetchHistory", () => {
     expect(out).toMatchObject({ kind: "error", status: 429 });
   });
 
+  it("tells a market the feed does not list from a request that failed", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(ok({ s: "error", t: [], errmsg: "Symbol not found: UNIT" }, 404));
+    expect(await fetchHistory(args)).toEqual({ kind: "unlisted", status: 404 });
+  });
+
+  it.each([
+    ["a web server's own 404 page", 404, "<!doctype html>"],
+    ["a 404 for the address, not the market", 404, '{"error":"Not Found"}'],
+    ["another 404 from the feed", 404, '{"s":"error","errmsg":"No provider answered"}'],
+    ["the feed's own refusal of the request", 400, '{"s":"error","errmsg":"bad resolution"}'],
+  ])("keeps %s a failure", async (_what, status, body) => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: false, status, text: async () => body } as Response);
+    expect(await fetchHistory(args)).toMatchObject({ kind: "error", status });
+  });
+
   it("names the missing proxy when a 200 comes back as HTML", async () => {
     /*
       The SPA fallback serves index.html for any unknown path, including

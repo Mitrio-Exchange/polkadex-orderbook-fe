@@ -15,6 +15,7 @@ import {
   DEFAULT_RESOLUTION,
   CHART_COPY,
   chartView,
+  splitTickerPair,
   initialWindow,
   pollWindow,
   mergeBars,
@@ -48,7 +49,7 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
   const [bars, setBars] = useState<Bar[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadedOnce, setLoadedOnce] = useState(false);
-  const [error, setError] = useState<"busy" | "failed" | null>(null);
+  const [error, setError] = useState<"busy" | "failed" | "unlisted" | null>(null);
   const errorId = useId();
   // A new interval needs its own bars but shares the feed's retry deadline.
   const rateLimit = useRef({ until: 0, backoffMs: 0 });
@@ -59,7 +60,8 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
   /* ---------------- data: first load, then poll ---------------- */
 
   useEffect(() => {
-    if (!configured || !marketName || view.state === "unsupported") return;
+    // The name alone decides: an earlier market the feed did not list must not stop this one.
+    if (!configured || !marketName || !splitTickerPair(marketName)) return;
 
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -103,7 +105,11 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
 
       setLoading(false);
       setLoadedOnce(true);
-      if (result.kind === "error") {
+      // The feed answered that it has no such market. Asking again cannot change that, and every
+      // request counts against the feed's shared monthly cap.
+      if (result.kind === "unlisted" && coveredUntil === null) { setError("unlisted"); return; }
+      if (result.kind === "unlisted") setError("failed");
+      else if (result.kind === "error") {
         // chartView keeps any existing bars visible while the warning is shown.
         console.warn(result.message);
         setError(result.status === 429 ? "busy" : "failed");
@@ -136,9 +142,6 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
       if (timer) clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-    // view.state is derived from the other inputs; listing it would restart the
-    // subscription on its own output. The inputs below are the subscription.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [configured, marketName, resolution, reloadKey]);
 
   /* ---------------- the library ---------------- */

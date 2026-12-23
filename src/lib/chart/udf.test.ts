@@ -332,6 +332,11 @@ describe("chartView", () => {
     expect(chartView({ ...base, loading: true }).state).toBe("loading");
   });
 
+  it("says a market has no history here when the feed does not list it, unless it has bars", () => {
+    expect(chartView({ ...base, error: "unlisted" })).toEqual({ state: "unsupported" });
+    expect(chartView({ ...base, error: "unlisted", bars: [bar(T)] })).toEqual({ state: "ready" });
+  });
+
   it("says unconfigured and unsupported rather than failing forever", () => {
     expect(chartView({ ...base, configured: false }).state).toBe("unconfigured");
     expect(chartView({ ...base, marketName: "8-6" }).state).toBe("unsupported");

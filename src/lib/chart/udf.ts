@@ -368,6 +368,7 @@ export const chartView = (s: {
   if (!s.configured) return { state: "unconfigured" };
   if (!splitTickerPair(s.marketName)) return { state: "unsupported" };
   if (s.bars.length > 0) return { state: "ready" };
+  if (s.error === "unlisted") return { state: "unsupported" };
   if (s.error) return { state: "failed", message: s.error };
   if (s.loading || !s.loadedOnce) return { state: "loading" };
   return { state: "empty" };
