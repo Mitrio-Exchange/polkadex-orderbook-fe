@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 const mainAddress = "0x" + "ab".repeat(32);
 export const useTrader = () => ({ mainAddress, tradeAddress: mainAddress });
-// Only the simulated stop can pass this fixture's gate.
+// The saved read and stop fixtures use simulated actions only.
 const simulatedStops = new WeakSet<() => void>();
 const lockedPair = { isLocked: true, unlock: () => { throw Error("Fixture stays locked"); } };
 export const useSigningGate = () => {
@@ -11,6 +11,7 @@ export const useSigningGate = () => {
     issue: null, unlockFor: open ? "fixture" : null, pair: lockedPair,
     blocked: params.has("blockedCancel") ? "Check this device before cancelling." : null,
     run: (action: () => void) => {
+      if (params.has("savedStop") && params.has("checkRead") && !params.has("lockedCancel")) return action();
       if (params.has("stopReview") && simulatedStops.has(action)) return action();
       if (!params.has("lockedCancel")) throw Error("Fixture cannot sign");
       setOpen(true);
@@ -31,12 +32,15 @@ export const useStopWaitingTrade = () => {
 export const useCancelRecovery = () => {
   const params = new URLSearchParams(location.search);
   const [failed, setFailed] = useState(params.has("stopReadError"));
+  const [read, setRead] = useState("");
   const [closed, setClosed] = useState(false);
   const [change, setChange] = useState("");
   useEffect(() => {
     const update = (event: Event) => {
       const kind = (event as CustomEvent<string>).detail;
       setChange(kind);
+      if (kind === "failure" || kind === "success") setRead(kind);
+      if (kind === "removed") setRead("");
       if (kind === "unreadable") setFailed(true);
     };
     window.addEventListener("change-saved-stop", update);
@@ -44,8 +48,14 @@ export const useCancelRecovery = () => {
   }, []);
   const attempts = params.has("savedStop") && !closed && change !== "removed"
     ? [{ id: change === "replacement" ? "new" : "saved", orderId: change === "replacement" ? 24 : 23,
-      state: params.has("lockedCancel") && change !== "receipt" ? "pending" : "stopped" }] : [];
-  return { attempts, failed, refresh: () => setFailed(false), acknowledge: () => setClosed(true) };
+      state: (params.has("lockedCancel") || params.has("checkRead")) && change !== "receipt" ? "pending" : "stopped" }] : [];
+  const check = () => {
+    document.body.dataset.checks = String(Number(document.body.dataset.checks ?? 0) + 1);
+    setRead("busy");
+  };
+  const action = read ? { id: "saved", kind: "check", busy: read === "busy", failed: read === "failure",
+    result: read === "success" ? { state: "waiting", checkedAt: 1700000000000 } : undefined } : null;
+  return { attempts, failed, check, action, refresh: () => setFailed(false), acknowledge: () => setClosed(true) };
 };
 export const useWaitingTrades = () => {
   const params = new URLSearchParams(location.search);

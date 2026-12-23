@@ -7,6 +7,46 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 268, Saved stop check focus (#89)
+
+Check this trade keeps keyboard focus and announces when a saved stop check is busy. Repeated activation cannot start a second check. When another tab replaces or removes the request, the app retires the obsolete read and keeps the next action reachable without taking focus back from someone who moved on.
+
+**Red run.**
+
+Using .env.example, vitest run src/features/simpleTrade/CancelRecovery.test.tsx at ce681d85 failed toBeEnabled twice with 49 passes. At 9fdc5ce4 Chrome found no busy announcement on either path. At ba14db25 seven cases failed because a running check was not aborted or a completed observation followed the wrong trade. At 77ea15c3 and 70310a40 unit and Chrome tests reproduced a focus transfer after deliberate blur. At f609d5e4 one of 61 tests still redirected focus after a receipt replaced a check.
+
+**Green run.**
+
+All 61 focused cases and 7,882 tests across 297 files passed after restoration. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 201 layout, 58 hosted, 22 static-site and one maintenance case with extra server startup time.
+
+**Mutation probes.**
+
+Caught and restored all 16 changes. Keeping a completed action initially escaped detection. Added a switch back to the original trade at f609d5e4 and confirmed the mutation failed.
+
+| Change | Failing check |
+| --- | --- |
+| Disable the active button, enable siblings, remove either accessibility state or permit repeat activation individually | Active check through success and failure |
+| Forget the focused origin, retain it after a receipt or ignore blur | Removal, blurred receipt and deliberate blur |
+| Ignore a failed read, changed state, request ID, order number or creation time separately | Unreadable data, receipt, replacement, completed check and changed time |
+| Skip abort or leave the old read in control | Changed trade and starting a new check before the old one settles |
+| Keep a completed action across replacement | Restored original trade |
+
+**Pre-submission review.**
+
+Reviewed the complete diff against 83ff663a, #89, #372, #374 and #379. Traced Waiting trades, unlock, slow checks, keyboard retry and storage updates. Review found that replacement could keep other buttons disabled and attach an old result to a different trade. Focus could also return after blur. Added failing tests before each fix. Rechecked wallet changes, disabled controls, receipt closure, failed reads, duplicate activations and late responses.
+
+**Remaining work.**
+
+Keep #89 open for physical devices, screen readers, 400% zoom and performance budgets. Chrome uses simulated checks at 320 CSS pixels and double text. No live stops or wallet actions. Used tracked UX learnings because the maintained Mitrio file was absent.
+
+- TDD-red: ce681d85 | src/features/simpleTrade/CancelRecovery.test.tsx | src/features/simpleTrade/CancelRecovery.tsx
+- TDD-red: 9fdc5ce4 | e2e/layout/saved-stop.spec.ts | src/features/simpleTrade/CancelRecovery.tsx
+- TDD-red: ba14db25 | src/features/simpleTrade/CancelRecovery.test.tsx | src/core/hooks/useCancelRecovery.ts
+- TDD-red: ba14db25 | src/features/simpleTrade/CancelRecovery.test.tsx | src/features/simpleTrade/CancelRecovery.tsx
+- TDD-red: 77ea15c3 | src/features/simpleTrade/CancelRecovery.test.tsx | src/features/simpleTrade/CancelRecovery.tsx
+- TDD-red: 70310a40 | e2e/layout/saved-stop.spec.ts | src/features/simpleTrade/CancelRecovery.tsx
+- TDD-red: f609d5e4 | src/features/simpleTrade/CancelRecovery.test.tsx | src/features/simpleTrade/CancelRecovery.tsx
+
 ## 2026-12-22 - Iteration 267, Plain trade recovery (#56)
 
 Saved trade and stop messages now explain what the trading service reported, what is still unknown and why a check cannot prove the result. Check trade status explains that the check never resends a trade. Removed jargon exceptions for all nine affected messages across the two copy decks.

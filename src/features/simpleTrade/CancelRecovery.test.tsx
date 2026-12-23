@@ -375,6 +375,133 @@ it("ignores a late unlock after dismissal", async () => {
   expect(mock.check).not.toHaveBeenCalled();
 });
 
+it.each(["success", "failure"])("keeps the active stop check focused and prevents duplicate checks through %s", async outcome => {
+  let finish!: () => void;
+  mock.check.mockReturnValue(new Promise((resolve, reject) => {
+    finish = () => outcome === "failure" ? reject(Error("offline")) :
+      resolve({ state: "waiting", seq: 32, checkedAt: Date.now() });
+  }));
+  mock.read.mockReturnValue([a, { ...a, id: "attempt-b", orderId: 14 }]);
+  render(tree());
+  const [first, second] = await screen.findAllByRole("button", { name: T.check });
+  first.focus();
+  fireEvent.click(first);
+  await screen.findByText(T.checking);
+  expect(first).toHaveFocus();
+  expect(first).toBeEnabled();
+  expect(first).toHaveAttribute("aria-disabled", "true");
+  expect(first).toHaveAttribute("aria-busy", "true");
+  expect(second).toBeDisabled();
+  fireEvent.click(first);
+  fireEvent.click(second);
+  expect(mock.gate).toHaveBeenCalledTimes(1);
+  expect(mock.check).toHaveBeenCalledTimes(1);
+  await act(async () => finish());
+  await screen.findByText(outcome === "failure" ? T.checkFailed : T.reports.waiting);
+  expect(first).toHaveFocus();
+  expect(first).not.toHaveAttribute("aria-disabled", "true");
+  expect(first).not.toHaveAttribute("aria-busy", "true");
+  expect(second).toBeEnabled();
+  expect(mock.acknowledge).not.toHaveBeenCalled();
+});
+
+it.each(["removed", "unreadable", "receipt", "replacement", "order", "time"] as const)(
+  "retires a busy read and keeps a reachable action on %s", async change => {
+    let finish!: (value: unknown) => void;
+    mock.check.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    const onEmpty = vi.fn();
+    render(tree(false, onEmpty));
+    const first = await screen.findByRole("button", { name: T.check });
+    first.focus();
+    fireEvent.click(first);
+    await screen.findByText(T.checking);
+    const signal = mock.check.mock.calls[0][2] as AbortSignal;
+    if (change === "unreadable") mock.read.mockImplementation(() => { throw Error("offline"); });
+    else if (change === "removed") mock.read.mockReturnValue([]);
+    else if (change === "receipt") mock.read.mockReturnValue([{ ...a, state: "stopped" }]);
+    else mock.read.mockReturnValue([{ ...a, ...(
+      change === "order" ? { orderId: 88 } : change === "time" ? { createdAt: 2000 } : { id: "new" }) }]);
+    act(() => { window.dispatchEvent(new Event("storage")); });
+    await waitFor(() => expect(signal.aborted).toBe(true));
+    if (change === "removed") expect(onEmpty).toHaveBeenCalledTimes(1);
+    else {
+      const name = change === "unreadable" ? T.refresh : change === "receipt" ? T.done : T.check;
+      const next = await screen.findByRole("button", { name });
+      expect(next).toBeEnabled();
+      expect(next).toHaveFocus();
+    }
+    await act(async () => finish({ state: "closed", seq: 32, checkedAt: 1000 }));
+    expect(screen.queryByText(T.reports.closed)).toBeNull();
+    expect(mock.acknowledge).not.toHaveBeenCalled();
+    expect(mock.check).toHaveBeenCalledTimes(1);
+  }
+);
+
+it("does not show a completed check against another trade with the same request ID", async () => {
+  mock.check.mockResolvedValue({ state: "waiting", seq: 32, checkedAt: 1000 });
+  render(tree());
+  fireEvent.click(await screen.findByRole("button", { name: T.check }));
+  await screen.findByText(T.reports.waiting);
+  mock.read.mockReturnValue([{ ...a, orderId: 88 }]);
+  act(() => { window.dispatchEvent(new Event("storage")); });
+  await screen.findByText("Trade 88");
+  expect(screen.queryByText(T.reports.waiting)).toBeNull();
+  mock.read.mockReturnValue([a]);
+  act(() => { window.dispatchEvent(new Event("storage")); });
+  await screen.findByText("Trade 13");
+  expect(screen.queryByText(T.reports.waiting)).toBeNull();
+});
+
+it("does not redirect focus after a user blurs the running check before removal", async () => {
+  mock.check.mockReturnValue(new Promise(() => {}));
+  const onEmpty = vi.fn();
+  render(tree(false, onEmpty));
+  const check = await screen.findByRole("button", { name: T.check });
+  check.focus();
+  fireEvent.click(check);
+  await screen.findByText(T.checking);
+  check.blur();
+  mock.read.mockReturnValue([]);
+  act(() => { window.dispatchEvent(new Event("storage")); });
+  await waitFor(() => expect(check).not.toBeInTheDocument());
+  expect(onEmpty).not.toHaveBeenCalled();
+});
+
+it("lets a replacement start its own check before the original settles", async () => {
+  let finish!: (value: unknown) => void;
+  mock.check.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }))
+    .mockResolvedValueOnce({ state: "waiting", seq: 34, checkedAt: 2000 });
+  render(tree());
+  fireEvent.click(await screen.findByRole("button", { name: T.check }));
+  await screen.findByText(T.checking);
+  mock.read.mockReturnValue([{ ...a, id: "new" }]);
+  act(() => { window.dispatchEvent(new Event("storage")); });
+  fireEvent.click(await screen.findByRole("button", { name: T.check }));
+  expect(mock.check).toHaveBeenCalledTimes(2);
+  await screen.findByText(T.reports.waiting);
+  await act(async () => finish({ state: "closed", seq: 32, checkedAt: 1000 }));
+  expect(screen.getByText(T.reports.waiting)).toBeVisible();
+  expect(screen.queryByText(T.reports.closed)).toBeNull();
+});
+
+it("does not keep an old focus target once the check has become a receipt", async () => {
+  mock.check.mockReturnValue(new Promise(() => {}));
+  const onEmpty = vi.fn();
+  render(tree(false, onEmpty));
+  const check = await screen.findByRole("button", { name: T.check });
+  check.focus();
+  fireEvent.click(check);
+  await screen.findByText(T.checking);
+  mock.read.mockReturnValue([{ ...a, state: "stopped" }]);
+  act(() => { window.dispatchEvent(new Event("storage")); });
+  const close = await screen.findByRole("button", { name: T.done });
+  close.blur();
+  mock.read.mockReturnValue([]);
+  act(() => { window.dispatchEvent(new Event("storage")); });
+  await waitFor(() => expect(close).not.toBeInTheDocument());
+  expect(onEmpty).not.toHaveBeenCalled();
+});
+
 it("aborts a running check on wallet change and ignores its late response", async () => {
   let finish!: (value: unknown) => void; mock.check.mockReturnValue(new Promise(resolve => { finish = resolve; }));
   const view = render(tree()); fireEvent.click(await screen.findByRole("button", { name: T.check }));
