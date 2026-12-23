@@ -171,6 +171,14 @@ it("restores focus on retry even after a failed check", async () => {
   expect(await screen.findByRole("button", { name: T.check })).toHaveFocus();
 });
 
+it("keeps stop observations separate from proof that a stop worked", () => {
+  expect(T.reports.waiting).toMatch(/do not know if the stop worked/i);
+  expect(T.reports.filled).toMatch(/all coins traded.*does not prove the stop request worked/i);
+  expect(T.reports.closed).toMatch(/trade closed.*does not say why/i);
+  expect(T.storageAfterSend).toMatch(/may have reached the trading service/i);
+  expect(T.storageAfterSend).toMatch(/check.*before/i);
+});
+
 it("describes each pending action with its own trade, uncertainty and read-only scope", async () => {
   mock.read.mockReturnValue([a, { ...a, id: "attempt-b", orderId: 14 }]);
   mock.check.mockRejectedValueOnce(Error("offline"));
@@ -187,7 +195,7 @@ it("describes each pending action with its own trade, uncertainty and read-only 
   await screen.findByText(T.reports.waiting);
   expect(second).toHaveAccessibleDescription(/still lists the trade as waiting.*last check/i);
   expect(second).toHaveAccessibleDescription(/missing rows do not prove a stop/i);
-  expect(second).toHaveAccessibleDescription(/node reports.*not proof/i);
+  expect(second).toHaveAccessibleDescription(/trading service.*not proof from the network/i);
   expect(first).not.toHaveAccessibleDescription(/still lists the trade as waiting/i);
   mock.read.mockReturnValue([{ ...a, id: "attempt-b", orderId: 14 }]);
   act(() => { window.dispatchEvent(new Event("storage")); });
@@ -203,7 +211,7 @@ it("describes the known result and any close error on the matching action", asyn
   const close = await screen.findByRole("button", { name: T.done });
   expect(close).toHaveAccessibleDescription(/Trade 13.*rest of this trade has stopped/i);
   expect(close).not.toHaveAccessibleDescription(/still do not know/i);
-  expect(close).toHaveAccessibleDescription(/node reports.*not proof/i);
+  expect(close).toHaveAccessibleDescription(/trading service.*not proof from the network/i);
   fireEvent.click(close);
   await screen.findByRole("alert");
   expect(close).toHaveAccessibleDescription(/could not close this result/i);

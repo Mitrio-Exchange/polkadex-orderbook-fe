@@ -82,9 +82,10 @@ describe("the destination named in Help and recovery instructions", () => {
     expect(message).not.toMatch(/try again|not sent|said no/i);
   });
 
-  it("keeps the node's recent history distinct from the user's destination", () => {
+  it("keeps the trading service report distinct from the History destination", () => {
     for (const report of [ORDER_RECOVERY.missing, ORDER_RECOVERY.found]) {
-      expect(report).toMatch(/node.*history/);
+      expect(report).toMatch(/trading service/i);
+      expect(report).toMatch(/recent trades/i);
       expect(report).not.toContain(TERMS.history);
     }
   });

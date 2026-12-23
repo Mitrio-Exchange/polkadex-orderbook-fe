@@ -29,8 +29,6 @@ const MAX = {
   deviceAccess: 9,
   deviceRemoval: 26,
   depositRecovery: 12,
-  orderRecovery: 4,
-  cancelRecovery: 5,
   recoveryPrivacy: 2,
 } as const;
 /**
@@ -67,16 +65,6 @@ const DECK_ALLOW: Record<string, { words: string[]; max: number; reason: string 
     max: MAX.depositRecovery,
     reason: "Recovery for a saved add-funds request: the user picks a node to check.",
   },
-  orderRecovery: {
-    words: ["node", "chain"],
-    max: MAX.orderRecovery,
-    reason: "Recovery for a trade whose reply was lost: the trading node is the one asked.",
-  },
-  cancelRecovery: {
-    words: ["node", "chain"],
-    max: MAX.cancelRecovery,
-    reason: "Recovery for a stop whose reply was lost: the trading node is the one asked.",
-  },
   recoveryPrivacy: {
     words: ["node"],
     max: MAX.recoveryPrivacy,
@@ -85,7 +73,7 @@ const DECK_ALLOW: Record<string, { words: string[]; max: number; reason: string 
 };
 
 /** The only decks allowed any jargon. Adding one is a review decision, not an edit. */
-const FROZEN_DECKS = ["deviceSetup", "deviceAccess", "deviceRemoval", "depositRecovery", "orderRecovery", "cancelRecovery", "recoveryPrivacy"];
+const FROZEN_DECKS = ["deviceSetup", "deviceAccess", "deviceRemoval", "depositRecovery", "recoveryPrivacy"];
 
 /**
  * The Advanced view's decks (docs/UX.md 6.1: "Advanced may use ..."). They may use the Advanced
