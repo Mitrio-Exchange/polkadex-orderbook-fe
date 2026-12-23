@@ -64,7 +64,7 @@ Other hard rules (details in `CLAUDE.md` and `docs/ENGINEERING-RULES.md`):
 
 ## CTO coordination (read first each working day)
 
-Priorities, standing instructions, decisions and status for this repository live in `docs/cto/`. Read `docs/cto/README.md` once, then each day read `docs/cto/FROM-CTO.md`, `docs/cto/DECISIONS.md`, and new comments on issue #104 ("CTO notes").
-The backlog is the GitHub Project https://github.com/orgs/Mitrio-Exchange/projects/1: file every item there with a priority.
-At the end of each working block update your status in the private CTO repo, never in this public one.
-Nothing is merged, deployed or posted without the CEO. No credentials anywhere.
+The hand-off between the CEO, the Group CTO and this workstream is the GitHub Project https://github.com/orgs/Mitrio-Exchange/projects/1 (CEO decision, 2026-12-11). Read the Project README (Project details) once, then each day read the "Prioritized backlog" view, highest priority first, and new comments on the items you hold. If you cannot open the Project, ask for the item.
+Keep each item's Status true. A question or a blocker is a comment on its item; anything new is a new item with Priority, Rank and Release; a question for the CEO is an item titled "[Decision] ...". This repository is public, so nothing sensitive goes in an issue or a comment.
+At the end of each working block post a Project status update. How this works, and what the files in `docs/cto/` are for: `docs/cto/README.md`.
+Nothing is released, deployed, signed, posted or sent without the CEO. Until the testnet launch this workstream merges its own pull requests once the required checks pass (issue #263). No credentials anywhere.
