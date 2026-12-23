@@ -133,6 +133,17 @@ describe("the one setup screen", () => {
     expect(confirm).not.toHaveBeenCalled();
   });
 
+  it("names the payer and the same network height used by device access", async () => {
+    const { confirm } = open();
+    const review = await screen.findByRole("region", { name: S.title });
+    await userEvent.click(within(review).getByText(T.details));
+    expect(within(review).getByText(/access ends at network height/i)).toHaveTextContent("649,000");
+    await userEvent.click(screen.getByRole("button", { name: S.changeLimits }));
+    expect(screen.getByRole("radio", { name: /ask the exchange to pay/i })).toBeChecked();
+    expect(screen.getByRole("radio", { name: T.direct })).not.toBeChecked();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
   it("states D7's limits in the market's coin and confirms every market priced in it", async () => {
     const { confirm } = open();
     const review = await screen.findByRole("region", { name: S.title });
