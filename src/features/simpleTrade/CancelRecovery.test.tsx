@@ -446,6 +446,10 @@ it("does not show a completed check against another trade with the same request 
   act(() => { window.dispatchEvent(new Event("storage")); });
   await screen.findByText("Trade 88");
   expect(screen.queryByText(T.reports.waiting)).toBeNull();
+  mock.read.mockReturnValue([a]);
+  act(() => { window.dispatchEvent(new Event("storage")); });
+  await screen.findByText("Trade 13");
+  expect(screen.queryByText(T.reports.waiting)).toBeNull();
 });
 
 it("does not redirect focus after a user blurs the running check before removal", async () => {
@@ -478,6 +482,24 @@ it("lets a replacement start its own check before the original settles", async (
   await act(async () => finish({ state: "closed", seq: 32, checkedAt: 1000 }));
   expect(screen.getByText(T.reports.waiting)).toBeVisible();
   expect(screen.queryByText(T.reports.closed)).toBeNull();
+});
+
+it("does not keep an old focus target once the check has become a receipt", async () => {
+  mock.check.mockReturnValue(new Promise(() => {}));
+  const onEmpty = vi.fn();
+  render(tree(false, onEmpty));
+  const check = await screen.findByRole("button", { name: T.check });
+  check.focus();
+  fireEvent.click(check);
+  await screen.findByText(T.checking);
+  mock.read.mockReturnValue([{ ...a, state: "stopped" }]);
+  act(() => { window.dispatchEvent(new Event("storage")); });
+  const close = await screen.findByRole("button", { name: T.done });
+  close.blur();
+  mock.read.mockReturnValue([]);
+  act(() => { window.dispatchEvent(new Event("storage")); });
+  await waitFor(() => expect(close).not.toBeInTheDocument());
+  expect(onEmpty).not.toHaveBeenCalled();
 });
 
 it("aborts a running check on wallet change and ignores its late response", async () => {
