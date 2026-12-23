@@ -289,6 +289,16 @@ describe("approved device limits", () => {
     expect(confirm).toHaveBeenLastCalledWith(expect.objectContaining({ checkOnly: true, mode: "sponsored" }));
   });
 
+  it("offers no way on when the key has different access on the network", async () => {
+    const confirm = vi.fn().mockRejectedValue({ kind: "invalid", reason: "setup_mismatch" });
+    open({ onConfirm: confirm });
+    await userEvent.click(await screen.findByRole("button", { name: S.confirm }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(T.errors.setup_mismatch);
+    expect(screen.getByRole("button", { name: S.confirm })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: S.changeLimits })).toBeNull();
+    expect(confirm).toHaveBeenCalledOnce();
+  });
+
   it("blocks a second confirmation if setup storage fails during the first review", async () => {
     const confirm = vi.fn().mockRejectedValue({ kind: "config", reason: "setup_unreadable" });
     open({ onConfirm: confirm });
