@@ -171,6 +171,14 @@ it("restores focus on retry even after a failed check", async () => {
   expect(await screen.findByRole("button", { name: T.check })).toHaveFocus();
 });
 
+it("keeps stop observations separate from proof that a stop worked", () => {
+  expect(T.reports.waiting).toMatch(/do not know if the stop worked/i);
+  expect(T.reports.filled).toMatch(/all coins traded.*does not prove the stop request worked/i);
+  expect(T.reports.closed).toMatch(/trade closed.*does not say why/i);
+  expect(T.storageAfterSend).toMatch(/may have reached the trading service/i);
+  expect(T.storageAfterSend).toMatch(/check.*before/i);
+});
+
 it("describes each pending action with its own trade, uncertainty and read-only scope", async () => {
   mock.read.mockReturnValue([a, { ...a, id: "attempt-b", orderId: 14 }]);
   mock.check.mockRejectedValueOnce(Error("offline"));

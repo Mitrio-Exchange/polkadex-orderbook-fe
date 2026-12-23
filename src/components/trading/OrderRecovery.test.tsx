@@ -54,7 +54,7 @@ describe("an unresolved trade after reopening the app", () => {
     state.attempt = { ...pending, state: "matched", match: { outcome: "filled" } };
     open();
     const done = screen.getByRole("button", { name: T.done });
-    expect(done).toHaveAccessibleDescription(/trading service/i);
+    expect(done).toHaveAccessibleDescription(/we found.*match.*trading service/i);
     expect(done).toHaveAccessibleDescription(/not proof from the network/i);
     expect(done).not.toHaveAccessibleDescription(/node|chain/i);
   });
