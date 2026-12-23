@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-22, Iteration 269. Removed the last Simple jargon exceptions. Wider copy review stays open (#56). Next check touch targets and key identification for linked permissions (#89).
+
 2026-12-22, Iteration 268. Saved stop check focus and stale read tests passed locally. Device qualification stays open (#89). Next simplify recovery server and access messages (#56).
 
 2026-12-22, Iteration 267. Saved trade and stop messages pass the copy checks without exceptions. Wider audit remains open (#56). Next check keyboard focus during saved stop reads (#89).

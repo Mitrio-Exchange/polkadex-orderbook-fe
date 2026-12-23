@@ -7,6 +7,51 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 269, Recovery servers and device setup (#56)
+
+Saved transfers and key removals name the server used for a check and the actions that use the default server. The warnings still cover trust, wrong answers and connection privacy. Device setup and linked keys use the same network height for expiry. Setup explains who pays. All five remaining Simple decks now pass the ordinary copy checks without jargon exceptions.
+
+**Red run.**
+
+With .env.example, vitest run src/copy/copy.test.ts src/pages/Transfer.recovery.test.tsx src/core/hooks/useDeviceRemovalRecovery.test.tsx at ec3bae5c had 51 failures and 2,040 passes. The first changes passed all 2,091. Adding DeviceSetup, DevicePermissions and TradingAccounts at c9791d27 exposed 18 failures in 2,223 tests. All passed after aligning setup. At 94fedf01 the default actions and step explanation failed. The eligibility test initially opened settings during fee estimation. At d0027c48 it waited for review and reproduced the missing balance rule before the copy fix.
+
+**Green run.**
+
+All 2,224 focused tests and 7,883 tests across 297 files passed. App and browser TypeScript, guards and production build passed with existing bundle warnings. Local Chrome passed 201 layout, 58 hosted, 22 static-site and one maintenance case with extra server startup time.
+
+**Mutation probes.**
+
+Caught and restored 17 individual changes.
+
+| Change | Failing check |
+| --- | --- |
+| Restore a banned word in each of five decks | Automatic copy checks |
+| Remove expiry units in setup or access, or drop the step explanation | Setup review and installed permissions |
+| Hide the payer or replace the balance rule | Setup payment settings |
+| Reverse report privacy, omit connection visibility, weaken trust or drop the wrong answer warning | Accessible descriptions on transfer and removal |
+| Change the default continuation or status action, or hide the server label | Recovery instructions and accessible name |
+
+**Pre-submission review.**
+
+Reviewed the full diff against 3e5870c2, #56 and the recent trade recovery and focus changes in #379 and #380. Traced the setup fee review and payment options, linked limits, default and custom searches and failure messages. Review found inconsistent expiry labels, vague default actions and a risk of claiming a low balance when no supported minimum matched. Added failing tests and fixed those messages. Rechecked the final diff for Advanced vocabulary scope, server warnings, fee responsibility and uncertain results. Signing, payment selection and retry behavior are unchanged.
+
+**Remaining work.**
+
+Keep #56 open for the wider journey, terminology and remedy audit. These checks use simulated reads and wallets. No live fees or user comprehension study. Used tracked UX learnings because the maintained Mitrio file was absent.
+
+The change to check.ts updates comments about the removed exceptions. The vocabulary rules stay unchanged.
+
+- TDD-red: c9791d27 | src/copy/copy.test.ts | src/copy/check.ts
+- TDD-red: ec3bae5c | src/copy/copy.test.ts | src/copy/depositRecovery.ts
+- TDD-red: ec3bae5c | src/copy/copy.test.ts | src/copy/deviceRemoval.ts
+- TDD-red: ec3bae5c | src/copy/copy.test.ts | src/copy/recoveryPrivacy.ts
+- TDD-red: ec3bae5c | src/copy/copy.test.ts | src/copy/deviceAccess.ts
+- TDD-red: c9791d27 | src/features/connect/DeviceSetup.test.tsx | src/copy/deviceSetup.ts
+- TDD-red: 94fedf01 | src/components/account/DevicePermissions.test.tsx | src/copy/deviceAccess.ts
+- TDD-red: 94fedf01 | src/pages/Transfer.recovery.test.tsx | src/copy/depositRecovery.ts
+- TDD-red: 94fedf01 | src/core/hooks/useDeviceRemovalRecovery.test.tsx | src/copy/deviceRemoval.ts
+- TDD-red: d0027c48 | src/features/connect/DeviceSetup.test.tsx | src/copy/deviceSetup.ts
+
 ## 2026-12-22 - Iteration 268, Saved stop check focus (#89)
 
 Check this trade keeps keyboard focus and announces when a saved stop check is busy. Repeated activation cannot start a second check. When another tab replaces or removes the request, the app retires the obsolete read and keeps the next action reachable without taking focus back from someone who moved on.
