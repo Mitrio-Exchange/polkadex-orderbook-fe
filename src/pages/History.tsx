@@ -81,7 +81,7 @@ function HistoryNavigation({ tab, search, current }: {
     return <Link key={label} to={{ search: params.toString() }} replace
       ref={selected && (list || active.lists.length === 1) ? current : undefined}
       aria-current={selected ? "page" : undefined}
-      className={`rounded-lg px-3 py-2 text-sm font-semibold ${selected ? "bg-surface-2 text-text" : "text-muted hover:text-text"}`}>
+      className={`inline-flex items-center min-h-[44px] min-w-[44px] max-w-full [overflow-wrap:anywhere] rounded-lg px-3 py-2 text-sm font-semibold ${selected ? "bg-surface-2 text-text" : "text-muted hover:text-text"}`}>
       {label}
     </Link>;
   };

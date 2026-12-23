@@ -139,6 +139,7 @@ function TradeWorkspace({ selector, chooseMarket, market, id, marketsLoading, ma
     }));
     setSide(next);
   };
+  const guidance = useRef<HTMLParagraphElement>(null);
   const [formBusy, setBusy] = useState(false);
   const [handoff, setHandoff] = useState<SimpleDraft | null>(null);
   const [focusAmount, setFocusAmount] = useState(false);
@@ -156,13 +157,13 @@ function TradeWorkspace({ selector, chooseMarket, market, id, marketsLoading, ma
     <div className="flex-1 flex flex-col min-w-0 [overflow-wrap:anywhere]">
       <MarketBar selector={selector} chooseMarket={chooseMarket} market={market} day={day} switcher={switcher} mode={mode} setMode={switchView} busy={busy} />
       <div className="trade-actions px-[16px] py-2 text-xs text-muted">
-        <p>{busy ? TRADE_VIEW.busy : TRADE_VIEW.drafts}</p>
+        <p ref={guidance} tabIndex={-1}>{busy ? TRADE_VIEW.busy : TRADE_VIEW.drafts}</p>
         {preferenceFailed && <p role="status">{TRADE_VIEW.failed}</p>}
         {mode === "simple" && !busy && market && venueConfig.ok && (
           <WalletDraftFile venue={venueConfig.config} market={market} draft={simple} onApply={setSimple} />
         )}
       </div>
-      <ErrorBoundary label={ORDER_RECOVERY.title}><OrderRecovery onEmpty={() => selector.current?.focus()} /></ErrorBoundary>
+      <ErrorBoundary label={ORDER_RECOVERY.title}><OrderRecovery onEmpty={() => (busy ? guidance : selector).current?.focus()} /></ErrorBoundary>
       {unknown ? (
         <MarketUnavailable id={id} failed={marketsFailed} />
       ) : (
