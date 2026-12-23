@@ -375,6 +375,36 @@ it("ignores a late unlock after dismissal", async () => {
   expect(mock.check).not.toHaveBeenCalled();
 });
 
+it.each(["success", "failure"])("keeps the active stop check focused and prevents duplicate checks through %s", async outcome => {
+  let finish!: () => void;
+  mock.check.mockReturnValue(new Promise((resolve, reject) => {
+    finish = () => outcome === "failure" ? reject(Error("offline")) :
+      resolve({ state: "waiting", seq: 32, checkedAt: Date.now() });
+  }));
+  mock.read.mockReturnValue([a, { ...a, id: "attempt-b", orderId: 14 }]);
+  render(tree());
+  const [first, second] = await screen.findAllByRole("button", { name: T.check });
+  first.focus();
+  fireEvent.click(first);
+  await screen.findByText(T.checking);
+  expect(first).toHaveFocus();
+  expect(first).toBeEnabled();
+  expect(first).toHaveAttribute("aria-disabled", "true");
+  expect(first).toHaveAttribute("aria-busy", "true");
+  expect(second).toBeDisabled();
+  fireEvent.click(first);
+  fireEvent.click(second);
+  expect(mock.gate).toHaveBeenCalledTimes(1);
+  expect(mock.check).toHaveBeenCalledTimes(1);
+  await act(async () => finish());
+  await screen.findByText(outcome === "failure" ? T.checkFailed : T.reports.waiting);
+  expect(first).toHaveFocus();
+  expect(first).not.toHaveAttribute("aria-disabled", "true");
+  expect(first).not.toHaveAttribute("aria-busy", "true");
+  expect(second).toBeEnabled();
+  expect(mock.acknowledge).not.toHaveBeenCalled();
+});
+
 it("aborts a running check on wallet change and ignores its late response", async () => {
   let finish!: (value: unknown) => void; mock.check.mockReturnValue(new Promise(resolve => { finish = resolve; }));
   const view = render(tree()); fireEvent.click(await screen.findByRole("button", { name: T.check }));
