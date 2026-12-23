@@ -33,7 +33,8 @@ import { TERMS } from "@/copy/terms";
 import { TRANSFER_STATUS } from "@/copy/transferStatus";
 import { HISTORY_TAB, HISTORY_TABS, historyLink } from "@/lib/routes/history";
 import { NOTIFICATIONS } from "@orderbook/core/constants/notifications";
-vi.mock("@/components/trading/OrderRecovery", () => ({ OrderRecovery: () => <div data-testid="trade-recovery" /> }));
+vi.mock("@/components/trading/OrderRecovery", () => ({ OrderRecovery: ({ onEmpty }: { onEmpty?: () => void }) =>
+  <button data-testid="trade-recovery" onClick={onEmpty}>Dismiss saved trade</button> }));
 
 /*
  * The Activity page's five tabs: each says why its list is empty, and shows its rows once the list
@@ -129,6 +130,18 @@ beforeEach(() => {
 });
 
 describe("each Activity tab shows its rows once the list is ready", () => {
+  it.each(HISTORY_TABS)("returns from saved trade dismissal to the current %s list", async tab => {
+    render(<MemoryRouter initialEntries={[historyLink(tab)]}><History /></MemoryRouter>);
+    const user = userEvent.setup();
+    screen.getByTestId("trade-recovery").focus();
+    await user.keyboard("{Enter}");
+    const nav = screen.getByRole("navigation", { name: tab === HISTORY_TAB.open ? "History sections" : "History lists" });
+    expect(within(nav).getByRole("link", { current: "page" })).toHaveFocus();
+    for (const link of within(nav).getAllByRole("link")) {
+      expect(link).toHaveClass("min-h-[44px]", "min-w-[44px]");
+    }
+  });
+
   it("opens order history from an uncertain trade and warns that missing rows are not a result", () => {
     render(<MemoryRouter initialEntries={["/wallet/activity?tab=orders&check=trade"]}><History /></MemoryRouter>);
     expect(text()).toContain("FILLED");

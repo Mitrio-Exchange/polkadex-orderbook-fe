@@ -13,7 +13,7 @@ import { HISTORY } from "@/copy/history";
 import { endOfDay, format, parseISO } from "date-fns";
 import { useProfile } from "@orderbook/core/providers/user/profile";
 import { useSessionProvider } from "@orderbook/core/providers/user/sessionProvider";
-import { useState, type ReactElement } from "react";
+import { useRef, useState, type Ref, type ReactElement } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
 import { WAITING_TRADES } from "@/copy/waitingTrades";
@@ -71,14 +71,17 @@ const sections = [
   { label: TERMS.waiting, lists: [{ tab: HISTORY_TAB.open, label: TERMS.waiting }] },
 ];
 
-function HistoryNavigation({ tab, search }: { tab: HistoryTab; search: URLSearchParams }) {
+function HistoryNavigation({ tab, search, current }: {
+  tab: HistoryTab; search: URLSearchParams; current: Ref<HTMLAnchorElement>;
+}) {
   const active = sections.find(section => section.lists.some(list => list.tab === tab))!;
-  const link = (target: HistoryTab, label: string, selected: boolean) => {
+  const link = (target: HistoryTab, label: string, selected: boolean, list = false) => {
     const params = new URLSearchParams(search);
     params.set("tab", target);
     return <Link key={label} to={{ search: params.toString() }} replace
+      ref={selected && (list || active.lists.length === 1) ? current : undefined}
       aria-current={selected ? "page" : undefined}
-      className={`rounded-lg px-3 py-2 text-sm font-semibold ${selected ? "bg-surface-2 text-text" : "text-muted hover:text-text"}`}>
+      className={`inline-flex items-center min-h-[44px] min-w-[44px] max-w-full [overflow-wrap:anywhere] rounded-lg px-3 py-2 text-sm font-semibold ${selected ? "bg-surface-2 text-text" : "text-muted hover:text-text"}`}>
       {label}
     </Link>;
   };
@@ -87,7 +90,7 @@ function HistoryNavigation({ tab, search }: { tab: HistoryTab; search: URLSearch
       {sections.map(section => link(section === active ? tab : section.lists[0].tab, section.label, section === active))}
     </nav>
     {active.lists.length > 1 && <nav aria-label={HISTORY.lists} className="mt-1 flex flex-wrap gap-1">
-      {active.lists.map(list => link(list.tab, list.label, list.tab === tab))}
+      {active.lists.map(list => link(list.tab, list.label, list.tab === tab, true))}
     </nav>}
   </>;
 }
@@ -111,6 +114,7 @@ type DateRange = { dateFrom: Date; dateTo: Date };
 type TransferTab = "deposits" | "withdrawals";
 
 export function History() {
+  const currentList = useRef<HTMLAnchorElement>(null);
   const [search] = useSearchParams();
   const tab = historyTab(search.get("tab"));
   const session = useSessionProvider();
@@ -134,12 +138,12 @@ export function History() {
       {/* Named as the Funds page links it (docs/UX.md 1). The rest of this
           page's words are History v2, sprint 7. */}
       <PageTitle title={TERMS.history} subtitle={HISTORY.subtitle} />
-      <ErrorBoundary label={ORDER_RECOVERY.title}><OrderRecovery /></ErrorBoundary>
+      <ErrorBoundary label={ORDER_RECOVERY.title}><OrderRecovery onEmpty={() => currentList.current?.focus()} /></ErrorBoundary>
       {search.get("check") === "trade" && <p role="status" className="text-sm text-muted mb-3">{T.checkHistory}</p>}
       <ConnectGate label={HISTORY.connect}>
         <Card className="overflow-hidden">
           <div className="px-3 py-2 border-b border-border">
-            <HistoryNavigation tab={tab} search={search} />
+            <HistoryNavigation tab={tab} search={search} current={currentList} />
             {tab !== HISTORY_TAB.open && <HistoryRange
               key={`${isTransfer}-${range?.dateFrom.getTime()}-${range?.dateTo.getTime()}`}
               range={range}

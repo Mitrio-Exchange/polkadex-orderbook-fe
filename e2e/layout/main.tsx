@@ -129,7 +129,10 @@ createRoot(document.getElementById("root")!).render(
               onDone={() => {}} onAgain={() => {}} />
           </Sheet>
         ) : params.has("recoverOrder") ? (
-          <OrderRecovery />
+          <>
+            <button id="resume-market">Resume market</button>
+            <OrderRecovery onEmpty={() => document.getElementById("resume-market")?.focus()} />
+          </>
         ) : params.has("follow") ? (
           <QueryClientProvider client={new QueryClient()}>
             <WaitingTrades marketId="native-local:1" base="Unit" quote="Q" />

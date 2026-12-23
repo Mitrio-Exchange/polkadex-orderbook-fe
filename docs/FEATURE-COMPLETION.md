@@ -397,6 +397,8 @@ Iteration 264 checked saved trade read errors and keyboard recovery locally. Phy
 
 Iteration 265 checked conflicting history and open orders after reopening with local responses. Live qualification remains open.
 
+Iteration 266 checked focus return on saved trade removal and History link sizing classes. Device qualification remains open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.

@@ -7,6 +7,47 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 266, Trade dismissal focus (#89)
+
+When the final saved trade disappears, keyboard focus returns to the market selector in Trade or the selected list in History. An open trade review keeps the selector disabled and receives focus on its guidance instead. History navigation links have a minimum size of 44 CSS pixels in both directions.
+
+**Red run.**
+
+With .env.example, vitest run src/components/trading/OrderRecovery.test.tsx at 89091147 had two toHaveFocus failures after Done and refresh with 22 cases passing. At 2c68ac0a three Trade and History page tests failed and Chrome reported inactive return controls on dismissal and removal during unlock. At 61490f2a five History cases lacked the touch classes and the pending mutation fixture did not disable the selector. At fc6ff68f the test opened a real Advanced review and reproduced lost focus on the busy guidance before the fix.
+
+**Green run.**
+
+All 487 focused cases passed after restoration. The full suite passed 7,867 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 197 layout, 58 hosted, 22 static-site and one maintenance case with extra server startup time.
+
+**Mutation probes.**
+
+Caught and restored all 12 changes.
+
+| Change | Failing check |
+| --- | --- |
+| Drop action focus tracking or skip the callback | Done and refresh after the last saved trade |
+| Always return focus on removal | User moved on before dismissal |
+| Lose the selected list, single section or active link condition individually | History list and Waiting focus |
+| Skip the History callback or remove touch sizes | History return cases across five tabs |
+| Always use guidance or always use the selector | Idle and busy Trade returns |
+| Remove the guidance tab index | Busy Advanced review |
+| Ignore a held unlock | Chrome removal during unlock |
+
+**Pre-submission review.**
+
+Reviewed the full diff against d0314185, #89, #370, #374 and #376. Traced saved trade checks, dismissal, refresh, unlock removal, market switching and History links. Review found the market selector could be disabled during review and History targets lacked minimum sizes. Added failing tests before fixing both. Rechecked no extra order placement, no repeated handoff, user focus outside the panel, Waiting and all four nested History lists.
+
+**Remaining work.**
+
+Keep #89 open for physical devices, screen readers, 400% zoom and performance budgets. Page tests isolate the recovery callback and check the History sizing classes. Chrome uses the recovery component with a fixture return target at 320 CSS pixels and double text. No live orders. Used tracked UX learnings because the maintained Mitrio file was absent.
+
+- TDD-red: 89091147 | src/components/trading/OrderRecovery.test.tsx | src/components/trading/OrderRecovery.tsx
+- TDD-red: 2c68ac0a | e2e/layout/order-recovery.spec.ts | src/components/trading/OrderRecovery.tsx
+- TDD-red: 2c68ac0a | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: 2c68ac0a | src/pages/Trade.pro.test.tsx | src/pages/Trade.tsx
+- TDD-red: 61490f2a | src/pages/History.test.tsx | src/pages/History.tsx
+- TDD-red: fc6ff68f | src/pages/Trade.pro.test.tsx | src/pages/Trade.tsx
+
 ## 2026-12-22 - Iteration 265, Conflicting trade history (#56)
 
 Check trade status leaves the request pending if the history entry conflicts with the signed order, the submitted lot size or a visible open order. New requests keep their original lot size locally so recovery can check quantities even when the market list is offline. A missing open row alone proves nothing.
