@@ -1,3 +1,4 @@
+import { SHELL } from "@/copy/shell";
 import { describe, it, expect } from "vitest";
 
 import { BRAND } from "@/config/brand";
@@ -95,6 +96,7 @@ describe("maintenanceState", () => {
     expect(DEFAULT_MAINTENANCE_MESSAGE).toMatch(/maintenance/i);
     expect(DEFAULT_MAINTENANCE_MESSAGE).toMatch(/funds/i);
     expect(DEFAULT_MAINTENANCE_MESSAGE).toMatch(/nothing you need to do/i);
+    expect(DEFAULT_MAINTENANCE_MESSAGE).toBe(SHELL.maintenance(BRAND.name));
   });
 
   it("ignores a message when the switch is off", () => {

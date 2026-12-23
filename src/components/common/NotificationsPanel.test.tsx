@@ -33,6 +33,7 @@ vi.mock("@orderbook/core/providers/public/settings", () => ({
 
 import { NOTIFICATIONS } from "@orderbook/core/constants/notifications";
 import { HISTORY_TAB, historyLink } from "@/lib/routes/history";
+import { SHELL } from "@/copy/shell";
 import { NotificationsPanel } from "./NotificationsPanel";
 
 const T = Date.now();
@@ -54,7 +55,7 @@ const open = async () => {
       <NotificationsPanel />
     </MemoryRouter>
   );
-  await userEvent.click(screen.getByRole("button", { name: /notifications/i }));
+  await userEvent.click(screen.getByRole("button", { name: /notices/i }));
 };
 
 beforeEach(() => {
@@ -72,7 +73,7 @@ describe("the bell", () => {
         <NotificationsPanel />
       </MemoryRouter>
     );
-    expect(screen.getByRole("button", { name: "Notifications, 2 unread" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Notices, 2 unread" })).toBeTruthy();
   });
 
   it("says none unread rather than showing a zero badge", async () => {
@@ -82,7 +83,7 @@ describe("the bell", () => {
         <NotificationsPanel />
       </MemoryRouter>
     );
-    expect(screen.getByRole("button", { name: "Notifications, none unread" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Notices, none unread" })).toBeTruthy();
     // A badge reading 0 is a decoration that says nothing.
     expect(screen.queryByText("0")).toBeNull();
   });
@@ -100,7 +101,7 @@ describe("the bell", () => {
         <NotificationsPanel />
       </MemoryRouter>
     );
-    expect(screen.getByRole("button", { name: "Notifications, 1 unread" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Notices, 1 unread" })).toBeTruthy();
   });
 });
 
@@ -119,7 +120,7 @@ describe("the panel", () => {
     // Learnings 5.3: an empty state names the reason. "No notifications" alone
     // cannot be told apart from a broken feature.
     await open();
-    expect(screen.getByText(/fills, cancellations and completed transfers/i)).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Notices" })).toHaveTextContent(SHELL.noNotices);
     // And offers nothing to press, since there is nothing to clear.
     expect(screen.queryByRole("button", { name: "Clear all" })).toBeNull();
   });
@@ -211,7 +212,7 @@ describe("it survives a corrupt store", () => {
     */
     notifications = [null, "nope", 42, {}, { message: "" }] as unknown[];
     await open();
-    expect(screen.getByText(/fills, cancellations and completed transfers/i)).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Notices" })).toHaveTextContent(SHELL.noNotices);
   });
 
   it("does not crash when notifications is not an array at all", () => {
