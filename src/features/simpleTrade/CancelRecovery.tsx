@@ -107,6 +107,9 @@ export function CancelRecovery({ disabled = false, onEmpty }: Props) {
           <p id={row + "-time"} className="text-xs text-muted">{T.checked}: <time dateTime={new Date(action.result.checkedAt).toISOString()}>{new Date(action.result.checkedAt).toLocaleString()}</time></p></>}
         {action?.failed && <p id={row + "-error"} role="alert">{pending ? T.checkFailed : T.closeFailed}</p>}
         <Button className="min-h-[44px] aria-disabled:opacity-50" variant="secondary" aria-describedby={description}
+          onBlur={event => {
+            if (checking && origin.current?.button === event.currentTarget) origin.current = null;
+          }}
           aria-busy={checking} aria-disabled={checking || undefined}
           disabled={disabled || (!!recovery.action?.busy && !checking) || !!gate.unlockFor || pending && !!gate.issue}
           onClick={event => {
