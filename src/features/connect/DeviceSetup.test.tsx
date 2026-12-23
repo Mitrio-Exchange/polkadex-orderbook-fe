@@ -146,7 +146,8 @@ describe("the one setup screen", () => {
 
   it("explains an unmet payment rule without guessing a low balance", async () => {
     const { confirm } = open({ facts: { ...facts, sponsorEligible: false } });
-    await userEvent.click(await screen.findByRole("button", { name: S.changeLimits }));
+    const review = await screen.findByRole("region", { name: S.title });
+    await userEvent.click(within(review).getByRole("button", { name: S.changeLimits }));
     expect(screen.getByText(T.notEligible)).toHaveTextContent(/balance rule.*pay from your wallet/i);
     expect(screen.queryByRole("radio", { name: T.sponsored })).toBeNull();
     expect(screen.getByRole("radio", { name: T.direct })).toBeChecked();
