@@ -405,6 +405,49 @@ it.each(["success", "failure"])("keeps the active stop check focused and prevent
   expect(mock.acknowledge).not.toHaveBeenCalled();
 });
 
+it.each(["removed", "unreadable", "receipt", "replacement", "order", "time"] as const)(
+  "retires a busy read and keeps a reachable action on %s", async change => {
+    let finish!: (value: unknown) => void;
+    mock.check.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    const onEmpty = vi.fn();
+    render(tree(false, onEmpty));
+    const first = await screen.findByRole("button", { name: T.check });
+    first.focus();
+    fireEvent.click(first);
+    await screen.findByText(T.checking);
+    const signal = mock.check.mock.calls[0][2] as AbortSignal;
+    if (change === "unreadable") mock.read.mockImplementation(() => { throw Error("offline"); });
+    else if (change === "removed") mock.read.mockReturnValue([]);
+    else if (change === "receipt") mock.read.mockReturnValue([{ ...a, state: "stopped" }]);
+    else mock.read.mockReturnValue([{ ...a, ...(
+      change === "order" ? { orderId: 88 } : change === "time" ? { createdAt: 2000 } : { id: "new" }) }]);
+    act(() => { window.dispatchEvent(new Event("storage")); });
+    await waitFor(() => expect(signal.aborted).toBe(true));
+    if (change === "removed") expect(onEmpty).toHaveBeenCalledTimes(1);
+    else {
+      const name = change === "unreadable" ? T.refresh : change === "receipt" ? T.done : T.check;
+      const next = await screen.findByRole("button", { name });
+      expect(next).toBeEnabled();
+      expect(next).toHaveFocus();
+    }
+    await act(async () => finish({ state: "closed", seq: 32, checkedAt: 1000 }));
+    expect(screen.queryByText(T.reports.closed)).toBeNull();
+    expect(mock.acknowledge).not.toHaveBeenCalled();
+    expect(mock.check).toHaveBeenCalledTimes(1);
+  }
+);
+
+it("does not show a completed check against another trade with the same request ID", async () => {
+  mock.check.mockResolvedValue({ state: "waiting", seq: 32, checkedAt: 1000 });
+  render(tree());
+  fireEvent.click(await screen.findByRole("button", { name: T.check }));
+  await screen.findByText(T.reports.waiting);
+  mock.read.mockReturnValue([{ ...a, orderId: 88 }]);
+  act(() => { window.dispatchEvent(new Event("storage")); });
+  await screen.findByText("Trade 88");
+  expect(screen.queryByText(T.reports.waiting)).toBeNull();
+});
+
 it("aborts a running check on wallet change and ignores its late response", async () => {
   let finish!: (value: unknown) => void; mock.check.mockReturnValue(new Promise(resolve => { finish = resolve; }));
   const view = render(tree()); fireEvent.click(await screen.findByRole("button", { name: T.check }));
