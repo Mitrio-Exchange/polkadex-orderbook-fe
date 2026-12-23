@@ -207,6 +207,39 @@ describe("an unresolved trade after reopening the app", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(T.readFailed);
     expect(screen.queryByRole("button", { name: T.done })).not.toBeInTheDocument();
   });
+  it.each(["done", "refresh"])("returns keyboard focus to the page after %s clears the last saved trade", async action => {
+    const onEmpty = vi.fn(() => screen.getByRole("button", { name: "Page action" }).focus());
+    const page = () => <MemoryRouter><OrderRecovery onEmpty={onEmpty} /><button>Page action</button></MemoryRouter>;
+    state.failed = action === "refresh";
+    state.attempt = state.failed ? null : { ...pending, state: "matched", match: { outcome: "closed" } };
+    const view = render(page());
+    const control = screen.getByRole("button", { name: state.failed ? T.refresh : T.done });
+    control.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(state.failed ? state.refresh : state.acknowledge).toHaveBeenCalledTimes(1);
+    expect(onEmpty).not.toHaveBeenCalled();
+    state.failed = false;
+    state.attempt = null;
+    view.rerender(page());
+    expect(screen.getByRole("button", { name: "Page action" })).toHaveFocus();
+    view.rerender(page());
+    expect(onEmpty).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves keyboard focus alone when the user moves away before dismissal completes", async () => {
+    const onEmpty = vi.fn();
+    const page = () => <MemoryRouter><OrderRecovery onEmpty={onEmpty} /><button>Next task</button></MemoryRouter>;
+    state.attempt = { ...pending, state: "matched", match: { outcome: "closed" } };
+    const view = render(page());
+    await userEvent.click(screen.getByRole("button", { name: T.done }));
+    const next = screen.getByRole("button", { name: "Next task" });
+    next.focus();
+    state.attempt = null;
+    view.rerender(page());
+    expect(next).toHaveFocus();
+    expect(onEmpty).not.toHaveBeenCalled();
+  });
+
   it("shows nothing when there is no unresolved or unread result", () => {
     const view = open();
     expect(view.container).toBeEmptyDOMElement();
