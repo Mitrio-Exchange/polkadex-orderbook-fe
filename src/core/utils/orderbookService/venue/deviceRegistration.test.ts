@@ -73,25 +73,29 @@ describe("setup reads", () => {
         assets: { account: vi.fn().mockResolvedValue({ isSome: true, unwrap: () => ({ balance: number(300) }) }) },
       },
     };
-    // The chain's clock, at the finalized head and at the block the measurement starts from.
-    const clock = { now: vi.fn().mockResolvedValue(number(1_700_000_600_000)) };
-    const earlier = { query: { timestamp: { now: vi.fn().mockResolvedValue(number(1_700_000_000_000)) } } };
-    Object.assign(finalized.query, { timestamp: clock });
+    // The chain's clock at any block: 6 seconds a block, the finalized head at block 1000.
+    const time = vi.fn((block: number) => 1_700_000_000_000 + block * 6000);
+    const clockAt = (block: () => number) => ({ now: vi.fn(async () => number(time(block()))) });
+    const head = { number: 1000 };
+    Object.assign(finalized.query, { timestamp: clockAt(() => head.number) });
     const api = {
       isReady: Promise.resolve(), genesisHash: { toHex: () => genesisHash },
       rpc: { chain: {
-        getFinalizedHead: vi.fn().mockResolvedValue("0xfinal"), getHeader: vi.fn().mockResolvedValue({ number: number(1000) }),
-        getBlockHash: vi.fn().mockResolvedValue("0xearlier"),
+        getFinalizedHead: vi.fn().mockResolvedValue("0xfinal"), getHeader: vi.fn(async () => ({ number: number(head.number) })),
+        getBlockHash: vi.fn(async (block: number) => `0xblock${block}`),
       } },
-      at: vi.fn(async (hash: string) => (hash === "0xearlier" ? earlier : finalized)),
+      at: vi.fn(async (hash: string) => (hash === "0xfinal" ? finalized
+        : { query: { timestamp: clockAt(() => Number(hash.slice("0xblock".length))) } })),
       consts: {
         venueSettlement: { venueId: number(0), registrationDeposit: number(10), proxyDeposit: number(5), dailyWindow: number(7200) },
         babe: { expectedBlockTime: number(12000) } as { expectedBlockTime: ReturnType<typeof number> } | undefined,
         timestamp: { minimumPeriod: number(0) },
       },
     };
-    return { api, finalized, earlier, clock };
+    return { api, finalized, time, head };
   };
+
+  type Fixture = ReturnType<typeof fixture>;
 
   it("reads finalized storage and qualifies when ANY sponsor minimum is met", async () => {
     const { api } = fixture();
@@ -117,19 +121,36 @@ describe("setup reads", () => {
     expect(result.blockTimeMs).toBe(6000);
   });
 
-  it("rounds a measured block time to whole milliseconds", async () => {
-    const { api, earlier } = fixture();
+  // Just under and just over 6 seconds a block, so neither rounding up nor rounding down passes.
+  it.each([[600_000 - 1, 6000], [600_000 + 10, 6000]])("rounds %i ms over 100 blocks to %i ms a block", async (total, expected) => {
+    const { api, time } = fixture();
     api.consts.babe = undefined;
-    earlier.query.timestamp.now.mockResolvedValue(number(1_700_000_000_001));
-    expect((await readDeviceSetup(api as never, { genesisHash, pallet: "VenueSettlement" }, main)).blockTimeMs).toBe(6000);
+    time.mockImplementation((block) => 1_700_000_000_000 + Math.round(((block - 900) * total) / 100));
+    expect((await readDeviceSetup(api as never, { genesisHash, pallet: "VenueSettlement" }, main)).blockTimeMs).toBe(expected);
   });
 
+  it("reads a published minimum period as half a block and does not measure", async () => {
+    const { api } = fixture();
+    api.consts.babe = undefined;
+    api.consts.timestamp.minimumPeriod = number(3000);
+    expect((await readDeviceSetup(api as never, { genesisHash, pallet: "VenueSettlement" }, main)).blockTimeMs).toBe(6000);
+    expect(api.rpc.chain.getBlockHash).not.toHaveBeenCalled();
+  });
+
+  // The person reads these hours and days before approving a key. A stall inside the measured blocks
+  // makes the average far too long: 11.5 hours stopped would turn 12 hours into about 840.
+  const stalled = (after: number, ms: number) => (block: number) => 1_700_000_000_000 + block * 6000 + (block > after ? ms : 0);
   it.each([
-    ["the chain is shorter than the measurement", (f: ReturnType<typeof fixture>) => f.api.rpc.chain.getHeader.mockResolvedValue({ number: number(99) })],
-    ["the clock did not move", (f: ReturnType<typeof fixture>) => f.earlier.query.timestamp.now.mockResolvedValue(number(1_700_000_600_000))],
-    ["the clock went backwards", (f: ReturnType<typeof fixture>) => f.earlier.query.timestamp.now.mockResolvedValue(number(1_700_000_700_000))],
-    ["the earlier block cannot be read", (f: ReturnType<typeof fixture>) => f.api.rpc.chain.getBlockHash.mockRejectedValue(new Error("pruned"))],
-    ["the chain has no clock", (f: ReturnType<typeof fixture>) => { delete (f.finalized.query as { timestamp?: unknown }).timestamp; }],
+    ["the chain stopped for hours in the newer half", (f: Fixture) => f.time.mockImplementation(stalled(980, 41_400_000))],
+    ["the chain stopped for hours in the older half", (f: Fixture) => f.time.mockImplementation(stalled(920, 41_400_000))],
+    ["the chain stopped for a minute", (f: Fixture) => f.time.mockImplementation(stalled(980, 60_000))],
+    ["the chain is shorter than the measurement", (f: Fixture) => { f.head.number = 99; }],
+    ["an earlier block reports no time", (f: Fixture) => f.time.mockImplementation((block) => (block === 900 ? 0 : 1_700_000_000_000 + block * 6000))],
+    ["the clock did not move", (f: Fixture) => f.time.mockReturnValue(1_700_000_000_000)],
+    ["the clock went backwards", (f: Fixture) => f.time.mockImplementation((block) => 1_700_000_000_000 - block * 6000)],
+    ["the earlier block cannot be read", (f: Fixture) => f.api.rpc.chain.getBlockHash.mockRejectedValue(new Error("pruned"))],
+    ["the earlier state is pruned", (f: Fixture) => f.api.at.mockImplementation(async (hash: string) => { if (hash !== "0xfinal") throw new Error("State already discarded"); return f.finalized as never; })],
+    ["the chain has no clock", (f: Fixture) => { delete (f.finalized.query as { timestamp?: unknown }).timestamp; }],
   ])("keeps the block time unknown when %s", async (_, change) => {
     const f = fixture();
     f.api.consts.babe = undefined;
@@ -137,6 +158,46 @@ describe("setup reads", () => {
     const result = await readDeviceSetup(f.api as never, { genesisHash, pallet: "VenueSettlement" }, main);
     expect(result.blockTimeMs).toBeNull();
     expect(result.dailyWindow).toBe(7200);
+  });
+
+  it("never measures from genesis, which has no time", async () => {
+    const f = fixture();
+    f.api.consts.babe = undefined;
+    f.head.number = 100;
+    f.time.mockImplementation((block) => (block === 0 ? 0 : 1_700_000_000_000 + block * 6000));
+    expect((await readDeviceSetup(f.api as never, { genesisHash, pallet: "VenueSettlement" }, main)).blockTimeMs).toBeNull();
+    expect(f.api.rpc.chain.getBlockHash).not.toHaveBeenCalled();
+  });
+
+  it("leaves no timer running after a measurement", async () => {
+    vi.useFakeTimers();
+    try {
+      const { api } = fixture();
+      api.consts.babe = undefined;
+      expect((await readDeviceSetup(api as never, { genesisHash, pallet: "VenueSettlement" }, main)).blockTimeMs).toBe(6000);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("still measures when one block came a few seconds late", async () => {
+    const { api, time } = fixture();
+    api.consts.babe = undefined;
+    time.mockImplementation(stalled(980, 12_000));
+    expect((await readDeviceSetup(api as never, { genesisHash, pallet: "VenueSettlement" }, main)).blockTimeMs).toBe(6120);
+  });
+
+  it("finishes the setup check without a block time when the measurement never answers", async () => {
+    vi.useFakeTimers();
+    try {
+      const { api } = fixture();
+      api.consts.babe = undefined;
+      api.rpc.chain.getBlockHash.mockReturnValue(new Promise<never>(() => undefined));
+      const setup = readDeviceSetup(api as never, { genesisHash, pallet: "VenueSettlement" }, main)
+        .then((facts) => facts.blockTimeMs, (error: Error) => error.message);
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(await setup).toBeNull();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally { vi.useRealTimers(); }
   });
 
   it("rejects a different chain before reading private account state", async () => {
