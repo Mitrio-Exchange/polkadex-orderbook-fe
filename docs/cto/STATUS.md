@@ -1,5 +1,7 @@
 # Orderbook front-end status (for the Group CTO)
 
+2026-12-22, Iteration 266. Saved trade dismissal passed local keyboard checks. Device qualification stays open (#89). Next simplify the saved trade and stop messages (#56).
+
 2026-12-22, Iteration 265. Conflicting history stays unresolved locally. Wider copy audit remains open (#56). Next check keyboard focus when dismissing the final saved trade (#89).
 
 2026-12-22, Iteration 264. Keyboard recovery from saved trade read errors passed locally. Device checks remain open (#89). Next check conflicting trade history during recovery (#56).
