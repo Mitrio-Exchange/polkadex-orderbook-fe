@@ -21,16 +21,16 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
   const { updown, setUpDown } = useUpDown();
 
   return (
-    <Modal open={open} onClose={onClose} title="Settings">
+    <Modal open={open} onClose={onClose} title={SHELL.settings}>
       <div className="flex flex-col divide-y divide-border">
-        <Row label="Appearance">
+        <Row label={SHELL.appearance}>
           <Segmented
             className="w-44"
             value={theme}
             onChange={(v) => setTheme(v as "dark" | "light")}
             items={[
-              { value: "dark", label: "Dark" },
-              { value: "light", label: "Light" },
+              { value: "dark", label: SHELL.dark },
+              { value: "light", label: SHELL.light },
             ]}
           />
         </Row>
@@ -40,8 +40,8 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             value={updown}
             onChange={(v) => setUpDown(v as "greenup" | "redup")}
             items={[
-              { value: "greenup", label: "🟢 Up" },
-              { value: "redup", label: "🔴 Up" },
+              { value: "greenup", label: SHELL.greenUp },
+              { value: "redup", label: SHELL.redUp },
             ]}
           />
         </Row>

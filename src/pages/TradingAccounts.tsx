@@ -624,7 +624,7 @@ function RemovalConfirm({
     if (error && !busy) failure.current?.focus();
   }, [error, busy]);
   const needsWord = needsTypedConfirmation(d);
-  const ready = !needsWord || typed.trim().toUpperCase() === "REMOVE";
+  const ready = !needsWord || typed.trim().toUpperCase() === R.removeWord;
 
   return (
     <div ref={review} tabIndex={local ? undefined : -1} role="group" aria-label={d.label} className="flex flex-col gap-2 border-t border-border pt-3">
@@ -659,13 +659,13 @@ function RemovalConfirm({
             id={inputId}
             className="min-h-[44px]"
             aria-describedby={description}
-            value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="REMOVE" />
+            value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={R.removeWord} />
         </Field>
       )}
       {error && <p ref={failure} id={needsReview && !blocked ? feeId : undefined} tabIndex={-1} role="alert" className="text-xs text-down">{error}</p>}
       <div className="flex flex-wrap justify-end gap-2">
         <Button className="min-h-[44px]" variant="ghost" size="sm" onClick={onCancel} disabled={busy}>
-          Not now
+          {R.fileCancel}
         </Button>
         <Button className="min-h-[44px]" variant="danger" size="sm" disabled={!ready || !feeReady || busy || blocked} onClick={async () => {
           if (kind === "chain" && !removalFeeFresh(fee.data)) { setNeedsReview(true); setError(R.feeExpired); return; }

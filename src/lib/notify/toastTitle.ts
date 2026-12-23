@@ -1,3 +1,5 @@
+import { SHELL } from "@/copy/shell";
+
 /**
  * Turn whatever a caller passed as a toast title into a string that is safe to
  * render, and never throw while doing it.
@@ -31,7 +33,7 @@
  * `describeUnusableTitle` exists so the caller can report that the title was
  * missing WITHOUT losing the original error.
  *
- * Import-free so it is testable without a renderer or a toast library.
+ * Imports only the copy deck, so it is testable without a renderer or a toast library.
  *
  * PORTED TO MM 2026-08-11 from OFE (`apps/hestia/src/components/ui/toastTitle.ts`),
  * per section 4.1 of the testnet UX handover. Copied rather than rewritten
@@ -47,7 +49,7 @@
  */
 
 /** What the notification layer will actually render. Never empty. */
-export const FALLBACK_TITLE = "Something went wrong";
+export const FALLBACK_TITLE = SHELL.wentWrong;
 
 /**
  * Coerce a title of unknown provenance to a non-empty string.

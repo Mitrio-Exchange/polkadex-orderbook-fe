@@ -3,7 +3,11 @@ import { RECOVERY_NODE_LINK_ERROR } from "./recoveryNode";
 const check = "Check removal status";
 const historyContinue = "Continue search";
 
+const removeWord = "REMOVE";
+
 export const DEVICE_REMOVAL = {
+  /** What a person types to confirm. It is compared without regard to case. */
+  removeWord,
   removingHere: "Removing the key from this browser...",
   removedHere: "Key removed from this browser",
   removalUnknown: "We could not confirm removal. Reload this page and check your keys in this browser.",
@@ -30,7 +34,7 @@ export const DEVICE_REMOVAL = {
   restoreUnknown: "We could not confirm the restore. Check your keys in this browser before you try again.",
   alreadyHere: "This key is already in this browser. Nothing to restore.",
   cannotReadBackup: "That file could not be read. Choose it again.",
-  confirmRemove: "Type REMOVE to confirm",
+  confirmRemove: `Type ${removeWord} to confirm`,
   title: "Key removal status",
   confirm: "This asks the network to remove this key's access in every browser. Review the network fee below. Keys and backups stay where they are.",
   fee: "Network fee estimate",

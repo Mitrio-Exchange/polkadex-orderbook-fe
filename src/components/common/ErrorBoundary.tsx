@@ -61,7 +61,7 @@ export class ErrorBoundary extends Component<
             this.props.onReset?.();
           }}
         >
-          Try again
+          {SHELL.tryAgain}
         </button>
       </div>
     );

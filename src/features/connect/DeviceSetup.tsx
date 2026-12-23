@@ -7,6 +7,7 @@ import { DEVICE_SETUP as T } from "@/copy/deviceSetup";
 import { SETUP_REVIEW as S } from "@/copy/setupReview";
 import { Button } from "@/ui";
 import { SetupRetry } from "@/lib/account/setupOutcome";
+import { setupFailure } from "@/lib/account/setupFailure";
 import { unitsText } from "@orderbook/core/utils/orderbookService/venue/units";
 
 type Review = { approval: DeviceApproval; quote: Asset; fee: string | null };
@@ -130,26 +131,10 @@ export function DeviceSetup({ markets, facts, sponsorEnabled, native, quote, onC
         setError(T.errors[e.reason as keyof typeof T.errors]);
         return;
       }
-      const failure = e as { kind?: string; reason?: string } | null;
-      const name = failure?.reason ?? failure?.kind ?? "unknown";
-      if (name === "setup_unreadable") {
-        setPending(true);
-        setError(T.savedUnreadable);
-        return;
-      }
-      const localHelp = {
-        setup_storage: T.storage, setup_other_tab: T.otherTab, setup_no_locks: T.noLocks,
-        setup_store_unavailable: T.keyStoreUnavailable, setup_wallet_missing: T.walletMissing, setup_restore_key: T.restoreKey,
-      };
-      if (Object.prototype.hasOwnProperty.call(localHelp, name)) {
-        setError(localHelp[name as keyof typeof localHelp]);
-        return;
-      }
-      const known = Object.prototype.hasOwnProperty.call(T.errors, name) ? T.errors[name as keyof typeof T.errors] : undefined;
-      const uncertain = !known || ["proxy_registered", "authorisation_used"].includes(name);
-      setPending(uncertain || pending);
-      setMismatch(name === "setup_mismatch");
-      setError(uncertain ? T.pending : known);
+      const { text, uncertain } = setupFailure(e);
+      if (uncertain) setPending(true);
+      setMismatch(text === T.errors.setup_mismatch);
+      setError(text);
     } finally { inFlight.current = false; setBusy(false); }
   };
 

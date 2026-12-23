@@ -8,6 +8,7 @@ import { useProxyAccounts } from "@orderbook/core/hooks";
 import { ExtensionsArray } from "@polkadot-cloud/assets/extensions";
 import { venueService } from "@orderbook/core/utils/orderbookService/venue/service";
 
+import { SHELL } from "@/copy/shell";
 import * as LOCAL_STORE from "./localstore";
 import { Provider } from "./context";
 import * as T from "./types";
@@ -48,8 +49,7 @@ export const ProfileProvider: T.ProfileComponent = ({ children }) => {
       (address) => address === tradeAddress
     );
     if (!_tradeAddress && !isNew) {
-      // TODO: move error to translation
-      onHandleError("Invalid trade Address");
+      onHandleError(SHELL.keyMissing);
       return;
     }
     const maxAttempts = 15;
@@ -59,7 +59,7 @@ export const ProfileProvider: T.ProfileComponent = ({ children }) => {
         // The chain's record of whose key this is (the settlement pallet's ProxyOwner).
         const mainAddress = await venueService().fundingAccount(tradeAddress);
         if (!mainAddress)
-          // TODO: move error to translation
+          // For the log below only.
           throw new Error("No main account linked to this trade address");
 
         LOCAL_STORE.setLastUsedAccount({ mainAddress, tradeAddress });
@@ -82,7 +82,7 @@ export const ProfileProvider: T.ProfileComponent = ({ children }) => {
       (acc) => acc.address === mainAddress
     );
     if (!mainAccount) {
-      onHandleError("Invalid main Address");
+      onHandleError(SHELL.walletMissing);
       return;
     }
     // Get proxies for mainAddress

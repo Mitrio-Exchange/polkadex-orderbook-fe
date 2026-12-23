@@ -9,6 +9,7 @@ import { TERMS } from "./terms";
 
 export const TOUR = {
   cannotSave: "This browser could not save your choice. The guide may show again next time.",
+  step: (step: number | string, total: number | string) => `Step ${step} of ${total}`,
   close: "Close this guide",
   connectTitle: "Connect your wallet to start",
   /** The runtime batches the two setup steps: one confirmation. */
