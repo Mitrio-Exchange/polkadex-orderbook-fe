@@ -162,7 +162,7 @@ function TradeWorkspace({ selector, chooseMarket, market, id, marketsLoading, ma
           <WalletDraftFile venue={venueConfig.config} market={market} draft={simple} onApply={setSimple} />
         )}
       </div>
-      <ErrorBoundary label={ORDER_RECOVERY.title}><OrderRecovery /></ErrorBoundary>
+      <ErrorBoundary label={ORDER_RECOVERY.title}><OrderRecovery onEmpty={() => selector.current?.focus()} /></ErrorBoundary>
       {unknown ? (
         <MarketUnavailable id={id} failed={marketsFailed} />
       ) : (

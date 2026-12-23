@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useOrderRecovery } from "@orderbook/core/hooks/useOrderRecovery";
 import { ORDER_RECOVERY as T } from "@/copy/orderRecovery";
@@ -8,7 +8,7 @@ import { UnlockModal } from "@/components/account/UnlockModal";
 import { Button } from "@/ui";
 
 // Recovery never calls place(). A read session may need the local key unlocked.
-export function OrderRecovery() {
+export function OrderRecovery({ onEmpty }: { onEmpty?: () => void }) {
   const recovery = useOrderRecovery();
   const gate = useSigningGate();
   const context = useId();
@@ -20,8 +20,12 @@ export function OrderRecovery() {
   useEffect(() => {
     if (unlockFor !== null && !current) onDismiss();
   }, [current, unlockFor, onDismiss]);
-  const actions = useRef<HTMLDivElement>(null);
+  const actions = useRef<HTMLDivElement | null>(null);
   const lostFocus = useRef(false);
+  const trackActions = useCallback((node: HTMLDivElement | null) => {
+    if (!node && actions.current?.contains(document.activeElement)) lostFocus.current = true;
+    actions.current = node;
+  }, []);
   // Check focus at removal. A previous focus event may already be stale.
   const controls = useMemo(() => {
     const track = () => {
@@ -37,7 +41,10 @@ export function OrderRecovery() {
     const button = actions.current?.querySelector("button");
     const restore = lostFocus.current;
     lostFocus.current = false;
-    if (!button) return;
+    if (!button) {
+      if ((restore || unlockFor !== null) && document.activeElement === document.body) onEmpty?.();
+      return;
+    }
     if (recovery.failed && restore && document.activeElement === document.body) button.focus();
     // Restoring details can push the still-focused button below the viewport.
     if (document.activeElement === button) button.scrollIntoView?.({ block: "nearest" });
@@ -45,7 +52,7 @@ export function OrderRecovery() {
   // Keep the same action button mounted across read errors, including while a dialog returns focus.
   if (recovery.failed) return <section className="m-4 rounded-xl border border-border p-4">
     <p id={context} role="alert">{T.readFailed}</p>
-    <div ref={actions} key="actions">
+    <div ref={trackActions} key="actions">
       <Button className="min-h-[44px]" aria-describedby={context} variant="secondary" onClick={() => recovery.refresh()}>{T.refresh}</Button>
     </div>
   </section>;
@@ -74,7 +81,7 @@ export function OrderRecovery() {
         <dt>{T.market}</dt><dd className="break-all">{attempt.body.market}</dd>
       </dl>
     </details>
-    <div ref={actions} key="actions" className="flex flex-wrap items-center gap-4">
+    <div ref={trackActions} key="actions" className="flex flex-wrap items-center gap-4">
       <Button className="min-h-[44px] aria-disabled:opacity-50" aria-describedby={context}
         aria-disabled={recovery.checking} onClick={() => {
           if (recovery.checking) return;
