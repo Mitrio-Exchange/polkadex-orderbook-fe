@@ -55,6 +55,30 @@ describe("durable order requests", () => {
     journal().acknowledge(body.client_id);
     expect(journal().read()?.acknowledged).toBe(true);
   });
+  it.each(["0", "-1", "3", "1.0", 1, null])("blocks corrupt saved lot size %j", lot => {
+    const a = journal().begin(body, 1000);
+    values.set(journal().key, JSON.stringify({ ...a, lot }));
+    expect(() => journal().read()).toThrow();
+  });
+
+  it("rechecks saved lot bounds when recording a history match", () => {
+    const a = journal().begin(body, 1000);
+    values.set(journal().key, JSON.stringify({ ...a, lot: "1000000000" }));
+    expect(() => journal().match(body.client_id, { ...history, outcome: "filled" })).toThrow();
+    journal().match(body.client_id, { ...history, outcome: "filled", filled_lots: "2" });
+    expect(journal().read()?.state).toBe("matched");
+  });
+
+  it("lets an inconsistent unread legacy match be checked again without reopening a dismissed one", () => {
+    const a = journal().begin(body, 1000);
+    const old = { ...a, state: "matched", match: { ...history, outcome: "resting" } };
+    values.set(journal().key, JSON.stringify(old));
+    expect(journal().read()).toMatchObject({ state: "pending", match: null, acknowledged: false });
+    expect(() => journal().assertClear()).toThrow();
+    values.set(journal().key, JSON.stringify({ ...old, acknowledged: true }));
+    expect(journal().read()).toMatchObject({ state: "matched", acknowledged: true });
+  });
+
   it("does not accept a late result for a different request", () => {
     journal().begin(body, 1000);
     expect(() => journal().match(`0x${"77".repeat(16)}`, history)).toThrow();
