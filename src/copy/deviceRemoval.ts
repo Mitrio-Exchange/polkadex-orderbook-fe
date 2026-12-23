@@ -1,5 +1,8 @@
 import { RECOVERY_NODE_LINK_ERROR } from "./recoveryNode";
 
+const check = "Check removal status";
+const historyContinue = "Continue search";
+
 export const DEVICE_REMOVAL = {
   removingHere: "Removing the key from this browser...",
   removedHere: "Key removed from this browser",
@@ -53,7 +56,7 @@ export const DEVICE_REMOVAL = {
   historyMore: "More history is left to read. You can stop and come back.",
   historyComplete: "No result was found in this range. Check again for newer history.",
   historyFailed: "This server could not read the records. Check the link or try a server that keeps older records.",
-  historyContinue: "Continue search",
+  historyContinue,
   historyStop: "Stop search",
   historyStopped: "Search stopped. Your request and saved search progress were kept. This does not cancel the request.",
   historySearching: "Searching network history...",
@@ -66,7 +69,7 @@ export const DEVICE_REMOVAL = {
   nodeLabel: "Server link",
   nodeUrl: RECOVERY_NODE_LINK_ERROR,
   nodeCheck: "Check with this server",
-  nodeDefault: "The main status button uses this app's server.",
+  nodeDefault: `To use this app's server, choose “${check}” or “${historyContinue}”.`,
   nodeSelected: "Server used for this check:",
   nodeUnverified: "We check its network details first. A matching server can still give wrong answers.",
   nodeNetwork: "We could not match this server to this exchange. Check the server link.",
@@ -97,7 +100,7 @@ export const DEVICE_REMOVAL = {
   failed: "The network refused this removal. Check your linked keys to see which still have access.",
   lag: "The trading service may take time to catch up. Waiting trades are not cancelled here.",
   kept: "Your key and backups were kept. Delete them only if you choose to.",
-  check: "Check removal status",
+  check,
   checking: "Checking removal...",
   done: "Done",
   retry: "Try again",

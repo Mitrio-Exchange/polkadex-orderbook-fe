@@ -1,5 +1,8 @@
 import { RECOVERY_NODE_LINK_ERROR } from "./recoveryNode";
 
+const check = "Check this transfer";
+const more = "Keep searching";
+
 export const DEPOSIT_RECOVERY = {
   title: "Saved transfer to trading",
   loading: "Checking for a saved transfer...",
@@ -7,8 +10,8 @@ export const DEPOSIT_RECOVERY = {
   origin: "Other sites and browsers do not share this record. Do not send it again there.",
   pending: "We still need to check this transfer. Do not send it again.",
   checking: "Checking for this transfer on the network...",
-  check: "Check this transfer",
-  more: "Keep searching",
+  check,
+  more,
   stop: "Stop search",
   stopped: "Search stopped. Your saved details are still here.",
   searched: "No match in the records checked so far. This does not mean the transfer failed.",
@@ -36,7 +39,7 @@ export const DEPOSIT_RECOVERY = {
   nodeLabel: "Server link",
   nodeUrl: RECOVERY_NODE_LINK_ERROR,
   nodeCheck: "Check with this server",
-  nodeDefault: "The main check button uses this app's server.",
+  nodeDefault: `To use this app's server, choose “${check}” or “${more}”.`,
   nodeScope: "This link is used for this check only. It cannot send a new transfer.",
   nodeSelected: "Server chosen for this check:",
   nodeTimeout: "The server did not answer in time. Try again or choose another server.",

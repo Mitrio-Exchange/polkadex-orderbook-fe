@@ -34,7 +34,7 @@ export const DEVICE_ACCESS = {
   expires: "Access ends at network height",
   expired: "Time limit reached. This key cannot place new trades under this network record.",
   notExpired: "Time limit not yet reached",
-  window: (steps: string) => `New limits use a time window of ${steps} network steps.`,
+  window: (steps: string) => `For new limits, one window lasts ${steps} steps. Each step adds one to the network height.`,
   windowUnknown: "This key may use an older time window. We could not check its length.",
   rollingHelp: "Trade requests that pass the rules count, even if nothing is bought or sold.",
   remainingUnknown: "We cannot show how much of this limit is left.",

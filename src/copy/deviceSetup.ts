@@ -22,7 +22,7 @@ export const DEVICE_SETUP = {
   sponsored: "Ask the exchange to pay",
   sponsorHelp: "The exchange pays the setup costs. Your wallet still controls access.",
   sponsorOff: "The exchange does not pay for setup here. You can use your wallet to pay.",
-  notEligible: "Your balance is too low for the exchange to pay. You can pay from your wallet.",
+  notEligible: "Your wallet does not meet the balance rule for setup paid by the exchange. You can pay from your wallet.",
   direct: "Pay from my wallet",
   directHelp: "You pay the network fee. Some funds stay held on the network for this setup.",
   signatures: "Your wallet may ask twice if this network needs two steps.",
