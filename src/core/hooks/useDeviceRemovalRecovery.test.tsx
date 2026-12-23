@@ -324,6 +324,11 @@ describe("removal recovery with real hooks and rendered status", () => {
     state.nodeCheck.mockResolvedValueOnce(searching("1168")).mockResolvedValueOnce(searching("1000"));
     render(<Panel />, { wrapper });
     await userEvent.click(await screen.findByText(T.nodeTitle));
+    expect(screen.getByText(T.nodeDefault)).toHaveTextContent(T.check);
+    expect(screen.getByText(T.nodeDefault)).toHaveTextContent(T.historyContinue);
+    expect(screen.getByLabelText(T.nodeLabel)).toHaveAccessibleName(/server link/i);
+    expect(screen.getByLabelText(T.nodeLabel)).toHaveAccessibleDescription(/hides.*link.*error reports.*server.*connection/i);
+    expect(screen.getByRole("button", { name: T.nodeCheck })).toHaveAccessibleDescription(/trust.*wrong answers/i);
     for (const notice of Object.values(RECOVERY_PRIVACY)) expect(screen.getByText(notice)).toBeVisible();
     expect(screen.getByLabelText(T.nodeLabel)).toHaveAccessibleDescription(`${RECOVERY_PRIVACY.reports} ${RECOVERY_PRIVACY.node}`);
     await userEvent.type(screen.getByLabelText(T.nodeLabel), "wss://archive.test/path?token=private");

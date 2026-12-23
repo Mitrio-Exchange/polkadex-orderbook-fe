@@ -21,61 +21,6 @@ const SOURCES = import.meta.glob<string>(["./*.ts", "!./*.test.ts", "!./check.ts
 const deckName = (path: string) => path.replace(/^\.\//, "").replace(/\.ts$/, "");
 
 /**
- * Strings per deck that use allowed jargon, as of sprint 2's review. Lower a
- * number when a deck is reworded; never raise one.
- */
-const MAX = {
-  deviceSetup: 17,
-  deviceAccess: 9,
-  deviceRemoval: 26,
-  depositRecovery: 12,
-  recoveryPrivacy: 2,
-} as const;
-/**
- * JARGON a deck may use, with the reason it is true in that deck's state.
- *
- * Scoped per deck so the words stay banned everywhere else. Only expert
- * recovery decks are here: they explain a saved request the trading node may
- * or may not have, and naming the node is the point. Their words are a known
- * leftover of story A2 (docs/SPRINTS.md, sprint 2), not an endorsement.
- *
- * FROZEN (review of sprint 2). `max` is how many of the deck's strings use an
- * allowed word today. The tests fail when a deck joins this list, when a count
- * rises, and when a count falls without `max` being lowered, so the list can
- * only shrink.
- */
-const DECK_ALLOW: Record<string, { words: string[]; max: number; reason: string }> = {
-  deviceSetup: {
-    words: ["node", "chain", "sponsor"],
-    max: MAX.deviceSetup,
-    reason: "The limits form names chain heights and who pays setup. Replaced by A3's one review screen (sprint 4).",
-  },
-  deviceAccess: {
-    words: ["node", "chain"],
-    max: MAX.deviceAccess,
-    reason: "Reads installed access from the chain and the trading node. Expert page under This device.",
-  },
-  deviceRemoval: {
-    words: ["node", "chain"],
-    max: MAX.deviceRemoval,
-    reason: "Recovery after removing a device: which node was asked and what the chain shows.",
-  },
-  depositRecovery: {
-    words: ["node", "chain"],
-    max: MAX.depositRecovery,
-    reason: "Recovery for a saved add-funds request: the user picks a node to check.",
-  },
-  recoveryPrivacy: {
-    words: ["node"],
-    max: MAX.recoveryPrivacy,
-    reason: "Says what a custom node can see; the word is the warning.",
-  },
-};
-
-/** The only decks allowed any jargon. Adding one is a review decision, not an edit. */
-const FROZEN_DECKS = ["deviceSetup", "deviceAccess", "deviceRemoval", "depositRecovery", "recoveryPrivacy"];
-
-/**
  * The Advanced view's decks (docs/UX.md 6.1: "Advanced may use ..."). They may use the Advanced
  * word list, ADVANCED_WORDS in check.ts, and nothing more; every other check still applies. A deck
  * joins this list by review, and no other deck may import ADVANCED_TERMS.
@@ -92,7 +37,7 @@ const SIMPLE_SOURCES = import.meta.glob<string>(["../features/simpleTrade/**/*.{
 describe("every deck passes the copy checks (PRODUCT.md P9, P10)", () => {
   const cases = Object.entries(DECKS).flatMap(([path, deck]) => {
     const name = deckName(path);
-    const allow = ADVANCED_DECKS.includes(name) ? [...ADVANCED_WORDS] : DECK_ALLOW[name]?.words ?? [];
+    const allow = ADVANCED_DECKS.includes(name) ? [...ADVANCED_WORDS] : [];
     return allStrings(deck).map((text) => [name, text, allow] as const);
   });
 
@@ -109,36 +54,13 @@ describe("every deck passes the copy checks (PRODUCT.md P9, P10)", () => {
     expect(names.some((n) => n.endsWith(".test"))).toBe(false);
   });
 
-  it("allows jargon only in decks that exist, only for words that are jargon, each with a reason", () => {
-    const names = Object.keys(DECKS).map(deckName);
-    for (const [name, { words, reason }] of Object.entries(DECK_ALLOW)) {
-      expect(names).toContain(name);
-      expect(reason.length).toBeGreaterThan(20);
-      for (const w of words) expect(JARGON).toContain(w);
-    }
-  });
-
-  it("allows no word a deck does not use, so the list cannot grow quietly", () => {
-    for (const [name, { words }] of Object.entries(DECK_ALLOW)) {
-      const strings = allStrings(DECKS[`./${name}.ts`]);
-      for (const w of words) {
-        const used = strings.some((text) => copyProblems(text).includes(`jargon "${w}"`));
-        expect(used, `${name} allows "${w}" but never uses it`).toBe(true);
-      }
-    }
-  });
-
-  it("freezes which decks may use jargon", () => {
-    expect(Object.keys(DECK_ALLOW).sort()).toEqual([...FROZEN_DECKS].sort());
-  });
-
-  it("freezes how many strings in each deck use it", () => {
-    for (const [name, { words, max }] of Object.entries(DECK_ALLOW)) {
-      const count = allStrings(DECKS[`./${name}.ts`]).filter((text) =>
-        copyProblems(text).some((p) => words.some((w) => p === `jargon "${w}"`))
-      ).length;
-      expect(count, `${name}: ${count} strings use allowed jargon, over its max of ${max}. Reword the new string.`).toBeLessThanOrEqual(max);
-      expect(count, `${name}: ${count} strings use allowed jargon, under its max of ${max}. Lower MAX.${name} to ${count}.`).toBe(max);
+  it.each(["node", "chain", "sponsor"])("keeps %s out of setup and recovery without exceptions", word => {
+    expect(JARGON).toContain(word);
+    expect(copyProblems(word)).toContain(`jargon "${word}"`);
+    for (const name of ["deviceSetup", "deviceAccess", "deviceRemoval", "depositRecovery", "recoveryPrivacy"]) {
+      expect(ADVANCED_DECKS).not.toContain(name);
+      expect(cases.some(([deck]) => deck === name)).toBe(true);
+      expect(cases.filter(([deck]) => deck === name).every(([, , allow]) => !allow.length)).toBe(true);
     }
   });
 
@@ -191,11 +113,8 @@ describe("the Advanced view's word list (docs/UX.md 6.1)", () => {
   });
 
   it("still bans Post only, spaced or hyphenated, in every deck that is not Advanced", () => {
-    // Every other deck is checked with no list, or with its own DECK_ALLOW words.
-    for (const allow of [[], ...Object.values(DECK_ALLOW).map((d) => d.words)]) {
-      expect(copyProblems("Post only", allow)).toContain('jargon "post only"');
-      expect(copyProblems("Post-only", allow)).toContain('jargon "post-only"');
-    }
+    expect(copyProblems("Post only")).toContain('jargon "post only"');
+    expect(copyProblems("Post-only")).toContain('jargon "post-only"');
   });
 
   it("keeps the order book heading in the Advanced vocabulary", () => {

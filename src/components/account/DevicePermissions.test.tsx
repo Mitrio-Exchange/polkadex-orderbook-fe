@@ -14,7 +14,8 @@ describe("installed device permissions", () => {
     expect(screen.getByText("PDEX / USDT")).toBeInTheDocument();
     expect(screen.getByText("1,000.000001 USDT")).toBeInTheDocument();
     expect(screen.getByText("5,000 USDT")).toBeInTheDocument();
-    expect(screen.getByText(T.window("7,200"))).toBeInTheDocument();
+    expect(screen.getByText(T.expires)).toHaveTextContent(/network height/i);
+    expect(screen.getByText(T.window("7,200"))).toHaveTextContent(/7,200.*network height/i);
     expect(screen.getByText(T.remainingUnknown)).toBeInTheDocument();
     expect(screen.getByText(T.windowUnknown)).toBeInTheDocument();
   });
