@@ -7,6 +7,41 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-23 - A market the price feed does not list (#66)
+
+The chart keeps the price feed as its source (#382), and a test pair has no outside price. The feed answers such a market with its own 404. The chart said it could not load the history, asked the person to check the connection, offered a retry and asked again every minute. It now says there is no price history for this market and stops asking until the market or the interval changes. A web server's 404 page, or any other refusal, is still a failure with a retry.
+
+**Red run.**
+
+At bd44192 with .env.example, vitest run src/lib/chart src/components/trading/PriceChart.test.tsx had 4 failures and 94 passes. The feed's reply was read as an error, the view failed with an alert and a retry, and polling went on.
+
+**Green run.**
+
+98 focused tests and 8,135 tests in 305 files passed. TypeScript, guards and build passed with the existing chunk warning. Local Chrome passed 201 layout, 58 hosted, 23 static-site and one maintenance case.
+
+**Mutation probes.**
+
+| Change | Failing check |
+| --- | --- |
+| Accept another status, or another 404 | datafeed |
+| Drop the view's own state for an unlisted market | udf chartView |
+| Go on polling, stop polling a market that has candles, or drop its warning | PriceChart polling |
+| Decide by the view instead of the market's name | PriceChart polling |
+
+The last one was a fault in the first version: after an unlisted market, the next market was not asked for. The test for changing markets caught it.
+
+**Pre-submission review.**
+
+A separate reviewer who did not write the change checked interval and market changes, tab visibility and the shared limit after a busy reply. It asked for the feed's words to be read, not only its status, which a test covers now.
+
+**Remaining work.**
+
+#66 stays open for longer ranges and daily figures from covered data. If the feed starts to list a market while its page is open, a reload or another interval shows it. The feed itself does not answer today, so this was tested with the reply in its source code, not live.
+
+- TDD-red: bd44192 | src/lib/chart/datafeed.test.ts | src/lib/chart/datafeed.ts
+- TDD-red: bd44192 | src/lib/chart/udf.test.ts | src/lib/chart/udf.ts
+- TDD-red: bd44192 | src/components/trading/PriceChart.test.tsx | src/components/trading/PriceChart.tsx
+
 ## 2026-12-23 - Framed pages, faucet link and CI actions (#80)
 
 The app refuses to open inside another site's page, in every build, and offers a link to open it in its own tab. This device's key trades with no wallet prompt, nginx already refuses frames with a header, and a static gateway cannot send one. The test coin page links the faucet's record only at an https address. CI has read access only and runs third-party actions by commit. ARCHITECTURE section 8 now says that a key restored from a backup file is stored under that file's password.
