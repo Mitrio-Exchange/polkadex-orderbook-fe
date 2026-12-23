@@ -1030,6 +1030,8 @@ describe("writes (api.md §5, §6)", () => {
     ["refusal with a fill", "rejected", "1"],
     ["zero order ID", "closed", "1"],
     ["conflicting order ID", "closed", "1"],
+    ["also on the book", "closed", "1"],
+    ["another active order with this reference", "closed", "1"],
   ] as const)("keeps a lost Simple order pending after checking history with %s", async (label, outcome, lots) => {
     const storage = memoryStorage();
     const venue = service(storage);
@@ -1043,6 +1045,8 @@ describe("writes (api.md §5, §6)", () => {
       const id = reopened.orderAttempt()!.body.client_id;
       const row: HistoryOrder = { ...past(label === "zero order ID" ? 0 : 31, outcome, lots),
         side: "buy", price: "1500", qty: "2000000000", tif: "ioc", client_id: id };
+      if (label === "also on the book") state.orders = [resting(31)];
+      if (label === "another active order with this reference") state.orders = [{ ...resting(30), client_id: id }];
       state.history = label === "conflicting order ID" ? [row, past(31, "rejected")] : [row];
       state.seq = 32;
       expect(await reopened.checkOrderAttempt(id)).toMatchObject({ state: "pending", acknowledged: false });
@@ -1071,6 +1075,18 @@ describe("writes (api.md §5, §6)", () => {
       state.seq = 32;
       expect((await reopened.checkOrderAttempt(id)).state).toBe("pending");
       state.history = [{ ...row, filled_lots: "1" }];
+      const active = { ...resting(31, "1"), side: row.side, price: "1500", client_id: id };
+      for (const bad of [
+        { ...active, remaining_lots: "2" }, { ...active, remaining_lots: "0" },
+        { ...active, market: "native_local:8" }, { ...active, price: "1499" },
+        { ...active, side: "sell" as const }, { ...active, client_id: past(31, "closed").client_id },
+      ]) {
+        state.orders = [bad];
+        expect((await reopened.checkOrderAttempt(id)).state).toBe("pending");
+      }
+      state.orders = [active, active];
+      expect((await reopened.checkOrderAttempt(id)).state).toBe("pending");
+      state.orders = [active];
       expect((await reopened.checkOrderAttempt(id)).state).toBe("matched");
       expect(service(storage).account(trader).orderAttempt()?.match).toEqual(state.history[0]);
       expect(called("POST", "/orders")).toHaveLength(1);

@@ -61,6 +61,18 @@ describe("durable order requests", () => {
     expect(() => journal().read()).toThrow();
   });
 
+  it.each([0n, -1n, 3n])("does not persist an unusable lot size %s before sending", lot => {
+    expect(() => journal().begin(body, 1000, lot)).toThrow();
+    expect(journal().read()).toBeNull();
+  });
+
+  it("requires an integral lot size even for a legacy full fill", () => {
+    const full = { ...history, outcome: "filled" } as const;
+    expect(matchOrderAttempt(body, [{ ...full, filled_lots: "3" }])).toBeNull();
+    expect(matchOrderAttempt(body, [{ ...full, filled_lots: "2" }])).not.toBeNull();
+    expect(matchOrderAttempt(body, [{ ...full, filled_lots: "0" }])).toBeNull();
+  });
+
   it("rechecks saved lot bounds when recording a history match", () => {
     const a = journal().begin(body, 1000);
     values.set(journal().key, JSON.stringify({ ...a, lot: "1000000000" }));
