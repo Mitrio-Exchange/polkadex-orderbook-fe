@@ -3,7 +3,7 @@
 import { encodeOrder, sameAccount, ss58 } from "./codec";
 import { VenueError, definiteOrderFailure } from "./errors";
 import type { OrderBody } from "./signer";
-import { parseHistoryOrder, parseWriteReply, type HistoryOrder, type WriteReply } from "./wire";
+import { parseHistoryOrder, parseWriteReply, type HistoryOrder, type RestingOrder, type WriteReply } from "./wire";
 import { ORDER_RECOVERY as T } from "@/copy/orderRecovery";
 
 export const ORDER_JOURNAL_EVENT = "venue-order-journal";
@@ -46,16 +46,27 @@ const consistentEntry = (h: HistoryOrder, lot?: string) => {
   if (h.outcome === "filled" && filled === 0n) return false;
   // Without the original lot size only a lower bound can be inferred.
   const amount = filled * BigInt(lot ?? "1");
-  if (h.outcome === "filled") return lot === undefined ? amount <= qty : amount === qty;
+  if (h.outcome === "filled") return lot === undefined ? qty % filled === 0n : amount === qty;
   return amount < qty;
 };
 
-export const matchOrderAttempt = (body: OrderBody, history: HistoryOrder[], lot?: string): HistoryOrder | null => {
+export const matchOrderAttempt = (
+  body: OrderBody, history: HistoryOrder[], lot?: string, orders: RestingOrder[] = [],
+): HistoryOrder | null => {
   const matches = history.filter((h) => h.client_id.toLowerCase() === body.client_id.toLowerCase());
   if (matches.length !== 1) return null;
   const h = matches[0];
   if (history.some(other => other !== h && other.order_id === h.order_id)) return null;
-  return sameRequest(body, h) && consistentEntry(h, lot) ? h : null;
+  if (!sameRequest(body, h) || !consistentEntry(h, lot)) return null;
+  // The book is paged and orders can leave it. Only positive observations constrain the entry.
+  const active = orders.filter(o => o.order_id === h.order_id || o.client_id.toLowerCase() === h.client_id.toLowerCase());
+  if (!active.length) return h;
+  const [row] = active;
+  if (active.length !== 1 || h.outcome !== "resting" || row.order_id !== h.order_id ||
+      row.client_id.toLowerCase() !== h.client_id.toLowerCase() || row.market !== h.market ||
+      row.side !== h.side || row.price !== h.price) return null;
+  const remaining = BigInt(row.remaining_lots);
+  return remaining > 0n && (remaining + BigInt(h.filled_lots)) * BigInt(lot ?? "1") <= BigInt(h.qty) ? h : null;
 };
 
 // api.md §5: a 202 the core rejected was logged and refused; it never reads as done.
@@ -112,6 +123,9 @@ export const orderReplyKnown = (reply: WriteReply, body: OrderBody, lot: bigint,
   return filled < ordered && ["Remainder", "SelfTrade", "Expired", "Cancelled"].includes(closed.reason);
 };
 
+const validLot = (qty: string, lot?: string) => lot === undefined ||
+  (typeof lot === "string" && /^[1-9][0-9]*$/.test(lot) && BigInt(qty) % BigInt(lot) === 0n);
+
 const validBody = (body: OrderBody): boolean => {
   if (!body || !["buy", "sell"].includes(body.side) || !body.order_type ||
     !["market", "limit"].includes(body.order_type.type) ||
@@ -136,8 +150,7 @@ export const makeOrderJournal = (deps: { genesisHash: string; venueId: number; m
         !Number.isSafeInteger(a.createdAt) || a.createdAt < 0 || typeof a.acknowledged !== "boolean" ||
         !["pending", "answered", "refused", "matched"].includes(a.state) ||
         (a.state === "pending" && a.acknowledged)) throw new Error("bad record");
-      if (a.lot !== undefined && (typeof a.lot !== "string" || !/^[1-9][0-9]*$/.test(a.lot) ||
-        BigInt(a.body.order_type.qty) % BigInt(a.lot) !== 0n)) throw new Error("bad lot");
+      if (!validLot(a.body.order_type.qty, a.lot)) throw new Error("bad lot");
       if (a.reply !== null) a.reply = parseWriteReply(a.reply, "saved trade reply");
       if (a.match !== null) a.match = parseHistoryOrder(a.match, "saved history observation");
       if (a.state === "answered" && (!a.reply?.logged || a.reply.rejected !== null ||
@@ -169,7 +182,7 @@ export const makeOrderJournal = (deps: { genesisHash: string; venueId: number; m
     key, read, assertClear: pending,
     begin: (body: OrderBody, createdAt: number, lot?: bigint): OrderAttempt => {
       pending();
-      if (!validBody(body) || !sameAccount(body.main, deps.main)) throw new VenueError({ kind: "invalid", message: T.changed });
+      if (!validBody(body) || !validLot(body.order_type.qty, lot?.toString()) || !sameAccount(body.main, deps.main)) throw new VenueError({ kind: "invalid", message: T.changed });
       return write({ version: 1, createdAt, body, lot: lot?.toString(), state: "pending", reply: null, match: null, refusal: null, acknowledged: false }, true);
     },
     reply: (id: string, reply: WriteReply, known: boolean): OrderAttempt => {
