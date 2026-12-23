@@ -401,6 +401,8 @@ Iteration 266 checked focus return on saved trade removal and History link sizin
 
 Iteration 267 checked plain language in saved trade and stop actions. Human comprehension checks remain open.
 
+Iteration 268 checked keyboard focus, duplicate activation and stale results during saved stop reads. Device qualification remains open.
+
 1. Run the beginner tasks and pass criteria in UX section 8, including finding
    history and sending funds out. Record time, mistakes and requests for help.
    Automated copy checks alone do not establish CEX-level ease of use.
