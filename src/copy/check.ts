@@ -30,8 +30,8 @@ export const JARGON = [
   "bps", "ledger", "block", "finality", "snapshot", "nonce", "liquidity", "order book",
   "spread", "depth", "venue",
   // Added in sprint 2 (review 2026-11-18, 3.3): the network's machinery is not
-  // a beginner's word. "chain" also catches "on chain". A deck that must name
-  // one of these says why in copy.test.ts (DECK_ALLOW), never by removing it here.
+  // a beginner's word. "chain" also catches "on chain". Only the Advanced
+  // decks may use their specific vocabulary.
   "node", "chain", "sponsor",
 ];
 
@@ -84,9 +84,8 @@ const contains = (text: string, phrase: string, inflected = false) =>
 /**
  * Every problem with one user-facing string, as a sentence for the test report. Empty means it passes.
  *
- * `allow` skips named JARGON entries for one deck whose state needs them (a
- * recovery panel that must name the node it asked). It never skips the other
- * checks, and a word not in JARGON cannot be allowed into it.
+ * The Advanced decks can pass their approved vocabulary in `allow`.
+ * All other checks still apply.
  */
 export const copyProblems = (text: string, allow: readonly string[] = []): string[] => {
   const problems: string[] = [];
