@@ -7,6 +7,50 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-22 - Iteration 267, Plain trade recovery (#56)
+
+Saved trade and stop messages now explain what the trading service reported, what is still unknown and why a check cannot prove the result. Check trade status explains that the check never resends a trade. Removed jargon exceptions for all nine affected messages across the two copy decks.
+
+**Red run.**
+
+Using .env.example, vitest run src/components/trading/OrderRecovery.test.tsx src/features/simpleTrade/CancelRecovery.test.tsx src/copy/copy.test.ts at fecd8fb2 gave 13 failures and 2,077 passes. The copy checks flagged node and chain and the actions lacked plain descriptions. Chrome failed on the Done description. The first edit still failed the syllable limit and waiting description. After fixing those, adding src/copy/destinationNames.test.ts exposed an old node history assertion. At 3539147c five tests failed for recent trade scope, read-only checks and network proof limits. At d0866a91 two unit cases and Chrome still failed for match attribution and the missing next step.
+
+**Green run.**
+
+All 2,132 focused cases passed after restoration. The full suite passed 7,870 tests in 297 files. App and browser TypeScript, guards and build passed with the existing chunk warning. Chrome passed 197 layout, 58 hosted, 22 static-site and one maintenance case with extra server startup time. The source guard excludes copy modules. Explicit copy and component tests cover both changed decks.
+
+**Mutation probes.**
+
+Caught and restored 14 changes.
+
+| Change | Failing check |
+| --- | --- |
+| Restore node or chain terminology individually | Automatic order and stop copy tests |
+| Widen history coverage, imply resending or treat a missing row as failure | Check trade status description |
+| Change who found the match or remove the proof limit | Done description |
+| Drop the stop source or proof limit separately | Close saved result and pending stop descriptions |
+| Overstate waiting, traded or closed observations separately | Stop observation limits |
+| Claim receipt or omit the next check after a storage failure | Unsaved stop reply |
+
+**Pre-submission review.**
+
+Reviewed the full diff against 26aa214f, #56, #374, #376, #377 and #378. Traced saved trade and stop reads in Simple, Advanced and History, including a failed read and a matched trade during unlock. Review found that recent service data needed to stay distinct from the History link. The app matches the request locally. Added failing tests before clarifying that distinction, the proof limits, the read-only check and guidance for an unsaved reply. Rechecked destination names, status descriptions and remaining uncertainty.
+
+**Remaining work.**
+
+Keep #56 open for the wider vocabulary and navigation audit. Five other copy decks retain existing exceptions. No change to order handling, live qualification or human comprehension evidence. Used tracked UX learnings because the maintained Mitrio file was absent.
+
+- TDD-red: fecd8fb2 | src/components/trading/OrderRecovery.test.tsx | src/copy/orderRecovery.ts
+- TDD-red: fecd8fb2 | src/features/simpleTrade/CancelRecovery.test.tsx | src/copy/cancelRecovery.ts
+- TDD-red: fecd8fb2 | src/copy/copy.test.ts | src/copy/orderRecovery.ts
+- TDD-red: fecd8fb2 | src/copy/copy.test.ts | src/copy/cancelRecovery.ts
+- TDD-red: 3539147c | src/copy/destinationNames.test.ts | src/copy/orderRecovery.ts
+- TDD-red: 3539147c | src/components/trading/OrderRecovery.test.tsx | src/copy/orderRecovery.ts
+- TDD-red: 3539147c | src/features/simpleTrade/CancelRecovery.test.tsx | src/copy/cancelRecovery.ts
+- TDD-red: d0866a91 | src/components/trading/OrderRecovery.test.tsx | src/copy/orderRecovery.ts
+- TDD-red: d0866a91 | src/features/simpleTrade/CancelRecovery.test.tsx | src/copy/cancelRecovery.ts
+- TDD-red: d0866a91 | e2e/layout/order-recovery.spec.ts | src/copy/orderRecovery.ts
+
 ## 2026-12-22 - Iteration 266, Trade dismissal focus (#89)
 
 When the final saved trade disappears, keyboard focus returns to the market selector in Trade or the selected list in History. An open trade review keeps the selector disabled and receives focus on its guidance instead. History navigation links have a minimum size of 44 CSS pixels in both directions.
