@@ -13,7 +13,7 @@ export const CANCEL_RECOVERY = {
   readRecovery: `${readFailed} Select ${refresh} to try again.`,
   storage,
   storageHelp: `${storage} Check that this site can use browser storage. Keep this site's data.`,
-  storageAfterSend: "We could not save the reply. Your stop may have reached the trading service.",
+  storageAfterSend: "We could not save the reply. Your stop may have reached the trading service. Check this trade before trying again.",
   changed: "This saved stop request changed. Read it again.",
   full: "Saved stop requests are full. Read and close known results before a new stop.",
   noLocks: "This browser cannot guard stop requests across tabs. Use a browser with this support.",

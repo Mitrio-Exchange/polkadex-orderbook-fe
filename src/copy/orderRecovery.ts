@@ -9,7 +9,7 @@ export const ORDER_RECOVERY = {
   checkFailed: "We could not check this trade. Keep this page's data and try the check again.",
   missing: "This check asks your trading service about recent trades only. It never sends the trade again. A missing entry does not prove the trade failed.",
   keepSite: "Keep using this site for this check. Another site may not show this request.",
-  found: "Your trading service found a match for this request in its recent trades.",
+  found: "We found a match for your request in the trading service's recent trades.",
   source: "This report is not proof from the network.",
   history: `View ${TERMS.history}`,
   done: "Done",
