@@ -64,7 +64,7 @@ export const matchOrderAttempt = (
   const [row] = active;
   if (active.length !== 1 || h.outcome !== "resting" || row.order_id !== h.order_id ||
       row.client_id.toLowerCase() !== h.client_id.toLowerCase() || row.market !== h.market ||
-      row.side !== h.side || row.price !== h.price) return null;
+      row.side !== h.side || row.price !== h.price || row.expires_at_ms !== body.expires_at_ms) return null;
   const remaining = BigInt(row.remaining_lots);
   return remaining > 0n && (remaining + BigInt(h.filled_lots)) * BigInt(lot ?? "1") <= BigInt(h.qty) ? h : null;
 };
