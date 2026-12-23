@@ -1020,6 +1020,35 @@ describe("writes (api.md §5, §6)", () => {
     } finally { routes["POST /orders"] = route; }
   });
 
+  it.each([
+    ["resting IOC", "resting", "0"],
+    ["filled without any lots", "filled", "0"],
+    ["refusal with a fill", "rejected", "1"],
+    ["zero order ID", "closed", "1"],
+    ["conflicting order ID", "closed", "1"],
+  ] as const)("keeps a lost Simple order pending after checking history with %s", async (label, outcome, lots) => {
+    const storage = memoryStorage();
+    const venue = service(storage);
+    const market = (await venue.markets()).markets[0];
+    const order = { market, side: "Bid", type: "LIMIT", price: "1.5", amount: 0.002, tif: "ioc" } as const;
+    const route = routes["POST /orders"];
+    try {
+      routes["POST /orders"] = () => { throw new Error("response lost"); };
+      await expect(venue.account(trader).trade(order)).rejects.toMatchObject({ kind: "network" });
+      const reopened = service(storage).account(trader);
+      const id = reopened.orderAttempt()!.body.client_id;
+      const row: HistoryOrder = { ...past(label === "zero order ID" ? 0 : 31, outcome, lots),
+        side: "buy", price: "1500", qty: "2000000000", tif: "ioc", client_id: id };
+      state.history = label === "conflicting order ID" ? [row, past(31, "rejected")] : [row];
+      state.seq = 32;
+      expect(await reopened.checkOrderAttempt(id)).toMatchObject({ state: "pending", acknowledged: false });
+      const afterCheck = service(storage).account(trader);
+      expect(afterCheck.orderAttempt()?.state).toBe("pending");
+      await expect(afterCheck.place(order)).rejects.toMatchObject({ reason: "order_pending" });
+      expect(called("POST", "/orders")).toHaveLength(1);
+    } finally { routes["POST /orders"] = route; }
+  });
+
   it("does not send an order when its exact request cannot be saved", async () => {
     const storage = { ...memoryStorage(), setItem: () => { throw new Error("full"); } };
     const venue = service(storage);
