@@ -26,10 +26,6 @@ const deckName = (path: string) => path.replace(/^\.\//, "").replace(/\.ts$/, ""
  */
 const MAX = {
   deviceSetup: 17,
-  deviceAccess: 9,
-  deviceRemoval: 26,
-  depositRecovery: 12,
-  recoveryPrivacy: 2,
 } as const;
 /**
  * JARGON a deck may use, with the reason it is true in that deck's state.
@@ -50,30 +46,10 @@ const DECK_ALLOW: Record<string, { words: string[]; max: number; reason: string 
     max: MAX.deviceSetup,
     reason: "The limits form names chain heights and who pays setup. Replaced by A3's one review screen (sprint 4).",
   },
-  deviceAccess: {
-    words: ["node", "chain"],
-    max: MAX.deviceAccess,
-    reason: "Reads installed access from the chain and the trading node. Expert page under This device.",
-  },
-  deviceRemoval: {
-    words: ["node", "chain"],
-    max: MAX.deviceRemoval,
-    reason: "Recovery after removing a device: which node was asked and what the chain shows.",
-  },
-  depositRecovery: {
-    words: ["node", "chain"],
-    max: MAX.depositRecovery,
-    reason: "Recovery for a saved add-funds request: the user picks a node to check.",
-  },
-  recoveryPrivacy: {
-    words: ["node"],
-    max: MAX.recoveryPrivacy,
-    reason: "Says what a custom node can see; the word is the warning.",
-  },
 };
 
 /** The only decks allowed any jargon. Adding one is a review decision, not an edit. */
-const FROZEN_DECKS = ["deviceSetup", "deviceAccess", "deviceRemoval", "depositRecovery", "recoveryPrivacy"];
+const FROZEN_DECKS = ["deviceSetup"];
 
 /**
  * The Advanced view's decks (docs/UX.md 6.1: "Advanced may use ..."). They may use the Advanced
