@@ -6,6 +6,7 @@ const own = (map: object, name: string) => Object.prototype.hasOwnProperty.call(
 const LOCAL = {
   setup_storage: T.storage, setup_other_tab: T.otherTab, setup_no_locks: T.noLocks,
   setup_store_unavailable: T.keyStoreUnavailable, setup_wallet_missing: T.walletMissing, setup_restore_key: T.restoreKey,
+  setup_review_first: T.reviewFirst,
 };
 
 /** Refusals that may mean an earlier request went through. */

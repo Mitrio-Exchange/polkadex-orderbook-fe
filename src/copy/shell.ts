@@ -62,7 +62,6 @@ export const SHELL = {
   redUp: "🔴 Up",
   close: "Close",
   loading: "Loading",
-  notNow: "Not now",
   tryAgain: "Try again",
   legal: "Legal",
   exportCsv: "Export CSV",

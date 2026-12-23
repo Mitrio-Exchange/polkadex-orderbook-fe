@@ -24,8 +24,9 @@ import {
 import { useOrderbookService } from "@orderbook/core/providers/public/orderbookServiceProvider/useOrderbookService";
 import { decimalPlaces, getCurrentMarket } from "@orderbook/core/helpers";
 
-import type { VenueError, VenueErrorKind } from "@/venue/errors";
+import type { VenueError } from "@/venue/errors";
 import { SHELL } from "@/copy/shell";
+import { streamNotice } from "@/lib/notify/streamNotice";
 
 import { useProfile } from "../profile";
 import { useSettingsProvider } from "../../public/settings";
@@ -40,9 +41,6 @@ import { changedOrders, type OrderBaseline } from "./orderChanges";
 
 // What the orders stream leaves stale for the screens that read it on demand.
 const HISTORY = new Set(["orderHistory", "tradeHistory"]);
-
-// The stream stopped over this device's key, so its setup is where to look.
-const NEEDS_DEVICE = new Set<VenueErrorKind>(["locked", "not_registered", "proxy_not_registered", "unregistered_proxy", "wrong_account", "scope_expired"]);
 
 /**
  * The venue's streams, written into the caches the hooks read (venue api.md
@@ -189,9 +187,8 @@ export const SubscriptionProvider: T.SubscriptionComponent = ({
 
   // A stream that cannot go on as configured: no trading key here, or one the
   // chain no longer knows. What clears by itself is ridden out, not reported.
-  // The venue's own words name keys and endpoints, so only its kind is read.
   const onStreamFailure = useCallback(
-    (error: VenueError) => onHandleError(NEEDS_DEVICE.has(error.kind) ? SHELL.updatesNeedDevice : SHELL.updatesStopped),
+    (error: VenueError) => onHandleError(streamNotice(error)),
     [onHandleError]
   );
 
