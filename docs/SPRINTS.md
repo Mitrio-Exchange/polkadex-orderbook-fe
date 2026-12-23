@@ -7,6 +7,72 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-23 - Words typed in screens, and raw errors in notices (#56)
+
+Notices showed the exchange's, wallet's or runtime's own error text when a live stream stopped, an order update could not be read, a chosen key or wallet was missing, or device setup failed. They now show a sentence from the decks, chosen by the kind of failure. The notice panel, settings, guide, export button, dialogs and maintenance page read their words from the decks too. "Notifications" is now "Notices", the word the panel's own button already used; the longer word fails the reading check.
+
+**Red run.**
+
+At 8df2798 with .env.example, vitest run over the new and changed tests had 45 failures and 204 passes in 18 files. typedWords.test.ts reads each screen's syntax tree and found 26 typed words in 9 files that check-inline-copy.sh does not report: labels of one or two words and words inside expressions. Every stream failure, account and setup notice showed the raw message.
+
+At 99ddd4f, after the review below, 5 tests failed and 898 passed in 30 files, and the tests of a module not yet written could not load. A key in another browser gave "Live updates stopped" with the advice to reload, setup without a review said its result was unknown, and 33 column names were typed in History.
+
+**Green run.**
+
+After the review fixes, 8,115 tests passed in 305 files. TypeScript, guards and the production build passed with the existing chunk warning. Local Chrome passed 201 layout, 58 hosted, 22 static-site and one maintenance case.
+
+**Mutation probes.**
+
+| Change | Failing check |
+| --- | --- |
+| Show the stream's own message, one sentence for every kind, or drop a kind or a remedy of the app's own | streamNotice, failureNotices (subscription) |
+| Drop the notice for an unreadable order update | failureNotices (subscription) |
+| Swap or drop the missing key and wallet sentences | accountNotices |
+| Show the session error's own words | failureNotice (session) |
+| Show the setup error's own message | setupNotice |
+| Look names up through the prototype, prefer the kind to the reason, treat a maybe-done refusal or an unknown error as certain | setupFailure |
+| Drop the pending state, or the stop on a key with different access | DeviceSetup |
+| Type "Clear all" or "Loading" in the screen again | typedWords |
+| Compare the confirm word by case, swap the green and red labels, or swap two CSV columns | TradingAccounts, SettingsPanel, History |
+| Drop the unread count, the export label, the guide's step or the exchange's name | NotificationsPanel, ExportCsvButton, TourCard, maintenance |
+
+Two probes first survived: the guide's step count and the stop on a mismatched key. Both had no test before this change; both have one now.
+
+**Pre-submission review.**
+
+A separate reviewer who did not write the change read it, traced each way a stream can fail and ran its own mutations. It found a fault in the first version: when a key is not chosen, is in another browser or belongs to another wallet, the notice said to reload the page, which cannot help. The app's own remedy for each is kept now, and one bad balance reading no longer says that updates stopped. It also found that the syntax reader missed column names in lists and that several of its props had no test. Tests came first for each. A second pass found nothing that blocks the merge.
+
+**Remaining work.**
+
+#56 stays open. Still typed outside the decks: the times in the notice list ("5m ago"), the legal texts in src/config/legal.ts, which counsel reviews, and sentences no screen reads any more (ErrorMessages and CrossChainError in src/core/constants, transferCapacity in src/lib/wallet/capacity.ts).
+
+- TDD-red: 8df2798 | src/copy/typedWords.test.ts | src/components/common/ErrorBoundary.tsx
+- TDD-red: 8df2798 | src/copy/typedWords.test.ts | src/components/common/ExportCsvButton.tsx
+- TDD-red: 8df2798 | src/copy/typedWords.test.ts | src/components/common/LegalLinks.tsx
+- TDD-red: 8df2798 | src/copy/typedWords.test.ts | src/components/layout/SettingsPanel.tsx
+- TDD-red: 8df2798 | src/copy/typedWords.test.ts | src/components/onboarding/TourCard.tsx
+- TDD-red: 8df2798 | src/copy/typedWords.test.ts | src/features/connect/ConnectWallet.tsx
+- TDD-red: 8df2798 | src/copy/typedWords.test.ts | src/pages/TradingAccounts.tsx
+- TDD-red: 8df2798 | src/copy/typedWords.test.ts | src/ui/index.tsx
+- TDD-red: 8df2798 | src/copy/typedWords.test.ts | src/copy/deviceRemoval.ts
+- TDD-red: 8df2798 | src/copy/typedWords.test.ts | src/copy/tour.ts
+- TDD-red: 8df2798 | src/copy/typedWords.test.ts | src/config/walletDownloads.ts
+- TDD-red: 8df2798 | src/components/common/NotificationsPanel.test.tsx | src/components/common/NotificationsPanel.tsx
+- TDD-red: 8df2798 | src/components/common/NotificationsPanel.test.tsx | src/copy/shell.ts
+- TDD-red: 8df2798 | src/core/providers/user/connectWalletProvider/setupNotice.test.tsx | src/core/providers/user/connectWalletProvider/index.tsx
+- TDD-red: 8df2798 | src/core/providers/user/profile/accountNotices.test.tsx | src/core/providers/user/profile/provider.tsx
+- TDD-red: 8df2798 | src/core/providers/user/sessionProvider/failureNotice.test.tsx | src/core/providers/user/sessionProvider/provider.tsx
+- TDD-red: 8df2798 | src/core/providers/user/subscription/failureNotices.test.tsx | src/core/providers/user/subscription/provider.tsx
+- TDD-red: 8df2798 | src/lib/account/setupFailure.test.ts | src/lib/account/setupFailure.ts
+- TDD-red: 8df2798 | src/lib/account/setupFailure.test.ts | src/features/connect/DeviceSetup.tsx
+- TDD-red: 8df2798 | src/lib/maintenance.test.ts | src/lib/maintenance.ts
+- TDD-red: 8df2798 | src/lib/notify/notificationLog.test.ts | src/lib/notify/notificationLog.ts
+- TDD-red: 8df2798 | src/lib/notify/toastTitle.test.ts | src/lib/notify/toastTitle.ts
+- TDD-red: 99ddd4f | src/lib/notify/streamNotice.test.ts | src/lib/notify/streamNotice.ts
+- TDD-red: 99ddd4f | src/core/hooks/useAddProxyAccount.test.tsx | src/core/hooks/useAddProxyAccount.ts
+- TDD-red: 99ddd4f | src/copy/typedWords.test.ts | src/pages/History.tsx
+- TDD-red: 99ddd4f | src/copy/typedWords.test.ts | src/copy/history.ts
+
 ## 2026-12-22 - Device setup measures block time on a chain that publishes none (#386)
 
 On a chain with no BABE constant and a timestamp minimum period of 0 (the venue dev chain), the setup review said "It works for 90 time windows. We could not check how long that is." The review now measures the block time from the chain's own clock and says how long the device key lasts. A published constant still wins. When the last 100 blocks were not steady, as after a stall, it still says it could not check. Found while capturing the polkadex.ee tour screenshots.
