@@ -13,7 +13,7 @@ This folder is how the Group CTO and the Orderbook front-end workstream stay in 
 | Backlog and iterations (every item has a priority) | https://github.com/orgs/Mitrio-Exchange/projects/1 |
 | Standing instructions and notes from the CTO | docs/cto/FROM-CTO.md |
 | Decisions that bind this workstream | docs/cto/DECISIONS.md |
-| Your status | docs/cto/STATUS.md |
+| Your status | the private CTO repo, never this public one |
 | Day-to-day notes and urgent questions | pinned issue #104, "CTO notes" |
 
 Every backlog item goes into the Project, with a priority, when you find it. Status files hold state; the Project holds the backlog. `docs/SPRINTS.md` stays the engineering record of finished work.
@@ -21,12 +21,12 @@ Every backlog item goes into the Project, with a priority, when you find it. Sta
 ## Start of each working day, in this order
 1. docs/cto/FROM-CTO.md (standing instructions first, then new dated entries).
 2. docs/cto/DECISIONS.md.
-3. New comments on issue #104 since your last STATUS.md entry.
+3. New comments on issue #104 since your last status entry.
 4. Then pick work from the Project, highest priority first.
 
 ## End of each working block
-Update docs/cto/STATUS.md: newest entry first, dated, the file under 40 lines (fold old entries into one line each; git history keeps the rest). Each entry says what shipped, what is in progress, what is blocked and on whom, what decisions the CEO must make, and deadlines in the next 14 days.
-Make the update in the same pull request as the work, or in a docs-only pull request (its description says "No code changed (docs only)." under both "Red run" and "Mutation probes"). Do not leave it for later.
+Update your status in the private CTO repo, never in this public one: newest entry first, dated, the file under 40 lines (fold old entries into one line each; git history keeps the rest). Each entry says what shipped, what is in progress, what is blocked and on whom, what decisions the CEO must make, and deadlines in the next 14 days.
+Make the update the same day as the work. Do not leave it for later.
 
 ## Urgent or blocked
 Comment on issue #104: what you need, from whom, by when. Do not wait for the end of the block.

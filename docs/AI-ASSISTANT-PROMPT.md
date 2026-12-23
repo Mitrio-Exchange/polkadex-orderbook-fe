@@ -26,7 +26,7 @@ Before doing anything, read in this order:
    docs/ARCHITECTURE.md, docs/INDEXER.md.
 6. docs/ENGINEERING-RULES.md and docs/UX-LEARNINGS-FROM-TESTNET.md sections 5,
    6 and 7 (real defects from the old testnet, each a rule).
-The full review behind the plan is docs/reviews/2026-11-18-full-review.md.
+The full review behind the plan is kept privately.
 
 The objectives every change is judged by:
 - O1: no central database of trade history. Live data from the venue gateway;

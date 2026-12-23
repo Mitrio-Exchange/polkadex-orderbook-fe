@@ -7,7 +7,7 @@
 > story here. Four statuses below (A3, D1, B1, R1) predate their merges: all
 > four are merged (#50 for A3 and D1, #38, #37).
 
-Epics and stories from the 2026-11-18 review (`reviews/2026-11-18-full-review.md`,
+Epics and stories from the 2026-11-18 review (kept privately,
 sections 3 and 4), mapped to the stable acceptance IDs in
 `FEATURE-COMPLETION.md`. `SPRINTS.md` ordered them into branches.
 

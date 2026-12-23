@@ -2,7 +2,7 @@
 
 For Vivek, and for anyone else who picks up this repository. Written 2026-11-18
 from `main` at `3af42c4`, after a full independent review
-(`reviews/2026-11-18-full-review.md`). Sections 2, 4, 5 and 7 updated
+(kept privately). Sections 2, 4, 5 and 7 updated
 2026-11-19 in sprint 10, after venue PR #33 merged (`main` at `31f96ac`). The
 header and sections 5, 6 and 10 updated 2026-11-28, when planning moved to the
 GitHub Project.

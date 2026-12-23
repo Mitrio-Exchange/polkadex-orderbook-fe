@@ -13,7 +13,6 @@ part you are working on.
 | [MAINNET-RELEASE-PLAN.md](MAINNET-RELEASE-PLAN.md) | The road to mainnet: the release definition, the venue and infrastructure dependencies (X1 to X14), the release gates, and the milestones and sprints as planned on 2026-11-25 |
 | [RELEASE-BACKLOG.md](RELEASE-BACKLOG.md) | Frozen 2026-11-28: the epics and stories as they stood that day, with acceptance criteria. Status lives in the project |
 | [AI-ASSISTANT-PROMPT.md](AI-ASSISTANT-PROMPT.md) | The prompt to give an AI coding assistant working here |
-| [reviews/2026-11-18-full-review.md](reviews/2026-11-18-full-review.md) | Independent review of the whole repository against the objectives, with defects by file and line |
 | [PRODUCT.md](PRODUCT.md) | What we are building and for whom: the three objectives, the principles every screen is tested against, the Binance parity matrix, decisions for the CEO |
 | [UX.md](UX.md) | How it looks, moves and talks: navigation, the Simple and Advanced views, every flow and state, motion, components, the plain-language word list |
 | [UX-IMPLEMENTATION-03.md](UX-IMPLEMENTATION-03.md) | The next frontend increment after PR2: reviewed device permissions, uncertain results, compatibility, validation and remaining work |
