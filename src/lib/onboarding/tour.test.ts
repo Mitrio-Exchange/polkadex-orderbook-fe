@@ -168,7 +168,7 @@ describe("copy", () => {
     // True after the proxy exists - so it belongs on the trade step, and must
     // not appear on connect, which is the one step that DOES ask for a
     // signature.
-    expect(TOUR_COPY.trade.body).toContain(TOUR.noPopUp);
+    expect(TOUR_COPY.trade.body).toContain("your wallet stays shut");
     // The settlement pallet registers an account and adds its trading key in two calls: one
     // transaction where the runtime batches calls, two the first time where it does not.
     expect(tourCopy("connect", false).body).toContain(TOUR.twice);

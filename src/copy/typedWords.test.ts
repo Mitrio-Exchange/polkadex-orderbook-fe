@@ -92,3 +92,37 @@ describe("screens read their words from src/copy", () => {
 
   it.each(Object.entries(SCREENS))("%s", (_path, source) => expect(typedWords(source)).toEqual([]));
 });
+
+/*
+  MODULES WHOSE WORDS MOVED TO THE DECKS. They work out which sentence applies and never write one,
+  so any string of theirs with two words in it is a sentence in the wrong place.
+*/
+const WORDLESS = import.meta.glob<string>(
+  ["../lib/notify/notificationLog.ts", "../lib/wallet/capacity.ts", "../lib/hyperbridge/rpcTransport.ts", "../core/constants/index.ts"],
+  { query: "?raw", import: "default", eager: true }
+);
+
+const phrases = (source: string): string[] => {
+  const file = ts.createSourceFile("module.ts", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const found: string[] = [];
+  const visit = (node: ts.Node): void => {
+    const text = ts.isStringLiteralLike(node) ? node.text
+      : ts.isTemplateExpression(node) ? [node.head.text, ...node.templateSpans.map((s) => s.literal.text)].join("0") : "";
+    if (/[A-Za-z0-9] [A-Za-z]{2,}/.test(text) || /[a-z] [a-z]/i.test(text)) found.push(text);
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return found;
+};
+
+describe("modules that pick a sentence do not write one", () => {
+  it("finds a phrase in a string and in a template, and leaves a name alone", () => {
+    expect(phrases("const a = 'just now';")).toEqual(["just now"]);
+    expect(phrases("const a = `${n}m ago`;")).toEqual(["0m ago"]);
+    expect(phrases("const a = `${id}:${n}`; const b = 'anon';")).toEqual([]);
+  });
+
+  it("finds the modules", () => expect(Object.keys(WORDLESS)).toHaveLength(4));
+
+  it.each(Object.entries(WORDLESS))("%s", (_path, source) => expect(phrases(source)).toEqual([]));
+});
