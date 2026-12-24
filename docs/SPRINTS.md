@@ -7,6 +7,64 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-23 - Red means up changes prices only (#388)
+
+Settings can make red mean a rising price. It swaps `--up` and `--down`, and failure text, success marks, notice dots and the Remove button read the same two. With the setting on, a failed trade showed in green and a done mark in red. They read `--failure` and `--success` now, with the same values as before in both themes, and nothing swaps them. Prices, sides, candles and the buy and sell buttons still follow the setting. The Badge component had no caller and is gone.
+
+**Red run.**
+
+At 8843892b, Chrome failed 8 of 12 cases in e2e/layout/price-colors.spec.ts: the marks, an error and the notice dots changed color with the setting in both themes. With .env.example, vitest run over the changed tests had 7 failures: no `--failure` or `--success`, and 31 files read a price color where 8 should.
+
+**Green run.**
+
+8,110 tests passed in 307 files. TypeScript, guards and the production build passed. Local Chrome passed 213 layout, 58 hosted, 23 static-site and one maintenance case. One hosted case failed at first and then in 1 of 40 repeats: the connection warning appeared between its two measurements. It reads both at once now.
+
+**Mutation probes.**
+
+| Change | Failing check |
+| --- | --- |
+| Point an error back at the price color, or trade a price and an error within one file | priceColors |
+| Add a stylesheet rule that reads a price color, or swap `--failure` with the setting | priceColors |
+| Give the light theme the dark failure color, or point the class at `--down` | priceColors |
+| Make Remove a sell button | priceColors, ui/index |
+| Swap the buy and sell colors in Simple or Advanced | SimpleTrade, Trade.pro |
+
+**Pre-submission review.**
+
+A separate reviewer who did not write the change looked for wrongly sorted colors, including inline styles, icons, the chart and config, and found none. It found that the scan did not read the stylesheet and that the counts miss a swap within one file. Both have a test now.
+
+**Remaining work.**
+
+Which color the trade buttons take is part of the brand work (#389 to #394).
+
+- TDD-red: 8843892b | src/lib/priceColors.test.ts | src/components/account/UnlockModal.tsx
+- TDD-red: 8843892b | src/lib/priceColors.test.ts | src/components/bridge/BridgeFees.tsx
+- TDD-red: 8843892b | src/lib/priceColors.test.ts | src/components/common/ConnectionBanner.tsx
+- TDD-red: 8843892b | src/lib/priceColors.test.ts | src/components/common/ErrorBoundary.tsx
+- TDD-red: 8843892b | src/components/common/ListState.test.tsx | src/components/common/ListState.tsx
+- TDD-red: 8843892b | src/lib/priceColors.test.ts | src/components/common/NotificationsPanel.tsx
+- TDD-red: 8843892b | src/lib/priceColors.test.ts | src/components/layout/Header.tsx
+- TDD-red: 8843892b | src/lib/priceColors.test.ts | src/components/layout/SettingsPanel.tsx
+- TDD-red: 8843892b | src/lib/priceColors.test.ts | src/components/trading/CancelAllOrdersButton.tsx
+- TDD-red: 8843892b | src/lib/priceColors.test.ts | src/components/trading/CancelOrderButton.tsx
+- TDD-red: 8843892b | src/lib/priceColors.test.ts | src/components/wallet/TransferForm.tsx
+- TDD-red: 8843892b | src/lib/priceColors.test.ts | src/features/connect/ConnectWallet.tsx
+- TDD-red: 8843892b | src/lib/priceColors.test.ts | src/features/connect/DeviceSetup.tsx
+- TDD-red: 8843892b | src/lib/priceColors.test.ts | src/features/connect/ImportKey.tsx
+- TDD-red: 8843892b | src/lib/priceColors.test.ts | src/features/connect/SaveBackup.tsx
+- TDD-red: 8843892b | src/lib/priceColors.test.ts | src/features/simpleTrade/SetPriceHandoff.tsx
+- TDD-red: 8843892b | src/lib/priceColors.test.ts | src/features/simpleTrade/SetPriceTrade.tsx
+- TDD-red: 8843892b | src/lib/priceColors.test.ts | src/features/simpleTrade/SimpleTrade.tsx
+- TDD-red: 8843892b | src/lib/priceColors.test.ts | src/index.css
+- TDD-red: 8843892b | src/lib/priceColors.test.ts | src/pages/Bridge.tsx
+- TDD-red: 8843892b | src/lib/priceColors.test.ts | src/pages/Demo.tsx
+- TDD-red: 8843892b | src/lib/priceColors.test.ts | src/pages/Deposit.tsx
+- TDD-red: 8843892b | src/lib/priceColors.test.ts | src/pages/Faucet.tsx
+- TDD-red: 8843892b | src/lib/priceColors.test.ts | src/pages/Swap.tsx
+- TDD-red: 8843892b | src/pages/Trade.pro.test.tsx | src/pages/Trade.tsx
+- TDD-red: 8843892b | src/lib/priceColors.test.ts | src/pages/TradingAccounts.tsx
+- TDD-red: 8843892b | src/ui/index.test.tsx | src/ui/index.tsx
+
 ## 2026-12-23 - Notice times, and sentences without a reader (#56)
 
 The notice list says "5 min ago", "2 hours ago" and "1 day ago" from the shell deck. It said "5m ago", typed in a helper. A lost or future time still gets no words. Thirty deck entries that nothing in the app read are gone, with two old message tables, a bridge error helper and the older transfer limit, none of which had a caller. The live limit for moves is exactCapacity.ts, with its own tests.
