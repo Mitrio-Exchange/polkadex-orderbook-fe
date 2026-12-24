@@ -3,6 +3,7 @@
 // MONEY: every source module the branch adds or changes is tested in the same branch, as below.
 // NORMAL: the branch adds a test. One that reaches a changed module, or a browser test.
 // LIGHT: no new test.
+// Every level: no existing test is deleted, skipped or left with fewer assertions (scripts/keptTests.mjs).
 // The level is the "Level:" line of the pull request, in PR_BODY. A MONEY file raises it, and without
 // a line the change is MONEY (scripts/changeLevel.mjs). To check a branch before it has a pull request:
 //   PR_BODY="Level: LIGHT - only the words changed" yarn guards
@@ -24,14 +25,16 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
-import { changeLevel, statedLevel } from "./changeLevel.mjs";
+import { changeLevel, readChanges, statedLevel, withoutMovedTests } from "./changeLevel.mjs";
+import { isTestFile, lostTests, removalReason } from "./keptTests.mjs";
+import { isMoneyPath } from "./moneyPaths.mjs";
 
 export const MAX_HOPS = 2;
 
 const tryGit = (...args) => {
   try {
     // Names as they are, not as escaped bytes.
-    return execFileSync("git", ["-c", "core.quotepath=off", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).replace(/\n$/, "");
+    return execFileSync("git", ["-c", "core.quotepath=off", ...args], { encoding: "utf8", maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "ignore"] }).replace(/\n$/, "");
   } catch {
     return null;
   }
@@ -75,21 +78,35 @@ for (const line of (tryGit("diff", "--name-status", "-M", fork) ?? "").split("\n
 const untracked = (tryGit("ls-files", "--others", "--exclude-standard") ?? "").split("\n").filter(Boolean);
 changed.push(...untracked);
 
-const atBothEnds = (tryGit("diff", "--name-only", "--no-renames", "-z", fork) ?? "").split("\0").filter(Boolean);
-const { level, money } = await changeLevel(process.env.PR_BODY, [...atBothEnds, ...untracked], fork);
+/** For what the verdict rests on: what cannot be read fails the check, here and in CI. */
+const mustGit = (...args) => tryGit(...args) ?? (() => {
+  console.error(`check-tdd: FAIL - git could not read the branch: git ${args.slice(0, 2).join(" ")}`);
+  process.exit(1);
+})();
+const text = (path) => { try { return readFileSync(join(root, path), "utf8"); } catch { return null; } };
+const changes = readChanges(mustGit("diff", "--name-status", "-z", "-M", "-l0", fork));
+changes.push(...untracked.map((path) => ({ from: null, to: path, same: false })));
+const messages = tryGit("log", "--format=%B", `${fork}..HEAD`) ?? "";
+
+// Existing tests stay, whatever the level and whatever else the branch changes (scripts/keptTests.mjs).
+const lost = lostTests(changes, (path) => mustGit("show", `${fork}:${path}`), (path) => text(path) ?? "");
+const unexplained = lost.filter(({ file }) => !removalReason(messages, file));
+for (const { file, what } of lost.filter((one) => !unexplained.includes(one))) {
+  console.log(`check-tdd: test removed - ${file} (${what}): ${removalReason(messages, file)}`);
+  if (isMoneyPath(file)) console.log("  This is a MONEY test: the Fable reviewer must accept this removal.");
+}
+if (unexplained.length > 0) {
+  console.error("check-tdd: FAIL - existing tests stay at every level (docs/HANDOVER.md section 7):");
+  for (const { file, what } of unexplained) console.error(`  ${file}: ${what}`);
+  console.error("Put it back. A real removal says why in a commit message: 'Test-removed: <file> - <reason>'.");
+  process.exit(1);
+}
+
+const atBothEnds = mustGit("diff", "--name-only", "--no-renames", "-z", fork).split("\0").filter(Boolean);
+const { level, raisedBy } = await changeLevel(process.env.PR_BODY, withoutMovedTests([...atBothEnds, ...untracked], changes), fork, text);
 const stated = statedLevel(process.env.PR_BODY)?.level ?? level;
-if (stated !== level) console.log(`check-tdd: checked as MONEY, not ${stated}, because of ${money.join(", ")} (scripts/moneyPaths.mjs)`);
+if (stated !== level) console.log(`check-tdd: checked as ${level}, not ${stated}, because of ${raisedBy.join(", ")} (scripts/${level === "MONEY" ? "moneyPaths" : "lightChange"}.mjs)`);
 if (level === "LIGHT") {
-  // Existing tests stay (docs/HANDOVER.md section 7). Moving one unchanged is fine.
-  const testLike = (f) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(f);
-  const gone = (tryGit("diff", "--name-status", "-M", fork) ?? "").split("\n").filter((l) => l.startsWith("D\t")).map((l) => l.slice(2)).filter(testLike);
-  const off = changed.filter(testLike).filter((f) => (tryGit("diff", "-M", "-U0", fork, "--", f) ?? "").split("\n")
-    .some((l) => /^\+(?!\+\+).*\b(?:it|test|describe)\.(?:skip|only|todo|fixme)\b/.test(l)));
-  if (gone.length + off.length > 0) {
-    console.error("check-tdd: FAIL - a LIGHT change deletes, skips or narrows a test. Put it back, or raise the level and say why (docs/HANDOVER.md section 7):");
-    for (const f of [...gone, ...off]) console.error(`  ${f}`);
-    process.exit(1);
-  }
   console.log("check-tdd: OK - a LIGHT change needs no new test");
   process.exit(0);
 }
@@ -100,8 +117,10 @@ if (level === "MONEY" && sources.length === 0) {
   process.exit(0);
 }
 
-// A test counts when the branch adds a non-blank line to it.
+// A test counts when the branch adds a non-blank line to it. One that only moved adds none.
+const onlyMoved = new Set(changes.filter(({ same }) => same).map(({ to }) => to));
 const addsLines = (file) => {
+  if (onlyMoved.has(file)) return false;
   if (untracked.includes(file)) {
     try {
       return readFileSync(join(root, file), "utf8").split("\n").some((l) => l.trim() !== "");
@@ -177,7 +196,6 @@ for (const t of tests) {
   for (const f of seen) reached.add(f);
 }
 
-const messages = tryGit("log", "--format=%B", `${fork}..HEAD`) ?? "";
 const exemptions = [];
 const exempt = (file) => {
   const escaped = file.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -192,7 +210,8 @@ if (level === "NORMAL") {
   const browser = changed.filter((f) => /\.spec\.[cm]?[jt]sx?$/.test(f)).filter(addsLines);
   const tested = browser.length > 0 || (sources.length > 0
     ? sources.some((src) => reached.has(normalize(src))) || sources.every(exempt)
-    : tests.length > 0);
+    // A branch that only removes tests, each with its reason, has nothing left to test.
+    : tests.length > 0 || (lost.length > 0 && changes.every(({ from, to }) => isTestFile(from ?? to))));
   printExempt();
   if (!tested) {
     console.error("check-tdd: FAIL - a NORMAL change needs a test in the same branch for its main behaviour, and none was added that reaches it (docs/HANDOVER.md section 7).");

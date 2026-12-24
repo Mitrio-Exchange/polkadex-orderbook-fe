@@ -3,6 +3,7 @@ Testing and review match risk (docs/HANDOVER.md section 7). Every pull request n
   MONEY   every section below. A change to a file in scripts/moneyPaths.mjs is always MONEY.
   NORMAL  delete "Red run" and "Mutation probes". Keep the rest.
   LIGHT   delete "Red run" and "Mutation probes". Say below which screens you looked at.
+A test that goes, at any level: "Test-removed: <file> - <reason>" in a commit message, and say it here.
 scripts/check-pr-body.sh and scripts/check-tdd.sh read this. A comment or a placeholder does not count.
 -->
 
