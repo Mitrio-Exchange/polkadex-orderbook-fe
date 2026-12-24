@@ -50,7 +50,6 @@ export const COLLECT = {
   afterSend: "The network sends your coins to your wallet. You do not need to do anything.",
   /** Said beside afterSend: collecting by hand is the fallback, and it has a fee. */
   fallback: `If they do not arrive, ${collect} them in ${TERMS.history}. That costs a network fee.`,
-  collect: TERMS.collect,
   /* The button on a ready send: the network is sending it, so collecting is the user's choice. */
   collectYourself: `${TERMS.collect} them yourself`,
   estimatedFee: (amount: string, coin: string) => `Estimated fee: ${amount} ${coin}`,
@@ -66,8 +65,6 @@ export const COLLECT = {
   collecting: "Collecting...",
   connectToCollect: `Connect to ${collect}`,
   needsWallet: `You only need your wallet if you ${collect} the coins yourself.`,
-  /* Toasts from the withdraws provider while collecting. */
-  noWallet: `Connect your wallet to ${collect} these coins.`,
-  nothingReady: `Nothing here is ready to ${collect} now. Its status says why.`,
+  /* The toast from the withdraws provider while collecting. */
   failed: `We could not ${collect} these coins. Check your wallet, then try again.`,
 } as const;

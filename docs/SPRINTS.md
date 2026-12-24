@@ -7,6 +7,50 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-23 - Notice times, and sentences without a reader (#56)
+
+The notice list says "5 min ago", "2 hours ago" and "1 day ago" from the shell deck. It said "5m ago", typed in a helper. A lost or future time still gets no words. Thirty deck entries that nothing in the app read are gone, with two old message tables, a bridge error helper and the older transfer limit, none of which had a caller. The live limit for moves is exactCapacity.ts, with its own tests.
+
+**Red run.**
+
+At 66b22da7 with .env.example, vitest run over src/copy and the changed tests had 12 failures and 2,762 passes in 13 files. unreadWords.test.ts asks the TypeScript checker which deck entries the app points at and listed the 30. typedWords.test.ts found sentences in four modules that should only pick one. The notice times had no words in the deck.
+
+**Green run.**
+
+With the change for #388 on top, 8,110 tests passed in 307 files. TypeScript, guards and the production build passed.
+
+**Mutation probes.**
+
+| Change | Failing check |
+| --- | --- |
+| Say "1 hours" or "1 days", or drop the time from the panel | notificationLog, NotificationsPanel |
+| Type "min ago" in the helper again | typedWords |
+| Add a deck entry nothing reads | unreadWords |
+| In the reader: ignore keys of a known type, destructured names, objects handed over whole, declared types or casts | unreadWords, its own samples |
+
+One probe first survived: a step in the reader for unions did nothing, so it was removed.
+
+**Pre-submission review.**
+
+A separate reviewer who did not write the change checked each deletion against the app, the browser suites, the scripts and the docs, and broke exactCapacity.ts in four ways to see that the minimum balance is still covered. It found that the reader called entries behind `...rest` unread. That has a sample and a fix now.
+
+**Remaining work.**
+
+Of the words outside the decks, only the legal texts in src/config/legal.ts are left, which counsel reviews (#81).
+
+- TDD-red: 66b22da7 | src/copy/unreadWords.test.ts | src/copy/collect.ts
+- TDD-red: 66b22da7 | src/copy/unreadWords.test.ts | src/copy/connectWallet.ts
+- TDD-red: 66b22da7 | src/copy/unreadWords.test.ts | src/copy/deviceSetup.ts
+- TDD-red: 66b22da7 | src/copy/unreadWords.test.ts | src/copy/funds.ts
+- TDD-red: 66b22da7 | src/copy/unreadWords.test.ts | src/copy/orderRecovery.ts
+- TDD-red: 66b22da7 | src/lib/notify/notificationLog.test.ts | src/copy/shell.ts
+- TDD-red: 66b22da7 | src/copy/unreadWords.test.ts | src/copy/simpleTrade.ts
+- TDD-red: 66b22da7 | src/copy/unreadWords.test.ts | src/copy/tour.ts
+- TDD-red: 66b22da7 | src/core/constants/notifications.test.ts | src/core/constants/index.ts
+- TDD-red: 66b22da7 | src/lib/hyperbridge/rpcTransport.test.ts | src/lib/hyperbridge/rpcTransport.ts
+- TDD-red: 66b22da7 | src/lib/notify/notificationLog.test.ts | src/lib/notify/notificationLog.ts
+- TDD-red: 66b22da7 | src/lib/wallet/capacity.test.ts | src/lib/wallet/capacity.ts
+
 ## 2026-12-23 - A market the price feed does not list (#66)
 
 The chart keeps the price feed as its source (#382), and a test pair has no outside price. The feed answers such a market with its own 404. The chart said it could not load the history, asked the person to check the connection, offered a retry and asked again every minute. It now says there is no price history for this market and stops asking until the market or the interval changes. A web server's 404 page, or any other refusal, is still a failure with a retry.

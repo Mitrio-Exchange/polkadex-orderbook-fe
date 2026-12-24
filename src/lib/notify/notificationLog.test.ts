@@ -265,11 +265,21 @@ describe("entryKey", () => {
 
 describe("relativeTime", () => {
   it("says the obvious things", () => {
-    expect(relativeTime(T, T)).toBe("just now");
-    expect(relativeTime(T - 59_000, T)).toBe("just now");
-    expect(relativeTime(T - 60_000, T)).toBe("1m ago");
-    expect(relativeTime(T - 3_600_000, T)).toBe("1h ago");
-    expect(relativeTime(T - 86_400_000, T)).toBe("1d ago");
+    expect(relativeTime(T, T)).toBe(SHELL.noticeJustNow);
+    expect(relativeTime(T - 59_000, T)).toBe("Just now");
+    expect(relativeTime(T - 60_000, T)).toBe("1 min ago");
+    expect(relativeTime(T - 3_599_000, T)).toBe("59 min ago");
+    expect(relativeTime(T - 3_600_000, T)).toBe("1 hour ago");
+    expect(relativeTime(T - 7_200_000, T)).toBe("2 hours ago");
+    expect(relativeTime(T - 86_399_000, T)).toBe("23 hours ago");
+    expect(relativeTime(T - 86_400_000, T)).toBe("1 day ago");
+    expect(relativeTime(T - 172_800_000, T)).toBe("2 days ago");
+  });
+
+  it("reads each of them from the deck", () => {
+    expect(relativeTime(T - 5 * 60_000, T)).toBe(SHELL.noticeMinutesAgo(5));
+    expect(relativeTime(T - 5 * 3_600_000, T)).toBe(SHELL.noticeHoursAgo(5));
+    expect(relativeTime(T - 5 * 86_400_000, T)).toBe(SHELL.noticeDaysAgo(5));
   });
 
   it("returns NULL rather than guessing when the date did not survive", () => {
@@ -286,7 +296,7 @@ describe("relativeTime", () => {
 
   it("tolerates small clock skew but not a date from the future", () => {
     // The engine and the browser disagree by a second or two routinely.
-    expect(relativeTime(T + 5_000, T)).toBe("just now");
+    expect(relativeTime(T + 5_000, T)).toBe(SHELL.noticeJustNow);
     expect(relativeTime(T + 600_000, T)).toBeNull();
   });
 });

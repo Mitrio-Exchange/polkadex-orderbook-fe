@@ -12,7 +12,7 @@ import { COLLECT, MOVE_FUNDS, anyOf } from "../lib/words";
 const ROLES: Role[] = ["direct", "sponsored", "scripted", "spare"];
 const AMOUNT = "5";
 // What Activity offers and says about a send on its way (src/copy/collect.ts).
-const COLLECT_BUTTON = anyOf(COLLECT.collect, COLLECT.connectToCollect);
+const COLLECT_BUTTON = anyOf(COLLECT.collectYourself, COLLECT.connectToCollect);
 const CARD = anyOf(COLLECT.readyOne, COLLECT.notReadyOne, COLLECT.held, COLLECT.someHeld);
 
 test("a withdrawal reaches the funding account with no claim by the user", async ({ browser }, info) => {

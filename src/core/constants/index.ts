@@ -1,5 +1,3 @@
-import { CHAIN } from "@/config/brand";
-
 export * from "./queryKeys";
 export * from "./notifications";
 export const DEFAULT_TRADING_VIEW_INTERVAL = "5";
@@ -32,29 +30,6 @@ export const LOCAL_STORAGE_ID = {
   DEFAULT_DISCLAIMER: "default_disclaimer",
 };
 
-export const ErrorMessages = (existential = "0", minAmount = "0") => ({
-  CHECK_VALID_AMOUNT: "Use a valid amount instead",
-  CHECK_BALANCE: "The amount you entered exceeds your balance",
-  REMAINING_BALANCE:
-    `You need atleast 1 ${CHAIN.nativeSymbol} in your funding account to keep it alive`,
-  REMAINING_BALANCE_IF_NOT_PDEX: `You need atleast units of ${existential} an asset in your funding account to keep it alive.`,
-  MAX_DIGIT_AFTER_DECIMAL: "Maximum 8 digits are allowed after decimal",
-  WHITESPACE_NOT_ALLOWED: "Whitespace not allowed",
-  MUST_BE_A_NUMBER: "Must be a number",
-  TOO_SMALL: "Too Small!",
-  ZERO: "The amount must be greater than 0",
-  MIN: `The amount cannot be less than ${minAmount}`,
-  EXISTENTIAL_DEPOSIT: `You need to keep some amount in source chain to cover the existential deposit`,
-});
-
-export const CrossChainError = {
-  SOURCE_FEE: "Insufficient balance to pay the transaction fee at source chain",
-  NOT_ENOUGH_LIQUIDITY:
-    `Not enough ${CHAIN.nativeSymbol} in the destination account. Please transfer 1+ ${CHAIN.nativeSymbol} first.`,
-  AUTO_SWAP: (swapAmount: string, ticker: string) =>
-    `Please transfer more than ${swapAmount} ${ticker} since Autoswap is required`,
-};
-
 export const MAX_DIGITS_AFTER_DECIMAL = 8;
 export const MIN_DIGITS_AFTER_DECIMAL = 2;
 export const ORDERBOOK_PRECISION = 8;
@@ -66,7 +41,6 @@ export const TradingView = {
 export const RECENT_TRADES_LIMIT = 30;
 export const DEFAULT_BATCH_LIMIT = 15;
 
-export const CUSTOM_ADDRES_NAME = "Custom address";
 export const OTHER_ASSET_EXISTENTIAL = 0.00000001;
 export const AUTOSWAP_QUOTE_AMOUNT = 1.5;
 export const GENESIS = [

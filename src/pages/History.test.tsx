@@ -197,7 +197,7 @@ describe("each Activity tab shows its rows once the list is ready", () => {
     expect(text()).toContain(COLLECT.readyOne);
     // Collecting by hand is the fallback, so the button says it is the user's choice.
     expect(screen.getByRole("button", { name: COLLECT.collectYourself })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: COLLECT.collect })).toBeNull();
+    expect(screen.queryByRole("button", { name: TERMS.collect })).toBeNull();
     expect(screen.queryByRole("button", { name: "Claim" })).toBeNull();
     expect(text()).not.toContain("No withdrawals");
   });

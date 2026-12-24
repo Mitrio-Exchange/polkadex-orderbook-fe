@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 
+import * as constants from "./index";
 import { NOTIFICATIONS } from "./notifications";
 import { WALLET, resolveLegacyRoute } from "@/lib/routes/wallet";
 import { isAppPath } from "@/lib/routes/appPaths";
@@ -166,4 +167,8 @@ describe("notices use the journey's words and state only the observed result", (
     expect(n.description).toBe("If you need coins to trade, choose Add funds.");
     expect(copyProblems(n.description!)).toEqual([]);
   });
+});
+
+it("keeps the constants free of messages that no form reads", () => {
+  for (const gone of ["ErrorMessages", "CrossChainError", "CUSTOM_ADDRES_NAME"]) expect(constants).not.toHaveProperty(gone);
 });

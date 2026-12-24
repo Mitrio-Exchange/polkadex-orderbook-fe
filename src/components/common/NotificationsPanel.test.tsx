@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
@@ -232,7 +232,18 @@ describe("it survives a corrupt store", () => {
     notifications = [entry({ date: "nonsense" })];
     await open();
     expect(screen.getByText("Order filled")).toBeTruthy();
-    expect(screen.queryByText("just now")).toBeNull();
+    expect(screen.queryByText(/just now|ago/i)).toBeNull();
+  });
+
+  it("says when each notice came, in words", async () => {
+    notifications = [
+      entry({ id: "a", message: "First" }),
+      entry({ id: "b", message: "Second", date: T - 5 * 60_000 }),
+      entry({ id: "c", message: "Third", date: T - 3 * 3_600_000 }),
+    ];
+    await open();
+    const rows = screen.getAllByRole("listitem");
+    ["Just now", "5 min ago", "3 hours ago"].forEach((when, i) => expect(within(rows[i]).getByText(when)).toBeInTheDocument());
   });
 });
 

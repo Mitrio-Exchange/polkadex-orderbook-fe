@@ -42,5 +42,4 @@ export const CONNECT_WALLET = {
   checkAccounts: "Check wallet again",
   noSharedAccounts: "Your wallet has not shared an address yet.",
   chooseWallet: "Choose a wallet to see its addresses.",
-  startTrading: "Start trading",
 } as const;

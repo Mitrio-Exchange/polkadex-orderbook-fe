@@ -16,7 +16,6 @@ export const ORDER_RECOVERY = {
   details: "Request details",
   reference: "Trade reference",
   market: "Trading pair code",
-  report: "What the report says",
   reports: {
     resting: `The request was placed. Check ${TERMS.history} for its latest state.`,
     filled: `All of it traded when the request arrived. Check ${TERMS.history} for amounts and fees.`,
