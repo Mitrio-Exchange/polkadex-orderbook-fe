@@ -6,7 +6,7 @@ still open. Updated as work lands. Phases refer to the parity matrix in
 
 From 2026-11-28 the order of work is the GitHub Project,
 https://github.com/orgs/Mitrio-Exchange/projects/1. Before that it was
-[SPRINTS.md](SPRINTS.md), built from the 18 Nov 2026 review (kept privately) and the stories in
+[archive/SPRINTS.md](archive/SPRINTS.md), built from the 18 Nov 2026 review (kept privately) and the stories in
 [RELEASE-BACKLOG.md](RELEASE-BACKLOG.md). The phases below stay as the product
 scope; the project's iterations are how they are delivered.
 
