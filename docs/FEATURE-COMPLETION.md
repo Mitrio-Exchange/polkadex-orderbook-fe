@@ -58,7 +58,7 @@ confirmed that FC-06 describes manual collection as a fallback and FC-12
 distinguishes local form errors, untrusted diagnostics and informational
 zero-fill or unknown outcomes. The review also found that FC-11 can miss
 a saved pending send on Home (#61). Live payout and order qualification
-remain open. See the Project 1 review in SPRINTS.md for the other checks.
+remain open. See the Project 1 review in archive/SPRINTS.md for the other checks.
 
 **FC-11 follow-up, iteration 135.** The Home finding above passed independent code review. A saved pending send now suppresses the empty state and links to Send without guessing a match to a live amount. Live wallet qualification and covered market data remain outstanding.
 
@@ -420,7 +420,7 @@ Iteration 269 checked recovery server warnings, expiry and who pays for setup wi
 
 ## 5. Next planning decisions
 
-Superseded on 2026-11-18 by [SPRINTS.md](SPRINTS.md) and
+Superseded on 2026-11-18 by [archive/SPRINTS.md](archive/SPRINTS.md) and
 [RELEASE-BACKLOG.md](RELEASE-BACKLOG.md), which follow the advice below: the
 journey first, FC-09 on the critical path, and new recovery features frozen
 until milestone M1. From 2026-11-28 planning is in the GitHub Project,

@@ -10,7 +10,7 @@ GitHub Project.
 Read this first. What to work on next, and the status of every item, is in the
 GitHub Project, https://github.com/orgs/Mitrio-Exchange/projects/1 (from
 2026-11-28). Each pull request is the engineering record of its work; before
-2026-12-24 that was `SPRINTS.md`, which is frozen.
+2026-12-24 that was `archive/SPRINTS.md`, which is frozen.
 
 If you use an AI coding assistant, give it `AI-ASSISTANT-PROMPT.md`.
 
@@ -106,7 +106,7 @@ The whole road to mainnet, with its gates and outside dependencies, is
 From 2026-11-28 the backlog and the iterations are managed in the GitHub
 Project https://github.com/orgs/Mitrio-Exchange/projects/1. `RELEASE-BACKLOG.md` (the
 epics and stories with acceptance criteria and their `FEATURE-COMPLETION.md`
-IDs) and the plan table in `SPRINTS.md` are frozen as of that day. In short:
+IDs) and the plan table in `archive/SPRINTS.md` are frozen as of that day. In short:
 
 1. **Sprints 1 to 9 (milestone M1): the beginner journey works end to end.**
    Defects and guards, one vocabulary, the indexer client against a fixture,
@@ -299,7 +299,7 @@ and checked in review, are the rule until a tool runs safely here.
 
 Honest note: sprints 1 to 3 wrote their tests alongside the code and closed
 with full green runs and an independent review, but did not record red runs
-or mutation probes in their notes. From sprint 4 until 2026-12-24 `SPRINTS.md`
+or mutation probes in their notes. From sprint 4 until 2026-12-24 `archive/SPRINTS.md`
 records them. Since then the pull requests of MONEY work do.
 
 ## 8. Decisions and answers we are waiting for
@@ -353,7 +353,7 @@ that bite most often:
 | What must the indexer serve | `INDEXER.md` |
 | What counts as done for each feature | `FEATURE-COMPLETION.md` |
 | What is next | The GitHub Project, https://github.com/orgs/Mitrio-Exchange/projects/1 |
-| What did finished work do, test by test | Its pull request; before 2026-12-24 `SPRINTS.md` |
+| What did finished work do, test by test | Its pull request; before 2026-12-24 `archive/SPRINTS.md` |
 | What did each past increment do and why | `UX-IMPLEMENTATION-03.md` to `-32.md` |
 | What went wrong on the old testnet | `UX-LEARNINGS-FROM-TESTNET.md` (sections 5, 6 and 7 first) |
 | How does the engine settle and stay verifiable | `MATCHING-ENGINE-WHITEPAPER.md` |

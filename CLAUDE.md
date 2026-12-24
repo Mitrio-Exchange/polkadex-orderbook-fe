@@ -101,7 +101,7 @@ item, and move the item as the work moves. If you cannot open the project, ask
 for the item. Do not guess it.
 
 The pull request keeps the engineering record of each piece of work: its level,
-test evidence and review findings. `docs/SPRINTS.md`, the record of work before
+test evidence and review findings. `docs/archive/SPRINTS.md`, the record of work before
 2026-12-24, and `docs/RELEASE-BACKLOG.md` are frozen. If a project item does not state its acceptance criteria, look for
 the matching story in `docs/RELEASE-BACKLOG.md`. If you cannot match it, ask.
 `docs/HANDOVER.md` is the project summary.

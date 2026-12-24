@@ -21,7 +21,7 @@ Before doing anything, read in this order:
    story in docs/RELEASE-BACKLOG.md (frozen 2026-11-28) and its
    FEATURE-COMPLETION.md ID.
 4. The latest merged pull requests: the engineering record of the last finished
-   work. Search docs/SPRINTS.md only for work before 2026-12-24.
+   work. Search docs/archive/SPRINTS.md only for work before 2026-12-24.
 5. The spec for the area you touch: docs/PRODUCT.md, docs/UX.md,
    docs/ARCHITECTURE.md, docs/INDEXER.md.
 6. docs/ENGINEERING-RULES.md and docs/UX-LEARNINGS-FROM-TESTNET.md sections 5,
@@ -84,7 +84,7 @@ How to work:
 - Move the project item as the work moves, or tell me to move it if you
   cannot. State the level of the change in the pull request (MONEY, NORMAL or
   LIGHT, docs/HANDOVER.md section 7) and put its test evidence and review
-  findings there. Do not edit docs/RELEASE-BACKLOG.md or docs/SPRINTS.md: they
+  findings there. Do not edit docs/RELEASE-BACKLOG.md or docs/archive/SPRINTS.md: they
   are frozen. When acceptance closes, record evidence in
   FEATURE-COMPLETION.md. If a dependency blocks you, say on whom, in the item
   or to me, and ship only the honest part.

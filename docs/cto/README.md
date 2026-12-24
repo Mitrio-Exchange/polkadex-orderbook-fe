@@ -17,7 +17,7 @@ The hand-off is the GitHub Project, https://github.com/orgs/Mitrio-Exchange/proj
 | Decisions for the CEO, and the decision record | items titled "[Decision] ...", closed with the CEO's answer as a comment |
 | Questions and blockers, urgent ones too | a comment on the item concerned, as soon as you have it: what you need, from whom, by when |
 | Reports to the CTO | the Project status update |
-| Engineering record of finished work | its pull request; `docs/SPRINTS.md` for work before 2026-12-24 |
+| Engineering record of finished work | its pull request; `docs/archive/SPRINTS.md` for work before 2026-12-24 |
 
 This repository is public, and so is every issue and comment in it. Never put credentials, server addresses, security weaknesses, people's names, prices or money in one. Tell the CEO directly.
 

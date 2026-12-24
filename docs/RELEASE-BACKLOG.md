@@ -9,7 +9,7 @@
 
 Epics and stories from the 2026-11-18 review (kept privately,
 sections 3 and 4), mapped to the stable acceptance IDs in
-`FEATURE-COMPLETION.md`. `SPRINTS.md` ordered them into branches.
+`FEATURE-COMPLETION.md`. `archive/SPRINTS.md` ordered them into branches.
 
 Story IDs here (A1, C1, D1) are backlog stories. The review's defect IDs are
 written with their section ("review 3.1 C2"), and decisions keep `PRODUCT.md`'s
