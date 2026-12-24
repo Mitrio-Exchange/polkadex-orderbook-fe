@@ -7,6 +7,47 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-24 - A lower total in a beta release, and polkadot.js in the wallet list (#404, #57, #99)
+
+A tag such as `v1.0.0-beta.1` now builds, and tells the app it is a beta. Device setup then opens with a total of 1,000 for each time window instead of 5,000. The person can still change it before signing, and the limit for one trade stays 1,000. Any other build keeps 5,000. A release name the app does not know stops the build.
+
+A person on a computer without a wallet now sees three to choose from: Talisman, SubWallet and Polkadot.js. Phones see the first two and Nova, as before.
+
+HANDOVER, ROADMAP and the mainnet plan record the answers to L1, K1 and W1.
+
+**Red run.**
+
+At b29c160e with .env.example, vitest run over the four changed test files had 15 failures and 149 passes. The release script tests refused the beta tag.
+
+**Green run.**
+
+With the change for #403 on top, 8,275 tests passed in 312 files. TypeScript, guards, the release script tests and the production build passed.
+
+**Mutation probes.**
+
+| Change | Failing check |
+| --- | --- |
+| Ignore the release name, or give a beta the usual total | deviceScope |
+| Accept an unknown release name | networkProfile |
+| Accept `-beta` without a number, or `-beta.0` | taggedRelease |
+| Do not pass the release name to the build | taggedRelease |
+| Offer Polkadot.js on a phone, or point it at another site | walletDownloads, ConnectWallet |
+
+**Pre-submission review.**
+
+A separate reviewer who did not write the change found no fault in the behavior. It asked for a test that the build value reaches the limits, and for the beta total in ARCHITECTURE.md. Both are in.
+
+**Remaining work.**
+
+The limits are a starting point that the person can change, not a cap for a beta. Polkadot.js's makers now call it Polkadot Developer Signer and say it is made for developers.
+
+- TDD-red: b29c160e | src/lib/account/deviceScope.test.ts | src/lib/account/deviceScope.ts
+- TDD-red: b29c160e | scripts/taggedRelease.test.mjs | scripts/tagged-release.mjs
+- TDD-red: b29c160e | src/config/networkProfile.test.ts | src/config/envKeys.ts
+- TDD-red: b29c160e | src/config/networkProfile.test.ts | src/config/networkProfile.ts
+- TDD-red: b29c160e | src/config/walletDownloads.test.ts | src/config/walletDownloads.ts
+- TDD-red: b29c160e | src/features/connect/ConnectWallet.test.tsx | src/features/connect/ConnectWallet.tsx
+
 ## 2026-12-23 - Red means up changes prices only (#388)
 
 Settings can make red mean a rising price. It swaps `--up` and `--down`, and failure text, success marks, notice dots and the Remove button read the same two. With the setting on, a failed trade showed in green and a done mark in red. They read `--failure` and `--success` now, with the same values as before in both themes, and nothing swaps them. Prices, sides, candles and the buy and sell buttons still follow the setting. The Badge component had no caller and is gone.
