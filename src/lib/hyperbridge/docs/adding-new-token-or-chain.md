@@ -90,21 +90,7 @@ Always set `relayerFee: 0n`. With `isWeth = true`, any non-zero `relayerFee` cau
 
 ### `quote()` may revert for Substrate destinations
 
-`WrappedHFT.quote(SendParams)` can revert when the destination chain hasn't been configured yet in the contract (Hyperbridge team does this on their side). Always wrap `quote()` in a try-catch and fall back to `0n`:
-
-```ts
-let nativeValue = 0n;
-try {
-  nativeValue = (await publicClient.readContract({
-    address: hftAddress,
-    abi: WrappedHyperFungibleTokenABI,
-    functionName: "quote",
-    args: [sendParams],
-  })) as bigint;
-} catch {
-  // destination may not be configured yet in the HFT contract
-}
-```
+`WrappedHFT.quote(SendParams)` can revert for a Polkadex destination while `send()` accepts the same request without a fee. The test network did both on 2026-12-24. So `transferTokens` counts a quote the contract turns down as `0n`, and then tries the exact request with `simulateContract` before it asks the wallet. The trial decides: a request the network would turn down is not sent. A quote that fails because the network cannot be reached stops the send.
 
 ### `IsmpHostStateMachine` enum (Substrate → EVM)
 
@@ -575,7 +561,7 @@ After adding a new token or chain, verify the following before merging:
 - [ ] If `isWeth = false`: ERC-20 approval path is exercised in `ethereumToSubstrate.ts`
 - [ ] Call `supportedChain(destStateMachineId)` on the HFT contract - must return a non-null/non-empty peer module ID; if it returns empty bytes, contact the Hyperbridge team before going live
 - [ ] Confirm `relayerFee: 0n` in both `ethereumToSubstrate.ts` and `useHyperbridgeFees.ts` - never set non-zero
-- [ ] `quote()` is wrapped in try-catch with `0n` fallback (already in place; do not remove)
+- [ ] A `quote()` the contract turns down counts as `0n`, and the trial of `send()` decides (already in place; do not remove either)
 
 ### Substrate → EVM destination encoding
 

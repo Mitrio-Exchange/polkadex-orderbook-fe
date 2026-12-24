@@ -63,7 +63,8 @@ export const BRIDGE_CHAINS: Record<string, BridgeChainConfig> = {
     stateMachineId: "EVM-11155111",
     rpcUrl:
       import.meta.env.VITE_BRIDGE_SEPOLIA_RPC_URL ??
-      "https://lb.drpc.live/sepolia/AlESv0IOzU1oqwgJvN0i5cK7r27IGSIR8Z1OtuZZzRRv",
+      // Public endpoints without a key, as in .env.example. This file ships to every browser.
+      "https://ethereum-sepolia-rpc.publicnode.com,https://rpc.sepolia.org",
     ismpHost: (import.meta.env.VITE_BRIDGE_ISMP_HOST ??
       "0x2EdB74C269948b60ec1000040E104cef0eABaae8") as `0x${string}`,
     consensusStateId: "ETH0",
