@@ -20,8 +20,8 @@ Before doing anything, read in this order:
    work on. If it does not state its acceptance criteria, find the matching
    story in docs/RELEASE-BACKLOG.md (frozen 2026-11-28) and its
    FEATURE-COMPLETION.md ID.
-4. docs/SPRINTS.md: the engineering notes of the last finished work (red
-   runs, probes, review findings).
+4. The latest merged pull requests: the engineering record of the last finished
+   work. Search docs/SPRINTS.md only for work before 2026-12-24.
 5. The spec for the area you touch: docs/PRODUCT.md, docs/UX.md,
    docs/ARCHITECTURE.md, docs/INDEXER.md.
 6. docs/ENGINEERING-RULES.md and docs/UX-LEARNINGS-FROM-TESTNET.md sections 5,
@@ -64,25 +64,28 @@ How to work:
     yarn guards
     yarn build
   and report the counts.
-- Work test-driven (docs/HANDOVER.md section 7). For each behaviour or
-  defect: write the test first and run it to see it fail for the right
+- Testing matches risk (docs/HANDOVER.md section 7). Tell me the level first:
+  MONEY, NORMAL or LIGHT, and why. If unsure, go one level up. NORMAL work has
+  its tests in the same pull request, and LIGHT work needs no new ones. The
+  rest of this point is for MONEY work. For each behaviour or defect: write the test first and run it to see it fail for the right
   reason (red); write the smallest code that passes (green); then break the
   code on purpose and confirm the test fails (mutation probe), and restore it.
   Show me the red output and the probe results, not just the final green run.
   Never write production code before its failing test. CI enforces it:
-  scripts/check-tdd.sh fails a branch whose changed module has no changed
+  scripts/check-tdd.sh fails a MONEY branch whose changed module has no changed
   test reaching it, and the pull request template's "Red run" and "Mutation
   probes" sections must be filled in (scripts/check-pr-body.sh).
-- Test every behaviour you touch, including the failure and unknown states.
+- For MONEY and NORMAL work, test every behaviour you touch, including the failure and unknown states.
   Every negative assertion gets a positive twin.
   Tests assert against the copy deck's exports, not retyped strings.
 - After finishing, review your own work: which assumption did you make
   fastest, did you do what the learnings warn against, what did you delete or
   skip. Write the findings down.
 - Move the project item as the work moves, or tell me to move it if you
-  cannot. Add a section to docs/SPRINTS.md with the red runs, probes and
-  review findings. Do not edit docs/RELEASE-BACKLOG.md or the plan table in
-  SPRINTS.md: they are frozen. When acceptance closes, record evidence in
+  cannot. State the level of the change in the pull request (MONEY, NORMAL or
+  LIGHT, docs/HANDOVER.md section 7) and put its test evidence and review
+  findings there. Do not edit docs/RELEASE-BACKLOG.md or docs/SPRINTS.md: they
+  are frozen. When acceptance closes, record evidence in
   FEATURE-COMPLETION.md. If a dependency blocks you, say on whom, in the item
   or to me, and ship only the honest part.
 - If you change src/venue/, say so explicitly in the PR description, keep the
@@ -91,7 +94,7 @@ How to work:
 Start by telling me whether you can open the GitHub Project. If you can: the
 current iteration and its items. If you cannot, say so, do not guess its
 contents, and ask me to paste the item and its acceptance criteria. Then: what
-the last finished work left undone (docs/SPRINTS.md), the outside dependencies
+the last finished work left undone (its pull request), the outside dependencies
 of the item I give you, and anything in the documents that contradicts the
 code you see.
 ```

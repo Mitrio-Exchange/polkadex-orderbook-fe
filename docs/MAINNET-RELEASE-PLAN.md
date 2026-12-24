@@ -8,9 +8,9 @@ This document keeps the definition of the release, the outside dependencies
 the plan as of 2026-11-25: they say what each piece of work must prove. The
 finish line for each feature is `FEATURE-COMPLETION.md`.
 
-Every sprint below is strictly test-driven (`HANDOVER.md` section 7): its pull
-request records the failing run before the change and the mutation probes, and
-CI fails a branch whose changed module has no changed test reaching it.
+Testing and review match risk (`HANDOVER.md` section 7): each pull request
+states its level, and MONEY work is strictly test-driven, with the failing run
+and the mutation probes in its pull request.
 
 ---
 
@@ -96,8 +96,8 @@ Each sprint was planned as one branch and one pull request, mergeable on its
 own. "Done" means: the acceptance criteria below and any in the project item are met; the
 red run, green run and mutation probes are in the pull request; tsc, every
 test, `yarn guards` and `yarn build` pass; an independent review is answered;
-the project item is moved, and `SPRINTS.md` and `FEATURE-COMPLETION.md` record
-the outcome.
+the project item is moved, and the pull request and `FEATURE-COMPLETION.md`
+record the outcome.
 
 ### M1 Beginner journey
 
@@ -327,7 +327,7 @@ separate. See the [observed public chain baseline](../e2e/README.md).
 **B - Closed beta** (2 weeks)
 - Mainnet, invited users, D7's limits or lower; a support channel and an
   incident runbook; daily review of errors and support requests; fixes go
-  through the normal test-driven process.
+  through the process their level asks for (`HANDOVER.md` section 7).
 
 **L - Launch**
 - The go/no-go checklist in section 5 signed by Ajeesh; the public announcement;
@@ -355,7 +355,7 @@ separate. See the [observed public chain baseline](../e2e/README.md).
 
 ## 6. Keeping this plan true
 
-Each piece of work moves its item in the GitHub Project, adds its notes to
-`SPRINTS.md` and updates its rows in `FEATURE-COMPLETION.md`. When a
+Each piece of work moves its item in the GitHub Project, records what it did in
+its pull request and updates its rows in `FEATURE-COMPLETION.md`. When a
 dependency in section 2 changes, update the table here and `ROADMAP.md`. A
 change of scope is a product decision, recorded in `PRODUCT.md` and here.

@@ -4,39 +4,46 @@ This file is for any coding agent (Codex, Cursor, Copilot, Jules and others).
 Claude Code reads `CLAUDE.md` and Gemini CLI reads `GEMINI.md`; `CLAUDE.md`
 holds the full standing rules, so read it too before you start.
 
-## Test-driven, strictly
+## Testing and review match risk
 
-No production code without a test that failed first. For every behaviour or
-defect:
+Testing and review match risk. Before you start, find the highest level the
+change touches. Judge by what the code does, not by its folder or size. If
+unsure, go one level up.
 
-1. **Red.** Write the test first. Run it and see it fail for the right reason
-   (a missing function or a wrong value, not a typo in the test).
-2. **Green.** Write the smallest code that makes it pass.
-3. **Mutation probe.** Break the code on purpose (drop a guard, flip a
-   condition), confirm a test fails, then restore it. A break no test catches
-   means a missing test: write it, red first.
-4. **Record it.** Put the failing output in the pull request's "Red run"
-   section and each probe, with the test that caught it, in "Mutation probes"
-   (`.github/pull_request_template.md`), and in the sprint's section of
-   `docs/SPRINTS.md`.
+1. **MONEY**: anything that builds, signs, submits or interprets a transaction;
+   amounts, balances, fees, prices, limits; keys, wallets, sessions, login;
+   bridge; order handling; data migrations; release, deploy, CI and security
+   checks. No production code without a test that failed first. Commit the
+   failing test before the code, cover failures and races, then break the code
+   on purpose and see a test fail (a mutation probe). Record it in the pull
+   request's "Red run", "Green run" and "Mutation probes" sections, with one
+   TDD-red row for each source file. A Fable agent reviews it.
+2. **NORMAL**: other features, data display, server reads, navigation, state.
+   Tests in the same pull request for the main behaviour and the likely
+   failures, in any order. A bug fix gets a test that fails without the fix. One
+   review by a Sonnet agent that did not write the code.
+3. **LIGHT**: copy, styling, layout, docs, images. No new tests. Existing checks
+   pass, and you look at the screen at desktop and phone width.
 
-CI enforces part of this. `scripts/check-tdd.sh` (in `yarn guards`) fails a
-branch that changes a module under `src/` with no added test lines reaching it
-within two imports. Two kinds of change may be exempt instead: a rename or a
-module moved with its test, and a layout-only change (CSS classes, no logic)
-that an e2e spec measures, whose failing run is then the red run. Each needs a
-line `TDD-exempt: <file> - <reason>` in a commit message of the branch, one
-per file, with a reason of ten characters or more; the reviewer judges each.
-Keep the failing test in a commit before its implementation. For every changed
-behavior, record the test, observed failure, passing run and caught mutation
-in the sprint notes. Include the red commit, test path and implementation path
-as a TDD-red row. CI checks the commit order and the PR's Red run, Green run
-and Mutation probes sections. At sprint close, reconcile every changed behavior
-against that evidence. Leave any item with missing evidence open.
+- State the level and a one-line reason in every pull request, as
+  `Level: NORMAL - <reason>`. The reviewer can raise it. A change to a file
+  listed in `scripts/moneyPaths.mjs` is checked as MONEY whatever the line says.
+- Keep all existing tests. Never delete, skip or weaken one to get a change
+  through.
+- One fix round for each pull request. A second only for a blocker or a high
+  finding. Fix other findings in that round or put them in the backlog.
+- One agent call is one deliverable, under 200,000 tokens. Split anything larger.
+- Sonnet by default. Opus only for MONEY work. Fable for MONEY review,
+  integration merges, releases, and UX or UI design.
+- Run the affected tests while you work and the full suite once at the end.
+- Give an agent a short brief with exact file paths. Search a long file, do not
+  read it whole.
+- Test evidence goes in the pull request only.
+
 Full rules: `docs/HANDOVER.md` section 7.
 
-Before opening each frontend iteration PR, review the final diff, address findings
-test-first and record the review in the PR and sprint notes. The standing
+Before opening each frontend iteration PR, review the final diff, address the
+findings and record the review in the PR. The standing
 iteration workflow is in `docs/HANDOVER.md` section 6.
 
 Before saying anything is done, run and report the counts:
@@ -59,8 +66,8 @@ Other hard rules (details in `CLAUDE.md` and `docs/ENGINEERING-RULES.md`):
   team: say so in the pull request if you change it.
 - What to work on: the GitHub Project https://github.com/orgs/Mitrio-Exchange/projects/1
   (backlog and iterations). Link the pull request to its item. If you cannot
-  open the project, ask for the item. Do not guess it. Engineering notes for
-  finished work go in `docs/SPRINTS.md`; `docs/RELEASE-BACKLOG.md` is frozen.
+  open the project, ask for the item. Do not guess it. The pull
+  request is the engineering record of the work.
 
 ## CTO coordination (read first each working day)
 

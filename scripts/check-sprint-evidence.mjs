@@ -1,5 +1,7 @@
-// Check the sprint record against the PR's real commit graph. Review verifies the
-// observed failure, its relation to the acceptance criterion, and the mutation.
+// Check a MONEY pull request's own record of its red commits against its real commit graph. The
+// rows are in the description. check-pr-body.sh passes it in PR_BODY, without its comments:
+//   - TDD-red: <red commit> | <test path> | <source path>
+// Review verifies the observed failure, its relation to the acceptance criterion, and the mutation.
 import { execFileSync, spawnSync } from "node:child_process";
 
 const git = (...args) => execFileSync("git", ["--literal-pathspecs", ...args], {
@@ -34,10 +36,10 @@ function check(base, head, docsOnly) {
 
   if (missing.size === 0) return;
 
-  const lines = git("diff", "--unified=0", fork, tip, "--", "docs/SPRINTS.md").split("\n");
-  for (const line of lines.filter((text) => text.startsWith("+- TDD-red: "))) {
-    const match = /^\+- TDD-red: ([0-9a-f]{7,40}) \| (.+?) \| (.+)$/.exec(line);
-    if (!match) throw new Error(`invalid sprint evidence row: ${line.slice(1)}`);
+  const lines = (process.env.PR_BODY ?? "").split("\n");
+  for (const line of lines.filter((text) => text.startsWith("- TDD-red: "))) {
+    const match = /^- TDD-red: ([0-9a-f]{7,40}) \| (.+?) \| (.+)$/.exec(line);
+    if (!match) throw new Error(`invalid evidence row: ${line}`);
     const [, sha, test, source] = match;
     const red = git("rev-parse", "--verify", `${sha}^{commit}`).trim();
     const parents = git("show", "-s", "--format=%P", red).trim().split(" ");
@@ -56,7 +58,7 @@ function check(base, head, docsOnly) {
     }
     missing.delete(source);
   }
-  if (missing.size) throw new Error(`missing test-first evidence in docs/SPRINTS.md for: ${[...missing].join(", ")}`);
+  if (missing.size) throw new Error(`the description has no TDD-red row for: ${[...missing].join(", ")}`);
 }
 
 try {

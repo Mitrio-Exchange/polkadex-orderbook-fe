@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -262,7 +262,9 @@ test("in CI, a missing base fails instead of passing quietly, unless the run say
   rmSync(dir, { recursive: true, force: true });
 });
 
-const BODY_OK = `## Stories
+const BODY_OK = `Level: MONEY - adds an amount
+
+## Stories
 A3
 
 ## Red run
@@ -308,7 +310,7 @@ test("a placeholder over several lines, sections inside a comment, or n/a do not
 });
 
 test("a docs-only pull request may say so instead", () => {
-  const body = "## Stories\nnone\n\n## Red run\nNo code changed (docs only).\n\n## Mutation probes\nNo code changed (docs only).\n";
+  const body = "Level: MONEY - a rule for the checks\n\n## Stories\nnone\n\n## Red run\nNo code changed (docs only).\n\n## Mutation probes\nNo code changed (docs only).\n";
   const r = spawnSync("bash", [CHECK_PR], { encoding: "utf8", env: { ...process.env, PR_BODY: body } });
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
@@ -335,7 +337,7 @@ test("a behavior PR requires a green run under the exact heading", () => {
 test("a docs-only declaration is checked against the PR diff, including deletions", (t) => {
   const dir = repo();
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const docs = "## Red run\nNo code changed (docs only).\n## Mutation probes\nNo code changed (docs only).\n";
+  const docs = "Level: MONEY - a rule for the checks\n## Red run\nNo code changed (docs only).\n## Mutation probes\nNo code changed (docs only).\n";
   write(dir, "docs/notes.md", "Sprint notes\n");
   commit(dir, "notes");
   assert.equal(review(dir, docs).status, 0);
@@ -365,18 +367,15 @@ test("every changed implementation needs a test checkpoint before its fix", (t) 
     ["non-test", evidenceLine(red, "README.md")],
     ["uncovered source", evidenceLine(red, "src/lib/math/add.test.ts", "src/other.ts")],
   ]) {
-    write(dir, "docs/SPRINTS.md", record);
-    commit(dir, name);
-    assert.equal(review(dir).status, 1, name);
+    assert.equal(review(dir, BODY_OK + record).status, 1, name);
   }
-  write(dir, "docs/SPRINTS.md", evidenceLine(red));
-  commit(dir, "record the red test and its implementation");
-  const passing = review(dir);
+  const body = BODY_OK + evidenceLine(red);
+  const passing = review(dir, body);
   assert.equal(passing.status, 0, passing.stderr + passing.stdout);
 
   write(dir, "scripts/format.mjs", "export const format = String;\n");
   commit(dir, "untested tool");
-  assert.equal(review(dir).status, 1, "tooling behavior also requires evidence");
+  assert.equal(review(dir, body).status, 1, "tooling behavior also requires evidence");
 });
 
 test("a test and its implementation in one commit cannot be its red checkpoint", (t) => {
@@ -387,9 +386,8 @@ test("a test and its implementation in one commit cannot be its red checkpoint",
   commit(dir, "together");
   const red = git(dir, "rev-parse", "HEAD").trim();
   write(dir, "src/lib/math/add.ts", "export const add = (a, b) => (a + b);\n");
-  write(dir, "docs/SPRINTS.md", evidenceLine(red));
   commit(dir, "later change");
-  assert.equal(review(dir).status, 1);
+  assert.equal(review(dir, BODY_OK + evidenceLine(red)).status, 1);
 });
 
 test("browser tests can prove a layout change, and a byte-identical move needs no new red run", (t) => {
@@ -400,9 +398,8 @@ test("browser tests can prove a layout change, and a byte-identical move needs n
   const red = git(dir, "rev-parse", "HEAD").trim();
   git(dir, "mv", "src/lib/math/add.ts", "src/lib/math/sum.ts");
   write(dir, "src/index.css", ".header { flex-wrap: wrap; }\n");
-  write(dir, "docs/SPRINTS.md", evidenceLine(red, "e2e/layout/header.spec.ts", "src/index.css"));
   commit(dir, "fix and move");
-  const result = review(dir);
+  const result = review(dir, BODY_OK + evidenceLine(red, "e2e/layout/header.spec.ts", "src/index.css"));
   assert.equal(result.status, 0, result.stderr + result.stdout);
 });
 
@@ -423,4 +420,214 @@ test("formatting whitespace is allowed after an exact phase heading", () => {
     encoding: "utf8", env: { ...process.env, PR_BODY: BODY_OK.replace("## Red run\n", "## Red run  \n") },
   });
   assert.equal(result.status, 0, result.stderr);
+});
+
+test("the red commits are read from the description, not from docs/SPRINTS.md or a comment", (t) => {
+  const { dir, red } = redThenGreen(t);
+  write(dir, "docs/SPRINTS.md", evidenceLine(red));
+  commit(dir, "a row in the old place");
+  const old = review(dir);
+  assert.equal(old.status, 1);
+  assert.ok(old.stderr.includes("src/lib/math/add.ts") && !old.stderr.includes("SPRINTS"), old.stderr);
+  assert.equal(review(dir, `${BODY_OK}<!--\n${evidenceLine(red)}-->\n`).status, 1);
+  const now = review(dir, (BODY_OK + evidenceLine(red)).replace(/\n/g, "\r\n"));
+  assert.equal(now.status, 0, now.stderr);
+});
+
+// The three levels (docs/HANDOVER.md section 7). MONEY_FILE is on the list in scripts/moneyPaths.mjs.
+const MONEY_FILE = "src/lib/amount/round.ts";
+const level = (line) => `${line}\n\n## What changed\nIt says so.\n\n## Green run\n12 tests passed\n`;
+const LIGHT = level("Level: LIGHT - only the words on the button");
+const NORMAL = level("Level: NORMAL - a list that shows server data");
+const start = (t) => {
+  const dir = repo();
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+};
+const redThenGreen = (t, source = "src/lib/math/add.ts", testFile = "src/lib/math/add.test.ts") => {
+  const dir = start(t);
+  write(dir, testFile, 'it("adds", () => expect(1 + 2).toBe(4));\n');
+  commit(dir, "red");
+  const red = git(dir, "rev-parse", "HEAD").trim();
+  write(dir, source, "export const changed = 1;\n");
+  commit(dir, "green");
+  return { dir, red };
+};
+/** Both checks as CI runs them: one inside the guards, one on the description. */
+const both = (dir, body) => [
+  run(CHECK_TDD, dir, { CI: "true", PR_BODY: body }), review(dir, body),
+].map((r) => ({ status: r.status, text: r.stdout + r.stderr }));
+
+test("a MONEY change without a failing-first test fails", (t) => {
+  const dir = start(t);
+  write(dir, MONEY_FILE, "export const round = Math.floor;\n");
+  commit(dir, "no test");
+  for (const r of both(dir, BODY_OK)) { assert.equal(r.status, 1); assert.ok(r.text.includes(MONEY_FILE), r.text); }
+  write(dir, "src/lib/amount/round.test.ts", 'import { round } from "./round";\nit("rounds", () => expect(round(1.5)).toBe(1));\n');
+  commit(dir, "a test that came later");
+  const sha = git(dir, "rev-parse", "HEAD").trim();
+  const late = review(dir, BODY_OK + evidenceLine(sha, "src/lib/amount/round.test.ts", MONEY_FILE));
+  assert.equal(late.status, 1, "the test did not come first");
+});
+
+test("a MONEY change with its red run first passes", (t) => {
+  const { dir, red } = redThenGreen(t, MONEY_FILE, "src/lib/amount/round.test.ts");
+  for (const r of both(dir, BODY_OK + evidenceLine(red, "src/lib/amount/round.test.ts", MONEY_FILE))) assert.equal(r.status, 0, r.text);
+});
+
+for (const [name, body] of [["LIGHT", LIGHT], ["NORMAL", NORMAL]]) {
+  test(`a MONEY change labelled ${name} is held to the strict checks, which name the file`, (t) => {
+    const dir = start(t);
+    write(dir, MONEY_FILE, "export const round = Math.floor;\n");
+    commit(dir, "it looks small");
+    for (const r of both(dir, body)) { assert.equal(r.status, 1, r.text); assert.ok(r.text.includes(MONEY_FILE), r.text); }
+  });
+  test(`moving, deleting or only testing a MONEY file cannot be ${name}`, (t) => {
+    for (const change of [
+      (dir) => git(dir, "mv", MONEY_FILE, "src/lib/lists/round.ts"),
+      (dir) => git(dir, "rm", "-q", MONEY_FILE),
+      (dir) => git(dir, "rm", "-q", "src/lib/amount/round.test.ts"),
+    ]) {
+      const dir = start(t);
+      git(dir, "checkout", "-q", "main");
+      write(dir, MONEY_FILE, "export const round = Math.floor;\n");
+      write(dir, "src/lib/amount/round.test.ts", 'it("rounds", () => expect(1).toBe(1));\n');
+      write(dir, "src/lib/lists/keep.ts", "export {};\n");
+      commit(dir, "main has it");
+      git(dir, "checkout", "-q", "work");
+      git(dir, "rebase", "-q", "main");
+      change(dir);
+      commit(dir, "change");
+      const r = review(dir, body);
+      assert.equal(r.status, 1, r.stdout);
+      assert.match(r.stderr, /src\/lib\/amount\/round/);
+      if (existsSync(join(dir, "src/lib/lists/round.ts"))) assert.equal(both(dir, body)[0].status, 1, "check-tdd sees the move too");
+    }
+  });
+}
+
+test("a NORMAL change without a test fails, and passes with one in any order", (t) => {
+  const dir = start(t);
+  write(dir, "src/lib/math/add.ts", "export const add = (a: number, b: number) => a + b + 0;\n");
+  commit(dir, "source first");
+  const [tdd] = both(dir, NORMAL);
+  assert.equal(tdd.status, 1);
+  assert.match(tdd.text, /NORMAL/);
+  write(dir, "src/lib/other.test.ts", 'it("is about something else", () => expect(1).toBe(1));\n');
+  commit(dir, "a test that reaches nothing here");
+  assert.equal(both(dir, NORMAL)[0].status, 1);
+  write(dir, "src/lib/math/add.test.ts", 'import { add } from "./add";\nit("adds", () => expect(add(1, 2)).toBe(3));\n');
+  commit(dir, "test it after");
+  for (const r of both(dir, NORMAL)) assert.equal(r.status, 0, r.text);
+});
+
+test("a NORMAL change may be proven by a browser test, or exempt with a reason", (t) => {
+  const browser = start(t);
+  write(browser, "src/lib/math/add.ts", "export const add = Number;\n");
+  write(browser, "e2e/layout/add.spec.ts", 'test("adds", async () => expect(await sum()).toBe(3));\n');
+  commit(browser, "with a browser test");
+  assert.equal(both(browser, NORMAL)[0].status, 0);
+  const moved = start(t);
+  write(moved, "src/lib/math/add.ts", "export const add = (a: number, b: number) => b + a;\n");
+  commit(moved, "tidy\n\nTDD-exempt: src/lib/math/add.ts - same sum, add.test.ts covers it");
+  assert.equal(both(moved, NORMAL)[0].status, 0);
+});
+
+test("a NORMAL change outside the modules still needs a changed test", (t) => {
+  const dir = start(t);
+  write(dir, "src/index.css", "a { color: red; }\n");
+  commit(dir, "style that carries meaning");
+  assert.equal(both(dir, NORMAL)[0].status, 1);
+});
+
+test("a real LIGHT change passes with no test and no evidence", (t) => {
+  const dir = start(t);
+  write(dir, "src/index.css", "a { color: red; }\n");
+  write(dir, "src/copy/home.ts", 'export const HOME = "Hello";\n');
+  write(dir, "src/components/common/Card.tsx", "export const Card = () => null;\n");
+  write(dir, "docs/notes.md", "words\n");
+  write(dir, "src/venue/README.md", "words about the venue\n");
+  commit(dir, "words and looks");
+  for (const r of both(dir, LIGHT)) assert.equal(r.status, 0, r.text);
+});
+
+test("without a level, or with one nobody can read, a change is MONEY and the description fails", (t) => {
+  const dir = start(t);
+  write(dir, "src/components/common/Card.tsx", "export const Card = () => null;\n");
+  commit(dir, "words and looks");
+  for (const line of ["", "Level:", "Level: SMALL - it is small enough", "<!-- Level: LIGHT - only the words -->", "<!--\nLevel: LIGHT - only the words\n-->", "<!--\nLevel: LIGHT - only the words", "The Level: LIGHT - only the words"]) {
+    const [tdd, body] = both(dir, level(line));
+    assert.equal(tdd.status, 1, line);
+    assert.equal(body.status, 1, line);
+    assert.match(body.text, /Level:/, line);
+  }
+});
+
+test("a level needs its reason, and the highest of two levels counts", (t) => {
+  const dir = start(t);
+  write(dir, "docs/notes.md", "words\n");
+  commit(dir, "words");
+  for (const line of ["Level: LIGHT", "Level: LIGHT -", "Level: LIGHT - docs"]) assert.equal(review(dir, level(line)).status, 1, line);
+  assert.equal(review(dir, level("**Level:** LIGHT - only the words changed")).status, 0);
+  assert.equal(review(dir, level("Level: LIGHT - only the words changed\nLevel: MONEY - and an amount")).status, 1);
+});
+
+test("a NORMAL description says what passed", () => {
+  const ask = (body) => spawnSync("bash", [CHECK_PR], { encoding: "utf8", env: { ...process.env, PR_BODY: body } });
+  assert.equal(ask(NORMAL).status, 0);
+  const without = ask(NORMAL.replace(/## Green run[\s\S]*/, ""));
+  assert.equal(without.status, 1);
+  assert.match(without.stderr, /Green run/);
+});
+
+test("a branch cannot take a file off the list and then change it", (t) => {
+  const dir = start(t);
+  git(dir, "checkout", "-q", "main");
+  write(dir, "scripts/moneyPaths.mjs", 'export const isMoneyPath = (path) => path === "src/lib/math/add.ts";\n');
+  commit(dir, "main lists one more file");
+  git(dir, "checkout", "-q", "work");
+  git(dir, "rebase", "-q", "main");
+  write(dir, "src/lib/math/add.ts", "export const add = Number;\n");
+  commit(dir, "change it");
+  for (const r of both(dir, LIGHT)) { assert.equal(r.status, 1, r.text); assert.ok(r.text.includes("src/lib/math/add.ts"), r.text); }
+});
+
+test("work not yet committed raises the level too, also under a name with other letters", (t) => {
+  for (const file of [MONEY_FILE, "src/lib/amount/arrondi\u00e9.ts"]) {
+    const dir = start(t);
+    write(dir, file, "export const round = Math.floor;\n");
+    const before = run(CHECK_TDD, dir, { PR_BODY: LIGHT });
+    assert.equal(before.status, 1, file);
+    commit(dir, "now it is committed");
+    const after = run(CHECK_TDD, dir, { PR_BODY: LIGHT });
+    assert.equal(after.status, 1, file);
+    assert.ok((after.stdout + after.stderr).includes(file), after.stdout + after.stderr);
+  }
+});
+
+test("a LIGHT change cannot delete, skip or narrow a test", (t) => {
+  for (const [name, change] of [
+    ["delete", (dir) => git(dir, "rm", "-q", "src/lib/math/add.test.ts")],
+    ["skip", (dir) => write(dir, "src/lib/math/add.test.ts", 'import { add } from "./add";\nit.skip("adds", () => add(1, 2));\n')],
+    ["only", (dir) => write(dir, "src/lib/math/add.test.ts", 'import { add } from "./add";\nit.only("adds", () => add(1, 2));\n')],
+  ]) {
+    const dir = start(t);
+    change(dir);
+    commit(dir, name);
+    const [tdd] = both(dir, LIGHT);
+    assert.equal(tdd.status, 1, name);
+    assert.ok(tdd.text.includes("src/lib/math/add.test.ts"), tdd.text);
+  }
+  const moved = start(t);
+  git(moved, "mv", "src/lib/math/add.test.ts", "src/lib/math/sum.test.ts");
+  commit(moved, "move it");
+  assert.equal(both(moved, LIGHT)[0].status, 0);
+});
+
+test("CI gives the description to both checks", () => {
+  const ci = readFileSync(resolve(here, "../.github/workflows/ci.yml"), "utf8");
+  for (const step of ["yarn guards", "bash scripts/check-pr-body.sh"]) {
+    const text = ci.slice(ci.indexOf(`run: ${step}`)).split(/\n {6}- |\n\n/)[0];
+    assert.match(text, /PR_BODY: \$\{\{ github\.event\.pull_request\.body \}\}/, step);
+  }
 });

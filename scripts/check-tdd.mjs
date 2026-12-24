@@ -1,7 +1,13 @@
-// check-tdd: every source module a branch adds or changes is tested in the same branch
-// (docs/HANDOVER.md section 7, strict test-driven development).
+// check-tdd: a branch adds the tests that its level asks for (docs/HANDOVER.md section 7).
 //
-// A changed module passes when the branch also adds real test lines that reach it: in its own
+// MONEY: every source module the branch adds or changes is tested in the same branch, as below.
+// NORMAL: the branch adds a test. One that reaches a changed module, or a browser test.
+// LIGHT: no new test.
+// The level is the "Level:" line of the pull request, in PR_BODY. A MONEY file raises it, and without
+// a line the change is MONEY (scripts/changeLevel.mjs). To check a branch before it has a pull request:
+//   PR_BODY="Level: LIGHT - only the words changed" yarn guards
+//
+// For MONEY, a changed module passes when the branch also adds real test lines that reach it: in its own
 // sibling test (x.ts and x.test.ts), or in any changed test that imports it within MAX_HOPS imports
 // (a page test that renders the component). A test counts only if the branch adds a non-blank line
 // to it; a rename, a blank line or an `import type` does not show behaviour.
@@ -18,12 +24,14 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
+import { changeLevel, statedLevel } from "./changeLevel.mjs";
 
 export const MAX_HOPS = 2;
 
 const tryGit = (...args) => {
   try {
-    return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).replace(/\n$/, "");
+    // Names as they are, not as escaped bytes.
+    return execFileSync("git", ["-c", "core.quotepath=off", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).replace(/\n$/, "");
   } catch {
     return null;
   }
@@ -67,8 +75,27 @@ for (const line of (tryGit("diff", "--name-status", "-M", fork) ?? "").split("\n
 const untracked = (tryGit("ls-files", "--others", "--exclude-standard") ?? "").split("\n").filter(Boolean);
 changed.push(...untracked);
 
+const atBothEnds = (tryGit("diff", "--name-only", "--no-renames", "-z", fork) ?? "").split("\0").filter(Boolean);
+const { level, money } = await changeLevel(process.env.PR_BODY, [...atBothEnds, ...untracked], fork);
+const stated = statedLevel(process.env.PR_BODY)?.level ?? level;
+if (stated !== level) console.log(`check-tdd: checked as MONEY, not ${stated}, because of ${money.join(", ")} (scripts/moneyPaths.mjs)`);
+if (level === "LIGHT") {
+  // Existing tests stay (docs/HANDOVER.md section 7). Moving one unchanged is fine.
+  const testLike = (f) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(f);
+  const gone = (tryGit("diff", "--name-status", "-M", fork) ?? "").split("\n").filter((l) => l.startsWith("D\t")).map((l) => l.slice(2)).filter(testLike);
+  const off = changed.filter(testLike).filter((f) => (tryGit("diff", "-M", "-U0", fork, "--", f) ?? "").split("\n")
+    .some((l) => /^\+(?!\+\+).*\b(?:it|test|describe)\.(?:skip|only|todo|fixme)\b/.test(l)));
+  if (gone.length + off.length > 0) {
+    console.error("check-tdd: FAIL - a LIGHT change deletes, skips or narrows a test. Put it back, or raise the level and say why (docs/HANDOVER.md section 7):");
+    for (const f of [...gone, ...off]) console.error(`  ${f}`);
+    process.exit(1);
+  }
+  console.log("check-tdd: OK - a LIGHT change needs no new test");
+  process.exit(0);
+}
+
 const sources = [...new Set(changed.filter(isCheckedSource))];
-if (sources.length === 0) {
+if (level === "MONEY" && sources.length === 0) {
   console.log("check-tdd: OK - no source module changed");
   process.exit(0);
 }
@@ -159,6 +186,22 @@ const exempt = (file) => {
   return Boolean(m);
 };
 
+const printExempt = () => { for (const e of exemptions) console.log(`check-tdd: exempt by commit message - ${e}`); };
+
+if (level === "NORMAL") {
+  const browser = changed.filter((f) => /\.spec\.[cm]?[jt]sx?$/.test(f)).filter(addsLines);
+  const tested = browser.length > 0 || (sources.length > 0
+    ? sources.some((src) => reached.has(normalize(src))) || sources.every(exempt)
+    : tests.length > 0);
+  printExempt();
+  if (!tested) {
+    console.error("check-tdd: FAIL - a NORMAL change needs a test in the same branch for its main behaviour, and none was added that reaches it (docs/HANDOVER.md section 7).");
+    process.exit(1);
+  }
+  console.log("check-tdd: OK - a NORMAL change, with a test");
+  process.exit(0);
+}
+
 const missing = sources.filter((src) => {
   const noext = src.replace(/\.(ts|tsx|js|jsx)$/, "");
   if (tests.some((t) => t.replace(/\.test\.[cm]?[jt]sx?$/, "") === noext)) return false;
@@ -166,7 +209,7 @@ const missing = sources.filter((src) => {
   return !exempt(src);
 });
 
-for (const e of exemptions) console.log(`check-tdd: exempt by commit message - ${e}`);
+printExempt();
 if (missing.length > 0) {
   console.error(`check-tdd: FAIL - these modules changed with no test lines added that reach them within ${MAX_HOPS} imports (docs/HANDOVER.md section 7):`);
   for (const m of missing) console.error(`  ${m}`);

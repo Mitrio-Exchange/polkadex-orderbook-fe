@@ -9,7 +9,8 @@ GitHub Project.
 
 Read this first. What to work on next, and the status of every item, is in the
 GitHub Project, https://github.com/orgs/Mitrio-Exchange/projects/1 (from
-2026-11-28). `SPRINTS.md` keeps the engineering notes of finished work.
+2026-11-28). Each pull request is the engineering record of its work; before
+2026-12-24 that was `SPRINTS.md`, which is frozen.
 
 If you use an AI coding assistant, give it `AI-ASSISTANT-PROMPT.md`.
 
@@ -137,12 +138,14 @@ line with details behind it.
   work moves. When `main` moves, merge it into the open branches before
   merging them.
 - For the automated frontend backlog iterations, Ajeesh has authorized merging
-  reviewed frontend PRs. Before opening each PR, review the full diff against
-  the latest main, the issue acceptance criteria, the affected user flows and
-  the tests. Fix findings test-first, review the final diff again and record
-  findings, fixes, checks and remaining limits in the sprint notes and PR.
-  Address later review findings. Merge the exact passing head through normal
-  repository protections, preserve test-first commits, verify the merge and
+  reviewed frontend PRs. Before opening each PR, set its level (section 7) and
+  review the full diff against the latest main, the issue acceptance criteria,
+  the affected user flows and the tests. Then the level's reviewer reads it: a
+  Fable agent for MONEY, a Sonnet agent that did not write the code for NORMAL.
+  There is one fix round, and a second only for a blocker or a high finding.
+  Other findings are fixed in that round or go to the backlog. Record findings,
+  fixes, checks and remaining limits in the PR. Merge the exact passing head through normal
+  repository protections, preserve the test-first commits of MONEY work, verify the merge and
   start the next actionable item. Continue until the backlog acceptance
   criteria have evidence. Record independent reviews and operator or human
   qualifications separately. Deployment and account changes retain their
@@ -150,16 +153,20 @@ line with details behind it.
 - Ajeesh reviews and merges work outside these automated frontend iterations.
   Venue API changes stay in your PRs to this repository under `src/venue/`
   (ask V2).
-- Finished work adds a section to `SPRINTS.md` (what was done and not done, red
-  runs, probes, review findings) and, when it closes acceptance,
+- Test evidence goes in the PR only: what was done and not done, and what its
+  level asks for. Work that closes acceptance also updates
   `FEATURE-COMPLETION.md` with evidence. The next person picks up the pieces
-  from the project's current iteration and the latest section of `SPRINTS.md`.
-- Work is test-driven (section 7): red first, then green, then a mutation
-  probe, each recorded in its `SPRINTS.md` section.
-- Work is done when: `tsc` is clean, the full test suite passes with
-  `.env.example` sourced, `yarn guards` passes, `yarn build` succeeds, an
-  independent review has been answered, `SPRINTS.md` says what was done and
-  what was not, and the project item is moved.
+  from the project's current iteration and the latest merged PRs.
+- Work with agents: one agent call is one deliverable, under 200,000 tokens, and
+  anything larger is split. Sonnet by default, Opus only for MONEY work, and
+  Fable for MONEY review, integration merges, releases, and UX or UI design. Give
+  each a short brief with exact file paths; it searches long files and does not
+  read them whole.
+- Work is done when: `tsc` is clean, the full test suite passes once at the end
+  with `.env.example` sourced, `yarn guards` passes, `yarn build` succeeds, the
+  review its level asks for has been answered, the PR says what was done and
+  what was not, and the project item is moved. For LIGHT work, someone also
+  looked at the screen at desktop and phone width.
 
 Commands:
 
@@ -175,9 +182,26 @@ yarn build
 yarn build:ipfs && yarn verify:ipfs
 ```
 
-## 7. Test-driven development
+## 7. Testing and review match risk
 
-Every change here is strictly test-driven: no production code is written
+CEO decision, 2026-12-24. It replaces strict test-driven development for every
+change. The highest level a change touches sets the level of the whole pull
+request. Judge by what the code does, not by its folder or size. If unsure, go
+one level up.
+
+| Level | What it is | Tests | Review |
+|---|---|---|---|
+| MONEY | Anything that builds, signs, submits or interprets a transaction. Amounts, balances, fees, prices, limits. Keys, wallets, sessions, login. Bridge. Order handling. Data migrations. Release, deploy, CI and security checks | Strictly test-driven, as below, with failure and race cases | A separate Fable agent |
+| NORMAL | Other features, data display, server reads, navigation, state | In the same PR, for the main behaviour and the likely failures, in any order. A bug fix gets a test that fails without the fix | One, by a Sonnet agent that did not write the code |
+| LIGHT | Copy, styling, layout, docs, images | No new ones. The existing checks pass, and someone looks at the screen at desktop and phone width | The author's own look at the diff |
+
+Every pull request states its level and a one-line reason:
+`Level: NORMAL - the list shows one more column of server data`. The reviewer
+can raise it. Existing tests stay, whatever the level: never delete, skip or
+weaken one to get a change through. Run the affected tests while you work and
+the full suite once at the end.
+
+**MONEY work is strictly test-driven:** no production code is written
 without a test that failed first. It is how increments 3 to 32 were built
 (their write-ups record the red runs, for example `UX-IMPLEMENTATION-23.md`
 and `-25.md`), and it is how your team's PR #33 was checked (five mutation
@@ -186,7 +210,7 @@ probes, all caught). The loop:
 1. **Red first.** Write the test for the behaviour, or for the defect, before
    the code, and run it to see it fail for the right reason: the missing module,
    the wrong value, the defect reproduced. A test never seen failing is not yet
-   evidence. Record the red run in the sprint notes (command and failure).
+   evidence. Record the red run in the PR (command and failure).
 2. **Green.** Write the smallest code that makes it pass, then run the full
    suite with `.env.example` sourced.
 3. **Prove the test bites (mutation probe).** Break the code on purpose (zero a
@@ -196,7 +220,7 @@ probes, all caught). The loop:
 4. **Refactor** with the suite green, then run `tsc`, `yarn guards` and
    `yarn build`.
 
-What the tests must look like:
+What the tests must look like, for MONEY and NORMAL work:
 
 - **Logic lives in import-free modules** under `src/lib/` (no React, no I/O),
   tested without a renderer. Screens get rendered tests for what the user sees
@@ -212,17 +236,22 @@ What the tests must look like:
 - **Never test only the happy path.** Lost replies, refusals, a second tab, a
   wrong chain and an unreadable value each get a case.
 
-### 7.1 How it is enforced (from 2026-11-25)
+### 7.1 How it is enforced
 
 A machine checks what it can see; the reviewer checks the rest.
 
 | Check | Where | Fails when |
 |---|---|---|
-| `scripts/check-tdd.sh` (part of `yarn guards`) | locally, including work not yet committed, and in CI on pull requests against the base | a module under `src/` (`.ts`, `.tsx`, `.js`, `.jsx`) changed and the branch added no real test line that reaches it: in its own `x.test.ts`, or in a test that imports it within two imports. A blank line, a renamed test or an `import type` does not count. `src/copy`, `*.d.ts`, fixtures and test setup are covered by other checks. In CI a missing base fails rather than passing; a push to `main` was checked as its pull request |
-| `scripts/check-pr-body.sh` | CI, on pull requests, and again when the description is edited | the description lacks observed results under Red run, Green run or Mutation probes, claims docs only despite a non-document change, or is missing the sprint evidence described below (`.github/pull_request_template.md`) |
-| `scripts/check-agent-docs.sh` (part of `yarn guards`) | locally and in CI | `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.github/copilot-instructions.md` or `.cursor/rules/tdd.mdc` lacks the rule, or its rule block differs from `CLAUDE.md`'s, or `CLAUDE.md` has it below line 40, or the Cursor rule is not always applied. Each coding agent reads only some of these files |
+| `scripts/moneyPaths.mjs` | read by the checks below | It is the list of files whose changes are MONEY whatever the PR says. The list of the target branch counts too. Add a file to it when it does MONEY work. `yarn test:scripts` fails when a file that signs, submits, follows a transaction or works out an amount is missing |
+| `scripts/check-tdd.sh` (part of `yarn guards`) | locally, including work not yet committed, and in CI on pull requests against the base | MONEY: a module under `src/` (`.ts`, `.tsx`, `.js`, `.jsx`) changed and the branch added no real test line that reaches it: in its own `x.test.ts`, or in a test that imports it within two imports. A blank line, a renamed test or an `import type` does not count. `src/copy`, `*.d.ts`, fixtures and test setup are covered by other checks. NORMAL: the branch added no test that reaches a changed module, and no browser test. LIGHT: the branch deletes, skips or narrows a test. In CI a missing base fails rather than passing; a push to `main` was checked as its pull request |
+| `scripts/check-pr-body.sh` | CI, on pull requests, and again when the description is edited | the description has no `Level:` line with a reason. MONEY: it lacks observed results under Red run, Green run or Mutation probes, claims docs only despite a non-document change, or is missing the TDD-red rows described below. NORMAL: it lacks the Green run (`.github/pull_request_template.md`) |
+| `scripts/check-agent-docs.sh` (part of `yarn guards`) | locally and in CI | `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.github/copilot-instructions.md` or `.cursor/rules/tdd.mdc` lacks the three levels, or its rule block differs from `CLAUDE.md`'s, or `CLAUDE.md` has it below line 40, or the Cursor rule is not always applied. Each coding agent reads only some of these files |
 | `yarn test:scripts` | CI | the three checks above stop catching what their own tests say they catch |
-| Review | every pull request | the red run is not the right failure, a probe was not really caught, or a test would pass with wrong code |
+| Review | MONEY and NORMAL pull requests | the level is too low, the red run is not the right failure, a probe was not really caught, or a test would pass with wrong code |
+
+A pull request without a readable level is checked as MONEY. To run the guards on
+a branch that has no pull request yet, give the line yourself:
+`PR_BODY="Level: LIGHT - only the words changed" yarn guards`.
 
 A change that truly needs no new test, such as a rename or a module moved with
 its test, says so in a commit message of the branch, naming the file and the
@@ -231,30 +260,32 @@ unchanged`. A layout-only change (CSS classes, no logic), which jsdom cannot
 measure, may be exempt too when an e2e spec measures it: the reason names the
 spec, and its failing run against the old code is the red run (PR #48). One
 line per file, with a reason of ten characters or more. The reviewer judges
-every exemption. A pull request that changes
-no code writes "No code changed (docs only)." in both sections.
+every exemption. It frees a file from `check-tdd` only: MONEY work still needs
+the rows below. A MONEY pull request that changes documents only writes "No code
+changed (docs only)." in the red and mutation sections.
 
-For each changed behavior, commit the failing regression before implementing
-the fix. Keep both commits on the review branch. Add the failing assertion or
-observed value, passing command and deliberate break to the sprint record.
-Use one evidence line per implementation path for that behavior:
+For each changed MONEY behavior, commit the failing regression before
+implementing the fix. Keep both commits on the review branch. Put the failing
+assertion or observed value, the passing command and the deliberate break in the
+pull request. Use one evidence line per implementation path for that behavior,
+under "Red run":
 
 ```text
 - TDD-red: <red commit SHA> | <regression test path> | <implementation path>
 ```
 
-CI reads the new lines in `docs/SPRINTS.md` using the PR's base and head SHAs.
+CI reads these lines from the description and checks them against the PR's base
+and head SHAs. After a rebase, write the new red commit into them.
 It verifies a branch commit added lines to the named unit or browser test, that
 the test is still present, and that the named implementation changed later.
 It requires this evidence for executable source and styles under `src/` and
 `scripts/`, including deletions and layout changes. It recognizes byte-identical
 moves and omits test files, fixtures, test setup and type declarations from the
-per-file check. Documentation-only PRs can use the existing declaration in the
-red and mutation sections. CI verifies both sides of renames in that declaration.
+per-file check. CI verifies both sides of renames in a docs-only declaration.
 
 At sprint close, the reviewer lists every delivered behavior from the Project
 items and the final diff, including changes to configuration and workflows.
-Match each to its test and observed red, green and mutation results. Record
+Match each to the evidence its level asks for. Record
 the number evidenced over the number delivered. Close the sprint only when
 they match. For a sprint with no behavior changes, record that fact. The
 reviewer checks that each failure came from the intended behavior and that
@@ -268,8 +299,8 @@ and checked in review, are the rule until a tool runs safely here.
 
 Honest note: sprints 1 to 3 wrote their tests alongside the code and closed
 with full green runs and an independent review, but did not record red runs
-or mutation probes in their notes. From sprint 4 every sprint section in
-`SPRINTS.md` records them.
+or mutation probes in their notes. From sprint 4 until 2026-12-24 `SPRINTS.md`
+records them. Since then the pull requests of MONEY work do.
 
 ## 8. Decisions and answers we are waiting for
 
@@ -322,7 +353,7 @@ that bite most often:
 | What must the indexer serve | `INDEXER.md` |
 | What counts as done for each feature | `FEATURE-COMPLETION.md` |
 | What is next | The GitHub Project, https://github.com/orgs/Mitrio-Exchange/projects/1 |
-| What did finished work do, test by test | `SPRINTS.md` |
+| What did finished work do, test by test | Its pull request; before 2026-12-24 `SPRINTS.md` |
 | What did each past increment do and why | `UX-IMPLEMENTATION-03.md` to `-32.md` |
 | What went wrong on the old testnet | `UX-LEARNINGS-FROM-TESTNET.md` (sections 5, 6 and 7 first) |
 | How does the engine settle and stay verifiable | `MATCHING-ENGINE-WHITEPAPER.md` |

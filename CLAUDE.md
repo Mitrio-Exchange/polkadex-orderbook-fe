@@ -1,45 +1,52 @@
 # Working on Polkadex Orderbook (codename MM, formerly Mitra Markets and Mitrio)
 
-## Test-driven, strictly (every change, before anything else)
+## Testing and review match risk (before anything else)
 
-No production code without a test that failed first. For every behaviour or
-defect:
+Testing and review match risk. Before you start, find the highest level the
+change touches. Judge by what the code does, not by its folder or size. If
+unsure, go one level up.
 
-1. **Red.** Write the test first. Run it and see it fail for the right reason
-   (a missing function or a wrong value, not a typo in the test).
-2. **Green.** Write the smallest code that makes it pass.
-3. **Mutation probe.** Break the code on purpose (drop a guard, flip a
-   condition), confirm a test fails, then restore it. A break no test catches
-   means a missing test: write it, red first.
-4. **Record it.** Put the failing output in the pull request's "Red run"
-   section and each probe, with the test that caught it, in "Mutation probes"
-   (`.github/pull_request_template.md`), and in the sprint's section of
-   `docs/SPRINTS.md`.
+1. **MONEY**: anything that builds, signs, submits or interprets a transaction;
+   amounts, balances, fees, prices, limits; keys, wallets, sessions, login;
+   bridge; order handling; data migrations; release, deploy, CI and security
+   checks. No production code without a test that failed first. Commit the
+   failing test before the code, cover failures and races, then break the code
+   on purpose and see a test fail (a mutation probe). Record it in the pull
+   request's "Red run", "Green run" and "Mutation probes" sections, with one
+   TDD-red row for each source file. A Fable agent reviews it.
+2. **NORMAL**: other features, data display, server reads, navigation, state.
+   Tests in the same pull request for the main behaviour and the likely
+   failures, in any order. A bug fix gets a test that fails without the fix. One
+   review by a Sonnet agent that did not write the code.
+3. **LIGHT**: copy, styling, layout, docs, images. No new tests. Existing checks
+   pass, and you look at the screen at desktop and phone width.
 
-CI enforces part of this. `scripts/check-tdd.sh` (in `yarn guards`) fails a
-branch that changes a module under `src/` with no added test lines reaching it
-within two imports. Two kinds of change may be exempt instead: a rename or a
-module moved with its test, and a layout-only change (CSS classes, no logic)
-that an e2e spec measures, whose failing run is then the red run. Each needs a
-line `TDD-exempt: <file> - <reason>` in a commit message of the branch, one
-per file, with a reason of ten characters or more; the reviewer judges each.
-Keep the failing test in a commit before its implementation. For every changed
-behavior, record the test, observed failure, passing run and caught mutation
-in the sprint notes. Include the red commit, test path and implementation path
-as a TDD-red row. CI checks the commit order and the PR's Red run, Green run
-and Mutation probes sections. At sprint close, reconcile every changed behavior
-against that evidence. Leave any item with missing evidence open.
+- State the level and a one-line reason in every pull request, as
+  `Level: NORMAL - <reason>`. The reviewer can raise it. A change to a file
+  listed in `scripts/moneyPaths.mjs` is checked as MONEY whatever the line says.
+- Keep all existing tests. Never delete, skip or weaken one to get a change
+  through.
+- One fix round for each pull request. A second only for a blocker or a high
+  finding. Fix other findings in that round or put them in the backlog.
+- One agent call is one deliverable, under 200,000 tokens. Split anything larger.
+- Sonnet by default. Opus only for MONEY work. Fable for MONEY review,
+  integration merges, releases, and UX or UI design.
+- Run the affected tests while you work and the full suite once at the end.
+- Give an agent a short brief with exact file paths. Search a long file, do not
+  read it whole.
+- Test evidence goes in the pull request only.
+
 Full rules: `docs/HANDOVER.md` section 7.
 
 The same block is in `AGENTS.md`, `GEMINI.md`, `.github/copilot-instructions.md`
 and `.cursor/rules/tdd.mdc` for other agents. `scripts/check-agent-docs.sh`
 fails when any copy differs from this one, so change it here and copy it.
 
-## Then read this, every time
+## Before UI work, read this
 
-**Read the UX learnings before EVERY task, looking for new entries.** Standing
-instruction from Ajeesh, 2026-08-14, restated the same day: it is not a one-time
-read.
+**Before UI work, read the changed lines of the UX learnings and search them for
+your topic.** Standing instruction from Ajeesh, 2026-12-24. Other work does not
+need it.
 
 The document is maintained by the OFE task and grows. The version first handed
 over had 581 lines; three days later it had 919, with fifteen new rules -
@@ -55,7 +62,8 @@ Diff the **whole file**, not the headings:
 diff docs/UX-LEARNINGS-FROM-TESTNET.md ../UX-LEARNINGS-FROM-TESTNET.md
 ```
 
-Then READ what changed, and resync the local copy.
+Then READ what changed, search the whole document for the topic of your work,
+and resync the local copy.
 
 **On any other machine** (that path exists only on Ajeesh's computer): use
 the in-repo copy, say in your report that you could not diff it, and ask
@@ -92,10 +100,9 @@ holds each item's status. Take work from it, link each pull request to its
 item, and move the item as the work moves. If you cannot open the project, ask
 for the item. Do not guess it.
 
-`docs/SPRINTS.md` keeps the engineering record of each piece of work: its red
-runs, mutation probes and review findings, added when the work ends.
-`docs/RELEASE-BACKLOG.md` and the plan table in `SPRINTS.md` are frozen as of
-2026-11-28. If a project item does not state its acceptance criteria, look for
+The pull request keeps the engineering record of each piece of work: its level,
+test evidence and review findings. `docs/SPRINTS.md`, the record of work before
+2026-12-24, and `docs/RELEASE-BACKLOG.md` are frozen. If a project item does not state its acceptance criteria, look for
 the matching story in `docs/RELEASE-BACKLOG.md`. If you cannot match it, ask.
 `docs/HANDOVER.md` is the project summary.
 
@@ -147,13 +154,13 @@ one.
 
 ## Before claiming anything is done
 
-- Test-driven, as in the first section of this file: the red run and the
-  probes are recorded in the sprint notes and the pull request.
+- Tested as its level asks, as in the first section of this file, with the
+  evidence in the pull request.
 
 - `node node_modules/typescript/bin/tsc --noEmit`
 - `set -a && . ./.env.example && set +a && npx vitest run` (the tests read the
   `VENUE_*` settings at import time)
 - `yarn guards` and `yarn build`
 - No em dashes or en dashes anywhere. Plain hyphens.
-- Test every feature touched, new or existing. Extract logic into import-free
+- For MONEY and NORMAL work, test every feature touched, new or existing. Extract logic into import-free
   modules so it can be tested without a renderer.

@@ -14,7 +14,8 @@ const RULE = "No production code without a test that failed first.";
 
 const run = (root) => spawnSync("bash", [CHECK], { encoding: "utf8", env: { ...process.env, AGENT_DOCS_ROOT: root ?? "" } });
 
-const block = `${RULE}\nRecord the Red run and the Mutation probes. See docs/HANDOVER.md section 7.\n`;
+const START = "Testing and review match risk.";
+const block = `${START}\nLIGHT needs no new test.\n${RULE}\nRecord the Red run and the Mutation probes. See docs/HANDOVER.md section 7.\n`;
 const valid = {
   "CLAUDE.md": `# Title\n\n${block}\n${"filler\n".repeat(60)}`,
   "AGENTS.md": `# Agents\n\n${block}`,
@@ -76,6 +77,27 @@ test("a file whose rule block differs from CLAUDE.md's fails, so the copies cann
   const r = check({ "AGENTS.md": valid["AGENTS.md"].replace("Record the Red run", "Record the Red run if you like") });
   assert.equal(r.status, 1);
   assert.match(r.stdout + r.stderr, /AGENTS\.md: .*differs from CLAUDE\.md/);
+});
+
+test("the three levels are part of the block: a copy without them, or with other words, fails", () => {
+  const without = check({ "GEMINI.md": valid["GEMINI.md"].replace(START, "") });
+  assert.equal(without.status, 1);
+  assert.match(without.stdout + without.stderr, /GEMINI\.md: .*match risk/);
+  const none = check(Object.fromEntries(Object.entries(valid).map(([path, text]) => [path, text.replace(START, "")])));
+  assert.equal(none.status, 1);
+  assert.match(none.stdout + none.stderr, /CLAUDE\.md: .*match risk/);
+  const other = check({ "AGENTS.md": valid["AGENTS.md"].replace("LIGHT needs no new test.", "LIGHT needs a test.") });
+  assert.equal(other.status, 1);
+  assert.match(other.stdout + other.stderr, /AGENTS\.md: .*differs from CLAUDE\.md/);
+});
+
+test("the instructions ask for test evidence in the pull request only", () => {
+  const read = (path) => readFileSync(resolve(here, "..", path), "utf8");
+  for (const path of [...Object.keys(valid), "docs/HANDOVER.md", "docs/ENGINEERING-RULES.md", "docs/AI-ASSISTANT-PROMPT.md", ".github/pull_request_template.md"]) {
+    const text = read(path);
+    assert.doesNotMatch(text, /sprint notes|sprint record|sprint's section|section to `?(?:docs\/)?SPRINTS|EVERY task/i, path);
+    for (const level of ["MONEY", "NORMAL", "LIGHT"]) assert.ok(text.includes(level), `${path} does not name ${level}`);
+  }
 });
 
 test("the same block with CRLF line ends or a byte order mark passes", () => {
