@@ -8,6 +8,7 @@ import { getAddressFromMnemonic } from "@orderbook/core/helpers";
 import { estimateDeviceSetup, refreshDeviceSetupFacts, useDeviceSetup } from "@orderbook/core/hooks/useDeviceSetup";
 import type { DeviceApproval, DeviceSetupFacts } from "@orderbook/core/utils/orderbookService/venue/deviceRegistration";
 import { DEVICE_SETUP as T } from "@/copy/deviceSetup";
+import { KeyLock } from "@/components/account/KeyLock";
 import { WALLET_DOWNLOADS, WALLET_NAMES } from "@/config/walletDownloads";
 import { CONNECT_WALLET as C } from "@/copy/connectWallet";
 import { afterConnectPath, originMarket } from "@/lib/connect/afterConnect";
@@ -498,6 +499,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
         <div className="font-bold text-lg">{T.done}</div>
         <p className="text-sm text-muted">{S.lost}</p>
         <p className="text-sm text-muted">{S.fundsStay}</p>
+        {newKey && <KeyLock address={newKey} />}
         <SaveBackup account={key} onExport={onExportTradeAccount as never} />
         <div className="flex gap-2 w-full mt-1">
           <Button full variant="secondary" onClick={onClose}>

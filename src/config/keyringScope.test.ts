@@ -49,3 +49,13 @@ it("removes the keyring library's built-in signers from a mainnet wallet", async
   await wallet.init();
   expect(wallet._keyring.keyring.getPairs().filter(pair => pair.meta.isTesting)).toHaveLength(0);
 });
+
+it("listens once for a lock changed in another tab, over this venue's keys", async () => {
+  const listen = vi.spyOn(window, "addEventListener");
+  const { NetworkWallet } = await import("@/providers/NetworkAccounts");
+  const wallet = new NetworkWallet({...main, network: "testnet", ss58: 88});
+  vi.spyOn(wallet._keyring, "loadAll").mockImplementation(() => {});
+  await Promise.all([wallet.init(), wallet.init()]);
+  expect(listen.mock.calls.filter(([name]) => name === "storage")).toHaveLength(1);
+  listen.mockRestore();
+});

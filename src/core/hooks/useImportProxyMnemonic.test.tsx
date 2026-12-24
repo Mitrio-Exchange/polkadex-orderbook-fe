@@ -1,4 +1,5 @@
 import { KeyWalletMismatch, KeyCheckUnavailable } from "@/lib/account/importedKey";
+import { isLockedOut, setLockedOut } from "@/lib/account/lockedOut";
 import { encodeAddress } from "@polkadot/util-crypto";
 import { act, renderHook } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -45,12 +46,15 @@ it("checks ownership before writing even when the read fails", async () => {
 
 it("accepts another encoding of the chosen wallet and leaves success wording to the form", async () => {
   const result = setup();
+  // The key was here with a lock, and the page was waiting for it. It has no lock now.
+  setLockedOut(true);
   wallet.owner.mockResolvedValueOnce(encodeAddress(bytes, 88));
   await act(() => result.current.mutateAsync(input));
   expect(wallet.owner).toHaveBeenCalledWith("key");
   expect(wallet.addFromMnemonic).toHaveBeenCalledWith(input.mnemonic, input.name, input.password);
   expect(wallet.select).toHaveBeenCalledWith({ tradeAddress: "key", isNew: true });
   expect(wallet.completed.mock.calls).toEqual([[]]);
+  expect(isLockedOut()).toBe(false);
 });
 
 it("keeps a selection failure distinct from a failed ownership check", async () => {

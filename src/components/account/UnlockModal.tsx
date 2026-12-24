@@ -2,7 +2,11 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { Modal, Button, Input, Field } from "@/ui";
 import { attemptUnlock } from "@/lib/account/lockState";
+import { keyOpened } from "@/lib/account/lockedOut";
+import { trunc } from "@/lib/format";
 import { UNLOCK as T } from "@/copy/unlock";
+import { KEY_LOCK as K } from "@/copy/keyLock";
+import { openPasskey, passkeyLockOf } from "@/lib/account/passkey";
 
 /**
  * The password prompt for a locked trading account.
@@ -20,6 +24,10 @@ import { UNLOCK as T } from "@/copy/unlock";
  *    the middle of cancelling an order, reads like a phishing prompt - and a
  *    self-custodial exchange is exactly where a user should be suspicious of an
  *    unexplained password box.
+ *
+ * A key locked with a passkey (story #403) gets a button instead of the box: nobody knows its
+ * password. The button waits for a press, because a passkey prompt that opens by itself looks like
+ * the page asking for something the person did not start.
  */
 export function UnlockModal({
   open,
@@ -30,7 +38,7 @@ export function UnlockModal({
 }: {
   open: boolean;
   account:
-    | { isLocked?: boolean; unlock: (password: string) => void }
+    | { isLocked?: boolean; address?: string; meta?: unknown; unlock: (password: string) => void }
     | null
     | undefined;
   /** What the user was doing, e.g. "cancel this order". */
@@ -43,13 +51,19 @@ export function UnlockModal({
 
   const promptId = useId();
   const errorId = useId();
+  const passkey = passkeyLockOf(account?.meta);
+  const [opening, setOpening] = useState(false);
+  const asked = useRef<AbortController | null>(null);
   const [request, setRequest] = useState({ open, account, purpose });
   // Clear credentials before a changed request can render with the old value.
   if (request.open !== open || request.account !== account || request.purpose !== purpose) {
     setRequest({ open, account, purpose });
     setPassword("");
     setError(null);
+    setOpening(false);
   }
+  // A passkey answer belongs to the prompt that asked for it. Closing or changing the prompt drops it.
+  useEffect(() => () => { asked.current?.abort(); asked.current = null; }, [open, account, purpose]);
 
   const attempted = useRef<typeof account>(null);
   // Try the no-password case before showing anything. Runs on open rather than
@@ -62,6 +76,7 @@ export function UnlockModal({
     // StrictMode repeats the mount effect. Resume a held action only once.
     if (attempted.current === account) return;
     attempted.current = account;
+    if (passkeyLockOf(account.meta)) return;
     const result = attemptUnlock(account, "");
     if (result.ok) {
       onUnlocked();
@@ -85,15 +100,31 @@ export function UnlockModal({
     target?.scrollIntoView?.({ block: "center", inline: "nearest" });
   }, [error]);
 
-  const submit = () => {
-    const result = attemptUnlock(account, password);
+  const submit = (secret = password) => {
+    const result = attemptUnlock(account, secret);
     if (result.ok) {
       setPassword("");
+      keyOpened();
       onUnlocked();
       onClose();
       return;
     }
-    setError({ message: result.message });
+    setError({ message: secret === password ? result.message : K.openFailed });
+  };
+
+  const usePasskey = async () => {
+    if (!passkey || asked.current) return;
+    const mine = asked.current = new AbortController();
+    setError(null);
+    setOpening(true);
+    try {
+      const secret = await openPasskey(passkey, mine.signal);
+      if (!mine.signal.aborted) submit(secret);
+    } catch {
+      if (!mine.signal.aborted) setError({ message: K.openFailed });
+    } finally {
+      if (asked.current === mine) { asked.current = null; setOpening(false); }
+    }
   };
 
   return (
@@ -101,7 +132,7 @@ export function UnlockModal({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          submit();
+          if (!passkey) submit();
         }}
         className="flex flex-col gap-3"
       >
@@ -118,12 +149,18 @@ export function UnlockModal({
         <p className="text-sm text-muted max-w-prose">
           {T.stored} {T.limits}
         </p>
-        <p id={promptId} className="text-sm max-w-prose">{T.prompt(purpose)}</p>
+        <p id={promptId} className="text-sm max-w-prose">{passkey ? K.prompt(purpose) : T.prompt(purpose)}</p>
 
-        <div ref={correction}>
+        {passkey ? <div className="flex flex-col gap-2">
+          {opening && <p role="status" className="text-xs">{K.opening}</p>}
+          {error && <p id={errorId} role="alert" className="text-xs text-failure">{error.message}</p>}
+          {error && <p className="text-xs text-muted">{K.deleted}</p>}
+        </div> : <div ref={correction}>
+          {account?.address && <input className="hidden" type="text" autoComplete="username" readOnly value={K.passkeyLabel(trunc(account.address))} />}
           <Field label={T.password}>
             <Input
               type="password"
+              autoComplete="current-password"
               autoFocus
               aria-describedby={error ? `${promptId} ${errorId}` : promptId}
               aria-invalid={error ? true : undefined}
@@ -141,7 +178,7 @@ export function UnlockModal({
               {error.message}
             </p>
           )}
-        </div>
+        </div>}
 
         <div className="flex flex-wrap justify-end gap-2">
           {/*
@@ -160,7 +197,9 @@ export function UnlockModal({
           <Button className="min-h-[44px] min-w-[44px]" type="button" variant="ghost" onClick={onClose}>
             {T.notNow}
           </Button>
-          <Button className="min-h-[44px] min-w-[44px]" type="submit">{T.unlock}</Button>
+          {passkey
+            ? <Button className="min-h-[44px] min-w-[44px]" type="button" autoFocus aria-describedby={error ? `${promptId} ${errorId}` : promptId} disabled={opening} onClick={() => void usePasskey()}>{K.open}</Button>
+            : <Button className="min-h-[44px] min-w-[44px]" type="submit">{T.unlock}</Button>}
         </div>
       </form>
     </Modal>

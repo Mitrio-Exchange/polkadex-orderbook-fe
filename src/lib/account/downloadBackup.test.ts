@@ -45,6 +45,15 @@ describe("local encrypted backup", () => {
     expect(() => downloadKeyBackup({ account, backupPassword })).toThrow();
     expect(save).not.toHaveBeenCalled();
   });
+  it("leaves the lock out of the file, which has a password of its own", async () => {
+    const keyLock = { version: 1, id: "BwcHBwcHBwcHBwcHBwcHBw", salt: "CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk" };
+    const account = new Keyring({ type: "sr25519" }).addFromUri("//Alice", { name: "Test device", keyLock });
+    downloadKeyBackup({ account, backupPassword: "another file password" });
+    const json = JSON.parse(await save.mock.calls[0][0].text());
+    expect(json.meta).toMatchObject({ name: "Test device" });
+    expect(json.meta).not.toHaveProperty("keyLock");
+    expect(account.meta.keyLock).toEqual(keyLock);
+  });
   it("does not change an already unlocked key's encoded password", () => {
     const account = new Keyring({ type: "sr25519" }).addFromUri("//Alice");
     account.toJson("original password");

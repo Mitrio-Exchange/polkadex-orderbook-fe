@@ -70,6 +70,10 @@ describe("parseBackupFile", () => {
     expect(parseBackupFile(JSON.stringify(withExtras)).ok).toBe(true);
   });
 
+  it("ignores a lock written in the file, which would ask for a passkey that cannot open it", () => {
+    const result = parseBackupFile(JSON.stringify({ address: "5Grw", encoded: "abc", meta: { name: "This device", keyLock: { version: 1 } } }));
+    expect(result).toEqual({ ok: true, file: { address: "5Grw", encoded: "abc", meta: { name: "This device" } } });
+  });
   it("rejects JSON that is not an object", () => {
     expect(parseBackupFile("[1,2,3]").ok).toBe(false);
     expect(parseBackupFile('"a string"').ok).toBe(false);

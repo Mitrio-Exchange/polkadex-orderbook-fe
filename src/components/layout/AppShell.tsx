@@ -4,6 +4,7 @@ import { RiCloseLine } from "@remixicon/react";
 
 import { HelpLink } from "@/components/common/HelpLink";
 import { Header } from "./Header";
+import { LockedNotice } from "@/components/account/LockedNotice";
 import { ConnectionBanner } from "@/components/common/ConnectionBanner";
 import { SettingsPanel } from "./SettingsPanel";
 import { ConnectWallet } from "@/features/connect/ConnectWallet";
@@ -22,6 +23,7 @@ export function AppShell() {
     <div className="flex flex-col min-h-screen">
       <ConnectionBanner />
       <Header onOpenSettings={() => setSettings(true)} onOpenMobileNav={() => setDrawerOpen(true)} />
+      <LockedNotice />
       <main className="flex-1 flex flex-col">
         <Outlet />
       </main>

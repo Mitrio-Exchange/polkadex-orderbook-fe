@@ -7,6 +7,73 @@ work did and did not do, its red runs, mutation probes and review findings.
 Add a section when work ends. The "Plan" table below and `RELEASE-BACKLOG.md`
 are frozen as of 2026-11-28.
 
+## 2026-12-24 - Lock this device's key with a passkey or a password (#403)
+
+After setup, and on the page that lists this device's keys, a person can lock the trading key. A passkey works out the password through WebAuthn's PRF extension, so nobody sees or types it. Where passkeys do not work, the person sets a password that the phone or browser can save. Leaving the key without a lock stays the default.
+
+- The new record is opened once before it replaces the old one, and a cancelled prompt changes nothing.
+- A backup file never carries the lock. Adding a locked key again from its secret words removes the lock, and the page says so first.
+- A new tab with a locked key asks for it in one line at the top of every page. Before, the page said "Could not read" with nothing to press. Opening the key starts the live updates again.
+- A lock changed in another tab is picked up.
+
+The privacy page and ARCHITECTURE.md say what a lock does and does not do. A script on the page while the key is open can still read it.
+
+**Red run.**
+
+At e9cd32a3 with .env.example, vitest run over the changed tests failed in all 17 files. The lock, the passkey helper, the notice and the follow-up for other tabs did not exist, and a locked key raised an error notice.
+
+**Green run.**
+
+8,275 tests passed in 312 files. TypeScript, guards and the production build passed. Local Chrome passed 220 layout, 58 hosted, 23 static-site and one maintenance case. Seven of the layout cases use Chrome's virtual passkey device and the real key store.
+
+**Mutation probes.**
+
+| Change | Failing check |
+| --- | --- |
+| Read the lock from the page's memory, not from what is stored | keyLock |
+| Skip opening the new record first, or keep the old lock after a failed save | keyLock |
+| Ask twice for one press, or use an answer after the prompt closed | KeyLock, UnlockModal |
+| Keep an unused or replaced passkey | KeyLock |
+| Ask for a new passkey without a new press after an unlock | KeyLock |
+| Drop the notice, its restart of the updates, or its reset for another key | failureNotices, LockedNotice, AppShell |
+| Ignore a session that ends while the connection stays up | service |
+| Show an error for a locked read | QueryNotices |
+| Replace an open key when another tab changes its lock, or do not follow at all | followStoredKeys, keyringScope |
+| Say nothing before a lock is removed by adding the key again | ConnectWallet |
+
+One probe survived: a second check of the lock before a silent unlock did nothing, so it was removed. Clearing the note of an unused passkey right after a save has no test, because no path needs it today.
+
+**Pre-submission review.**
+
+A separate reviewer who did not write the change found three faults. The panel could call a key locked when the browser had not stored the lock. ARCHITECTURE.md did not say that a script can copy an open key. The notice did not appear when a session ended while the connection stayed up. All three are fixed, each code fault has a test, and the reviewer checked the result again.
+
+**Remaining work.**
+
+Chrome's virtual passkey device stands in for a real one. An iPhone, an Android phone, a Mac and a Windows computer still need a check by hand before #403 closes. Counsel reviews the privacy words with the rest (#81).
+
+- TDD-red: e9cd32a3 | src/components/account/KeyLock.test.tsx | src/components/account/KeyLock.tsx
+- TDD-red: e9cd32a3 | src/components/account/LockedNotice.test.tsx | src/components/account/LockedNotice.tsx
+- TDD-red: e9cd32a3 | src/components/account/UnlockModal.test.tsx | src/components/account/UnlockModal.tsx
+- TDD-red: e9cd32a3 | src/components/layout/AppShell.test.tsx | src/components/layout/AppShell.tsx
+- TDD-red: e9cd32a3 | src/config/legal.test.ts | src/config/legal.ts
+- TDD-red: e9cd32a3 | src/components/account/KeyLock.test.tsx | src/copy/keyLock.ts
+- TDD-red: e9cd32a3 | src/features/connect/ConnectWallet.test.tsx | src/copy/setupReview.ts
+- TDD-red: e9cd32a3 | src/components/account/LockedNotice.test.tsx | src/copy/unlock.ts
+- TDD-red: e9cd32a3 | src/core/hooks/useImportProxyMnemonic.test.tsx | src/core/hooks/useImportProxyMnemonic.ts
+- TDD-red: e9cd32a3 | src/core/providers/user/subscription/failureNotices.test.tsx | src/core/providers/user/subscription/provider.tsx
+- TDD-red: e9cd32a3 | src/core/utils/orderbookService/venue/service.test.ts | src/core/utils/orderbookService/venue/service.ts
+- TDD-red: e9cd32a3 | src/features/connect/ConnectWallet.test.tsx | src/features/connect/ConnectWallet.tsx
+- TDD-red: e9cd32a3 | src/features/connect/ConnectWallet.test.tsx | src/features/connect/ImportKey.tsx
+- TDD-red: e9cd32a3 | src/lib/account/downloadBackup.test.ts | src/lib/account/downloadBackup.ts
+- TDD-red: e9cd32a3 | src/lib/account/followStoredKeys.test.ts | src/lib/account/followStoredKeys.ts
+- TDD-red: e9cd32a3 | src/lib/account/importBackup.test.ts | src/lib/account/importBackup.ts
+- TDD-red: e9cd32a3 | src/lib/account/keyLock.test.ts | src/lib/account/keyLock.ts
+- TDD-red: e9cd32a3 | src/components/account/LockedNotice.test.tsx | src/lib/account/lockedOut.ts
+- TDD-red: e9cd32a3 | src/lib/account/passkey.test.ts | src/lib/account/passkey.ts
+- TDD-red: e9cd32a3 | src/pages/TradingAccounts.test.tsx | src/pages/TradingAccounts.tsx
+- TDD-red: e9cd32a3 | src/config/keyringScope.test.ts | src/providers/NetworkAccounts.tsx
+- TDD-red: e9cd32a3 | src/providers/QueryNotices.test.tsx | src/providers/Providers.tsx
+
 ## 2026-12-24 - A lower total in a beta release, and polkadot.js in the wallet list (#404, #57, #99)
 
 A tag such as `v1.0.0-beta.1` now builds, and tells the app it is a beta. Device setup then opens with a total of 1,000 for each time window instead of 5,000. The person can still change it before signing, and the limit for one trade stays 1,000. Any other build keeps 5,000. A release name the app does not know stops the build.

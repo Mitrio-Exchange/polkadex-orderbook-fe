@@ -7,6 +7,9 @@ import { toast } from "sonner";
 import { ORDER_READINESS } from "@/copy/orderReadiness";
 import { OrderReadinessStatus } from "@/components/trading/OrderReadinessStatus";
 import { useOrderReadiness } from "@orderbook/core/hooks/useOrderReadiness";
+import { UNLOCK } from "@/copy/unlock";
+import { isLockedOut, setLockedOut } from "@/lib/account/lockedOut";
+import { VenueError } from "@/venue/errors";
 import { Providers } from "./Providers";
 
 // Keep the shipping query cache, error handling and readiness hook. No wallet or network.
@@ -35,7 +38,7 @@ function OtherQuery() {
   return null;
 }
 
-beforeEach(() => { vi.clearAllMocks(); });
+beforeEach(() => { vi.clearAllMocks(); setLockedOut(false); });
 
 it("explains a failed background readiness check inline without claiming a trade was sent or refused", async () => {
   check.mockRejectedValue(new Error(ORDER_READINESS.notSent));
@@ -48,4 +51,14 @@ it("explains a failed background readiness check inline without claiming a trade
 it("keeps global feedback for other failed queries", async () => {
   render(<MemoryRouter><Providers><OtherQuery /></Providers></MemoryRouter>);
   await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Market unavailable", expect.anything()));
+});
+
+it("asks for a locked key in its own place, and shows no failure for it", async () => {
+  function LockedQuery() {
+    useQuery({ queryKey: ["venue", "locked"], queryFn: async () => { throw new VenueError({ kind: "locked", message: UNLOCK.read }); }, retry: false });
+    return null;
+  }
+  render(<MemoryRouter><Providers><LockedQuery /></Providers></MemoryRouter>);
+  await waitFor(() => expect(isLockedOut()).toBe(true));
+  expect(toast.error).not.toHaveBeenCalled();
 });
