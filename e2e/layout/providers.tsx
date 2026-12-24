@@ -20,7 +20,11 @@ export const useProfile = () => ({
     tradeAddress: new URLSearchParams(location.search).has("funds") ? "fixture-trader" : "",
   },
 });
-export const useSettingsProvider = () => ({ notifications: [], onToogleConnectExtension() {} });
+export const useSettingsProvider = () => ({
+  notifications: new URLSearchParams(location.search).has("notices")
+    ? ["Success", "Error"].map(type => ({ id: type, date: Date.now(), message: type, type, active: false })) : [],
+  onToogleConnectExtension() {},
+});
 export const useConnectWalletProvider = () => ({ localTradingAccounts: [], onLogout() {} });
 export const useBookLevels = () => ({ asks: [], bids: [], readCurrent: () => ({ asks: [], bids: [] }) });
 export const useDepthBook = () => ({ data: { asks: [], bids: [] }, isPending: false, isError: false });

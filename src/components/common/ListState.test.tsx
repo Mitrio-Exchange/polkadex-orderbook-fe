@@ -56,7 +56,7 @@ describe("ListState", () => {
     );
     const el = container.firstElementChild as HTMLElement;
     expect(el.className).toContain("py-2");
-    expect(el.className).toContain("text-down");
+    expect(el.className).toContain("text-failure");
   });
 
   it("shows a spinner while loading, and no message", () => {

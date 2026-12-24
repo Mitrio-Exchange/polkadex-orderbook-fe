@@ -286,6 +286,7 @@ describe("buying with the Simple view", () => {
     if (side === "sell") await userEvent.click(screen.getByRole("tab", { name: T.sell }));
     await userEvent.type(screen.getByRole("textbox"), "30");
     const label = side === "buy" ? T.buyButton("PDEX") : T.sellButton("PDEX");
+    expect(screen.getByRole("button", { name: label })).toHaveClass(side === "buy" ? "bg-up" : "bg-down");
     await userEvent.click(screen.getByRole("button", { name: label }));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: label }));
     expect(await screen.findByText(T.unknownResult)).toBeInTheDocument();

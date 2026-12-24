@@ -151,9 +151,9 @@ describe("the Pro terminal", () => {
 
   it("keeps a touch target for the Advanced action on both sides", async () => {
     await renderPro();
-    expect(screen.getByRole("button", { name: "Buy Unit" })).toHaveClass("min-h-[44px]");
+    expect(screen.getByRole("button", { name: "Buy Unit" })).toHaveClass("min-h-[44px]", "bg-up");
     await userEvent.click(screen.getByRole("button", { name: "Sell" }));
-    expect(screen.getByRole("button", { name: "Sell Unit" })).toHaveClass("min-h-[44px]");
+    expect(screen.getByRole("button", { name: "Sell Unit" })).toHaveClass("min-h-[44px]", "bg-down");
   });
 
   it("omits blank order units and distinguishes each action from the side control", async () => {
