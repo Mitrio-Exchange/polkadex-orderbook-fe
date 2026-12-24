@@ -1,7 +1,7 @@
 import { DEVICE_SETUP as T } from "@/copy/deviceSetup";
 import { SETUP_REVIEW as S } from "@/copy/setupReview";
-import { describe, expect, it } from "vitest";
-import { buildDeviceScope, deviceAmountText, MAX_SCOPE_MARKETS, quoteMarkets, scopePlan } from "./deviceScope";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { buildDeviceScope, deviceAmountText, deviceLimits, MAX_SCOPE_MARKETS, quoteMarkets, scopePlan } from "./deviceScope";
 
 const input = {
   markets: ["native-local:7"], quoteDecimals: 6, perOrder: "1000", rolling: "5000",
@@ -9,6 +9,28 @@ const input = {
 };
 
 const market = (id: string, quote: string) => ({ id, quoteAsset: { id: quote } });
+
+describe("the limits setup opens with (decision K1, #99)", () => {
+  it("presets a lower total in a beta release, and the same limit for one trade", () => {
+    expect(deviceLimits("beta")).toEqual({ perOrder: "1000", rolling: "1000", windows: 90 });
+  });
+  it.each(["", undefined])("keeps the usual total in any other build (%j)", stage => {
+    expect(deviceLimits(stage)).toEqual({ perOrder: "1000", rolling: "5000", windows: 90 });
+  });
+  it.each(["beta", ""])("presets limits a scope accepts (%j)", stage => {
+    const { perOrder, rolling } = deviceLimits(stage);
+    expect(buildDeviceScope({ ...input, perOrder, rolling })).toMatchObject({ daily_notional: `${rolling}000000` });
+  });
+});
+
+describe("the limits this build opens with", () => {
+  afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); });
+  it.each([["beta", "1000"], ["", "5000"]])("follows the release name the build was given (%j)", async (stage, rolling) => {
+    vi.stubEnv("VITE_RELEASE_STAGE", stage);
+    vi.resetModules();
+    expect((await import("./deviceScope")).DEVICE_LIMITS.rolling).toBe(rolling);
+  });
+});
 
 describe("the permissions a beginner reviews", () => {
   it.each([
