@@ -33,12 +33,9 @@ export const SIMPLE_TRADE = {
   sellButton: (coin: string) => `Sell ${coin}`,
   buying: (coin: string) => `Buying ${coin}...`,
   selling: (coin: string) => `Selling ${coin}...`,
-  connectToBuy: "Connect your wallet to buy.",
-  connectToSell: "Connect your wallet to sell.",
   connect: TERMS.connectWallet,
   addFunds: TERMS.addFunds,
   advanced: TERMS.advancedView,
-  setMyPrice: TERMS.setMyPrice,
 
   // At the amount field, before anything is sent.
   typeANumber: "Type a number, like 25 or 0.5.",
@@ -57,8 +54,6 @@ export const SIMPLE_TRADE = {
   buyThatMuch: (amount: string, coin: string) => `Buy ${amount} ${coin} worth`,
   sellThatMuch: (amount: string, coin: string) => `Sell ${amount} ${coin}`,
   crumb: (amount: string, coin: string) => `${amount} ${coin} is too small to sell. It stays in your funds.`,
-  paused: "New orders are paused for a moment. Please try again soon.",
-  needThisDevice: "Confirm once in your wallet to use this device.",
   notTradable: "This market is closed right now.",
 
   // The review sheet.
@@ -81,7 +76,6 @@ export const SIMPLE_TRADE = {
   noneSold: (coin: string) => `Nothing was sold. The price moved too much. Your ${coin} is still yours.`,
   failedBuy: "That did not work. Nothing was bought.",
   failedSell: "That did not work. Nothing was sold.",
-  nowHave: (amount: string, coin: string) => `You now have ${amount} ${coin}.`,
   unknownResult: `We could not see what happened. Check ${TERMS.history} before you try again.`,
   viewHistory: `View ${TERMS.history}`,
   checkHistory: "Check both orders and trades. A missing row does not prove the trade failed.",

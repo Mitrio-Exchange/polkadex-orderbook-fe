@@ -213,13 +213,13 @@ export const relativeTime = (date: number, now: number = Date.now()): string | n
   // A small negative is clock skew between the engine and the browser, not a
   // notification from the future.
   if (seconds < -60) return null;
-  if (seconds < 60) return "just now";
+  if (seconds < 60) return SHELL.noticeJustNow;
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 60) return SHELL.noticeMinutesAgo(minutes);
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return SHELL.noticeHoursAgo(hours);
   const days = Math.floor(hours / 24);
-  return `${days}d ago`;
+  return SHELL.noticeDaysAgo(days);
 };
 
 /**

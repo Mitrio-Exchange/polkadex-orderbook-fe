@@ -71,6 +71,11 @@ export const SHELL = {
   noNotices: "Nothing yet. Trades and transfers show here, even if they finish while you use another tab.",
   closeNotices: "Close notices",
   clearNotices: "Clear all",
+  /* When a notice came. A lost or future time gets no words (lib/notify/notificationLog.ts). */
+  noticeJustNow: "Just now",
+  noticeMinutesAgo: (minutes: number) => `${minutes} min ago`,
+  noticeHoursAgo: (hours: number) => `${hours} ${hours === 1 ? "hour" : "hours"} ago`,
+  noticeDaysAgo: (days: number) => `${days} ${days === 1 ? "day" : "days"} ago`,
   openNotice: "View",
   readNotice: "Mark read",
   dismissNotice: (notice: string) => `Dismiss: ${notice}`,

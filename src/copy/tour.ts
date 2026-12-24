@@ -20,8 +20,7 @@ export const TOUR = {
   fundTitle: `${TERMS.addFunds} to trade with`,
   fundBody: "Move coins from your wallet, or bring them from another network. Then they are ready to trade.",
   tradeTitle: "Make your first trade",
-  /** The words the trade step's promise rests on: true once this device is set up. */
-  noPopUp: "your wallet stays shut",
+  /** True once this device is set up, so only this step says the wallet stays shut. */
   tradeBody: "Pick a coin, type an amount and confirm. This device does it, so your wallet stays shut.",
   goToMarkets: "Go to markets",
   lookAround: "Look around first",

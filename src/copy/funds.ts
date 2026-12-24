@@ -16,7 +16,6 @@ export const FUNDS = {
   history: TERMS.history,
   device: `${TERMS.thisDevice} and backups`,
   coins: "Coins",
-  coin: "Coin",
   inWaitingTrades: TERMS.inWaitingTrades,
   hideZero: HIDE_ZERO,
   empty: `No coins yet. Choose ${TERMS.addFunds} to start.`,
@@ -35,7 +34,5 @@ export const FUNDS = {
   stale: "Out of date",
   noDevice: "Set up this device to see your exchange balance.",
   partial: "We could not read each part. The total is not complete.",
-  /* The Trade screen's balances tab points here. */
-  onePage: "Your coins and what is ready to trade are on one page.",
   open: `Open ${TERMS.funds}`,
 } as const;
