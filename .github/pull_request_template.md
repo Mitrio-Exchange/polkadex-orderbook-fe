@@ -1,9 +1,12 @@
 <!--
-Strict test-driven development (docs/HANDOVER.md section 7). CI fails this pull request when
-"Red run", "Green run" or "Mutation probes" is missing or still this placeholder (scripts/check-pr-body.sh), and
-when a changed module has no changed test (scripts/check-tdd.sh). A pull request that changes only
-documentation writes "No code changed (docs only)." in the red and mutation sections.
+Testing and review match risk (docs/HANDOVER.md section 7). Every pull request needs the Level line.
+  MONEY   every section below. A change to a file in scripts/moneyPaths.mjs is always MONEY.
+  NORMAL  delete "Red run" and "Mutation probes". Keep the rest.
+  LIGHT   delete "Red run" and "Mutation probes". Say below which screens you looked at.
+scripts/check-pr-body.sh and scripts/check-tdd.sh read this. A comment or a placeholder does not count.
 -->
+
+Level: <!-- MONEY, NORMAL or LIGHT, then " - " and one line that says why -->
 
 ## Stories
 
@@ -15,19 +18,23 @@ documentation writes "No code changed (docs only)." in the red and mutation sect
 
 ## Red run
 
-<!-- The tests you wrote first, and how they failed before the change: the command and the observed failure for each behavior. Record the TDD-red rows in docs/SPRINTS.md (HANDOVER section 7.1). -->
+<!-- MONEY only. The tests you wrote first, and how they failed before the change: the command and the
+     observed failure for each behavior. Then one row for each source file (HANDOVER section 7.1):
+- TDD-red: <red commit SHA> | <test path> | <source path>
+-->
 
 ## Green run
 
-<!-- tsc, the full suite with .env.example sourced (files and tests passed), yarn guards, yarn build. -->
+<!-- tsc, the full suite with .env.example sourced (files and tests passed), yarn guards, yarn build.
+     LIGHT: also the screens you looked at, at desktop and phone width. -->
 
 ## Mutation probes
 
-<!-- Each deliberate break of the new code, and the tests that failed because of it. Restore each one. -->
+<!-- MONEY only. Each deliberate break of the new code, and the tests that failed because of it. Restore each one. -->
 
-## Pre-submission review
+## Review
 
-<!-- Record the user flows and final diff reviewed, findings fixed and how those fixes were verified. -->
+<!-- Who reviewed it (not the author), what they found, what was fixed and what went to the backlog. -->
 
 ## Not done
 

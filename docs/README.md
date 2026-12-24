@@ -9,7 +9,7 @@ part you are working on.
 |---|---|
 | [HANDOVER.md](HANDOVER.md) | The project summary for a new engineer: what exists, what is next, what we are waiting for |
 | [GitHub Project](https://github.com/orgs/Mitrio-Exchange/projects/1) | The backlog and the iterations: what is next, and the status of every item |
-| [SPRINTS.md](SPRINTS.md) | The engineering record of finished work: what each piece did and did not do, its red runs, probes and review findings. Its plan table is frozen as of 2026-11-28 |
+| [SPRINTS.md](SPRINTS.md) | Frozen 2026-12-24: the engineering record of work before that day. Since then each pull request is the record |
 | [MAINNET-RELEASE-PLAN.md](MAINNET-RELEASE-PLAN.md) | The road to mainnet: the release definition, the venue and infrastructure dependencies (X1 to X14), the release gates, and the milestones and sprints as planned on 2026-11-25 |
 | [RELEASE-BACKLOG.md](RELEASE-BACKLOG.md) | Frozen 2026-11-28: the epics and stories as they stood that day, with acceptance criteria. Status lives in the project |
 | [AI-ASSISTANT-PROMPT.md](AI-ASSISTANT-PROMPT.md) | The prompt to give an AI coding assistant working here |

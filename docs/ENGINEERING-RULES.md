@@ -278,7 +278,11 @@ for that; a single source is.
 
 ---
 
-## Rule 15. No production code without a test that failed first
+## Rule 15. For MONEY work, no production code without a test that failed first
+
+**Changed 2026-12-24.** Testing and review match risk: MONEY, NORMAL or LIGHT
+(HANDOVER section 7). This rule in full binds MONEY work. NORMAL work gets its
+tests in the same pull request, in any order, and LIGHT work needs no new ones.
 
 **What happened.** When `scripts/check-tdd.sh` was written (2026-11-25), it was
 run over the pull requests already merged. PR #41 changed the number display
@@ -292,11 +296,11 @@ with no test within two imports of it.
 **The rule.** Write the test for a behaviour first, run it, and see it fail for
 the right reason. Then write the code that makes it pass, then break the code
 on purpose and see the test catch it. Record the failing run and the probes in
-the pull request. `check-tdd` fails a branch whose changed module has no
+the pull request. `check-tdd` fails a MONEY branch whose changed module has no
 test line added that reaches it within two imports; a move or rename that needs no
 new test says so in a commit: `TDD-exempt: <file> - <reason>`. So does a
 layout-only change that an e2e spec measures, naming the spec (HANDOVER 7.1).
 A display change like #41's is not layout: it changes what a number says.
 
-**The tell.** A pull request whose description cannot paste a failing run, or
+**The tell.** A MONEY pull request whose description cannot paste a failing run, or
 whose probe list says "n/a" for code it changed, was not test-driven.

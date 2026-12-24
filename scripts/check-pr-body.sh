@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# check-pr-body: a pull request records its red run and its mutation probes (docs/HANDOVER.md
-# section 7), along with the green run. CI passes the body as PR_BODY (never interpolated into the shell) and re-runs when the
+# check-pr-body: a pull request states its level and records what that level asks for
+# (docs/HANDOVER.md section 7): MONEY the red run, the green run and the mutation probes, with its red
+# commits; NORMAL the green run; LIGHT the level and its reason. The files decide too: see
+# scripts/changeLevel.mjs. CI passes the body as PR_BODY (never interpolated into the shell) and re-runs when the
 # description is edited. Each required section must exist outside HTML comments and say
-# something real: not the template's placeholder, not "n/a", "none", "tbd" or "-". A pull request
-# that changes no code may write "No code changed" in both.
+# something real: not the template's placeholder, not "n/a", "none", "tbd" or "-". A MONEY pull request
+# that changes documents only may write "No code changed (docs only)." in the red and mutation sections.
 # Bash 3.2 and BSD awk compatible (scripts/check-bash32.sh).
 set -uo pipefail
 
@@ -53,13 +55,22 @@ EOF
 
 problems=""
 kind=behavior
-sections=("Red run" "Green run" "Mutation probes")
+here=$(dirname "$0")
+# CI supplies the event SHAs. Without arguments this script lints just the text.
+[ "$#" -eq 0 ] || [ "$#" -eq 2 ] || { echo "Usage: check-pr-body.sh [base head]" >&2; exit 1; }
+level=$(PR_BODY="$clean" node "$here/changeLevel.mjs" "$@") || problems="  no readable 'Level:' line with its reason
+"
+case "$level" in
+  LIGHT) sections=() ;;
+  NORMAL) sections=("Green run") ;;
+  *) level=MONEY; sections=("Red run" "Green run" "Mutation probes") ;;
+esac
 docs_marker="No code changed (docs only)."
-if [ "$(section "Red run")" = "$docs_marker" ] && [ "$(section "Mutation probes")" = "$docs_marker" ]; then
+if [ "$level" = MONEY ] && [ "$(section "Red run")" = "$docs_marker" ] && [ "$(section "Mutation probes")" = "$docs_marker" ]; then
   kind=docs-only
   sections=("Red run" "Mutation probes")
 fi
-for name in "${sections[@]}"; do
+for name in ${sections[@]+"${sections[@]}"}; do
   if ! has_heading "$name"; then
     problems="$problems  missing the '## $name' section
 "
@@ -73,15 +84,13 @@ for name in "${sections[@]}"; do
 done
 
 if [ -n "$problems" ]; then
-  echo "check-pr-body: FAIL - the pull request description does not record the test-driven evidence:" >&2
+  echo "check-pr-body: FAIL - the pull request description does not record what a $level change needs:" >&2
   printf '%s' "$problems" >&2
-  echo "Fill in .github/pull_request_template.md: the failing run before the change, and each deliberate break with the tests that caught it." >&2
+  echo "Fill in .github/pull_request_template.md. What each level needs is in docs/HANDOVER.md section 7." >&2
   exit 1
 fi
-# CI supplies the event SHAs. Without arguments this script lints just the text.
-if [ "$#" -ne 0 ]; then
-  [ "$#" -eq 2 ] || { echo "Usage: check-pr-body.sh [base head]" >&2; exit 1; }
-  node "$(dirname "$0")/check-sprint-evidence.mjs" "$1" "$2" "$kind" || exit 1
+if [ "$#" -eq 2 ] && [ "$level" = MONEY ]; then
+  PR_BODY="$clean" node "$here/check-sprint-evidence.mjs" "$1" "$2" "$kind" || exit 1
 fi
-echo "check-pr-body: OK - required TDD sections recorded"
+echo "check-pr-body: OK - level $level, and the description records what it needs"
 exit 0
