@@ -1635,6 +1635,30 @@ describe("streams (api.md §12)", () => {
     stream.close();
   });
 
+  it("asks for the key when the session ends while the orders stream is still up", async () => {
+    const venue = service();
+    let pair = trader.pair();
+    const onFailure = vi.fn();
+    const views: AccountOrdersView[] = [];
+    const stream = venue.watch.orders({ ...trader, pair: () => pair }, (view) => views.push(view), onFailure);
+    await vi.waitFor(() => expect(FakeSocket.made).toHaveLength(1));
+    const socket = FakeSocket.made[0];
+    socket.send({ stream: "orders", seq: 30, main: state.granted, orders: [] });
+    await vi.waitFor(() => expect(views.map((v) => v.seq)).toEqual([30]));
+    // The page was loaded again: the saved session still worked, and the key is locked.
+    pair = keyring.addFromJson(proxy.toJson("secret"));
+    const original = routes["GET /orders"];
+    routes["GET /orders"] = () => [401, { error: "invalid token", reason: "bad_token" }];
+    state.seq = 32;
+    try {
+      socket.send({ stream: "orders", seq: 32, main: state.granted, orders: [resting(13, "1")] });
+      await vi.waitFor(() => expect(onFailure).toHaveBeenCalled());
+    } finally { routes["GET /orders"] = original; }
+    expect(onFailure.mock.calls[0][0]).toMatchObject({ kind: "locked", message: unlockToReadMessage() });
+    expect(views).toHaveLength(1);
+    stream.close();
+  });
+
   it("shows the balances stream in whole tokens, and says once when a stream has stopped for good", async () => {
     const venue = service();
     await venue.markets();

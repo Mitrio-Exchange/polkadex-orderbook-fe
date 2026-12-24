@@ -6,6 +6,7 @@ import { AppShell } from "./AppShell";
 vi.mock("./Header", () => ({ Header: () => null }));
 vi.mock("./SettingsPanel", () => ({ SettingsPanel: () => null }));
 vi.mock("@/features/connect/ConnectWallet", () => ({ ConnectWallet: () => null }));
+vi.mock("@/components/account/LockedNotice", () => ({ LockedNotice: () => <p>locked notice</p> }));
 vi.mock("@/components/common/ConnectionBanner", () => ({ ConnectionBanner: () => null }));
 
 it("gives the mobile bar the four primary desktop links and marks the current page", () => {
@@ -41,4 +42,9 @@ it("offers all three legal references to a signed-out visitor in the existing fo
     expect(link).toHaveAttribute("href", path);
     expect(link).toHaveAttribute("target", "_blank");
   }
+});
+
+it("has one place on every page that asks for a locked key", () => {
+  render(<MemoryRouter><AppShell /></MemoryRouter>);
+  expect(screen.getAllByText("locked notice")).toHaveLength(1);
 });

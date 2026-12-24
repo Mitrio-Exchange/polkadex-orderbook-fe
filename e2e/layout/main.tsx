@@ -1,3 +1,4 @@
+import { KeyLockFixture } from "./key-lock";
 import { OrderRecovery } from "../../src/components/trading/OrderRecovery";
 import { Deposit } from "../../src/pages/Deposit";
 import { RpcUnavailable } from "../../src/components/common/RpcUnavailable";
@@ -63,7 +64,7 @@ createRoot(document.getElementById("root")!).render(
     {params.has("startupFailure") ? <RpcUnavailable /> : <div className="flex flex-col min-h-screen">
       <Header onOpenSettings={() => {}} onOpenMobileNav={() => {}} />
       <main className="flex-1 flex flex-col">
-        {params.has("testCoins") ? <Faucet /> : params.has("priceChart") ? <div className="p-3"><PriceChart marketName="PDEX/USDT" /></div> : params.has("marketsList") ? <Markets /> : params.has("singleCancel") ? (
+        {params.has("keyLock") ? <KeyLockFixture /> : params.has("testCoins") ? <Faucet /> : params.has("priceChart") ? <div className="p-3"><PriceChart marketName="PDEX/USDT" /></div> : params.has("marketsList") ? <Markets /> : params.has("singleCancel") ? (
           <div className="px-3">
             {["61", "62"].map(orderId => (
               <div key={orderId} className="flex justify-between items-center gap-2 py-2">

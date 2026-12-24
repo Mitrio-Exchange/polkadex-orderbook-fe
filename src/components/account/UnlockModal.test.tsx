@@ -4,6 +4,12 @@ import userEvent from "@testing-library/user-event";
 
 import { UnlockModal } from "./UnlockModal";
 import { UNLOCK as T } from "@/copy/unlock";
+import { KEY_LOCK as K } from "@/copy/keyLock";
+import { act } from "@testing-library/react";
+import { isLockedOut, onKeyOpened, setLockedOut } from "@/lib/account/lockedOut";
+
+const { openPasskey } = vi.hoisted(() => ({ openPasskey: vi.fn() }));
+vi.mock("@/lib/account/passkey", async (original) => ({ ...await original<object>(), openPasskey }));
 
 /*
  * Ground truth: MM had no unlock UI at all. Four data-layer hooks throw
@@ -307,4 +313,100 @@ it("discards a typed password when the request changes but the key stays the sam
   expect(screen.getByLabelText(T.password)).toHaveValue("typed");
   view.rerender(dialog("check your funds"));
   expect(screen.getByLabelText(T.password)).toHaveValue("");
+});
+
+describe("a key that a passkey locks", () => {
+  const LOCK = { version: 1, id: "BwcHBwcHBwcHBwcHBwcHBw", salt: "CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk" };
+  const key = () => ({ isLocked: true, address: "esAAAAAAAAAAAAAAAAAAAAAA", meta: { keyLock: LOCK },
+    unlock: vi.fn((secret: string) => { if (secret !== "worked-out") throw new Error("wrong"); }) });
+  const show = (account: ReturnType<typeof key>) => {
+    const onUnlocked = vi.fn(), onClose = vi.fn();
+    const ui = (open = true) => <UnlockModal open={open} account={account} purpose="cancel this order" onClose={onClose} onUnlocked={onUnlocked} />;
+    const view = render(ui());
+    return { ...view, onUnlocked, onClose, shut: () => view.rerender(ui(false)), reopen: () => view.rerender(ui()) };
+  };
+  beforeEach(() => { openPasskey.mockReset(); });
+
+  it("asks for the passkey and never for a password nobody knows", () => {
+    const account = key();
+    show(account);
+    expect(screen.getByRole("button", { name: K.open })).toHaveFocus();
+    expect(screen.getByText(K.prompt("cancel this order"))).toBeVisible();
+    expect(document.querySelector('input[type="password"]')).toBeNull();
+    expect(screen.queryByRole("button", { name: T.unlock })).toBeNull();
+    // No prompt opens by itself, and no empty password is tried.
+    expect(openPasskey).not.toHaveBeenCalled();
+    expect(account.unlock).not.toHaveBeenCalled();
+  });
+  it("opens the key and goes on with what the person was doing", async () => {
+    openPasskey.mockResolvedValue("worked-out");
+    const account = key();
+    const { onUnlocked, onClose } = show(account);
+    await userEvent.click(screen.getByRole("button", { name: K.open }));
+    expect(openPasskey).toHaveBeenCalledWith(LOCK, expect.any(AbortSignal));
+    expect(account.unlock).toHaveBeenCalledWith("worked-out");
+    expect(onUnlocked).toHaveBeenCalledOnce();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+  it.each([["the person cancels", () => openPasskey.mockRejectedValue(new Error("NotAllowedError"))],
+    ["the passkey opens nothing", () => openPasskey.mockResolvedValue("another")]])("says what to do when %s, and allows another try", async (_name, arrange) => {
+    arrange();
+    const { onUnlocked } = show(key());
+    await userEvent.click(screen.getByRole("button", { name: K.open }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(K.openFailed);
+    expect(screen.getByText(K.deleted)).toBeVisible();
+    expect(onUnlocked).not.toHaveBeenCalled();
+    openPasskey.mockResolvedValue("worked-out");
+    await userEvent.click(screen.getByRole("button", { name: K.open }));
+    expect(onUnlocked).toHaveBeenCalledOnce();
+  });
+  it("asks once, however often the button is pressed", async () => {
+    let answer!: (secret: string) => void;
+    openPasskey.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    const { onUnlocked } = show(key());
+    const button = screen.getByRole("button", { name: K.open });
+    act(() => { button.click(); button.click(); });
+    expect(openPasskey).toHaveBeenCalledOnce();
+    await act(async () => answer("worked-out"));
+    expect(onUnlocked).toHaveBeenCalledOnce();
+  });
+  it("shows no old failure in a prompt that was closed and opened again", async () => {
+    let refuse!: (cause: Error) => void;
+    openPasskey.mockReturnValue(new Promise((_resolve, reject) => { refuse = reject; }));
+    const { shut, reopen } = show(key());
+    await userEvent.click(screen.getByRole("button", { name: K.open }));
+    shut();
+    reopen();
+    await act(async () => refuse(new Error("AbortError")));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+  it("tells what waits for the key that it is open", async () => {
+    const started = vi.fn(), stop = onKeyOpened(started);
+    setLockedOut(true);
+    openPasskey.mockResolvedValue("worked-out");
+    show(key());
+    await userEvent.click(screen.getByRole("button", { name: K.open }));
+    expect(started).toHaveBeenCalledOnce();
+    expect(isLockedOut()).toBe(false);
+    stop();
+  });
+  it("drops an answer that comes after the person said not now", async () => {
+    let answer!: (secret: string) => void;
+    openPasskey.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    const account = key();
+    const { onUnlocked, shut } = show(account);
+    await userEvent.click(screen.getByRole("button", { name: K.open }));
+    shut();
+    expect((openPasskey.mock.calls[0][1] as AbortSignal).aborted).toBe(true);
+    await act(async () => answer("worked-out"));
+    expect(account.unlock).not.toHaveBeenCalled();
+    expect(onUnlocked).not.toHaveBeenCalled();
+  });
+});
+
+it("lets a password service fill in the password of a key locked with one", () => {
+  render(<UnlockModal open account={{ ...lockedAccount((p) => { if (!p) throw new Error("wrong"); }), address: "esAAAAAAAAAAAAAAAAAAAAAA" }}
+    purpose="cancel this order" onClose={vi.fn()} onUnlocked={vi.fn()} />);
+  expect(screen.getByPlaceholderText(T.placeholder)).toHaveAttribute("autocomplete", "current-password");
+  expect(document.querySelector<HTMLInputElement>('input[autocomplete="username"]')!.value).toBe(K.passkeyLabel("esAAAA\u2026AAAA"));
 });

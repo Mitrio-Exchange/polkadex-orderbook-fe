@@ -10,6 +10,7 @@ import { CONNECT_WALLET as C } from "@/copy/connectWallet";
 import { defaultConfig } from "@orderbook/core/config";
 import { TRADE } from "@/lib/routes/wallet";
 import { DEVICE_SETUP as T } from "@/copy/deviceSetup";
+import { KEY_LOCK } from "@/copy/keyLock";
 import { SetupRetry } from "@/lib/account/setupOutcome";
 import { SETUP_REVIEW as S } from "@/copy/setupReview";
 import { DEVICE_REMOVAL as R } from "@/copy/deviceRemoval";
@@ -38,9 +39,12 @@ const { provider, setup, estimate, refresh, wallet, access, limits, store, ACCOU
   estimate: vi.fn(async () => "1000"),
   refresh: vi.fn(),
   access: { data: undefined as unknown, isError: false, refetch: vi.fn() },
-  limits: { value: { state: "checking" } as unknown, calls: [] as unknown[] },
+  limits: { value: { state: "checking" } as unknown, calls: [] as unknown[], stored: undefined as unknown },
 }));
 vi.mock("@aksumite/react-providers", () => ({
+  // The new key, in this browser and open, as setup leaves it. The lock panel looks it up.
+  useUserAccounts: () => ({ wallet: { getPair: (address: string) => ({ address, meta: {}, isLocked: false, unlock: vi.fn() }),
+    _keyring: { _store: { get: (_key: string, take: (json: unknown) => void) => take(limits.stored) } } } }),
   useExtensions: () => ({ extensionsStatus: wallet.status, setExtensionStatus: wallet.register }),
   useExtensionAccounts: () => ({ extensionAccounts: wallet.accounts, connectExtensionAccounts: wallet.connect }),
 }));
@@ -95,7 +99,7 @@ beforeEach(() => {
   provider.proxiesSuccess = true;
   provider.onImportFromMnemonic.mockReset().mockResolvedValue(undefined);
   access.data = undefined; access.isError = false;
-  limits.value = { state: "checking" }; limits.calls = [];
+  limits.value = { state: "checking" }; limits.calls = []; limits.stored = undefined;
   setup.refetch.mockImplementation(async () => ({ isError: false, data: setup.data }));
   refresh.mockImplementation(async () => (setup.data as { facts: unknown }).facts);
   Object.defineProperty(window, "injectedWeb3", { value: { talisman: { enable: vi.fn() } }, configurable: true });
@@ -244,6 +248,9 @@ describe("connecting through a reviewed device setup", () => {
       deviceApproval: { mode: "sponsored", scope: { markets: USDT_MARKETS, max_order_notional: "1000000000", daily_notional: "5000000000", expires_at: 649000 } },
     }));
     expect(await screen.findByText(T.done)).toBeInTheDocument();
+    // Offered, never asked for: the person can start trading without it (decision K1).
+    expect(screen.getByRole("button", { name: KEY_LOCK.title })).toBeVisible();
+    expect(screen.getByRole("button", { name: S.startTrading })).toBeEnabled();
   });
 
   it("sets up for the coin of the market the user came from", async () => {
@@ -745,6 +752,17 @@ describe("adding a key from its secret words", () => {
     const help = screen.getByText(C.backupFile);
     expect(help).toHaveTextContent(TERMS.funds);
     expect(help).toHaveTextContent(FUNDS.device);
+  });
+
+  it("says before it happens that adding a locked key again removes its lock", async () => {
+    limits.stored = { encoding: { type: ["scrypt", "xsalsa20-poly1305"] }, meta: {} };
+    await openImport();
+    expect(screen.getByText(S.dropsLock)).toBeVisible();
+  });
+  it.each([["is not here yet", undefined], ["has no lock", { encoding: { type: ["none"] }, meta: {} }]])("says nothing about a lock when the key %s", async (_name, stored) => {
+    limits.stored = stored;
+    await openImport();
+    expect(screen.queryByText(S.dropsLock)).toBeNull();
   });
 
   it("offers a recovery retry without claiming the checked words failed", async () => {

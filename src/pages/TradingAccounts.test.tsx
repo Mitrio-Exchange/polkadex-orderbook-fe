@@ -11,6 +11,7 @@ import { DEVICE_ACCESS as T } from "@/copy/deviceAccess";
 import { refreshAccounts } from "@orderbook/core/hooks/venueQueries";
 import { ss58 } from "@/venue/codec";
 import { DEVICE_REMOVAL as R } from "@/copy/deviceRemoval";
+import { KEY_LOCK as K } from "@/copy/keyLock";
 import type { RemovalAttempt } from "@/lib/account/deviceRemoval";
 import { DEVICE_REMOVAL_EVENT } from "@/lib/account/deviceRemoval";
 import { VenueError } from "@/venue/errors";
@@ -25,13 +26,15 @@ const { state } = vi.hoisted(() => ({ state: {
   restoreHere: undefined as undefined | ((input: { file: unknown; password: string }) => Promise<void>),
   walletReady: true, storedAddresses: undefined as string[] | undefined,
   local: [] as { address: string }[], read: vi.fn(), sign: vi.fn(), remove: vi.fn(), setup: vi.fn(),
-  removal: null as RemovalAttempt | null, export: vi.fn(), requestExport: vi.fn(), success: vi.fn(), pair: { isLocked: false } as { isLocked: boolean } | undefined, estimate: vi.fn(),
+  removal: null as RemovalAttempt | null, export: vi.fn(), requestExport: vi.fn(), success: vi.fn(), pair: { isLocked: false } as { isLocked: boolean; meta?: unknown; unlock?: (secret: string) => void } | undefined, estimate: vi.fn(),
 } }));
 vi.mock("file-saver", () => ({ default: { saveAs: vi.fn() } }));
 vi.mock("@aksumite/react-providers", () => ({ useUserAccounts: () => ({
   wallet: { sign: state.sign, getPair: () => state.pair }, isReady: state.walletReady,
   localAddresses: state.storedAddresses ?? state.local.map(account => account.address),
 }) }));
+const { openPasskey } = vi.hoisted(() => ({ openPasskey: vi.fn() }));
+vi.mock("@/lib/account/passkey", async (original) => ({ ...await original<object>(), openPasskey }));
 vi.mock("sonner", () => ({ toast: { success: state.success, error: vi.fn() } }));
 vi.mock("@orderbook/core/providers/user/profile", () => ({ useProfile: () => ({ selectedAddresses: { mainAddress: state.main, tradeAddress: state.proxy } }) }));
 vi.mock("@orderbook/core/providers/user/connectWalletProvider", () => ({ useConnectWalletProvider: () => ({
@@ -1116,5 +1119,50 @@ describe("choosing a key backup to restore", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("We could not confirm the restore. Check your keys in this browser before you try again.");
     expect(screen.queryByText(/internal wallet detail/)).not.toBeInTheDocument();
     expect(state.success).not.toHaveBeenCalled();
+  });
+});
+
+describe("a key with a lock", () => {
+  const keyLock = { version: 1, id: "BwcHBwcHBwcHBwcHBwcHBw", salt: "CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk" };
+  const PASSWORD = "a different file password";
+  const fill = async () => {
+    await userEvent.type(screen.getByLabelText(R.backupPassword), PASSWORD);
+    await userEvent.type(screen.getByLabelText(R.backupConfirm), PASSWORD);
+    await userEvent.click(screen.getByRole("button", { name: R.downloadBackup }));
+  };
+
+  it("offers the lock for a key in this browser, and not for one elsewhere", async () => {
+    state.local = [{ address: state.proxy }];
+    open();
+    expect(await screen.findByRole("button", { name: K.title })).toBeVisible();
+  });
+  it("does not offer a lock for a key that is in another browser", async () => {
+    open();
+    await screen.findByText(T.elsewhere);
+    expect(screen.queryByRole("button", { name: K.title })).toBeNull();
+  });
+  it("opens with the passkey before a backup, and never asks for a password nobody knows", async () => {
+    state.local = [{ address: state.proxy }];
+    const pair = state.pair = { isLocked: true, meta: { keyLock }, unlock: vi.fn(() => { pair.isLocked = false; }) };
+    openPasskey.mockResolvedValue("worked-out");
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: R.backUp }));
+    expect(screen.queryByLabelText(R.unlockPassword)).toBeNull();
+    expect(screen.queryByLabelText(R.backupPassword)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: K.openBackup }));
+    await userEvent.click(await screen.findByRole("button", { name: K.open }));
+    expect(pair.unlock).toHaveBeenCalledWith("worked-out");
+    expect(await screen.findByLabelText(R.backupPassword)).toBeVisible();
+    expect(screen.queryByLabelText(R.unlockPassword)).toBeNull();
+    await fill();
+    expect(state.export).toHaveBeenCalledWith({ account: pair, password: "", backupPassword: PASSWORD });
+  });
+  it("still asks for the password of a key locked with one", async () => {
+    state.local = [{ address: state.proxy }];
+    state.pair = { isLocked: true, meta: {} };
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: R.backUp }));
+    expect(screen.getByLabelText(R.unlockPassword)).toBeVisible();
+    expect(screen.queryByRole("button", { name: K.openBackup })).toBeNull();
   });
 });

@@ -41,8 +41,8 @@ describe("the interim status is stated, not implied", () => {
   */
   it("changes its date whenever its words change", () => {
     const WORDS_AS_OF = {
-      updated: "2026-12-08",
-      sha256: "557f904d5e50b58d17b570d303622743e85c4918572585ed64228a48853cafa3",
+      updated: "2026-12-24",
+      sha256: "34d1f54076d7201729cb40fb4b7e9315ff65eeec7f446dbabfe866848b5401c5",
     };
     expect(createHash("sha256").update(JSON.stringify(LEGAL_DOCS)).digest("hex")).toBe(WORDS_AS_OF.sha256);
     expect(LEGAL_UPDATED).toBe(WORDS_AS_OF.updated);
@@ -139,7 +139,7 @@ describe("the terms say the things that are specific to this product", () => {
 describe("the privacy claims match what the code actually does", () => {
   const text = JSON.stringify(PRIVACY).toLowerCase();
 
-  it("does not call the trading key encrypted: it is kept with no password (decision K1's default)", () => {
+  it("does not call the trading key encrypted: it is kept with no password unless the person locks it (decision K1)", () => {
     /*
       Sprint 4 (story D1). Setup and import store the device key with an empty
       password (review 2026-11-18, 3.2 S1), so "your encrypted trading key" was
@@ -147,7 +147,8 @@ describe("the privacy claims match what the code actually does", () => {
     */
     expect(text).not.toMatch(/encrypted trading key/);
     // Positive twin: the page still says where the key is and that it has no password.
-    expect(text).toMatch(/your trading key, kept with no password/);
+    expect(text).toMatch(/your trading key, kept with no password unless you lock it/);
+    expect(text).toMatch(/this site never receives it/);
   });
 
   it("says replays are fully masked, and they are", () => {
