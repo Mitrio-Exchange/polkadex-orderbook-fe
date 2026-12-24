@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useUserAccounts } from "@aksumite/react-providers";
 import {
@@ -26,6 +26,7 @@ import { decimalPlaces, getCurrentMarket } from "@orderbook/core/helpers";
 
 import type { VenueError } from "@/venue/errors";
 import { SHELL } from "@/copy/shell";
+import { onKeyOpened, setLockedOut } from "@/lib/account/lockedOut";
 import { streamNotice } from "@/lib/notify/streamNotice";
 
 import { useProfile } from "../profile";
@@ -188,9 +189,18 @@ export const SubscriptionProvider: T.SubscriptionComponent = ({
   // A stream that cannot go on as configured: no trading key here, or one the
   // chain no longer knows. What clears by itself is ridden out, not reported.
   const onStreamFailure = useCallback(
-    (error: VenueError) => onHandleError(streamNotice(error)),
+    (error: VenueError) => {
+      // A locked key is not a failure: the page asks the person to open it (LockedNotice).
+      if (error.kind === "locked") setLockedOut(true);
+      else onHandleError(streamNotice(error));
+    },
     [onHandleError]
   );
+
+  // The account's streams stopped for the locked key. They start again when it is open.
+  const [keyOpenings, setKeyOpenings] = useState(0);
+  useEffect(() => onKeyOpened(() => setKeyOpenings((count) => count + 1)), []);
+  useEffect(() => () => setLockedOut(false), [mainAddress, tradeAddress]);
 
   /*
     HANDLERS ARE READ THROUGH REFS, AND THAT IS THE WHOLE FIX (learnings 7.2a).
@@ -288,7 +298,7 @@ export const SubscriptionProvider: T.SubscriptionComponent = ({
       (error) => onStreamFailureRef.current(error)
     );
     return () => stream.close();
-  }, [isReady, mainAddress, tradeAddress]);
+  }, [isReady, mainAddress, tradeAddress, keyOpenings]);
 
   // Balances, through the trading key's session
   useEffect(() => {
@@ -305,7 +315,7 @@ export const SubscriptionProvider: T.SubscriptionComponent = ({
       (error) => onStreamFailureRef.current(error)
     );
     return () => stream.close();
-  }, [isReady, mainAddress, tradeAddress]);
+  }, [isReady, mainAddress, tradeAddress, keyOpenings]);
 
   return <>{children}</>;
 };

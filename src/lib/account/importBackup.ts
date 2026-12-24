@@ -1,4 +1,5 @@
 import { DEVICE_REMOVAL as R } from "@/copy/deviceRemoval";
+import { withoutKeyLock } from "./keyLock";
 import { sameAddress } from "./sameAddress";
 import type { DecodedFile } from "@orderbook/core/hooks/useImportProxyAccount";
 
@@ -64,7 +65,9 @@ export const parseBackupFile = (text: string): ParseResult => {
     };
   }
 
-  return { ok: true, file: parsed as unknown as DecodedBackup };
+  // The file has a password of its own. A lock from another browser never opens it.
+  const file = isRecord(parsed.meta) ? { ...parsed, meta: withoutKeyLock(parsed.meta) } : parsed;
+  return { ok: true, file: file as unknown as DecodedBackup };
 };
 
 /**

@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { getAddressFromMnemonic } from "@orderbook/core/helpers";
+import { useUserAccounts } from "@aksumite/react-providers";
+import { lockKind, type LockWallet } from "@/lib/account/keyLock";
 import { useDeviceAccess } from "@orderbook/core/hooks/useDeviceAccess";
 import { useOrderbookService } from "@orderbook/core/providers/public/orderbookServiceProvider/useOrderbookService";
 import { importedKeyLimits, KeyWalletMismatch, KeyCheckUnavailable } from "@/lib/account/importedKey";
@@ -40,6 +42,9 @@ export function ImportKey({ main, onImport }: {
   const [busy, setBusy] = useState(false);
   const access = useDeviceAccess(checked ? main : "");
   const { assets } = useOrderbookService();
+  const { wallet } = useUserAccounts();
+  // It is stored with no password again, so a lock put on it here would go without a word.
+  const locked = !!checked && !!wallet && lockKind(wallet as unknown as LockWallet, checked.address) !== "none";
 
   const check = () => {
     setProblem(null);
@@ -95,6 +100,7 @@ export function ImportKey({ main, onImport }: {
     </label>
     {problem && <p ref={error} id={errorId} tabIndex={-1} role="alert" className="text-sm text-failure">{problem}</p>}
     {!checked && <Button full className="min-h-[44px]" onClick={check}>{S.checkKey}</Button>}
+    {locked && <p role="status" className="text-sm">{S.dropsLock}</p>}
     {limits?.state === "checking" && <p ref={result} tabIndex={-1} role="status" className="text-sm">{S.checkingKey}</p>}
     {limits?.state === "known" && access.data && <>
       <p ref={result} tabIndex={-1} className="text-sm">{S.knownLimits}</p>

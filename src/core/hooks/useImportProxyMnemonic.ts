@@ -2,6 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useUserAccounts } from "@aksumite/react-providers";
 
 import { KeyWalletMismatch, KeyCheckUnavailable } from "@/lib/account/importedKey";
+import { keyOpened } from "@/lib/account/lockedOut";
 import { sameAddress } from "@/lib/account/sameAddress";
 import { getAddressFromMnemonic } from "../helpers/getAddressFromMnemonic";
 import { useProfile } from "../providers/user/profile";
@@ -32,6 +33,8 @@ export const useImportProxyAccountMnemonic = (props: MutateHookProps) => {
       if (!sameAddress(owner, main)) throw new KeyWalletMismatch();
 
       const { pair } = wallet.addFromMnemonic(mnemonic, name, password);
+      // It may have been here with a lock that something was waiting for.
+      keyOpened();
       await onUserSelectTradingAddress({
         tradeAddress: pair.address,
         isNew: true,

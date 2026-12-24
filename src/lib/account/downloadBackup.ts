@@ -1,6 +1,7 @@
 import type { KeyringPair } from "@polkadot/keyring/types";
 import FileSaver from "file-saver";
 import { backupFilename } from "./backup";
+import { withoutKeyLock } from "./keyLock";
 import { DEVICE_REMOVAL as T } from "@/copy/deviceRemoval";
 
 export const backupPasswordIssue = (password: string, repeated?: string): string | null => {
@@ -19,7 +20,7 @@ export const downloadKeyBackup = ({ account, password, backupPassword }: { accou
     if (wasLocked) account.unlock(password);
     // toJson re-encodes the pair in place. Deriving an empty path clones a
     // substrate key, so the new file password never changes the live pair.
-    copy = account.derive("", { ...account.meta });
+    copy = account.derive("", withoutKeyLock({ ...account.meta }));
     const blob = new Blob([JSON.stringify(copy.toJson(backupPassword))], { type: "application/json" });
     FileSaver.saveAs(blob, backupFilename(String(account.meta.name ?? ""), account.address));
   } finally {

@@ -38,7 +38,7 @@ export const LEGAL_INTERIM = true;
  * looking at the version they agreed to. Hardcoded rather than a build stamp,
  * because it must change when the TEXT changes, not when the app is rebuilt.
  */
-export const LEGAL_UPDATED = "2026-12-08";
+export const LEGAL_UPDATED = "2026-12-24";
 
 export const INTERIM_NOTICE =
   "This is plain-language interim wording, not a final legal agreement. It " +
@@ -150,8 +150,10 @@ export const PRIVACY: LegalDocument = {
     {
       heading: "What stays in your browser",
       body: [
-        `Your trading key, kept with no password: any script running on this site ` +
-          `could use it to trade within its limits, but it can never send funds out. ` +
+        `Your trading key, kept with no password unless you lock it: any script running ` +
+          `on this site could use an open key to trade within its limits, but it can never ` +
+          `send funds out. If you lock it with a passkey, your device or its password ` +
+          `service keeps the passkey, and this site never receives it. ` +
           `Also your preferences (theme, favourite markets, panel layout, the network ` +
           `you last used), and whether you have seen the first-run tour. All of it is ` +
           `held in your browser's own storage.`,

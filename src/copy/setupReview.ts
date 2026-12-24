@@ -10,8 +10,9 @@ import { FUNDS } from "./funds";
  * What is true about the key, and why each sentence may say it (P9):
  *   - "It can never send coins out": the device key is a proxy; the pallet lets
  *     only the wallet withdraw (PRODUCT.md D7, docs/ARCHITECTURE.md section 8).
- *   - The key is kept in this browser with no password (decision K1's default).
- *     Nothing here says it is locked, encrypted or protected.
+ *   - The key is kept in this browser with no password until the person locks it
+ *     (decision K1; copy/keyLock.ts). Nothing here says it is locked, encrypted or
+ *     protected.
  *   - "We pay for this setup. You do not pay a fee.": only in sponsored mode,
  *     where the wallet confirms a message and the venue's sponsor sends the
  *     setup (decision D8). Never shown for the wallet-paid path.
@@ -63,6 +64,7 @@ export const SETUP_REVIEW = {
   importTitle: "Use a key from its secret words",
   advanced: "More ways to add a key",
   importIntro: "Type the 12 or 24 words of a key you set up before.",
+  dropsLock: "This key is here already, with a lock. Adding it again removes the lock.",
   phrase: "Secret words",
   checkKey: "Check this key",
   shortPhrase: "Type all 12 or 24 words, with a space between each.",

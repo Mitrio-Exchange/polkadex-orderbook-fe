@@ -32,6 +32,10 @@ import { useOrderbookService } from "@orderbook/core/providers/public/orderbookS
 import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
 import type { DeviceAccessSnapshot } from "@orderbook/core/utils/orderbookService/venue/deviceAccess";
 import { sameAccount } from "@/venue/codec";
+import { KeyLock } from "@/components/account/KeyLock";
+import { UnlockModal } from "@/components/account/UnlockModal";
+import { KEY_LOCK as K } from "@/copy/keyLock";
+import { passkeyLockOf } from "@/lib/account/passkey";
 import { DevicePermissions } from "@/components/account/DevicePermissions";
 import { DEVICE_ACCESS as T } from "@/copy/deviceAccess";
 import { deviceAmountText } from "@/lib/account/deviceScope";
@@ -153,6 +157,7 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
   const [removing, setRemoving] = useState<{ address: string; kind: RemovalKind } | null>(null);
   const [sending, setSending] = useState(false);
   const [exporting, setExporting] = useState<string | null>(null);
+  const [opening, setOpening] = useState(false);
   const [password, setPassword] = useState("");
   const [backupPassword, setBackupPassword] = useState("");
   const [backupConfirm, setBackupConfirm] = useState("");
@@ -224,6 +229,9 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
         const local = e.state !== "elsewhere";
         const installed = snapshot?.devices.find((d) => matches(d.address, e.address));
         const isSelected = matches(e.address, tradeAddress);
+        const pair = pairOrUndefined(wallet, e.address);
+        const byPasskey = !!passkeyLockOf(pair?.meta);
+        const closed = byPasskey && !!pair?.isLocked;
         return (
           <Card key={e.address} className="p-4 flex flex-col gap-3">
             <div className="flex items-start gap-3">
@@ -266,6 +274,7 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
 
             {installed && snapshot && <DevicePermissions scope={installed.scope} block={snapshot.block}
               dailyWindow={snapshot.dailyWindow} assets={assets} />}
+            {local && !loading && <KeyLock address={e.address} />}
             <div className="flex flex-wrap gap-2 border-t border-border pt-3">
               {local && !loading && (
                 <Button
@@ -349,12 +358,19 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
               />
             )}
 
-            {exporting === e.address && (
+            {exporting === e.address && closed && (
+              <div className="flex flex-col gap-2 border-t border-border pt-3">
+                <Button className="min-h-[44px]" size="sm" onClick={() => setOpening(true)}>{K.openBackup}</Button>
+                <UnlockModal open={opening} account={pair} purpose={K.openForBackup}
+                  onClose={() => setOpening(false)} onUnlocked={() => setOpening(false)} />
+              </div>
+            )}
+            {exporting === e.address && !closed && (
               <div className="flex flex-col gap-2 border-t border-border pt-3">
                 <p className="text-xs text-muted">
                   {R.backupHelp} {R.backupRisk}
                 </p>
-                <Field label={R.unlockPassword}>
+                {!byPasskey && <><Field label={R.unlockPassword}>
                   <Input
                     type="password"
                     className="min-h-[44px]"
@@ -369,7 +385,7 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
                     aria-describedby={unlockFailed ? alertId : unlockHelpId}
                   />
                 </Field>
-                <p id={unlockHelpId} className="text-xs text-muted">{R.unlockHelp}</p>
+                <p id={unlockHelpId} className="text-xs text-muted">{R.unlockHelp}</p></>}
                 <Field label={R.backupPassword}>
                   <Input id={passwordId} className="min-h-[44px]" type="password" autoComplete="new-password"
                     aria-invalid={weak} aria-describedby={helpId} value={backupPassword}

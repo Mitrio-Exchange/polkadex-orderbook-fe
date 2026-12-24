@@ -4,6 +4,7 @@ import { BrowserWallet } from "@aksumite/local-wallets";
 import { BrowserStore } from "@polkadot/ui-keyring/stores/Browser";
 import { cryptoWaitReady } from "@polkadot/util-crypto";
 import { activeNetwork } from "@/config/activeNetwork";
+import { followStoredKeys } from "@/lib/account/followStoredKeys";
 import { networkKeyringStore, type WalletScope } from "@/config/keyringScope";
 
 export class NetworkWallet extends BrowserWallet {
@@ -17,9 +18,10 @@ export class NetworkWallet extends BrowserWallet {
       if (!/^0x[\da-f]{64}$/.test(this.scope.genesisHash) || !/^\d+$/.test(this.scope.venueId)) {
         throw new Error("The wallet needs a configured settlement chain and venue");
       }
+      const store = networkKeyringStore(new BrowserStore(), this.scope);
       this._keyring.loadAll({
         type: "sr25519", ss58Format: this.scope.ss58, genesisHash: this.scope.genesisHash as `0x${string}`,
-        isDevelopment: false, store: networkKeyringStore(new BrowserStore(), this.scope),
+        isDevelopment: false, store,
       });
       // ui-keyring hides its development pairs in the accounts list but still
       // returns their unlocked signers by address. Remove them in memory.
@@ -29,6 +31,7 @@ export class NetworkWallet extends BrowserWallet {
           if (pair.meta.isTesting) ring.removePair(pair.address);
         }
       }
+      followStoredKeys(this._keyring, store);
       this.ready = true;
     }).catch(error => { this.initializing = undefined; throw error; });
     return this.initializing;

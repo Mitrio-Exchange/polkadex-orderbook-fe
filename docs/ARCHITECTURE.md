@@ -205,20 +205,33 @@ reachable if our domain is not.
 ## 8. The device key and what protects it (story D1, decision K1)
 
 Each device trades with its own key, a proxy of the user's wallet on the venue
-pallet (`ProxyOwner`, `ProxyScope`). Under decision K1's default, which applies
-until Ajeesh decides otherwise:
+pallet (`ProxyOwner`, `ProxyScope`). Under decision K1 (2026-12-24, #99) the
+on-chain limits stay, and a person can also lock the key:
 
 - **Where it lives.** The key is generated in this browser and stored in this
   origin's local keyring (`localStorage`) **with no password**: setup, and
   adding a key from its recovery phrase, store it with an empty one. A key
-  restored from a backup file is the exception: it is stored under that file's
-  password and asks for it after each page load. A key with no password is not
+  restored from a backup file is stored under that file's password, and a key
+  the person locked (below) under that lock. Both ask after each page load. A key with no password is not
   encrypted in any way that matters, and no screen, copy deck or legal page may say it is (sprint 4 checked
   `src/copy`, the components and `src/config/legal.ts`; `UNLOCK` says only that
   the key is in this browser and what it can do).
-- **Who can use it.** Any script that runs on this origin, and any browser
-  extension with access to the page, can read it and sign with it. Nothing on
-  the device stops that.
+- **The lock (#403).** `lib/account/keyLock.ts` stores the key again under a
+  password the person types, or one a passkey works out (`lib/account/passkey.ts`:
+  WebAuthn's PRF extension, then HKDF). The record keeps the passkey's id and a
+  salt, which are public, never the password. The new record is opened once
+  before it replaces the old one. A backup file never carries the lock.
+- **Who can use it.** While the key is open, any script that runs on this origin,
+  and any browser extension with access to the page, can use it. With no lock
+  that is always. With a lock it is from the first unlock until the page closes,
+  and what is stored cannot be used without the lock. A script that is on the page
+  while the key is open can also read it, keep a copy, and use that copy until the
+  key's access ends on the chain. The lock does not undo that: removing the device
+  does.
+- **What a locked key changes.** The account's live updates need the key once in
+  each new tab, so they wait. `lib/account/lockedOut.ts` holds that one fact, and
+  `LockedNotice` asks for the key on every page. A lock changed in another tab is
+  picked up from the browser's storage (`lib/account/followStoredKeys.ts`).
 - **What it can do.** Only what its on-chain scope allows (decision D7): trade
   the markets priced in one coin, up to 1,000 of that coin a trade and 5,000
   over the rolling window (1,000 in a beta release), until it expires after 90 windows. The limits are
@@ -246,5 +259,6 @@ until Ajeesh decides otherwise:
   cannot be read, or the key has no limits at all, the user must tick that they
   accept it (`lib/account/importedKey.ts`).
 
-The alternatives K1 lists, a passphrase or a non-extractable WebCrypto key, are
-not built. Either would change this section and the unlock copy together.
+A non-extractable WebCrypto key, the other alternative K1 listed, is not possible:
+browsers have no sr25519. Copying the key to a cloud account is ruled out too: it
+is one key for each device, and removing a shared one would remove them all.

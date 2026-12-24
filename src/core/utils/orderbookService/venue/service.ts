@@ -833,7 +833,11 @@ export const createVenueService = (deps: {
       let shown = -1;
       let running: Promise<AccountOrders> | null = null;
       let again = false;
-      const missed = (error: unknown) => console.warn(`[venue] the account's orders were not read: ${toastTitle(error)}`);
+      const missed = (error: unknown) => {
+        // The session ran out while the socket stayed up. The page has to ask for the key.
+        if (error instanceof VenueError && error.kind === "locked") onFailure?.(error);
+        else console.warn(`[venue] the account's orders were not read: ${toastTitle(error)}`);
+      };
       const pull = (): Promise<AccountOrders> => {
         if (running) {
           again = true;
