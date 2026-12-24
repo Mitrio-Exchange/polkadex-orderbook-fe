@@ -277,8 +277,8 @@ or mutation probes in their notes. From sprint 4 every sprint section in
 |---|---|---|---|
 | Q3 | Ajeesh | Testnet indexer host and URL, on the chain as reset on 17 Nov | Sprint 3 builds against a fixture; History says it shows the recent window |
 | Q4 | Ajeesh | Datafeed host and URL (`orderbook-addons/crypto-data-gateway-be`) | No USD estimates; "not known" shown |
-| K1 | Ajeesh | Device key protection: keep D7's limits as the only protection (and say so truthfully), or add a passphrase or a non-extractable browser key | Keep D7, make the copy true, stop showing the seed phrase |
-| W1 | Ajeesh | Which wallets the "Get a wallet" sheet recommends | Talisman and SubWallet on a computer, Nova and SubWallet on a phone |
+| K1 | - | Answered 2026-12-24 (#99): D7's limits stay, a person can also lock the key with a passkey or a password (#403), and beta release tags preset a lower total (#404) | - |
+| W1 | - | Answered 2026-12-24 (#99): Talisman, SubWallet and polkadot.js on a computer, Nova Wallet and SubWallet on a phone | - |
 | Q7 | Venue team | Longest `ProxyScope.markets` list the pallet accepts | List every market with the same quote coin; refuse to send an empty list |
 | Q8 | Venue team | Partly answered by PR #33: the file is `snapshots/<id>/outcomes.scale`, `SCALE(Vec<OutcomeRecord>)` per the venue's `formats.md` section 10, checked against `outcomes_root`. Still needed: `formats.md` section 10 itself and the venue repository's `docs/outcomes-vectors.json` copied into `src/venue/fixtures` | Sprint 16 waits |
 | V8 | Venue team | Recoverable mapping from a signed withdrawal request to its `withdrawal_id` | Send to wallet ships without lost-reply resolution; FC-06 stays open |

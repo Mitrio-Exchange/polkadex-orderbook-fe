@@ -116,5 +116,5 @@ see `UX.md` and `src/venue/README.md`.
 | Q6 | Wallet addresses for the testnet tokens | Ajeesh, to Vivek |
 | Q7 | The longest market list a device scope (`ProxyScope.markets`) accepts, so one setup covers every USDT market (decision D7) | Venue team |
 | Q8 | A test vector for each snapshot's fills and outcomes file and its `outcomes_root` | partly answered by PR #33 (2026-11-19): name `outcomes.scale`, format `SCALE(Vec<OutcomeRecord>)` in `formats.md` section 10, root `outcomes_root` in the 198-byte summary. Still open: copy the venue repository's `docs/outcomes-vectors.json` into `src/venue/fixtures`, and `formats.md` section 10 itself. Venue team |
-| K1 | Device key protection: D7's limits alone, stated truthfully, or a passphrase or non-extractable browser key as well | Ajeesh |
-| W1 | Which wallets the "Get a wallet" sheet recommends | Ajeesh |
+| K1 | Device key protection | answered 2026-12-24 (#99): D7's limits, plus an optional passkey or password lock (#403) |
+| W1 | Which wallets the "Get a wallet" sheet recommends | answered 2026-12-24 (#99): Talisman, SubWallet and polkadot.js on a computer, Nova Wallet and SubWallet on a phone |
