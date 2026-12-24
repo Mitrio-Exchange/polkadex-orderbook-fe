@@ -150,7 +150,7 @@ export function Demo() {
               {isTrade(review.request.action) ? T.confirmTrade : T.confirmTransfer}
             </Button><Button variant="secondary" onClick={() => { focusAfterReview.current = "amount"; setReview(null); }}>{T.back}</Button></div>
           </div>}
-          {error && <p ref={result} tabIndex={-1} role="alert" className="text-down">{error}</p>}
+          {error && <p ref={result} tabIndex={-1} role="alert" className="text-failure">{error}</p>}
           {!error && !review && (session.state.last || session.state.pending) && <p ref={result} tabIndex={-1} role="status">
             {session.state.pending ? T.lost : session.state.last}
           </p>}

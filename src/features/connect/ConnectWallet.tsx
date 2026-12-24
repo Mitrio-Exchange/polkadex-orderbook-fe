@@ -305,7 +305,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
           </>
         )}
         {busy && <p role="status" className="text-sm text-muted">{T.walletAsking}</p>}
-        {walletProblem && <p role="alert" className="text-sm text-down">{walletProblem}</p>}
+        {walletProblem && <p role="alert" className="text-sm text-failure">{walletProblem}</p>}
         {extensions.map((ext, index) => (
           <button
             key={ext.id}
@@ -347,7 +347,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
       <div key="accounts" ref={choices} className="flex flex-col gap-3">
         <BackBtn disabled={busy} onClick={() => { setWalletProblem(null); setStep("extensions"); }} label={C.backToWallets} />
         {fundingAccounts.length > 0 && <h2 className="font-semibold">{C.chooseAddress}</h2>}
-        {walletProblem && <p role="alert" className="text-sm text-down">{walletProblem}</p>}
+        {walletProblem && <p role="alert" className="text-sm text-failure">{walletProblem}</p>}
         {!selectedExtension?.id && <p>{C.chooseWallet}</p>}
         {selectedExtension?.id && fundingAccounts.length === 0 && (
           <EmptyWalletAccounts key={selectedExtension.id} id={selectedExtension.id}
@@ -491,7 +491,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
     const key = (localTradingAccounts || []).find((p: any) => sameAddress(p?.address, newKey));
     return (
       <div className="flex flex-col items-center text-center py-4 gap-3">
-        <div className="grid place-items-center w-14 h-14 rounded-full bg-up text-white text-2xl">
+        <div className="grid place-items-center w-14 h-14 rounded-full bg-success text-white text-2xl">
           <RiCheckLine />
         </div>
         <div className="font-bold text-lg">{T.done}</div>

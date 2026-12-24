@@ -137,7 +137,7 @@ export function UnlockModal({
           </Field>
 
           {error && (
-            <p id={errorId} role="alert" className="text-xs text-down">
+            <p id={errorId} role="alert" className="text-xs text-failure">
               {error.message}
             </p>
           )}

@@ -50,7 +50,7 @@ export function SaveBackup({ account, onExport }: {
     <Field label={R.backupConfirm}>
       <Input type="password" autoComplete="new-password" value={repeated} onChange={(e) => setRepeated(e.target.value)} />
     </Field>
-    {error && <p role="alert" className="text-xs text-down">{error}</p>}
+    {error && <p role="alert" className="text-xs text-failure">{error}</p>}
     {started && <p role="status" className="text-xs">{R.backupStarted}</p>}
     <Button full variant="secondary" onClick={save}>{S.download}</Button>
   </section>;

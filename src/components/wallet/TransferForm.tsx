@@ -366,7 +366,7 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
           ))}
         </Select>
       </Field>
-      {assetId && !row && !loading && <p role="alert" className="text-xs text-down">{tickerMatch === null ? S.sharedName : T.chooseCoin}</p>}
+      {assetId && !row && !loading && <p role="alert" className="text-xs text-failure">{tickerMatch === null ? S.sharedName : T.chooseCoin}</p>}
 
       {/*
         Said at the input, not at the confirmation. 5.11's second rule: the form
@@ -374,7 +374,7 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
         user types, and failing later turns a hint into a dead end.
       */}
       {limitReason && (
-        <p role="alert" className="text-xs text-down">
+        <p role="alert" className="text-xs text-failure">
           {limitReason}
         </p>
       )}
@@ -430,16 +430,16 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
         </span>}
       </div>
       {amountProblem && (
-        <p id={amountId + "-format"} role="alert" className="text-[11px] text-down -mt-2">
+        <p id={amountId + "-format"} role="alert" className="text-[11px] text-failure -mt-2">
           {amountProblem}
         </p>
       )}
-      {imprecise && <p id={amountId + "-precision"} role="alert" className="text-xs text-down">{T.precise}</p>}
-      {unknownDetails && !needsLocalLimit && <p role="alert" className="text-xs text-down">{T.coinDetails}</p>}
-      {overCapacity && capacity && capacity.max !== null && row && <p id={amountId + "-capacity"} role="alert" className="text-xs text-down">
+      {imprecise && <p id={amountId + "-precision"} role="alert" className="text-xs text-failure">{T.precise}</p>}
+      {unknownDetails && !needsLocalLimit && <p role="alert" className="text-xs text-failure">{T.coinDetails}</p>}
+      {overCapacity && capacity && capacity.max !== null && row && <p id={amountId + "-capacity"} role="alert" className="text-xs text-failure">
         {(needsLocalLimit ? L.tooMuch : T.tooMuch)(amountText(capacity.max, 38, "down"), row.ticker)}
       </p>}
-      {wrongWallet && <p role="alert" className="text-xs text-down">{T.walletChanged}</p>}
+      {wrongWallet && <p role="alert" className="text-xs text-failure">{T.walletChanged}</p>}
 
       {row && available === null && !needsLocalLimit && <p role="status" className="text-xs text-muted">{T.balanceUnknown}</p>}
       {direction === "to-trading" && row && !limitReason && (
@@ -484,7 +484,7 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
         {S.collectFallback}{" "}
         {sendToWallet && <Link to={historyLink(HISTORY_TAB.withdrawals)} className="flex items-center min-h-[44px] text-accent-2 font-semibold">{TERMS.history}</Link>}
       </p>}
-      {failure && !showRetry && <p ref={outcomeRef} tabIndex={-1} role="alert" className="text-xs text-down">{failure}</p>}
+      {failure && !showRetry && <p ref={outcomeRef} tabIndex={-1} role="alert" className="text-xs text-failure">{failure}</p>}
       <p id={stageId} role="status" className={busy ? "text-sm" : "sr-only"}>{busy ? P[phase] : null}</p>
       {direction === "to-trading" && fileReview && <p role="status" className="text-sm">{R.filePause}</p>}
 

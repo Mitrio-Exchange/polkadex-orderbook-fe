@@ -97,9 +97,13 @@
   --text: #ffffff; /* 18.39 AAA */
   --muted: #a8adb7; /* 8.17 AAA */
 
-  /* P&L. Convention, not brand. Polkadex success and danger. */
+  /* Prices. Convention, not brand: which is which is the person's choice, below. */
   --up: #0ca564; /* 5.76 AA */
   --down: #eb5757; /* 5.28 AA */
+
+  /* What went well and what failed. The same values as prices, but no setting swaps them. */
+  --success: #0ca564;
+  --failure: #eb5757;
 
   /* brand */
   --accent: #e6007a; /* fills and the mark; 4.07 as text, so links use --accent-2 */
@@ -122,6 +126,8 @@
   /* The original pressed shades: the dark-theme pair is 3.19 and 3.48 on white. */
   --up: #087f4c; /* 5.06 AA */
   --down: #a41313; /* 7.83 AAA */
+  --success: #087f4c;
+  --failure: #a41313;
 
   --accent: #e6007a; /* 4.52 AA on white */
   --accent-2: #9f005f; /* 7.96 AAA, hover - darker raises contrast on light */
@@ -131,7 +137,8 @@
 }
 /*
   Red-up: some traders, particularly in East Asian markets, read red as
-  rising. This swaps the two values rather than the meanings.
+  rising. This swaps the two values rather than the meanings. It is for prices
+  only: --success and --failure stay out of it (#388).
 
   IT HAS TO BE WRITTEN TWICE, ONCE PER THEME.
 

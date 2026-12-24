@@ -156,8 +156,8 @@ export function NotificationsPanel() {
 }
 
 const TONE_DOT: Record<LogTone, string> = {
-  Success: "bg-up",
-  Error: "bg-down",
+  Success: "bg-success",
+  Error: "bg-failure",
   Attention: "bg-accent",
   Loading: "bg-muted",
   Information: "bg-muted",

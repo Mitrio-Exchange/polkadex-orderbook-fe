@@ -86,7 +86,7 @@ export function SetPriceTrade({ market, source, replaces, onClose, onDone, onApp
   };
   const controls = (quote: Ready | null) => <>
     <DeviceTradeHelp issue={deviceProblem} fromNode={!gate.issue && !!readProblem} onCheckFunds={checkFunds} />
-    {!deviceProblem && problem(quote) && <p role="alert" className="text-sm text-down">{problem(quote)}</p>}
+    {!deviceProblem && problem(quote) && <p role="alert" className="text-sm text-failure">{problem(quote)}</p>}
     {!connected ? <Button full onClick={() => onToogleConnectExtension(true)}>{T.connect}</Button> : !deviceProblem && <>
       {problem(quote) && <Button full variant="secondary" onClick={checkFunds}>{T.checkFunds}</Button>}
       {quote && pricedFundsProblem(quote.pay, free) === "short" && <Link className="text-accent-2 underline" to={depositLink(asset?.id)}>{T.addFunds}</Link>}
@@ -120,7 +120,7 @@ export function SetPriceTrade({ market, source, replaces, onClose, onDone, onApp
           </dl>
           <div className="text-sm text-muted space-y-2"><p>{buy ? P.buyRule : P.sellRule}</p><p>{T.priceNote}</p><p>{P.timing}</p><p>{T.held}</p><p>{P.fees}</p></div>
           <fieldset disabled={unlocking} className="flex flex-col gap-3">
-            {changed ? <p role="alert" className="text-sm text-down">{T.changed}</p> : controls(stage.review.quote)}
+            {changed ? <p role="alert" className="text-sm text-failure">{T.changed}</p> : controls(stage.review.quote)}
             <Button full disabled={!allowed || !readiness.ready} onClick={() => confirm(stage.review)}>{T.confirm}</Button>
             <Button full variant="secondary" onClick={edit}>{T.edit}</Button>
           </fieldset>

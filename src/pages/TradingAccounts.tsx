@@ -375,14 +375,14 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
                     aria-invalid={weak} aria-describedby={helpId} value={backupPassword}
                     onChange={(ev) => { setBackupPassword(ev.target.value); if (!unlockFailed) setError(null); }} />
                 </Field>
-                <p id={helpId} role={weak ? "alert" : undefined} className={weak ? "text-xs text-down" : "text-xs text-muted"}>{R.backupPasswordHelp}</p>
+                <p id={helpId} role={weak ? "alert" : undefined} className={weak ? "text-xs text-failure" : "text-xs text-muted"}>{R.backupPasswordHelp}</p>
                 <Field label={R.backupConfirm}>
                   <Input id={confirmId} className="min-h-[44px]" type="password" autoComplete="new-password"
                     aria-invalid={mismatch} aria-describedby={mismatch ? alertId : undefined} value={backupConfirm}
                     onChange={(ev) => { setBackupConfirm(ev.target.value); if (!weak && !unlockFailed) setError(null); }} />
                 </Field>
                 {error && !weak && (
-                  <p id={alertId} tabIndex={-1} role="alert" className="text-xs text-down">
+                  <p id={alertId} tabIndex={-1} role="alert" className="text-xs text-failure">
                     {error}
                   </p>
                 )}
@@ -552,7 +552,7 @@ function ImportBackup() {
       {busy && <p role="status" className="text-sm">{R.restoring}</p>}
 
       {error && (
-        <p id={errorId} tabIndex={-1} role="alert" className="text-xs text-down">
+        <p id={errorId} tabIndex={-1} role="alert" className="text-xs text-failure">
           {error}
         </p>
       )}
@@ -636,8 +636,8 @@ function RemovalConfirm({
         {blocked ? <p id={feeId} className="text-xs">{R.blocked}</p>
           : needsReview ? null
           : fee.isFetching || !fee.data && !fee.isError ? <p id={feeId} role="status" className="text-xs">{R.feeLoading}</p>
-          : fee.isError ? <p id={feeId} role="alert" className="text-xs text-down">{describeRemovalFeeError(fee.error)}</p>
-          : !fee.fresh ? <p id={feeId} role="alert" className="text-xs text-down">{R.feeExpired}</p>
+          : fee.isError ? <p id={feeId} role="alert" className="text-xs text-failure">{describeRemovalFeeError(fee.error)}</p>
+          : !fee.fresh ? <p id={feeId} role="alert" className="text-xs text-failure">{R.feeExpired}</p>
           : fee.data && <>
             <dl id={feeId} className="text-sm"><dt>{R.fee}</dt><dd className="font-semibold break-all">{deviceAmountText(fee.data.fee, fee.data.decimals)} {fee.data.symbol}</dd></dl>
             <p className="text-xs text-muted">{R.feeHelp}</p>
@@ -662,7 +662,7 @@ function RemovalConfirm({
             value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={R.removeWord} />
         </Field>
       )}
-      {error && <p ref={failure} id={needsReview && !blocked ? feeId : undefined} tabIndex={-1} role="alert" className="text-xs text-down">{error}</p>}
+      {error && <p ref={failure} id={needsReview && !blocked ? feeId : undefined} tabIndex={-1} role="alert" className="text-xs text-failure">{error}</p>}
       <div className="flex flex-wrap justify-end gap-2">
         <Button className="min-h-[44px]" variant="ghost" size="sm" onClick={onCancel} disabled={busy}>
           {R.fileCancel}

@@ -135,7 +135,7 @@ function ReceivingAddress({ address }: { address: string }) {
         </button>
       </div>
       <p role="status" className="text-xs text-muted">{result === "copied" ? T.copied : null}</p>
-      {result === "failed" && <p id={errorId} role="alert" className="text-xs text-down">{T.copyFailed}</p>}
+      {result === "failed" && <p id={errorId} role="alert" className="text-xs text-failure">{T.copyFailed}</p>}
     </div>
   );
 }

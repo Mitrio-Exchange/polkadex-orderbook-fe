@@ -144,7 +144,7 @@ function MenuItem({
       onClick={onClick}
       className={cn(
         "flex items-center gap-3 w-full px-4 py-3 text-sm font-medium hover:bg-surface-2 transition text-left",
-        danger ? "text-down" : "text-text"
+        danger ? "text-failure" : "text-text"
       )}
     >
       <span className="w-4 h-4 opacity-70">{icon}</span>

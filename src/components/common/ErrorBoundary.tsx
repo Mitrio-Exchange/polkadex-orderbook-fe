@@ -44,7 +44,7 @@ export class ErrorBoundary extends Component<
 
     return (
       <div role="alert" className="p-6 text-sm">
-        <p className="font-semibold text-down">
+        <p className="font-semibold text-failure">
           {this.props.label ? SHELL.panelFailed(this.props.label) : SHELL.loadFailed}
         </p>
         <p className="mt-2 text-muted max-w-prose">

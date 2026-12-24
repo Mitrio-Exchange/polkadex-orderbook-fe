@@ -131,7 +131,7 @@ function MarketCancel({ scope, marketLabel }: {
 
       {!problem && result && <p id={outcomeId} role="status" className="text-xs mt-1">{result}</p>}
       {problem && (
-        <span id={outcomeId} role="alert" className="block text-[11px] text-down mt-1">
+        <span id={outcomeId} role="alert" className="block text-[11px] text-failure mt-1">
           {problem}
         </span>
       )}
