@@ -221,7 +221,7 @@ until Ajeesh decides otherwise:
   the device stops that.
 - **What it can do.** Only what its on-chain scope allows (decision D7): trade
   the markets priced in one coin, up to 1,000 of that coin a trade and 5,000
-  over the rolling window, until it expires after 90 windows. The limits are
+  over the rolling window (1,000 in a beta release), until it expires after 90 windows. The limits are
   enforced by the pallet and the engine, not by this app.
 - **What it can never do.** Send funds out. Withdrawals are signed by the
   wallet itself, never by the device key, so a stolen key can lose money by

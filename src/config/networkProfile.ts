@@ -28,6 +28,7 @@ export function selectNetworkProfile(raw: EnvSource, mode: string): EnvSource {
     throw new Error("NETWORK must select testnet or mainnet and agree with the requested build mode");
   }
   const env: EnvSource = {...raw, VITE_NETWORK: network};
+  if (!["", "beta"].includes(value("RELEASE_STAGE") ?? "")) throw new Error("RELEASE_STAGE must be empty or beta");
   const genesis = value("VENUE_GENESIS_HASH")?.trim().toLowerCase();
   for (const [name, protocol] of [["STATUS_FEED_URL","https:"], ["VENUE_FALLBACK_RPC_URL","wss:"]]) {
     const endpoint = value(name);
