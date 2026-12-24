@@ -193,13 +193,16 @@ one level up.
 |---|---|---|---|
 | MONEY | Anything that builds, signs, submits or interprets a transaction. Amounts, balances, fees, prices, limits. Keys, wallets, sessions, login. Bridge. Order handling. Data migrations. Release, deploy, CI and security checks | Strictly test-driven, as below, with failure and race cases | A separate Fable agent |
 | NORMAL | Other features, data display, server reads, navigation, state | In the same PR, for the main behaviour and the likely failures, in any order. A bug fix gets a test that fails without the fix | One, by a Sonnet agent that did not write the code |
-| LIGHT | Copy, styling, layout, docs, images | No new ones. The existing checks pass, and someone looks at the screen at desktop and phone width | The author's own look at the diff |
+| LIGHT | Copy, styles, docs, images, and the markup or class names of a `.tsx` file | No new ones. The existing checks pass, and someone looks at the screen at desktop and phone width | The author's own look at the diff |
 
 Every pull request states its level and a one-line reason:
 `Level: NORMAL - the list shows one more column of server data`. The reviewer
 can raise it. Existing tests stay, whatever the level: never delete, skip or
-weaken one to get a change through. Run the affected tests while you work and
-the full suite once at the end.
+weaken one to get a change through. A real removal has a line for each file in a
+commit message, `Test-removed: e2e/tests/40-old.spec.ts - the page it tested is
+gone`. The check prints it for the reviewer, and for a file on the MONEY list the
+Fable reviewer must accept it. Moving a test unchanged is fine. Run the affected
+tests while you work and the full suite once at the end.
 
 **MONEY work is strictly test-driven:** no production code is written
 without a test that failed first. It is how increments 3 to 32 were built
@@ -243,7 +246,7 @@ A machine checks what it can see; the reviewer checks the rest.
 | Check | Where | Fails when |
 |---|---|---|
 | `scripts/moneyPaths.mjs` | read by the checks below | It is the list of files whose changes are MONEY whatever the PR says. The list of the target branch counts too. Add a file to it when it does MONEY work. `yarn test:scripts` fails when a file that signs, submits, follows a transaction or works out an amount is missing |
-| `scripts/check-tdd.sh` (part of `yarn guards`) | locally, including work not yet committed, and in CI on pull requests against the base | MONEY: a module under `src/` (`.ts`, `.tsx`, `.js`, `.jsx`) changed and the branch added no real test line that reaches it: in its own `x.test.ts`, or in a test that imports it within two imports. A blank line, a renamed test or an `import type` does not count. `src/copy`, `*.d.ts`, fixtures and test setup are covered by other checks. NORMAL: the branch added no test that reaches a changed module, and no browser test. LIGHT: the branch deletes, skips or narrows a test. In CI a missing base fails rather than passing; a push to `main` was checked as its pull request |
+| `scripts/check-tdd.sh` (part of `yarn guards`) | locally, including work not yet committed, and in CI on pull requests against the base | MONEY: a module under `src/` (`.ts`, `.tsx`, `.js`, `.jsx`) changed and the branch added no real test line that reaches it: in its own `x.test.ts`, or in a test that imports it within two imports. A blank line, a renamed test or an `import type` does not count. `src/copy`, `*.d.ts`, fixtures and test setup are covered by other checks. NORMAL: the branch added no test that reaches a changed module, and no browser test. LIGHT covers words and looks only (`scripts/lightChange.mjs`): a changed `.ts` file outside `src/copy`, or a change to what a `.tsx` file imports, decides, calls, handles or limits, is checked as NORMAL. Every level (`scripts/keptTests.mjs`): the branch deletes a test, adds a skip, only, todo or fixme, or leaves a test with fewer assertions, without a `Test-removed` line. In CI a missing base fails rather than passing; a push to `main` was checked as its pull request |
 | `scripts/check-pr-body.sh` | CI, on pull requests, and again when the description is edited | the description has no `Level:` line with a reason. MONEY: it lacks observed results under Red run, Green run or Mutation probes, claims docs only despite a non-document change, or is missing the TDD-red rows described below. NORMAL: it lacks the Green run (`.github/pull_request_template.md`) |
 | `scripts/check-agent-docs.sh` (part of `yarn guards`) | locally and in CI | `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.github/copilot-instructions.md` or `.cursor/rules/tdd.mdc` lacks the three levels, or its rule block differs from `CLAUDE.md`'s, or `CLAUDE.md` has it below line 40, or the Cursor rule is not always applied. Each coding agent reads only some of these files |
 | `yarn test:scripts` | CI | the three checks above stop catching what their own tests say they catch |

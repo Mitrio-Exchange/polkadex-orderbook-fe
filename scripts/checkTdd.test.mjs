@@ -631,3 +631,260 @@ test("CI gives the description to both checks", () => {
     assert.match(text, /PR_BODY: \$\{\{ github\.event\.pull_request\.body \}\}/, step);
   }
 });
+
+// Every level keeps its tests, and LIGHT covers words and looks only (#409).
+const MONEY_TEST = "src/lib/amount/round.test.ts", TRADING = "e2e/tests/30-trading.spec.ts";
+const asserting = (n) => `it("adds up", () => {\n${Array.from({ length: n }, (_, i) => `  expect(${i}).toBe(${i});`).join("\n")}\n});\n`;
+/** A branch from a main that already has these files. */
+const from = (t, files) => {
+  const dir = start(t);
+  git(dir, "checkout", "-q", "main");
+  for (const [path, text] of Object.entries(files)) write(dir, path, text);
+  commit(dir, "main has it");
+  git(dir, "checkout", "-q", "work");
+  git(dir, "rebase", "-q", "main");
+  return dir;
+};
+const tdd = (dir, body) => { const r = run(CHECK_TDD, dir, { CI: "true", PR_BODY: body }); return { status: r.status, text: r.stdout + r.stderr }; };
+const refuses = (dir, body, file) => { const r = tdd(dir, body); assert.equal(r.status, 1, r.text); assert.ok(r.text.includes(file), r.text); return r; };
+const accepts = (dir, body) => { const r = tdd(dir, body); assert.equal(r.status, 0, r.text); return r; };
+const reason = (file, why = "the page it tested is gone") => `clean up\n\nTest-removed: ${file} - ${why}`;
+
+test("deleting a money test with no source change fails", (t) => {
+  const dir = from(t, { [MONEY_FILE]: "export const round = 1;\n", [MONEY_TEST]: asserting(2) });
+  git(dir, "rm", "-q", MONEY_TEST);
+  refuses(dir, BODY_OK, MONEY_TEST);
+  commit(dir, "clean up");
+  for (const body of [BODY_OK, NORMAL, LIGHT]) refuses(dir, body, MONEY_TEST);
+});
+
+test("a NORMAL change that deletes a browser test fails, also with a new test elsewhere", (t) => {
+  const dir = from(t, { [TRADING]: asserting(2) });
+  git(dir, "rm", "-q", TRADING);
+  write(dir, "src/lib/math/add.ts", "export const add = Number;\n");
+  write(dir, "src/lib/math/add.test.ts", 'import { add } from "./add";\nit("adds", () => expect(add(1)).toBe(1));\n');
+  commit(dir, "clean up");
+  refuses(dir, NORMAL, TRADING);
+});
+
+for (const [name, text] of [
+  ["it.skip", 'it.skip("adds up", () => { expect(1).toBe(1); });\n'],
+  ["describe.only", 'describe.only("sums", () => { it("adds up", () => { expect(1).toBe(1); }); });\n'],
+  ["it.todo", 'it("adds up", () => { expect(1).toBe(1); });\nit.todo("takes away");\n'],
+  ["test.fixme", 'test.fixme("adds up", () => { expect(1).toBe(1); });\n'],
+  ["test.describe.skip", 'test.describe.skip("sums", () => { it("adds up", () => { expect(1).toBe(1); }); });\n'],
+  ["a skip on its own line", 'it\n  .skip("adds up", () => { expect(1).toBe(1); });\n'],
+  ["a skip in brackets", 'it["skip"]("adds up", () => { expect(1).toBe(1); });\n'],
+  ["it.skipIf", 'it.skipIf(true)("adds up", () => { expect(1).toBe(1); });\n'],
+  ["xit", 'xit("adds up", () => { expect(1).toBe(1); });\n'],
+  ["a test that is meant to fail", 'it.fail("adds up", () => { expect(1).toBe(1); });\n'],
+  ["a skip from inside", 'it("adds up", (t) => { t.skip(); expect(1).toBe(1); });\n'],
+  ["a skip option", 'it("adds up", { skip: true }, () => { expect(1).toBe(1); });\n'],
+]) {
+  test(`${name} fails in a money test and in a browser test`, (t) => {
+    const dir = from(t, { [MONEY_TEST]: 'it("adds up", () => { expect(1).toBe(1); });\n' });
+    write(dir, MONEY_TEST, text);
+    commit(dir, "quiet it");
+    refuses(dir, BODY_OK, MONEY_TEST);
+    const browser = from(t, { [TRADING]: 'it("adds up", () => { expect(1).toBe(1); });\n' });
+    write(browser, TRADING, text);
+    commit(browser, "quiet it");
+    refuses(browser, NORMAL, TRADING);
+  });
+}
+
+test("a skip that was there stays, and words about skipping are not a skip", (t) => {
+  const old = 'it.skip("waits for the chain", () => { expect(1).toBe(1); });\n';
+  const dir = from(t, { [TRADING]: old });
+  write(dir, TRADING, `${old}// it.only("a note")\nit("says it.skip(1) in words", () => { expect("it.only(").toBe("it.only("); expect(it.only).toBeDefined(); });\n`);
+  commit(dir, "add one");
+  accepts(dir, NORMAL);
+  write(dir, TRADING, 'it("waits for the chain", () => { expect(1).toBe(1); });\nit.skip("another", () => { expect(1).toBe(1); });\n');
+  commit(dir, "swap the skip");
+  refuses(dir, NORMAL, TRADING);
+});
+
+test("a change that strips assertions fails at every level, however they are written", (t) => {
+  for (const [name, text] of [
+    ["fewer", asserting(1)],
+    ["commented out", asserting(2).replace("  expect(1)", "  // expect(1)")],
+    ["in a comment block", asserting(2).replace("  expect(1).toBe(1);", "  /* expect(1).toBe(1); */")],
+    ["in a string", asserting(2).replace("expect(1).toBe(1)", '"expect(1).toBe(1)"')],
+    ["without a matcher", asserting(2).replace("expect(1).toBe(1)", "expect(1)")],
+  ]) {
+    const dir = from(t, { "src/copy/words.test.ts": asserting(2) });
+    write(dir, "src/copy/words.test.ts", text);
+    commit(dir, name);
+    for (const body of [LIGHT, NORMAL, BODY_OK]) refuses(dir, body, "src/copy/words.test.ts");
+  }
+  for (const [file, before, after] of [
+    ["scripts/tool.test.mjs", "assert.equal(1, 1);\nassert(true);\n", "assert.equal(1, 1);\n"],
+    ["deploy/tests/test_switch.py", "self.assertEqual(1, 1)\nself.assertTrue(1)\n", "self.assertEqual(1, 1)\n# self.assertTrue(1)\n"],
+  ]) {
+    const dir = from(t, { [file]: before });
+    write(dir, file, after);
+    commit(dir, "strip it");
+    refuses(dir, BODY_OK, file);
+  }
+});
+
+test("a test may be rewritten when it asserts as much", (t) => {
+  const dir = from(t, { [TRADING]: asserting(2) });
+  write(dir, TRADING, asserting(2).replaceAll("toBe", "toEqual"));
+  commit(dir, "say it better");
+  accepts(dir, NORMAL);
+});
+
+test("a test may move unchanged at any level, but not out of the reach of its runner", (t) => {
+  const moved = from(t, { [TRADING]: asserting(2) });
+  git(moved, "mv", TRADING, "e2e/tests/31-trading.spec.ts");
+  commit(moved, "move it");
+  for (const body of [LIGHT, BODY_OK]) accepts(moved, body);
+  assert.equal(review(moved, LIGHT.replace(/## Green run[\s\S]*/, "")).status, 0, "it is still LIGHT");
+  write(moved, "src/lib/math/add.ts", "export const add = Number;\n");
+  commit(moved, "and change something");
+  assert.match(refuses(moved, NORMAL, "check-tdd").text, /needs a test/);
+  for (const to of ["e2e/tests/30-trading.txt", "docs/30-trading.spec.ts", "e2e/old/30-trading.spec.ts", "e2e/tests/trading.spec.ts", "e2e/layout/30-trading.spec.ts"]) {
+    const lost = from(t, { [TRADING]: asserting(2) });
+    mkdirSync(dirname(join(lost, to)), { recursive: true });
+    git(lost, "mv", TRADING, to);
+    commit(lost, "move it away");
+    refuses(lost, NORMAL, TRADING);
+  }
+  for (const [file, to, text] of [
+    ["src/lib/theme.test.ts", "src/lib/theme.spec.ts", asserting(2)],
+    ["deploy/tests/test_switch.py", "deploy/tests/switch_cases.py", "self.assertEqual(1, 1)\n"],
+  ]) {
+    const lost = from(t, { [file]: text });
+    git(lost, "mv", file, to);
+    commit(lost, "rename it");
+    refuses(lost, NORMAL, file);
+  }
+  const edited = from(t, { [TRADING]: asserting(9) });
+  git(edited, "mv", TRADING, "e2e/tests/31-trading.spec.ts");
+  write(edited, "e2e/tests/31-trading.spec.ts", asserting(8));
+  commit(edited, "move it and drop one");
+  refuses(edited, NORMAL, "30-trading.spec.ts");
+});
+
+test("a removal with its reason passes and is printed, and a money one asks for the Fable reviewer", (t) => {
+  const plain = from(t, { [TRADING]: asserting(2) });
+  git(plain, "rm", "-q", TRADING);
+  commit(plain, reason(TRADING));
+  const shown = accepts(plain, NORMAL).text;
+  assert.match(shown, /30-trading\.spec\.ts.*the page it tested is gone/);
+  assert.doesNotMatch(shown, /Fable/);
+  const money = from(t, { [MONEY_TEST]: asserting(2) });
+  git(money, "rm", "-q", MONEY_TEST);
+  commit(money, reason(MONEY_TEST));
+  assert.match(accepts(money, BODY_OK).text, /round\.test\.ts.*the page it tested is gone.*Fable/s);
+});
+
+test("a reason counts for its own file, and says something", (t) => {
+  for (const message of [reason("e2e/tests/31-trading.spec.ts"), reason(TRADING, "old"), "Test-removed: all of them, they were old"]) {
+    const dir = from(t, { [TRADING]: asserting(2) });
+    git(dir, "rm", "-q", TRADING);
+    commit(dir, message);
+    refuses(dir, NORMAL, TRADING);
+  }
+});
+
+test("a LIGHT label on a logic change is NORMAL, and both checks name the file", (t) => {
+  for (const file of ["src/lib/theme.ts", "src/lib/lists/state.js", "public/config.json", "src/lib/math/new.ts"]) {
+    const dir = from(t, { "src/lib/theme.ts": "export const dark = true;\n" });
+    write(dir, file, "export const dark = false;\n");
+    commit(dir, "it is only the theme");
+    refuses(dir, LIGHT, file);
+    assert.match(review(dir, LIGHT.replace(/## Green run[\s\S]*/, "")).stderr, new RegExp(`NORMAL[\\s\\S]*${file.replace(".", "\\.")}`));
+  }
+  const gone = from(t, { "src/lib/theme.ts": "export const dark = true;\n" });
+  git(gone, "rm", "-q", "src/lib/theme.ts");
+  commit(gone, "not needed");
+  refuses(gone, LIGHT, "src/lib/theme.ts");
+});
+
+const CARD = `import { T } from "@/copy/card";
+import { Button } from "@/ui";
+import { Limit } from "./Limit";
+/** A card. */
+export function Card({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const label = open ? T.open : T.shut;
+  if (!label) return null;
+  return <section className="p-2">
+    <h2 className={open ? "a" : "b"}>{label}</h2>
+    {open && <Button size="sm" onClick={() => onClose()}>{T.close}</Button>}
+    <Limit max={100} kind="daily" onDone={onClose} />
+  </section>;
+}
+`;
+test("LIGHT covers the markup and the class names of a screen", (t) => {
+  for (const [name, change] of [
+    ["joined class names", (s) => s.replace('"p-2"', '{cn("p-2", open && "p-4")}')],
+    ["class names", (s) => s.replace("p-2", "p-4").replace('open ? "a" : "b"', 'open ? "a" : "c"')],
+    ["markup", (s) => s.replace("<h2 ", '<p id="x">{T.intro}</p><hr />\n    <h2 ').replace('size="sm"', 'size="lg"')],
+    ["an icon", (s) => s.replace('import { Button } from "@/ui";', 'import { Button, Icon } from "@/ui";').replace("{label}<", "<Icon />{label}<")],
+    ["a comment", (s) => s.replace("A card.", "One card.")],
+  ]) {
+    const dir = from(t, { "src/components/common/Card.tsx": CARD });
+    write(dir, "src/components/common/Card.tsx", change(CARD));
+    commit(dir, name);
+    accepts(dir, LIGHT);
+  }
+});
+
+test("LIGHT does not cover the logic of a screen", (t) => {
+  for (const [name, change] of [
+    ["a condition", (s) => s.replace("{open && <Button", "{!open && <Button")],
+    ["a handler", (s) => s.replace("onClose()", "onClose(); onClose()")],
+    ["a value", (s) => s.replace("open ? T.open : T.shut", "T.open")],
+    ["an early return", (s) => s.replace("if (!label) return null;", "")],
+    ["another handler", (s) => s.replace("onDone={onClose}", "onDone={open}")],
+    ["a limit", (s) => s.replace("max={100}", "max={1000000}")],
+    ["a plain setting", (s) => s.replace('kind="daily"', 'kind="none"')],
+    ["where a name comes from", (s) => s.replace('from "./Limit"', 'from "./OtherLimit"')],
+    ["an import that acts", (s) => 'import "./start";\n' + s],
+    ["a part with logic of its own", (s) => s.replace("<h2 ", "<Limit max={1} />\n    <h2 ")],
+    ["the same without a setting", (s) => s.replace("<h2 ", "<Limit />\n    <h2 ")],
+    ["a part that goes", (s) => s.replace('<Limit max={100} kind="daily" onDone={onClose} />', "")],
+    ["a call for a class name", (s) => s.replace('"p-2"', "{pick(open)}")],
+    ["raw markup", (s) => s.replace("<h2 ", "<p dangerouslySetInnerHTML={T.raw} />\n    <h2 ")],
+    ["where a link goes", (s) => s.replace("<h2 ", '<a href="/x">{T.go}</a>\n    <h2 ')],
+    ["a new hook", (s) => s.replace("  const label", "  useEffect(() => { onClose(); }, []);\n  const label")],
+  ]) {
+    const dir = from(t, { "src/components/common/Card.tsx": CARD });
+    const now = change(CARD);
+    assert.notEqual(now, CARD, name);
+    write(dir, "src/components/common/Card.tsx", now);
+    commit(dir, name);
+    refuses(dir, LIGHT, "src/components/common/Card.tsx");
+  }
+  for (const text of [CARD, "export const Card = () => { throw 1; };\n", "new Worker(1);\nexport const Card = () => null;\n", 'import "./start";\nexport const Card = () => null;\n']) {
+    const added = start(t);
+    write(added, "src/components/common/Card.tsx", text);
+    commit(added, "a new screen with logic");
+    refuses(added, LIGHT, "src/components/common/Card.tsx");
+  }
+});
+
+test("a very large branch is read in full, and one that cannot be read fails", (t) => {
+  const dir = from(t, { [TRADING]: asserting(2) });
+  git(dir, "rm", "-q", TRADING);
+  const long = "a-name-long-enough-to-make-the-list-of-changes-larger-than-one-megabyte-".repeat(3);
+  for (let i = 0; i < 5200; i += 1) write(dir, `docs/${i}-${long.slice(0, 200)}.md`, `${i}\n`);
+  commit(dir, "many documents");
+  refuses(dir, LIGHT, TRADING);
+  const broken = from(t, { [TRADING]: asserting(2) });
+  write(broken, TRADING, asserting(1));
+  commit(broken, "strip one");
+  const blob = git(broken, "rev-parse", `main:${TRADING}`).trim();
+  rmSync(join(broken, ".git/objects", blob.slice(0, 2), blob.slice(2)), { force: true });
+  assert.match(refuses(broken, NORMAL, "check-tdd").text, /could not read/);
+});
+
+test("every test file of this repository is where a runner looks", async () => {
+  const { runner } = await import("./keptTests.mjs");
+  const repoRoot = resolve(here, "..");
+  const all = git(repoRoot, "ls-files", "-z").split("\0").filter((path) => /\.(?:test|spec)\.[cm]?[jt]sx?$|^deploy\/tests\/test/.test(path));
+  assert.ok(all.length > 350, `only ${all.length} test files found`);
+  assert.deepEqual(all.filter((path) => !runner(path)), []);
+});

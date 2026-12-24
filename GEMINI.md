@@ -20,14 +20,17 @@ unsure, go one level up.
    Tests in the same pull request for the main behaviour and the likely
    failures, in any order. A bug fix gets a test that fails without the fix. One
    review by a Sonnet agent that did not write the code.
-3. **LIGHT**: copy, styling, layout, docs, images. No new tests. Existing checks
-   pass, and you look at the screen at desktop and phone width.
+3. **LIGHT**: copy, styles, docs, images, and the markup or class names of a
+   `.tsx` file. No new tests. Existing checks pass, and you look at the screen at
+   desktop and phone width. A changed `.ts` file outside `src/copy`, or a changed
+   condition or handler, makes it NORMAL.
 
 - State the level and a one-line reason in every pull request, as
   `Level: NORMAL - <reason>`. The reviewer can raise it. A change to a file
   listed in `scripts/moneyPaths.mjs` is checked as MONEY whatever the line says.
 - Keep all existing tests. Never delete, skip or weaken one to get a change
-  through.
+  through. CI fails at every level when a test goes, is skipped or asserts less.
+  A real removal says so in a commit message: `Test-removed: <file> - <reason>`.
 - One fix round for each pull request. A second only for a blocker or a high
   finding. Fix other findings in that round or put them in the backlog.
 - One agent call is one deliverable, under 200,000 tokens. Split anything larger.
