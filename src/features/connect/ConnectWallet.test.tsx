@@ -1064,13 +1064,15 @@ describe("when the chosen wallet shares no accounts", () => {
 });
 
 describe("getting a wallet", () => {
-  it("offers two desktop wallets and three steps when none is usable", () => {
+  it("offers three desktop wallets and three steps when none is usable", () => {
     wallet.status = {};
     Object.defineProperty(window, "injectedWeb3", { value: undefined, configurable: true });
     render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
-    expect(WALLET_NAMES).toEqual({ nova: "Nova Wallet", talisman: "Talisman", subwallet: "SubWallet" });
+    expect(WALLET_NAMES).toEqual({ nova: "Nova Wallet", talisman: "Talisman", subwallet: "SubWallet", polkadotJs: "Polkadot.js" });
     expect(screen.getByRole("link", { name: WALLET_NAMES.talisman })).toHaveAttribute("href", "https://talisman.xyz/");
     expect(screen.getByRole("link", { name: WALLET_NAMES.subwallet })).toHaveAttribute("href", "https://www.subwallet.app/");
+    expect(screen.getByRole("link", { name: WALLET_NAMES.polkadotJs })).toHaveAttribute("href", "https://polkadot.js.org/extension/");
+    expect(screen.queryByRole("link", { name: WALLET_NAMES.nova })).toBeNull();
     expect(screen.getAllByRole("listitem")).toHaveLength(3);
     expect(window.injectedWeb3).toBeUndefined();
   });
@@ -1086,6 +1088,14 @@ describe("getting a wallet", () => {
     expect(wallet.connect).toHaveBeenCalledWith("talisman");
     expect(await screen.findByRole("button", { name: /My wallet/ })).toBeVisible();
     expect(screen.getByTestId("where")).toHaveTextContent("/trading/DOTUSDT?view=simple");
+  });
+  it("offers Nova Wallet and SubWallet on a phone, and no extension that needs a computer", () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("iPhone");
+    wallet.status = {};
+    Object.defineProperty(window, "injectedWeb3", { value: undefined, configurable: true });
+    render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+    for (const name of [WALLET_NAMES.nova, WALLET_NAMES.subwallet]) expect(screen.getByRole("link", { name })).toBeVisible();
+    for (const name of [WALLET_NAMES.talisman, WALLET_NAMES.polkadotJs]) expect(screen.queryByRole("link", { name })).toBeNull();
   });
   it("registers a late mobile wallet only after it exposes a connection method", async () => {
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue("iPhone");

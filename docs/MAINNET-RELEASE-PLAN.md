@@ -43,7 +43,8 @@ keys expire, 90 runtime windows after the beta starts.
 
 **Decision L1 (Ajeesh): is the bridge in the launch scope?** Without FC-07 a
 first-time user can only trade coins already on Polkadex mainnet, which most
-will not have. Default: in scope, as sprint 27.
+will not have. Answered 2026-12-24 (#99): in scope, from Ethereum. USDT must be
+ready for the launch; the other tokens follow as each one passes its tests.
 
 ## 2. Outside the front end: what mainnet waits for
 
@@ -61,7 +62,7 @@ Each has an owner and a question ID; the plan tracks them at every gate.
 | X7 | A recoverable withdrawal request-to-ID mapping (V8) | Venue team | closing FC-06 |
 | X8 | The datafeed host for reference prices (Q4) | Ajeesh | USD estimates, sprint 20 |
 | X9 | A halted testnet for the exit drill (FC-16) | Venue team | sprint 19, qualification |
-| X10 | Decisions K1 (device key protection), W1 (wallets to recommend) and L1 (bridge at launch) | Ajeesh | sprints 4, 5 and 27 (defaults apply until answered) |
+| X10 | Decisions K1 (device key protection), W1 (wallets to recommend) and L1 (bridge at launch) | - | answered 2026-12-24 (#99) |
 | X11 | The longest market list a device scope accepts (Q7) | Venue team | sprint 4 (default: every market with the same quote coin) |
 | X12 | The exit wording and what a revoked hold means for the user (V10) | Venue team | sprints 8 and 19 |
 | X13 | The mainnet runtime version's extrinsic format and metadata, checked against our `@polkadot/api` and the recommended wallets | Venue team, Ajeesh | sprint 26 |

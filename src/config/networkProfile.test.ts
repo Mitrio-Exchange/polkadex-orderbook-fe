@@ -17,3 +17,10 @@ it("names the faulty primary setting when a fallback is present",()=>{
   expect(()=>selectNetworkProfile({VENUE_RPC_URL:"invalid rpc",
     VENUE_FALLBACK_RPC_URL:"wss://second.exchange"},"testnet")).toThrow(/VENUE_RPC_URL/);
 });
+
+it.each([["", ""], [undefined, ""], ["beta", "beta"]])("takes %j as the release stage", (stage, seen) => {
+  expect(buildRuntimeConfig(selectNetworkProfile({ RELEASE_STAGE: stage }, "testnet")).RELEASE_STAGE).toBe(seen);
+});
+it.each(["Beta", "public", "true"])("refuses %s as a release stage, which would silently preset the higher limit", stage => {
+  expect(() => selectNetworkProfile({ RELEASE_STAGE: stage }, "testnet")).toThrow(/RELEASE_STAGE/);
+});

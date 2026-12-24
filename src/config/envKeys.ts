@@ -84,6 +84,7 @@ export const APP_ENV_KEYS: EnvKey[] = [
   { name: "STATUS_FEED_URL", fallback: "" },
   { name: "VENUE_FALLBACK_RPC_URL", fallback: "" },
   { name: "NETWORK", fallback: "testnet" },
+  { name: "RELEASE_STAGE", fallback: "", note: "\"beta\" presets lower device limits (#404). The release packager sets it from a tag such as v1.0.0-beta.1; leave it empty elsewhere." },
   { name: "CHAIN_NAME", fallback: POLKADEX_CHAIN.name },
   { name: "CHAIN_SS58", fallback: String(POLKADEX_CHAIN.ss58) },
   {

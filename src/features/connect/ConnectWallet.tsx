@@ -289,6 +289,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
             <div className="flex flex-wrap gap-4 text-accent-2 underline">
               <a className="inline-flex items-center min-h-[44px]" href={mobile ? WALLET_DOWNLOADS.nova : WALLET_DOWNLOADS.talisman} target="_blank" rel="noopener noreferrer">{mobile ? WALLET_NAMES.nova : WALLET_NAMES.talisman}</a>
               <a className="inline-flex items-center min-h-[44px]" href={WALLET_DOWNLOADS.subwallet} target="_blank" rel="noopener noreferrer">{WALLET_NAMES.subwallet}</a>
+              {!mobile && <a className="inline-flex items-center min-h-[44px]" href={WALLET_DOWNLOADS.polkadotJs} target="_blank" rel="noopener noreferrer">{WALLET_NAMES.polkadotJs}</a>}
             </div>
             {mobile && <p>{C.mobileNote}</p>}
             {mobile && market && <WalletMarketLink key={market} market={market} />}

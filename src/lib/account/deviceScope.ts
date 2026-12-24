@@ -5,7 +5,10 @@ import { MARKET } from "@/venue/codec";
 import { parseDecimal, pow10, unitsText } from "@orderbook/core/utils/orderbookService/venue/units";
 
 // Product defaults (decision D7). Duration is 90 runtime rolling windows, not a fixed number of days.
-export const DEVICE_LIMITS = { perOrder: "1000", rolling: "5000", windows: 90 } as const;
+// A beta release presets a lower total (decision K1, #99). Both are presets: setup lets a person change them.
+export const deviceLimits = (stage: string | undefined) =>
+  ({ perOrder: "1000", rolling: stage === "beta" ? "1000" : "5000", windows: 90 }) as const;
+export const DEVICE_LIMITS = deviceLimits(import.meta.env.VITE_RELEASE_STAGE);
 
 // Permission amounts must show every approved unit, even for assets with more than 18 decimals.
 export const deviceAmountText = (raw: bigint | string, decimals: number): string => {

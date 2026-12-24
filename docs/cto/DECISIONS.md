@@ -12,4 +12,3 @@ Decisions up to 2026-12-08, newest first. Newer ones are closed "[Decision] ..."
 - 2026-11-25 (CTO process): layout-only changes measured by an e2e spec may be TDD-exempt (docs/HANDOVER.md 7.1).
 - 2026-11-23 (CEO): the Advanced view gets its own word list (ADVANCED_WORDS from docs/UX.md 6.1, scoped to the Advanced decks).
 - 2026-10-07: rpc.polkadex.ee is the official RPC endpoint; so.polkadex.ee is legacy.
-- Pending, on defaults until the CEO answers: L1 (bridge in the mainnet launch scope, default yes), K1, W1; the GitHub Team decision (#103; GitHub does not block merging a red PR until the organisation is on GitHub Team).

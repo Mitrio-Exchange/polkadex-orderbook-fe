@@ -26,7 +26,9 @@ function sourceFor(tag) {
   if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)) throw Error("Invalid release version");
   const commit = git("rev-parse","HEAD");
   const rehearsal = tag === `rehearsal-v${version}-${commit.slice(0,12)}`;
-  if (!rehearsal && tag !== "v"+version) throw Error("Tag must match the package version");
+  // v1.2.3-beta.1 is a beta of the version in package.json: same notes, lower preset limits.
+  const beta = new RegExp(`^v${version.replaceAll(".","\\.")}-beta\\.[1-9]\\d*$`).test(tag);
+  if (!rehearsal && !beta && tag !== "v"+version) throw Error("Tag must match the package version");
   if (git("rev-parse","--verify",`refs/tags/${tag}^{commit}`) !== commit) throw Error("Tag does not point to this checkout");
   if (git("status","--porcelain","--untracked-files=all")) throw Error("A release requires a clean checkout");
   for (const file of [".env",".env.local",".env.ipfs",".env.ipfs.local"]) {
@@ -36,7 +38,7 @@ function sourceFor(tag) {
   if (!notes.some(section => section.startsWith(version+"\n") && section.slice(version.length).trim())) {
     throw Error("CHANGELOG.md needs a dated or pending entry under ## "+version);
   }
-  return {tag,version,commit,rehearsal};
+  return {tag,version,commit,rehearsal,beta};
 }
 
 function publicProfile(rehearsal) {
@@ -86,13 +88,13 @@ function pack(tag, destination) {
   if (output === process.cwd() || output.startsWith(process.cwd()+sep) || existsSync(output)) {
     throw Error("Use a new output directory outside the checkout");
   }
-  const source = sourceFor(tag);
+  const {beta,...source} = sourceFor(tag);
   const {profile,profileSha256} = publicProfile(source.rehearsal);
   // Exclude ambient VITE_*, signing, pinning and server credentials.
   const env = {PATH:process.env.PATH, HOME:process.env.HOME, TZ:"UTC", LANG:"C", NODE_ENV:"production"};
   const ipfsVersion = execFileSync("ipfs",["version","--number"],{env,encoding:"utf8"}).trim();
   if (ipfsVersion !== kubo) throw Error("Use Kubo "+kubo);
-  execFileSync(process.execPath,["scripts/build-ipfs.mjs"],{env:{...env,...profile},stdio:"inherit"});
+  execFileSync(process.execPath,["scripts/build-ipfs.mjs"],{env:{...env,...profile,RELEASE_STAGE:beta ? "beta" : ""},stdio:"inherit"});
   const manifest = verifyArtifact("dist-ipfs");
   if (manifest.source.commit !== source.commit || manifest.source.dirty) throw Error("Build source differs from release tag");
   const stage = mkdtempSync(join(dirname(output),"."+basename(output)+"-"));

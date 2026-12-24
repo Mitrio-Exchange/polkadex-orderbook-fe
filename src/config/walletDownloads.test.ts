@@ -5,5 +5,6 @@ it("uses the wallets' official HTTPS download sites", () => {
     nova: "https://novawallet.io/",
     talisman: "https://talisman.xyz/",
     subwallet: "https://www.subwallet.app/",
+    polkadotJs: "https://polkadot.js.org/extension/",
   });
 });

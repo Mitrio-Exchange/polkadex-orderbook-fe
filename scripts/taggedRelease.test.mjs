@@ -31,7 +31,7 @@ function checkout(t, options = {}) {
     import {execFileSync} from "node:child_process";
     mkdirSync("dist-ipfs", {recursive:true});
     const put = (name, data) => writeFileSync("dist-ipfs/"+name,data);
-    put("app.js", JSON.stringify([process.env.VENUE_ID,process.env.VITE_UNREVIEWED,process.env.GATEWAY_SECRET]));
+    put("app.js", JSON.stringify([process.env.VENUE_ID,process.env.VITE_UNREVIEWED,process.env.GATEWAY_SECRET,process.env.RELEASE_STAGE]));
     put("icon.svg","icon"); put("site.webmanifest", JSON.stringify({scope:"./", start_url:"./#/markets",icons:[{src:"./icon.svg"}]}));
     put("index.html", ${JSON.stringify('<html><head><meta http-equiv="Content-Security-Policy" content="'+ipfsPolicy+'"></head><body><script type="module" src="./app.js"></script></body></html>')});
     stampArtifact("dist-ipfs",{commit:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(), dirty:false});
@@ -50,7 +50,7 @@ test("two packages for one tag agree on the bytes, clean commit, CID and public 
   assert.equal(record.network,"testnet"); assert.equal(record.genesisHash,profile.VENUE_GENESIS_HASH);
   assert.equal(record.profileSha256,createHash("sha256").update(readFileSync(join(f.root,"deploy/release-profile.json"))).digest("hex"));
   assert.match(record.cid,/^bafy[a-z2-7]+$/);
-  assert.equal(readFileSync(join(f.out,"site/app.js"),"utf8"),'["3",null,null]');
+  assert.equal(readFileSync(join(f.out,"site/app.js"),"utf8"),'["3",null,null,""]');
   const compare = () => f.run("compare",f.out,second);
   const equal = compare(); assert.equal(equal.status,0,equal.stderr);
   const meta = join(second,"release.json");
@@ -60,6 +60,18 @@ test("two packages for one tag agree on the bytes, clean commit, CID and public 
   const car = join(second,"site.car"), bytes = readFileSync(car);
   writeFileSync(car,"broken"); assert.notEqual(compare().status,0); writeFileSync(car,bytes);
   writeFileSync(join(second,"site/app.js"),"changed"); assert.notEqual(compare().status,0);
+});
+test("a beta tag of the same version builds as a beta, and says so in its record", t => {
+  const f = checkout(t);
+  f.git("tag","v0.2.0-beta.1");
+  const built = f.run("pack","v0.2.0-beta.1",f.out); assert.equal(built.status,0,built.stderr);
+  const record = JSON.parse(readFileSync(join(f.out,"release.json")));
+  assert.equal(record.tag,"v0.2.0-beta.1"); assert.equal(record.version,"0.2.0"); assert.equal(record.rehearsal,false);
+  assert.equal(readFileSync(join(f.out,"site/app.js"),"utf8"),'["3",null,null,"beta"]');
+});
+for (const tag of ["v0.2.0-beta","v0.2.0-beta.0","v0.2.0-Beta.1","v0.2.0-rc.1","v0.2.1-beta.1"]) test("tag packaging refuses "+tag,t=>{
+  const f = checkout(t); f.git("tag",tag); const result = f.run("pack",tag,f.out);
+  assert.notEqual(result.status,0); assert.match(result.stderr,/Tag must match the package version/);
 });
 for (const [name,options,alter,reason] of [
   ["version",{version:"0.2.1"},()=>{},/version/i],
@@ -72,6 +84,7 @@ for (const [name,options,alter,reason] of [
   ["enabled faucet in static profile",{profile:{ENABLE_FAUCET:"true"}},()=>{},/ENABLE_FAUCET/],
   ["wrong tag target",{},f=>f.git("-c","user.name=Fixture","-c","user.email=fixture@example.invalid","commit","--allow-empty","-qm","next"),/tag does not point/i],
   ["ignored Vite overrides",{},f=>f.write(".env.ipfs.local","VITE_BAD=bad"),/\.env/i],
+  ["release stage in the profile",{profile:{RELEASE_STAGE:"beta"}},()=>{},/RELEASE_STAGE/],
   ["private profile key",{profile:{GATEWAY_SECRET:"fixture"}},()=>{},/GATEWAY_SECRET/],
   ["template settings",{profile:{VENUE_RPC_URL:"wss://chain.example.invalid"}},()=>{},/placeholder|fixture|invalid host/i],
 ]) test("tag packaging refuses "+name,t=>{
