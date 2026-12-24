@@ -124,7 +124,9 @@ createRoot(document.getElementById("root")!).render(
         ) : params.has("result") ? (
           <Sheet open label="Trade result">
             <Result side="buy" coins={{ base: "Unit", quote: "VQ", basePlaces: 6, quotePlaces: 6 }}
-              result={{ error: { kind: params.get("result") === "lost" ? "network" : "rejected",
+              result={params.get("result") === "traded"
+                ? { outcome: "all", base: "2", quote: "4", fee: "0.1", feeIn: "base" } as never
+                : { error: { kind: params.get("result") === "lost" ? "network" : "rejected",
                 reason: params.get("result"), message: "" } }}
               onDone={() => {}} onAgain={() => {}} />
           </Sheet>

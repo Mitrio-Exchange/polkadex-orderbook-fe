@@ -93,7 +93,7 @@ export function ImportKey({ main, onImport }: {
         onChange={(e) => { setWords(e.target.value); setProblem(null); setChecked(null); setAccepted(null); }}
         className="w-full bg-surface-2 border border-border rounded-xl p-3 text-sm outline-none focus:border-accent mono" />
     </label>
-    {problem && <p ref={error} id={errorId} tabIndex={-1} role="alert" className="text-sm text-down">{problem}</p>}
+    {problem && <p ref={error} id={errorId} tabIndex={-1} role="alert" className="text-sm text-failure">{problem}</p>}
     {!checked && <Button full className="min-h-[44px]" onClick={check}>{S.checkKey}</Button>}
     {limits?.state === "checking" && <p ref={result} tabIndex={-1} role="status" className="text-sm">{S.checkingKey}</p>}
     {limits?.state === "known" && access.data && <>

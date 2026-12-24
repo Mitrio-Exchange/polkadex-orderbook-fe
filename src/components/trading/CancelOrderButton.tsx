@@ -71,13 +71,13 @@ export function CancelOrderButton({ order }: { order: CancellableOrder }) {
             }
           });
         }}
-        className="min-w-[44px] min-h-[44px] max-w-full [overflow-wrap:anywhere] text-muted hover:text-down disabled:opacity-40 disabled:hover:text-muted underline underline-offset-2 text-xs"
+        className="min-w-[44px] min-h-[44px] max-w-full [overflow-wrap:anywhere] text-muted hover:text-failure disabled:opacity-40 disabled:hover:text-muted underline underline-offset-2 text-xs"
       >
         {cancel.isPending ? TERMINAL.cancellingOne : TERMINAL.cancel}
       </button>
       <span id={descriptionId} hidden>{description}</span>
       {problem && (
-        <span id={alertId} role="alert" className="block text-xs [overflow-wrap:anywhere] text-down mt-1">
+        <span id={alertId} role="alert" className="block text-xs [overflow-wrap:anywhere] text-failure mt-1">
           {problem}
         </span>
       )}

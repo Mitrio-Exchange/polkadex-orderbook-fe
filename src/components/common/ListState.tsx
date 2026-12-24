@@ -71,7 +71,7 @@ export function ListState({
   // appended so a caller cannot accidentally style a failure as if it were a
   // neutral empty state. That distinction is the point of the component.
   const layout = className ?? "text-center py-14 text-sm";
-  const tone = state === "failed" ? "text-down" : "text-muted";
+  const tone = state === "failed" ? "text-failure" : "text-muted";
 
   return (
     <div

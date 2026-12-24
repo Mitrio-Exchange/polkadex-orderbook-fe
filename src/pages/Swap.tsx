@@ -30,7 +30,7 @@ export function Swap() {
           <Input id="buy-coin-search" value={search} placeholder={T.placeholder}
             onChange={event => setSearch(event.target.value)} />
         </div>
-        {isError ? <p role="alert" className="text-sm text-down">{T.failed}</p>
+        {isError ? <p role="alert" className="text-sm text-failure">{T.failed}</p>
           : loading ? <p role="status" className="text-sm text-muted">{T.loading}</p>
           : list.length === 0 ? <p role="status" className="text-sm text-muted">{T.empty}</p>
           : rows.length === 0 ? <div className="space-y-2">

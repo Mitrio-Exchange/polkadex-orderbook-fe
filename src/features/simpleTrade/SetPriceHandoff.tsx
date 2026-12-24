@@ -48,7 +48,7 @@ export function SetPriceHandoff({ market, source, replaces, onClose, onApply, in
         <Input aria-label={priceLabel} inputMode="decimal" value={price} autoFocus={!!source.typed.trim()}
           onChange={e => setPrice(e.target.value)} />
       </label>
-      {problem && <p role="alert" className="text-sm text-down">{problem}</p>}
+      {problem && <p role="alert" className="text-sm text-failure">{problem}</p>}
       {result.kind === "ready" && <section aria-label={T.preview} aria-live="polite" className="flex flex-col gap-2">
         <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-2 text-sm">
           <dt>{buy ? T.pay : T.sell}</dt><dd className="mono text-right">{figure(result.pay, payCoin)}</dd>

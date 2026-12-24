@@ -19,8 +19,12 @@ export default {
           and that is invisible to whoever picks the accent.
         */
         "on-accent": "var(--on-accent)",
+        /* Prices, sides and changes. The red-means-up setting swaps them. */
         up: "var(--up)",
         down: "var(--down)",
+        /* Done and failed. Nothing swaps them. */
+        success: "var(--success)",
+        failure: "var(--failure)",
       },
       borderRadius: { xl: "14px" },
       fontFamily: {

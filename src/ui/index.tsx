@@ -14,7 +14,7 @@ import { SHELL } from "@/copy/shell";
 export const cn = cx;
 
 /* ---------------- Button ---------------- */
-type BtnVariant = "primary" | "secondary" | "ghost" | "danger" | "success";
+type BtnVariant = "primary" | "secondary" | "ghost" | "danger" | "buy" | "sell";
 type BtnSize = "sm" | "md" | "lg";
 export function Button({
   variant = "primary",
@@ -39,8 +39,9 @@ export function Button({
     primary: "text-on-accent bg-accent hover:bg-accent-2",
     secondary: "bg-surface-2 text-text border border-border hover:border-accent",
     ghost: "bg-transparent text-muted border border-border hover:text-text",
-    danger: "text-white bg-down hover:brightness-110",
-    success: "text-white bg-up hover:brightness-110",
+    danger: "text-white bg-failure hover:brightness-110",
+    buy: "text-white bg-up hover:brightness-110",
+    sell: "text-white bg-down hover:brightness-110",
   };
   return (
     <button
@@ -263,20 +264,6 @@ export function Segmented({
 export const Spinner = ({ className }: { className?: string }) => (
   <div className={cn("spinner", className)} role="status" aria-label={SHELL.loading} />
 );
-
-export function Badge({ children, tone = "accent" }: PropsWithChildren<{ tone?: "accent" | "up" | "down" | "muted" }>) {
-  const tones = {
-    accent: "bg-accent/15 text-accent-2 border-accent/30",
-    up: "bg-up/15 text-up border-up/30",
-    down: "bg-down/15 text-down border-down/30",
-    muted: "bg-surface-2 text-muted border-border",
-  } as const;
-  return (
-    <span className={cn("inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md border", tones[tone])}>
-      {children}
-    </span>
-  );
-}
 
 export function EmptyState({
   icon,

@@ -200,7 +200,7 @@ function TradeWorkspace({ selector, chooseMarket, market, id, marketsLoading, ma
 function MarketUnavailable({ id, failed }: { id: string; failed: boolean }) {
   return (
     <div className="flex-1 px-6 py-20 text-center">
-      <p role="alert" className="text-sm text-down">
+      <p role="alert" className="text-sm text-failure">
         {failed ? MARKET_SWITCH.lookupFailed : marketUnavailableMessage(id)}
       </p>
       <Link to={TRADE.markets} className="inline-block mt-4 text-sm text-accent-2 hover:underline">
@@ -233,7 +233,7 @@ function ProGate({
 
   if (readiness.state === "unknown") {
     return (
-      <div role="alert" className="flex-1 px-6 py-20 text-center text-sm text-down">
+      <div role="alert" className="flex-1 px-6 py-20 text-center text-sm text-failure">
         {marketUnavailableMessage(readiness.id)}
       </div>
     );
@@ -745,7 +745,7 @@ function PlaceOrder({
         <>
           <Button
             full
-            variant={side === "Bid" ? "success" : "danger"}
+            variant={side === "Bid" ? "buy" : "sell"}
             className="min-h-[44px]"
             data-advanced-submit
             aria-busy={create.isPending}
@@ -765,7 +765,7 @@ function PlaceOrder({
             blocked={gate.blocked} readiness={readiness} canRefresh={!!current && readiness.ready}
             onBack={closeReview} onRefresh={() => begin(true)} onConfirm={() => void send(review)} />}
           {!review && gate.blocked && (
-            <p role="alert" className="text-[11px] text-down">
+            <p role="alert" className="text-[11px] text-failure">
               {gate.blocked}
             </p>
           )}
@@ -814,7 +814,7 @@ function LabeledInput({
       <Input id={id} aria-invalid={problem ? true : undefined} aria-describedby={problem ? errorId : undefined}
         inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} placeholder="0.00" autoFocus={autoFocus} />
       {problem && (
-        <p id={errorId} role="alert" className="text-xs [overflow-wrap:anywhere] text-down mt-1">
+        <p id={errorId} role="alert" className="text-xs [overflow-wrap:anywhere] text-failure mt-1">
           {problem}
         </p>
       )}

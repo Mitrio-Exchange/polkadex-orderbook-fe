@@ -145,7 +145,7 @@ export function DeviceSetup({ markets, facts, sponsorEnabled, native, quote, onC
     : plan.state === "too_many" ? S.tooMany : null;
 
   return <div className="flex flex-col gap-3">
-    {error && <p role="alert" className="text-sm text-down">{error}</p>}
+    {error && <p role="alert" className="text-sm text-failure">{error}</p>}
     {retryReview && <p className="text-sm text-muted">{T.retryHelp}</p>}
     {busy && <p role="status" className="text-sm">{pending ? T.checking : review ? T.working : S.feeChecking}</p>}
     {review ? <section aria-label={S.title} className="flex flex-col gap-2">
@@ -191,14 +191,14 @@ export function DeviceSetup({ markets, facts, sponsorEnabled, native, quote, onC
           : <p className="text-xs text-muted">{sponsorEnabled ? T.notEligible : T.sponsorOff}</p>}
         <label className={`${target} flex items-center gap-2`}><input type="radio" name="setup-payer" checked={mode === "direct"} onChange={() => setMode("direct")} /> {T.direct}</label>
       </fieldset>
-      {feeFailed && <p role="alert" className="text-sm text-down">{T.feeFailed}</p>}
+      {feeFailed && <p role="alert" className="text-sm text-failure">{T.feeFailed}</p>}
       <Button full className={target} onClick={prepareForm} disabled={busy || !chosen}>{T.review}</Button>
       <Button full className={target} variant="secondary" onClick={onBack} disabled={busy}>{T.back}</Button>
     </> : <section className="flex flex-col gap-3">
       <h2 className="font-semibold">{S.title}</h2>
-      {planProblem && <p role="alert" className="text-sm text-down">{planProblem}</p>}
+      {planProblem && <p role="alert" className="text-sm text-failure">{planProblem}</p>}
       {!planProblem && feeFailed && <>
-        <p role="alert" className="text-sm text-down">{S.feeFailed}</p>
+        <p role="alert" className="text-sm text-failure">{S.feeFailed}</p>
         <Button full className={target} onClick={() => { retryingFee.current = true; prepareDefaults(); }} disabled={busy}>{S.tryAgain}</Button>
       </>}
       {markets.length > 0 && changeLimits}

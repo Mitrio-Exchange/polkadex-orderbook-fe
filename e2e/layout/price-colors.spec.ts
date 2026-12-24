@@ -1,0 +1,73 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { SHELL } from "../../src/copy/shell";
+import { SIMPLE_TRADE as T } from "../../src/copy/simpleTrade";
+
+/*
+  The red-means-up setting recolours prices and nothing else. Read from the painted page, because
+  the class names say nothing about which variable a class ends up with.
+*/
+const paint = (at: Locator, property: "color" | "background-color") =>
+  at.evaluate((el, name) => getComputedStyle(el).getPropertyValue(name), property);
+
+const inBoth = async (page: Page, read: () => Promise<string>) => {
+  await page.evaluate(() => document.documentElement.setAttribute("data-updown", "greenup"));
+  const greenUp = await read();
+  await page.evaluate(() => document.documentElement.setAttribute("data-updown", "redup"));
+  return { greenUp, redUp: await read() };
+};
+
+const GOOD = { dark: "rgb(12, 165, 100)", light: "rgb(8, 127, 76)" };
+const BAD = { dark: "rgb(235, 87, 87)", light: "rgb(164, 19, 19)" };
+
+for (const theme of ["dark", "light"] as const) {
+  const open = async (page: Page, query: string) => {
+    await page.goto(`/e2e/layout/index.html?${query}`);
+    await page.evaluate((name) => document.documentElement.setAttribute("data-theme", name), theme);
+    // Buttons and links fade between colours. Read the end of the fade, not its first frame.
+    await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; animation: none !important; }" });
+  };
+
+  for (const [result, mark, color] of [["traded", "✓", GOOD], ["InsufficientFunds", "×", BAD]] as const) {
+    test(`the ${result} mark keeps its color, ${theme}`, async ({ page }) => {
+      await open(page, `result=${result}`);
+      const at = page.getByRole("dialog").getByText(mark, { exact: true });
+      expect(await inBoth(page, () => paint(at, "color"))).toEqual({ greenUp: color[theme], redUp: color[theme] });
+    });
+  }
+
+  test(`an error message keeps its color, ${theme}`, async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
+    await open(page, "addFunds");
+    await page.getByRole("button", { name: /copy/i }).click();
+    const at = page.getByRole("alert");
+    await expect(at).toBeVisible();
+    expect(await inBoth(page, () => paint(at, "color"))).toEqual({ greenUp: BAD[theme], redUp: BAD[theme] });
+  });
+
+  test(`notice dots keep their colors, ${theme}`, async ({ page }) => {
+    await open(page, "header&connected&notices");
+    await page.getByRole("button", { name: SHELL.noticesRead }).click();
+    for (const [name, color] of [["Success", GOOD], ["Error", BAD]] as const) {
+      const dot = page.getByRole("listitem").filter({ hasText: name }).locator("span[aria-hidden]").first();
+      expect(await inBoth(page, () => paint(dot, "background-color")), name).toEqual({ greenUp: color[theme], redUp: color[theme] });
+    }
+  });
+
+  test(`the buy and sell buttons follow the side, ${theme}`, async ({ page }) => {
+    // Which color a trade button takes is brand work. Until then it stays with the side's color.
+    for (const [side, color, other] of [["buy", GOOD, BAD], ["sell", BAD, GOOD]] as const) {
+      await open(page, `review=${side}`);
+      const at = page.getByRole("dialog").getByRole("button", { name: side === "buy" ? T.buyButton("Unit") : T.sellButton("Unit") });
+      expect(await inBoth(page, () => paint(at, "background-color")), side).toEqual({ greenUp: color[theme], redUp: other[theme] });
+    }
+  });
+
+  test(`prices swap, ${theme}`, async ({ page }) => {
+    await open(page, "bookRows");
+    // The fixture draws the asks first, then the bids.
+    const ask = page.getByRole("button", { name: /^Use ask price 1 / }).locator(".mono").first();
+    const bid = page.getByRole("button", { name: /^Use bid price 1 / }).locator(".mono").first();
+    expect(await inBoth(page, () => paint(ask, "color"))).toEqual({ greenUp: BAD[theme], redUp: GOOD[theme] });
+    expect(await inBoth(page, () => paint(bid, "color"))).toEqual({ greenUp: GOOD[theme], redUp: BAD[theme] });
+  });
+}

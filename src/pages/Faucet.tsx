@@ -342,7 +342,7 @@ function FaucetForm() {
             field while someone is still typing reads as though the form is
             broken (learnings 2.1). */}
         {showError && (
-          <p id={addressErrorId} className="text-xs text-down">{addressError}</p>
+          <p id={addressErrorId} className="text-xs text-failure">{addressError}</p>
         )}
       </Card>
 
@@ -361,7 +361,7 @@ function FaucetForm() {
         {action.label}
       </Button>
 
-      {problem && <p id={problemId} role="alert" className="text-sm text-down">{problem}</p>}
+      {problem && <p id={problemId} role="alert" className="text-sm text-failure">{problem}</p>}
       <div role="status" className={result ? undefined : "sr-only"}>
         {submitting && action.label}
         {result && (

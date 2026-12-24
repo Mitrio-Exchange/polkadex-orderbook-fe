@@ -347,7 +347,7 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
         <div id={`${sideId}-amount-line`} className="text-sm min-h-[1.25rem] flex flex-col gap-1">
           {readBack && <span className="text-muted">{readBack}</span>}
           {line && (
-            <span role={line.blocks ? "alert" : undefined} className={line.blocks ? "text-down" : "text-muted"}>
+            <span role={line.blocks ? "alert" : undefined} className={line.blocks ? "text-failure" : "text-muted"}>
               {line.text}
             </span>
           )}
@@ -377,7 +377,7 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
           <Button
             full
             size="lg"
-            variant={side === "buy" ? "success" : "danger"}
+            variant={side}
             disabled={!readiness.ready || !!deviceProblem}
             aria-disabled={!ready || !readiness.ready || !!deviceProblem}
             className={cn(!ready && "opacity-60")}
@@ -481,7 +481,7 @@ export function Review({
       </dl>
       <OrderReadinessStatus readiness={readiness} />
       <DeviceTradeHelp issue={deviceProblem} fromNode={fromNode} onCheckFunds={onCheckFunds} />
-      <Button full size="lg" variant={side === "buy" ? "success" : "danger"} onClick={onConfirm} disabled={unlocking || !readiness.ready || !!deviceProblem} autoFocus>
+      <Button full size="lg" variant={side} onClick={onConfirm} disabled={unlocking || !readiness.ready || !!deviceProblem} autoFocus>
         {actionLabel(quote, side, coins)}
       </Button>
       <p className="text-xs text-muted text-center">
@@ -527,7 +527,7 @@ export function Result({
       <div
         className={cn(
           "w-14 h-14 rounded-full grid place-items-center text-2xl font-bold",
-          v.tone === "good" ? "bg-up/15 text-up" : v.tone === "warn" ? "bg-accent/15 text-accent-2" : "bg-down/15 text-down"
+          v.tone === "good" ? "bg-success/15 text-success" : v.tone === "warn" ? "bg-accent/15 text-accent-2" : "bg-failure/15 text-failure"
         )}
         aria-hidden
       >

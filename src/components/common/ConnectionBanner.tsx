@@ -40,7 +40,7 @@ export function ConnectionBanner() {
       // `alert` rather than `status`: this is not progress, it is a condition
       // that stops the user doing what they came to do.
       role="alert"
-      className="w-full bg-down/15 border-b border-down/30 text-down px-4 py-2 text-xs text-center"
+      className="w-full bg-failure/15 border-b border-failure/30 text-failure px-4 py-2 text-xs text-center"
     >
       {connectionWarning()}
       {import.meta.env.VITE_VENUE_FALLBACK_RPC_URL && <div>

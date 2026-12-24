@@ -50,7 +50,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
             {O.skipReview}<input type="checkbox" checked={skip} onChange={e => setFailed(!saveSkipAdvancedReview(e.target.checked))} />
           </label>
           <p className="text-xs text-muted mt-1">{O.skipHelp}</p>
-          {failed && <p role="alert" className="text-xs text-down">{O.settingFailed}</p>}
+          {failed && <p role="alert" className="text-xs text-failure">{O.settingFailed}</p>}
         </div>
       </div>
       <LegalLinks className="pt-4 border-t border-border" />

@@ -78,7 +78,10 @@ test("Advanced shows independent side-by-side drafts from 1280px and one form be
   await page.keyboard.press("s");
   await expect(sell.getByText("Keys act on this side.")).toBeVisible();
   await expect(buy.getByText("Keys act on this side.")).toHaveCount(0);
-  const left = (await buy.boundingBox())!, right = (await sell.boundingBox())!;
+  // Both at once: the connection warning can appear between two reads and move the page.
+  const [left, right] = await page.getByRole("group", {name:/^(Buy|Sell) order$/}).evaluateAll(els => els.map(el => {
+    const { x, y, width } = el.getBoundingClientRect(); return { x, y, width };
+  }));
   expect(right.x).toBeGreaterThanOrEqual(left.x + left.width - 1);
   expect(Math.abs(right.y-left.y)).toBeLessThan(2);
   await buy.getByRole("textbox",{name:/Amount/}).focus();

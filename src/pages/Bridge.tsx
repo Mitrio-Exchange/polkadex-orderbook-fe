@@ -291,7 +291,7 @@ function BridgeForm({
         />
       </Field>
       {!capacity.movable && !checking && !(setupFirst && unread) && (
-        <p id={reasonId} role="alert" className="text-[11px] text-down mt-1">
+        <p id={reasonId} role="alert" className="text-[11px] text-failure mt-1">
           {capacity.reason}
         </p>
       )}
@@ -303,7 +303,7 @@ function BridgeForm({
         </p>
       )}
       {amountProblem && (
-        <p id={problemId} role="alert" className="text-[11px] text-down mt-1">
+        <p id={problemId} role="alert" className="text-[11px] text-failure mt-1">
           {amountProblem}
         </p>
       )}
