@@ -21,6 +21,7 @@ import { useProfile } from "@orderbook/core/providers/user/profile";
 import { Page, PageTitle, ConnectGate } from "./_shared";
 import { bridgeCosts } from "@/lib/bridge/feeBreakdown";
 import { BridgeFees, feeDescription } from "@/components/bridge/BridgeFees";
+import { useBridgeTerms, type BridgeTermsState } from "@/lib/hyperbridge/useBridgeTerms";
 import { useSubstrateNativeBalance } from "@/lib/hyperbridge/useSubstrateNativeBalance";
 import { Card, Button, Select, Input, Field, Segmented } from "@/ui";
 import {
@@ -95,7 +96,9 @@ interface FormProps {
   onConnectEvm?: () => void;
   outboundId?: number;
   outboundPlaces?: number;
-  onSubmit?: (amount: string, token: BridgeTokenConfig, isDeposit: boolean) => void;
+  /** What the bridge asks now. Missing in the preview, which reads nothing. */
+  rules?: BridgeTermsState;
+  onSubmit?: (amount: string, token: BridgeTokenConfig, isDeposit: boolean, shownFee: bigint) => void;
 }
 
 function TradeNeed({ draft }: { draft: FundingDraft }) {
@@ -111,7 +114,7 @@ function TradeNeed({ draft }: { draft: FundingDraft }) {
 
 function BridgeForm({
   state, evmReady, evmActionLabel, evmLabel, balance, balanceLoading, pdexBalance = null,
-  submitting, onConnectEvm, onSubmit, outboundId, outboundPlaces,
+  submitting, onConnectEvm, onSubmit, outboundId, outboundPlaces, rules,
 }: FormProps) {
   const { dir, setDir, tokenId, setTokenId, amount, setAmount, token } = state;
   const { selectedAddresses } = useProfile();
@@ -136,6 +139,15 @@ function BridgeForm({
   const amt = amountForDisplay(amount);
   const places = isDeposit ? token.decimals : outboundPlaces;
   const exact = canonicalAmountText(amount);
+  const terms = rules?.terms;
+  const inCoins = (units: bigint) => new BigNumber(units.toString()).shiftedBy(-(places ?? token.decimals));
+  const bridgeFee = terms ? inCoins(terms.fee) : null;
+  const most = terms && terms.most !== null ? inCoins(terms.most) : null;
+  const rulesProblem = !exact || !terms || !bridgeFee ? null
+    : new BigNumber(exact).lt(inCoins(terms.least)) && terms.least > 1n ? B.least(inCoins(terms.least).toFixed(), display(token.ticker))
+      : most?.lt(exact) ? B.most(most.toFixed(), display(token.ticker))
+        : typeof balance === "number" && bridgeFee.gt(0) && bridgeFee.lt(balance) && bridgeFee.plus(exact).gt(balance)
+          ? B.feeOnTop(bridgeFee.toFixed(), new BigNumber(balance).minus(bridgeFee).toFixed(), display(token.ticker)) : null;
   const amountProblem = describeAmountProblem(amount, {
     balance: typeof balance === "number" ? balance : null,
     ticker: display(token.ticker),
@@ -143,7 +155,7 @@ function BridgeForm({
     ? B.precision(places)
     : exact && typeof balance === "number" && new BigNumber(exact).gt(balance)
       ? AMOUNT_INPUT.balance(new BigNumber(balance).toFixed(), display(token.ticker))
-      : null);
+      : rulesProblem);
 
   /*
     UX learnings 7.7. Max used to do `setAmount(String(balance))` and the check
@@ -160,9 +172,10 @@ function BridgeForm({
   const unread = !!onSubmit && (balance === undefined || !Number.isFinite(balance) || balance < 0);
   const needsWallet = !!onSubmit && !evmReady;
   const setupFirst = isDeposit && needsWallet;
-  const checking = !setupFirst && !!balanceLoading;
-  const capacity = checking || unavailable || unread
-    ? { movable: false as const, reason: unavailable ? B.missingRoute : B.unread }
+  const checking = !setupFirst && (!!balanceLoading || rules?.status === "reading");
+  const shut = rules?.status === "closed" ? B.notOpen(display(token.ticker)) : rules?.status === "unread" ? B.feeUnread : null;
+  const capacity = checking || shut || unavailable || unread
+    ? { movable: false as const, reason: shut ?? (unavailable ? B.missingRoute : B.unread) }
     : bridgeCapacity({
         coin: display(token.ticker),
         places,
@@ -184,6 +197,8 @@ function BridgeForm({
           explanation rather than filled with a figure known to fail.
         */
         gas: null,
+        coinFee: bridgeFee?.toNumber(),
+        most: most?.toNumber(),
       });
 
 
@@ -216,6 +231,7 @@ function BridgeForm({
     sourceNativeTicker,
     // The setting is in the smallest unit of the coin. This takes the part of the amount that it is.
     relayerFeeRate: amt > 0 ? Number(RELAYER_FEE) / 10 ** (places ?? token.decimals) / amt : 0,
+    bridgeFee: shut ? undefined : bridgeFee?.toNumber() ?? null,
     minPdexForGas: AUTOSWAP_PDEX,
     pdexBalance,
     // E12-S16: do not promise conversion until that route actually exists.
@@ -290,7 +306,7 @@ function BridgeForm({
           placeholder="0.00"
         />
       </Field>
-      {!capacity.movable && !checking && !(setupFirst && unread) && (
+      {!capacity.movable && !checking && (shut || !(setupFirst && unread)) && (
         <p id={reasonId} role="alert" className="text-[11px] text-failure mt-1">
           {capacity.reason}
         </p>
@@ -360,10 +376,10 @@ function BridgeForm({
             : submitting ? undefined : needsWallet ? walletId
             : amountProblem || !capacity.movable ? amountDetails : undefined}
           onClick={event => {
-            if (!canSubmit || !exact) return;
+            if (!canSubmit || !exact || !terms) return;
             const button = event.currentTarget;
             returnFocus.current = document.activeElement === button ? button : null;
-            onSubmit(exact, token, isDeposit);
+            onSubmit(exact, token, isDeposit, terms.fee);
           }}
         >
           {submitting ? B.pending : amt > 0 ? B.send(display(token.ticker)) : B.amountNeeded}
@@ -417,6 +433,7 @@ function BridgeLiveInner() {
 
   const [submitting, setSubmitting] = useState(false);
   const bridge = useBridgeProvider();
+  const { refresh: refreshRules, ...rules } = useBridgeTerms(state.token, state.dir === "in");
 
   // Drive the provider from the controlled form so live balances track the selection.
   useEffect(() => {
@@ -447,7 +464,7 @@ function BridgeLiveInner() {
     outboundPlaces > 0 && outboundPlaces <= 255 && configured && configured === discovered && /^(0|[1-9]\d*)$/.test(configured)
     && Number.isSafeInteger(Number(configured)) ? Number(configured) : undefined;
 
-  const onSubmit = async (amt: string, token: BridgeTokenConfig, isDeposit: boolean) => {
+  const onSubmit = async (amt: string, token: BridgeTokenConfig, isDeposit: boolean, shownFee: bigint) => {
     if (!polkadexAddress || !evmAddress || !evmReady) return;
     try {
       setSubmitting(true);
@@ -457,6 +474,7 @@ function BridgeLiveInner() {
           amount: amt,
           recipient: polkadexAddress,
           token,
+          shownFee,
           walletClient,
           address: evmAddress,
         });
@@ -468,6 +486,8 @@ function BridgeLiveInner() {
           recipient: evmAddress,
           senderAddress: polkadexAddress,
           assetId: outboundId,
+          token,
+          shownFee,
           expectedDecimals: outboundPlaces,
         });
         toast.info(B.sent(SUBSTRATE.name), { description: B.outbound(EVM.name) });
@@ -480,6 +500,7 @@ function BridgeLiveInner() {
       } else if (e instanceof BridgeStopped) {
         if (e.reason === "refused") toast.error(B.refused, { description: B.afterRefused });
         else toast.error(B.notSent, { description: B.stopped[e.reason] });
+        if (e.reason === "changed" || e.reason === "closed") refreshRules();
       } else {
         toast.error(B.unknown, { description: B.afterUnknown });
       }
@@ -496,6 +517,7 @@ function BridgeLiveInner() {
       evmLabel={evmAddress ? `${evmAddress.slice(0, 6)}…${evmAddress.slice(-4)}` : undefined}
       outboundId={outboundId}
       outboundPlaces={outboundId === undefined ? undefined : outboundPlaces}
+      rules={rules}
       balanceLoading={balanceLoading}
       balance={balanceLoading ? undefined : bridge.selectedAssetBalance}
       // The gas question turns entirely on this number: Polkadex charges its

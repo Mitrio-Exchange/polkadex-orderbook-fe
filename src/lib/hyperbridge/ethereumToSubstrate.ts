@@ -22,6 +22,7 @@ import type {
   EvmChainConfig,
   SubstrateChainConfig,
 } from "@/config/bridge";
+import { checkAgreedTerms } from "./agreedTerms";
 import { allowAmount } from "./approval";
 import { rpcTransport, saidNo } from "./rpcTransport";
 import HOST_MODULE from "./abis/ethSepoliaHostModule";
@@ -51,6 +52,8 @@ export type BridgeTransferParams = {
   amount: string;
   recipient: string;
   token: BridgeTokenConfig;
+  /** The bridge fee the person saw, in the smallest unit. It is paid on top of the amount. */
+  shownFee: bigint;
   walletClient: WalletClient;
   address: Address;
 };
@@ -91,7 +94,7 @@ const read = <T>(work: Promise<T>): Promise<T> =>
  * leaves the outcome unknown.
  */
 export async function transferTokens(params: BridgeTransferParams) {
-  const { amount, recipient, token, walletClient, address } = params;
+  const { amount, recipient, token, shownFee, walletClient, address } = params;
 
   const amountWei = bridgeUnits(amount, token.decimals);
   const hftAddress = (token.chains.sepolia?.hftAddress ?? "") as Address;
@@ -112,10 +115,13 @@ export async function transferTokens(params: BridgeTransferParams) {
     dest: toHex(_substrateChain.stateMachineId),
     to,
     amount: amountWei,
-    timeout: BigInt(3600),
+    // Our contract is made for requests that never expire: they arrive when our relayer can deliver them.
+    timeout: 0n,
     relayerFee: RELAYER_FEE,
     data: "0x" as `0x${string}`,
   } as const;
+
+  await checkAgreedTerms(token, true, amountWei, shownFee);
 
   // When isWeth=true the contract wraps native ETH itself - no ERC20 approval.
   const isWeth = (await read(publicClient.readContract({
@@ -127,8 +133,10 @@ export async function transferTokens(params: BridgeTransferParams) {
   if (!isWeth) {
     await allowAmount({
       publicClient, walletClient, chain: sepolia, token: (token.chains.sepolia?.address ?? "") as Address,
-      spender: hftAddress, owner: address, amount: amountWei,
+      spender: hftAddress, owner: address, amount: amountWei + shownFee,
     });
+    // The approval can take minutes, and an older one can cover more than the fee that was shown.
+    await checkAgreedTerms(token, true, amountWei, shownFee);
   }
 
   // The contract on the test network does not answer quote() and takes a request without a fee, so a

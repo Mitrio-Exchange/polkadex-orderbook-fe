@@ -83,7 +83,7 @@ export function useHyperbridgeFees({
           dest: destBytes,
           to: recipientAddress as `0x${string}`,
           amount: amountWei,
-          timeout: BigInt(3600),
+          timeout: 0n,
           relayerFee: RELAYER_FEE,
           data: "0x" as `0x${string}`,
         } as const;
