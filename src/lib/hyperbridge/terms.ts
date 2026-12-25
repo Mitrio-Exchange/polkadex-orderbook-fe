@@ -1,11 +1,10 @@
 import { createPublicClient, toHex, type Address } from "viem";
-import { sepolia } from "viem/chains";
-import { BRIDGE_CHAINS, type BridgeTokenConfig, type EvmChainConfig, type SubstrateChainConfig } from "@/config/bridge";
+import { activeNetwork } from "@/config/activeNetwork";
+import { BRIDGE_CHAINS, EVM_CHAIN, EVM_NETWORK as EVM, type BridgeTokenConfig, type SubstrateChainConfig } from "@/config/bridge";
 import { BridgeStopped } from "@/lib/bridge/stopped";
 import { rpcTransport, saidNo } from "./rpcTransport";
 import { getSubstrateApi } from "./substrateApiSingleton";
 
-const EVM = BRIDGE_CHAINS.sepolia as EvmChainConfig;
 const HERE = BRIDGE_CHAINS.polkadex as SubstrateChainConfig;
 const ANSWER_MS = 15_000;
 
@@ -36,6 +35,8 @@ async function read(token: BridgeTokenConfig, inbound: boolean): Promise<BridgeT
   if (!contract || !assetId) return closed();
 
   const api = await getSubstrateApi(HERE.wsUrl);
+  // On mainnet the bridge and the exchange are on one chain. The test networks can differ.
+  if (activeNetwork.network === "mainnet" && api.genesisHash.toHex() !== activeNetwork.genesisHash) return closed();
   const ask = async (pallet: string, item: string, ...args: unknown[]) => (await api.query[pallet][item](...args)).toJSON();
   const there = { Evm: EVM.chainId };
 
@@ -45,7 +46,8 @@ async function read(token: BridgeTokenConfig, inbound: boolean): Promise<BridgeT
   ]);
   if (typeof known !== "string" || known.toLowerCase() !== contract.toLowerCase() || scale !== token.decimals) return closed();
 
-  const evm = createPublicClient({ chain: sepolia, transport: rpcTransport(EVM.rpcUrl) });
+  const evm = createPublicClient({ chain: EVM_CHAIN, transport: rpcTransport(EVM.rpcUrl) });
+  if (await evm.getChainId() !== EVM.chainId) return closed();
   const rule = (functionName: string, args: unknown[] = []) => evm.readContract({ address: contract, abi: RULES, functionName, args }) as Promise<unknown>;
   // A contract that does not know the question is not ours. No answer at all stays unread.
   const ours = (cause: unknown) => (saidNo(cause) ? closed(cause) : Promise.reject(cause));

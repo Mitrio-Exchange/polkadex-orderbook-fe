@@ -3,11 +3,10 @@ import { web3Enable, web3FromAddress } from "@polkadot/extension-dapp";
 import { bridgeUnits } from "@/lib/bridge/units";
 import { checkAgreedTerms } from "./agreedTerms";
 
-import { BRIDGE_CHAINS, RELAYER_FEE } from "@/config/bridge";
-import type { BridgeTokenConfig, EvmChainConfig, SubstrateChainConfig } from "@/config/bridge";
+import { BRIDGE_CHAINS, EVM_NETWORK, RELAYER_FEE } from "@/config/bridge";
+import type { BridgeTokenConfig, SubstrateChainConfig } from "@/config/bridge";
 
 const _substrateChain = BRIDGE_CHAINS.polkadex as SubstrateChainConfig;
-const _evmChain = BRIDGE_CHAINS.sepolia as EvmChainConfig;
 
 const POLKADEX_WS_URL = _substrateChain.wsUrl;
 
@@ -46,7 +45,7 @@ async function getAssetDecimals(
 
 export type SubstrateToEvmParams = {
   amount: string;
-  recipient: string; // EVM 0x address on Sepolia
+  recipient: string; // EVM 0x address on the other side
   senderAddress: string; // Substrate ss58 address on Polkadex
   assetId: number;
   token: BridgeTokenConfig;
@@ -123,7 +122,7 @@ export async function transferSubstrateToEvm(
   // The IsmpHostStateMachine enum on Polkadex is SCALE-encoded as a tagged
   // variant, not a string. Polkadot.js rejects "EVM-11155111" - it needs the
   // object form { Evm: chainId }.
-  const destinationEnum = { Evm: _evmChain.chainId };
+  const destinationEnum = { Evm: EVM_NETWORK.chainId };
 
   // ── Build and sign tx ─────────────────────────────────────────────
   // pallet-hyper-fungible-token send extrinsic:

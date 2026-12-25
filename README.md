@@ -41,7 +41,7 @@ selects the recent gateway history. The mainnet profile pins the Polkadex
 genesis, PDEX, 12 decimals and SS58 prefix 88. The testnet profile accepts
 `CHAIN_NAME`, `CHAIN_SS58` and the venue's native token settings. Mainnet builds
 reject enabled faucet or development-account settings, a configured faucet,
-Sepolia RPCs, and local or insecure service endpoints. A web deployment can use
+Sepolia RPCs, the test bridge addresses, and local or insecure service endpoints. A web deployment can use
 same-origin proxy paths. IPFS needs absolute service URLs.
 
 On upgrade, reconnect the wallet once. Encrypted keys from the original

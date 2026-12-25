@@ -17,12 +17,12 @@ import { useAllSubstrateBalances } from "@/lib/hyperbridge/useAllSubstrateBalanc
 import { useAllEvmTokenBalances } from "@/lib/hyperbridge/useAllEvmTokenBalances";
 import {
   BRIDGE_CHAINS,
+  EVM_NETWORK,
   getRouteSupportedTokens,
 } from "@/config/bridge";
 import type {
   BridgeChainConfig,
   BridgeTokenConfig,
-  EvmChainConfig,
   SubstrateChainConfig,
 } from "@/config/bridge";
 
@@ -30,7 +30,6 @@ import type {
 // Static chain / asset definitions - sourced from central config
 // ---------------------------------------------------------------------------
 
-export const SEPOLIA_CHAIN = BRIDGE_CHAINS.sepolia;
 export const POLKADEX_CHAIN = BRIDGE_CHAINS.polkadex;
 
 export type BridgeDirection = "evm-to-substrate" | "substrate-to-evm";
@@ -99,17 +98,17 @@ export function BridgeProvider({ children }: { children: ReactNode }) {
 
   const isEvmSource = direction === "evm-to-substrate";
 
-  const evmChain = BRIDGE_CHAINS.sepolia as EvmChainConfig;
+  const evmChain = EVM_NETWORK;
   const substrateChain = BRIDGE_CHAINS.polkadex as SubstrateChainConfig;
 
   // Derive source/destination from direction
-  const sourceChain = isEvmSource ? SEPOLIA_CHAIN : POLKADEX_CHAIN;
-  const destinationChain = isEvmSource ? POLKADEX_CHAIN : SEPOLIA_CHAIN;
+  const sourceChain = isEvmSource ? EVM_NETWORK : POLKADEX_CHAIN;
+  const destinationChain = isEvmSource ? POLKADEX_CHAIN : EVM_NETWORK;
 
   // Supported chains and assets come from config
   const allChains = Object.values(BRIDGE_CHAINS);
   const supportedAssets = useMemo(
-    () => getRouteSupportedTokens(SEPOLIA_CHAIN.id, POLKADEX_CHAIN.id),
+    () => getRouteSupportedTokens(EVM_NETWORK.id, POLKADEX_CHAIN.id),
     [],
   );
   const [selectedAsset, setSelectedAsset] = useState<BridgeTokenConfig>(supportedAssets[0]);
@@ -162,10 +161,10 @@ export function BridgeProvider({ children }: { children: ReactNode }) {
   const evmTokenSpecs = useMemo(
     () =>
       supportedAssets
-        .filter((t) => t.ticker !== "WETH" && !!t.chains.sepolia?.address)
+        .filter((t) => t.ticker !== "WETH" && !!t.chains[EVM_NETWORK.id]?.address)
         .map((t) => ({
           ticker: t.ticker,
-          tokenAddress: t.chains.sepolia!.address as `0x${string}`,
+          tokenAddress: t.chains[EVM_NETWORK.id]!.address as `0x${string}`,
           decimals: t.decimals,
         })),
     [supportedAssets],

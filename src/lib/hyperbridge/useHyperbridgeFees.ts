@@ -1,10 +1,9 @@
 import { useEffect, useState, useRef } from "react";
 import { createPublicClient, parseEther, formatEther, toHex } from "viem";
-import { sepolia } from "viem/chains";
 
 import { rpcTransport } from "./rpcTransport";
 
-import { BRIDGE_CHAINS, BRIDGE_TOKENS, RELAYER_FEE } from "@/config/bridge";
+import { BRIDGE_CHAINS, BRIDGE_TOKENS, EVM_CHAIN, EVM_NETWORK, RELAYER_FEE } from "@/config/bridge";
 import type { EvmChainConfig, SubstrateChainConfig } from "@/config/bridge";
 
 export interface FeeEstimate {
@@ -19,7 +18,6 @@ const DEFAULT_FEES: FeeEstimate = {
   ticker: "ETH",
 };
 
-const defaultSourceChain = BRIDGE_CHAINS.sepolia as EvmChainConfig;
 const defaultDestChain = BRIDGE_CHAINS.polkadex as SubstrateChainConfig;
 const _wethToken = BRIDGE_TOKENS.weth;
 
@@ -40,7 +38,7 @@ export function useHyperbridgeFees({
   sourceChainConfig?: EvmChainConfig;
   destChainConfig?: SubstrateChainConfig;
 }) {
-  const srcChain = sourceChainConfig ?? defaultSourceChain;
+  const srcChain = sourceChainConfig ?? EVM_NETWORK;
   const dstChain = destChainConfig ?? defaultDestChain;
 
   const [fees, setFees] = useState<FeeEstimate>(DEFAULT_FEES);
@@ -72,7 +70,7 @@ export function useHyperbridgeFees({
         }
 
         const publicClient = createPublicClient({
-          chain: sepolia,
+          chain: EVM_CHAIN,
           transport: rpcTransport(srcChain.rpcUrl),
         });
 
