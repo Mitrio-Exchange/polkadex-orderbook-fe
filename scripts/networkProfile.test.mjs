@@ -83,6 +83,44 @@ test("Vite exposes only the explicitly declared browser configuration in every r
   } finally {process.env=prior;}
 });
 
+// The mainnet bridge (#414): its own settings, none of the test network's.
+const bridge = {
+  BRIDGE_ETHEREUM_USDT_CONTRACT: "0x1234567890123456789012345678901234567890",
+  BRIDGE_ETHEREUM_RPC_URL: "https://one.example.org,https://two.example.org/v1",
+  BRIDGE_DESTINATION_RPC_URL: "wss://chain.example.org",
+};
+const testnet = { NETWORK: "testnet", VENUE_GENESIS_HASH: testGenesis };
+test("a mainnet build takes the bridge contract with its endpoints, or no contract", async () => {
+  const config = await build(bridge);
+  for (const [key, value] of Object.entries(bridge)) assert.equal(config[key], value, key);
+  assert.equal((await build()).BRIDGE_ETHEREUM_USDT_CONTRACT, "");
+});
+for (const [name, value] of [
+  ["not an address", "0x1234"], ["the empty address", "0x" + "0".repeat(40)], ["the test contract", "0x48224cdCa08DBEb1b388Ad1d408584C23e33DB3B"],
+  ["a mistyped address", "0x620128E2B19193d6Bd244a3AC8D3bBa0541B19C4"], ["the coin itself", "0xdac17f958d2ee523a2206206994597c13d831ec7"], ["the host", "0x620128E2B19193d6Bd244a3AC8D3bBa0541B19c3"],
+]) test("mainnet refuses as its bridge contract " + name, async () =>
+  assert.rejects(build({ ...bridge, BRIDGE_ETHEREUM_USDT_CONTRACT: value }), /BRIDGE_ETHEREUM_USDT_CONTRACT/));
+for (const key of ["BRIDGE_ETHEREUM_RPC_URL", "BRIDGE_DESTINATION_RPC_URL"]) {
+  test("mainnet refuses a bridge contract without " + key, async () => assert.rejects(build({ ...bridge, [key]: "" }), new RegExp(key)));
+}
+for (const value of ["https://one.example.org,http://two.example.org", "https://user@one.example.org", "https://one.example.org/?key=x", "https://ethereum-sepolia-rpc.publicnode.com"]) {
+  test("mainnet refuses the Ethereum endpoint " + value, async () => assert.rejects(build({ ...bridge, BRIDGE_ETHEREUM_RPC_URL: value }), /BRIDGE_ETHEREUM_RPC_URL/));
+}
+for (const value of ["wss://polkadex-testnet.polkadex.ee", "wss://one.example.org,wss://two.example.org"]) {
+  test("mainnet refuses as this chain's endpoint for the bridge " + value, async () =>
+    assert.rejects(build({ ...bridge, BRIDGE_DESTINATION_RPC_URL: value }), /BRIDGE_DESTINATION_RPC_URL/));
+}
+for (const key of ["BRIDGE_USDT_ADDRESS", "BRIDGE_USDT_HFT_ADDRESS", "BRIDGE_ISMP_HOST", "BRIDGE_WETH_HFT_ADDRESS"]) {
+  test("mainnet refuses the test network's " + key, async () => assert.rejects(build({ ...bridge, [key]: "0x1234567890123456789012345678901234567890" }), new RegExp(key)));
+}
+test("mainnet refuses another name for this chain", async () => {
+  await assert.rejects(build({ ...bridge, POLKADEX_STATE_MACHINE: "SUBSTRATE-TEST" }), /POLKADEX_STATE_MACHINE/);
+  await build({ ...bridge, POLKADEX_STATE_MACHINE: "SUBSTRATE-PDEX" });
+});
+for (const key of ["BRIDGE_ETHEREUM_USDT_CONTRACT", "BRIDGE_ETHEREUM_RPC_URL"]) {
+  test("a testnet build refuses the mainnet setting " + key, async () => assert.rejects(build({ ...testnet, [key]: bridge[key] }), new RegExp(key)));
+}
+
 test("a real build rejects private bytes copied from public assets", async () => {
   const { build: viteBuild } = await import("vite");
   const prior = process.env;

@@ -13,14 +13,14 @@ const USDT = BRIDGE_TOKENS.usdt;
 const OURS = USDT.chains.sepolia.hftAddress!;
 const chain = vi.hoisted(() => ({
   contract: "" as string | null, precision: 6 as number | null, places: 6, fee: "2000000" as string | null, collector: "someone" as string | null,
-  asked: [] as unknown[], down: false, hangs: false,
+  asked: [] as unknown[], down: false, hangs: false, evmId: 11155111 as number | Error,
 }));
 const evm = vi.hoisted(() => ({ feeOf: [true, 1_000_000n, 1n] as unknown, minAmountOf: 10_000n as unknown, leftToday: 5_000_000n as unknown, asked: [] as unknown[] }));
 const no = () => new ContractFunctionExecutionError(new ContractFunctionRevertedError({ abi: [], functionName: "x" }), { abi: [], functionName: "x" });
 const codec = (value: unknown) => ({ toJSON: () => value });
 vi.mock("viem", async (original) => ({
   ...await original<typeof import("viem")>(),
-  createPublicClient: () => ({ readContract: async (call: { functionName: "feeOf" | "minAmountOf" | "leftToday"; address: string; args?: unknown[] }) => {
+  createPublicClient: () => ({ getChainId: async () => { if (chain.evmId instanceof Error) throw chain.evmId; return chain.evmId; }, readContract: async (call: { functionName: "feeOf" | "minAmountOf" | "leftToday"; address: string; args?: unknown[] }) => {
     evm.asked.push([call.functionName, call.address, ...(call.args ?? [])]);
     const value = evm[call.functionName];
     if (value instanceof Error) throw value;
@@ -40,7 +40,7 @@ vi.mock("./substrateApiSingleton", () => ({ getSubstrateApi: () => {
 const reason = (work: Promise<unknown>) => work.then(() => "ready", (cause) => (cause instanceof BridgeStopped ? cause.reason : cause));
 
 beforeEach(() => {
-  Object.assign(chain, { contract: OURS.toLowerCase(), precision: 6, places: 6, fee: "2000000", collector: "someone", asked: [], down: false, hangs: false });
+  Object.assign(chain, { contract: OURS.toLowerCase(), precision: 6, places: 6, fee: "2000000", collector: "someone", asked: [], down: false, hangs: false, evmId: 11155111 });
   Object.assign(evm, { feeOf: [true, 1_000_000n, 1n], minAmountOf: 10_000n, leftToday: 5_000_000n, asked: [] });
 });
 
@@ -109,6 +109,14 @@ describe.each([["towards", true], ["away from", false]])("%s this chain", (_name
   it("is closed when this chain reads the coin at another scale", async () => {
     chain.precision = 18;
     expect(await reason(readBridgeTerms(USDT, inbound))).toBe("closed");
+  });
+  it("is closed when the endpoint on the other side is another network", async () => {
+    chain.evmId = 1;
+    expect(await reason(readBridgeTerms(USDT, inbound))).toBe("closed");
+  });
+  it("is unread when the endpoint does not say which network it is", async () => {
+    chain.evmId = new Error("rpc down");
+    expect(await reason(readBridgeTerms(USDT, inbound))).toBe("unread");
   });
   it("is unread when this chain cannot be reached", async () => {
     chain.down = true;

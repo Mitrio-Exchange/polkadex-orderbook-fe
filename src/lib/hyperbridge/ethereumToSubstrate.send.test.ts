@@ -25,7 +25,8 @@ vi.mock("./substrateApiSingleton", () => ({ getSubstrateApi: async () => ({ quer
 vi.mock("@hyperbridge/sdk", () => ({ WrappedHyperFungibleTokenABI: [] }));
 vi.mock("viem", async (original) => ({
   ...await original<typeof import("viem")>(),
-  createPublicClient: () => ({
+  createPublicClient: ({ chain }: { chain: { id: number } }) => ({
+    getChainId: async () => chain.id,
     readContract: async ({ functionName }: { functionName: string }) => {
       net.reads.push(functionName);
       if (net.down === functionName) throw new Error("rpc down");
