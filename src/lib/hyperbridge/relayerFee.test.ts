@@ -11,6 +11,7 @@ import { useHyperbridgeFees } from "./useHyperbridgeFees";
 // use of it is in src/pages/Bridge.test.tsx.
 const net = vi.hoisted(() => ({ out: vi.fn(), in: vi.fn(), quote: vi.fn() }));
 vi.mock("@/config/bridge", async (original) => ({ ...await original<object>(), RELAYER_FEE: 7n }));
+vi.mock("./terms", () => ({ readBridgeTerms: async () => ({ fee: 0n, least: 1n, most: null }) }));
 vi.mock("@hyperbridge/sdk", () => ({ WrappedHyperFungibleTokenABI: [] }));
 vi.mock("viem", async (original) => ({
   ...await original<object>(),
@@ -37,14 +38,14 @@ it("is zero", async () => {
 });
 
 it("goes into the transaction towards this chain", async () => {
-  await expect(transferTokens({ amount: "1", token: BRIDGE_TOKENS.weth, walletClient: {} as never,
+  await expect(transferTokens({ amount: "1", token: BRIDGE_TOKENS.weth, shownFee: 0n, walletClient: {} as never,
     address: "0x1111111111111111111111111111111111111111", recipient: `0x${"22".repeat(32)}` })).rejects.toThrow("sent");
   expect(net.in).toHaveBeenCalledWith(expect.objectContaining({ relayerFee: 7n }));
 });
 
 it("goes into the transaction away from this chain", async () => {
   net.out.mockImplementation(() => { throw new Error("sent"); });
-  await expect(transferSubstrateToEvm({ amount: "1", assetId: 3, recipient: `0x${"a".repeat(40)}`, senderAddress: "fixture" }))
+  await expect(transferSubstrateToEvm({ amount: "1", assetId: 3, token: BRIDGE_TOKENS.weth, shownFee: 0n, recipient: `0x${"a".repeat(40)}`, senderAddress: "fixture" }))
     .rejects.toThrow("sent");
   expect(net.out).toHaveBeenCalledWith(expect.objectContaining({ relayerFee: 7n }));
 });

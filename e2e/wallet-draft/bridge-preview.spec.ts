@@ -10,7 +10,7 @@ test("a signed-out trader can check both bridge routes without connecting or sen
   await main.getByRole("button", { name: "Swap direction" }).click();
   await expect(main.getByText("Check your Sepolia Testnet wallet for the coins.")).toBeVisible();
   await expect(main.getByText("You receive")).toBeVisible();
-  await expect(main.getByRole("button", { name: /connect|send ETH|bridge ETH|withdraw ETH/i })).toHaveCount(0);
+  await expect(main.getByRole("button", { name: /connect|send (ETH|USDT)|bridge (ETH|USDT)|withdraw (ETH|USDT)/i })).toHaveCount(0);
 });
 
 for (const [width, text] of [[320, 100], [320, 200], [320, 400], [1280, 100]]) {
@@ -65,8 +65,10 @@ test("bridge fees take nothing from the amount, both ways", async ({ page }) => 
   await expect(fees).toBeVisible({ timeout: 1500 });
   const wallet = fees.getByRole("group", { name: "Paid from your wallet" });
   const deducted = fees.getByText(/Taken from the amount|Bridge fee \(/);
-  const receives = fees.getByText("1 ETH", { exact: true });
+  const receives = fees.getByText("1 USDT", { exact: true });
+  await expect(main.getByRole("combobox").getByRole("option")).toHaveText(["USDT - Tether USD"]);
   await expect(wallet).toContainText("Network fee in ETH");
+  await expect(wallet).toContainText("Shown before you send");
   await expect(receives).toBeVisible();
   await expect(deducted).toHaveCount(0);
   await main.getByRole("button", { name: "Swap direction" }).press("Enter");
@@ -74,5 +76,5 @@ test("bridge fees take nothing from the amount, both ways", async ({ page }) => 
   await expect(wallet).toContainText("Network fee in ");
   await expect(receives).toBeVisible();
   await expect(deducted).toHaveCount(0);
-  await expect(main.getByRole("button", { name: "Send ETH" })).toHaveCount(0);
+  await expect(main.getByRole("button", { name: "Send USDT" })).toHaveCount(0);
 });

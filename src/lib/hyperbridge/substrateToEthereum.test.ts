@@ -1,11 +1,15 @@
 import { beforeEach, expect, it, vi } from "vitest";
+import { BRIDGE_TOKENS } from "@/config/bridge";
+import { BridgeStopped } from "@/lib/bridge/stopped";
 import { transferSubstrateToEvm } from "./substrateToEthereum";
 
 const mocks = vi.hoisted(() => ({
   metadata: vi.fn(),
   send: vi.fn(),
   enable: vi.fn(),
+  terms: vi.fn(),
 }));
+vi.mock("./terms", () => ({ readBridgeTerms: mocks.terms }));
 vi.mock("@polkadot/extension-dapp", () => ({
   web3Enable: mocks.enable,
   web3FromAddress: async () => ({ signer: { signPayload: vi.fn() } }),
@@ -19,11 +23,13 @@ vi.mock("@polkadot/api", () => ({
   }) },
 }));
 
-const request = { amount: "0.00000001", assetId: 3, recipient: "0x" + "a".repeat(40), senderAddress: "fixture" };
+const request = { amount: "0.00000001", assetId: 3, recipient: "0x" + "a".repeat(40), senderAddress: "fixture",
+  token: BRIDGE_TOKENS.weth, shownFee: 0n };
 
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.enable.mockResolvedValue([{}]);
+  mocks.terms.mockResolvedValue({ fee: 0n, least: 1n, most: null });
   mocks.metadata.mockResolvedValue({ toJSON: () => ({ decimals: 12 }) });
   mocks.send.mockReturnValue({
     signAndSend: async (_address: string, _options: unknown, done: (event: unknown) => void) =>
@@ -66,4 +72,47 @@ it("stops before the wallet if the scale changed since the balance was read", as
   await expect(transferSubstrateToEvm(stale)).rejects.toThrow();
   expect(mocks.enable).not.toHaveBeenCalled();
   expect(mocks.send).not.toHaveBeenCalled();
+});
+
+// The rules of the runtime and of our contract on the other side (#418).
+const usdt = { ...request, assetId: 777001, token: BRIDGE_TOKENS.usdt, amount: "100", shownFee: 1_000_000n };
+const usdtTerms = (more: object = {}) => {
+  mocks.metadata.mockResolvedValue({ toJSON: () => ({ decimals: 6 }) });
+  mocks.terms.mockResolvedValue({ fee: 1_000_000n, least: 1n, most: null, ...more });
+};
+
+it("sends the amount itself, without an expiry, when the fee is the one that was shown", async () => {
+  usdtTerms();
+  await transferSubstrateToEvm(usdt);
+  expect(mocks.terms).toHaveBeenCalledWith(BRIDGE_TOKENS.usdt, false);
+  expect(mocks.send).toHaveBeenCalledWith(expect.objectContaining({ assetId: 777001, amount: 100_000_000n, timeout: 0n }));
+});
+
+it.each([
+  ["the fee changed", { fee: 2_000_000n }], ["less can be paid out today", { most: 99_999_999n }], ["the amount is too small now", { least: 100_000_001n }],
+])("stops before the wallet when %s", async (_name, more) => {
+  usdtTerms(more);
+  const cause = await transferSubstrateToEvm(usdt).catch((e: unknown) => e);
+  expect(cause).toBeInstanceOf(BridgeStopped);
+  expect(cause).toMatchObject({ reason: "changed" });
+  expect(mocks.enable).not.toHaveBeenCalled();
+});
+
+it("sends as much as can still be paid out today", async () => {
+  usdtTerms({ most: 100_000_000n });
+  await transferSubstrateToEvm(usdt);
+  expect(mocks.send).toHaveBeenCalledOnce();
+});
+
+it("refuses a number that is not the coin's own", async () => {
+  usdtTerms();
+  await expect(transferSubstrateToEvm({ ...usdt, assetId: 3 })).rejects.toThrow();
+  expect(mocks.enable).not.toHaveBeenCalled();
+});
+
+it("passes on that the bridge is closed for the coin", async () => {
+  usdtTerms();
+  mocks.terms.mockRejectedValue(new BridgeStopped("closed"));
+  await expect(transferSubstrateToEvm(usdt)).rejects.toMatchObject({ reason: "closed" });
+  expect(mocks.enable).not.toHaveBeenCalled();
 });

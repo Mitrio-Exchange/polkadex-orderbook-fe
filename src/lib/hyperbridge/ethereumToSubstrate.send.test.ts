@@ -13,7 +13,15 @@ import { transferTokens } from "./ethereumToSubstrate";
 const net = vi.hoisted(() => ({
   log: [] as string[], allowance: 0n, weth: false, fee: 7n as bigint | null, grant: undefined as bigint | undefined,
   reads: [] as string[], strict: true, lag: 0, approval: "success", send: "success", events: ["PostRequestEvent"] as string[], down: "" as string, trial: "yes", tried: [] as string[], later: "", waited: 0,
+  // What our contract asks (#418), one answer for each read. The last one stays.
+  bridgeFees: [0n] as bigint[], least: 0n, contract: undefined as string | undefined, sent: [] as object[],
 }));
+// This chain has each coin's own contract registered, unless a test names another.
+vi.mock("./substrateApiSingleton", () => ({ getSubstrateApi: async () => ({ query: { hyperFungibleToken: {
+  tokenContracts: async (_chain: object, id: string) => ({ toJSON: () => net.contract ??
+    Object.values(BRIDGE_TOKENS).find((token) => token.chains.polkadex?.assetId === id)?.chains.sepolia.hftAddress?.toLowerCase() }),
+  precisions: async (id: string) => ({ toJSON: () => Object.values(BRIDGE_TOKENS).find((token) => token.chains.polkadex?.assetId === id)?.decimals }),
+} } }) }));
 vi.mock("@hyperbridge/sdk", () => ({ WrappedHyperFungibleTokenABI: [] }));
 vi.mock("viem", async (original) => ({
   ...await original<typeof import("viem")>(),
@@ -22,6 +30,8 @@ vi.mock("viem", async (original) => ({
       net.reads.push(functionName);
       if (net.down === functionName) throw new Error("rpc down");
       if (functionName === "isWeth") return net.weth;
+      if (functionName === "feeOf") return [true, net.bridgeFees.length > 1 ? net.bridgeFees.shift() : net.bridgeFees[0], 1n];
+      if (functionName === "minAmountOf") return net.least;
       if (functionName === "quote") { if (net.fee === null) throw no("quote"); return net.fee; }
       if (net.lag > 0) { net.lag -= 1; return 0n; }
       return net.allowance;
@@ -45,6 +55,7 @@ vi.mock("viem", async (original) => ({
   }),
   getContract: () => ({ write: { send: async ([params]: [{ amount: bigint }], { value }: { value: bigint }) => {
     net.log.push(`send ${params.amount} with ${value}`);
+    net.sent.push(params);
     if (net.down === "send") throw new Error("lost");
     return "send";
   } } }),
@@ -58,8 +69,8 @@ const walletClient = { writeContract: async ({ functionName, args }: { functionN
   if (net.approval === "success") net.allowance = net.grant ?? args[1];
   return "approve";
 } };
-const send = (amount = "2.5", token = BRIDGE_TOKENS.usdt) => {
-  const result = transferTokens({ amount, token, walletClient: walletClient as never, address: "0x1111111111111111111111111111111111111111",
+const send = (amount = "2.5", token = BRIDGE_TOKENS.usdt, shownFee = 0n) => {
+  const result = transferTokens({ amount, token, shownFee, walletClient: walletClient as never, address: "0x1111111111111111111111111111111111111111",
     recipient: `0x${"22".repeat(32)}` });
   const settled = result.then(() => null, (cause: unknown) => cause);
   return vi.runAllTimersAsync().then(() => settled);
@@ -69,7 +80,8 @@ const stopped = (cause: unknown) => (cause instanceof BridgeStopped ? cause.reas
 beforeEach(() => {
   vi.useFakeTimers();
   Object.assign(net, { log: [], reads: [], allowance: 0n, weth: false, fee: 7n, grant: undefined, strict: true, lag: 0,
-    approval: "success", send: "success", events: ["PostRequestEvent"], down: "", trial: "yes", tried: [], later: "", waited: 0 });
+    approval: "success", send: "success", events: ["PostRequestEvent"], down: "", trial: "yes", tried: [], later: "", waited: 0,
+    bridgeFees: [0n], least: 0n, contract: undefined, sent: [] });
   return () => vi.useRealTimers();
 });
 
@@ -92,6 +104,49 @@ describe("what the bridge may take", () => {
     net.weth = true;
     expect(await send("1", BRIDGE_TOKENS.weth)).toBeNull();
     expect(net.log).toEqual(["send 1000000000000000000 with 1000000000000000007"]);
+  });
+});
+
+describe("the bridge's own fee (#418)", () => {
+  it("is approved with the amount, and the amount itself is what goes", async () => {
+    net.bridgeFees = [1_000_000n];
+    expect(await send("100", BRIDGE_TOKENS.usdt, 1_000_000n)).toBeNull();
+    expect(net.log).toEqual(["approve 101000000", "send 100000000 with 7"]);
+  });
+  it("is asked for again when an approval covers the amount only", async () => {
+    net.bridgeFees = [1_000_000n];
+    net.allowance = 100_000_000n;
+    expect(await send("100", BRIDGE_TOKENS.usdt, 1_000_000n)).toBeNull();
+    expect(net.log).toEqual(["approve 0", "approve 101000000", "send 100000000 with 7"]);
+  });
+  it.each([0n, 999_999n, 1_000_001n])("stops the send when %s was shown and it is 1000000 now", async (shown) => {
+    net.bridgeFees = [1_000_000n];
+    expect(stopped(await send("100", BRIDGE_TOKENS.usdt, shown))).toBe("changed");
+    expect(net.log).toEqual([]);
+  });
+  it("stops the send when it changes while the approval waits", async () => {
+    net.bridgeFees = [1_000_000n, 2_000_000n];
+    expect(stopped(await send("100", BRIDGE_TOKENS.usdt, 1_000_000n))).toBe("changed");
+    expect(net.log).toEqual(["approve 101000000"]);
+  });
+});
+
+describe("our contract's other rules (#418)", () => {
+  it("get a request that never expires", async () => {
+    await send();
+    expect(net.sent).toEqual([expect.objectContaining({ timeout: 0n, amount: 2_500_000n })]);
+  });
+  it("stop an amount below the smallest one before the wallet is asked", async () => {
+    net.least = 2_500_001n;
+    expect(stopped(await send())).toBe("changed");
+    expect(net.log).toEqual([]);
+    net.least = 2_500_000n;
+    expect(await send()).toBeNull();
+  });
+  it("get no approval for a contract that this chain does not know, so no coins go where they cannot arrive", async () => {
+    net.contract = "0x080e4d3a1afec4025de70d0b432359ee1781e794";
+    expect(stopped(await send())).toBe("closed");
+    expect(net.log).toEqual([]);
   });
 });
 
