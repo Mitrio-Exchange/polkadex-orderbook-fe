@@ -65,6 +65,16 @@ export const BRIDGE = {
   outbound: (network: string) => `Check your ${network} wallet for the coins.`,
   declined: "Your wallet turned down this request.",
   afterDecline: "Check recent sends in your wallet before you try again.",
+  notSent: "No coins were sent.",
+  stopped: {
+    approval: "The bridge was not allowed to take this amount. Try again, and keep the amount your wallet shows.",
+    wallet: "Your wallet did not send the approval. Check its network and its balance for fees, then try again.",
+    waiting: "The approval is taking a while. Wait until your wallet shows it as done, then try again.",
+    trial: "The network would turn this down. Check that your wallet has enough for the amount and the network fee.",
+    unread: "We could not reach the network. Check your connection and try again.",
+  },
+  refused: "The network turned down this request.",
+  afterRefused: "Your coins did not move. The network keeps its fee.",
   unknown: "We could not check if the coins were sent.",
   afterUnknown: "Check recent sends in your wallet before you send again.",
 };

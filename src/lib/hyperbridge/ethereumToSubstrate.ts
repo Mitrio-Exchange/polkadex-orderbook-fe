@@ -1,127 +1,41 @@
-import { bridgeUnits } from "@/lib/bridge/units";
 import {
-  IsmpClient,
-  EvmChain,
-  SubstrateChain,
-  createQueryClient,
-  postRequestCommitment,
   WrappedHyperFungibleTokenABI,
 } from "@hyperbridge/sdk";
 import type { HexString } from "@polkadot/util/types";
 import { u8aToHex } from "@polkadot/util";
-import Keyring, { decodeAddress } from "@polkadot/keyring";
+import { decodeAddress } from "@polkadot/keyring";
 import { sepolia } from "viem/chains";
 import {
   createPublicClient,
   getContract,
   parseEventLogs,
   toHex,
-  maxUint256,
   type Address,
   type WalletClient,
 } from "viem";
 
-import { rpcTransport } from "./rpcTransport";
-import HOST_MODULE from "./abis/ethSepoliaHostModule";
-import FEE_TOKEN_MODULE from "./abis/ethSepoliaFeeTokenModule";
-
-import { BRIDGE_CHAINS, BRIDGE_TOKENS, BRIDGE_ROUTES } from "@/config/bridge";
+import { bridgeUnits } from "@/lib/bridge/units";
+import { BridgeStopped } from "@/lib/bridge/stopped";
+import { BRIDGE_CHAINS } from "@/config/bridge";
 import type {
   BridgeTokenConfig,
   EvmChainConfig,
   SubstrateChainConfig,
 } from "@/config/bridge";
+import { allowAmount } from "./approval";
+import { rpcTransport, saidNo } from "./rpcTransport";
+import HOST_MODULE from "./abis/ethSepoliaHostModule";
 
 const _substrateChain = BRIDGE_CHAINS.polkadex as SubstrateChainConfig;
 const _evmChain = BRIDGE_CHAINS.sepolia as EvmChainConfig;
-const _route = BRIDGE_ROUTES[0];
 
-const sepoliaRpcURL = _evmChain.rpcUrl;
-const indexerUrl = _route.indexerUrl;
-const destinationRpcUrl = _substrateChain.wsUrl;
-
-export const Source = {
-  name: _evmChain.name,
-  chainId: _evmChain.chainId,
-  stateMachineId: _evmChain.stateMachineId,
-  networkType: "testnet",
-  rpcUrls: [sepoliaRpcURL],
-  consensus: { layer: "Ethereum Sepolia", stateId: _evmChain.consensusStateId },
-  ismpHost: _evmChain.ismpHost,
-} as const;
-
-export const Destination = {
-  group: "substrate",
-  name: _substrateChain.name,
-  networkType: "testnet",
-  chainId: _substrateChain.stateMachineId,
-  consensus: { layer: "Polkadex", stateId: _substrateChain.consensusStateId },
-  rpcUrls: [destinationRpcUrl],
-  estimatedTransferTime: "10-15 minutes",
-};
-
-const _wethToken = BRIDGE_TOKENS.weth;
-
-export const Token = {
-  name: _wethToken.name,
-  symbol: _wethToken.ticker,
-  address: _wethToken.chains.sepolia?.address as `0x${string}`,
-  decimals: _wethToken.decimals,
-};
-
-const singleton = <T>(fn: () => T) => {
-  const EMPTY = "$EMPTY$";
-  let output: T | typeof EMPTY = EMPTY;
-  return (): T => {
-    if (output !== EMPTY) return output;
-    output = fn();
-    return output;
-  };
-};
-
-export const getIndexer = singleton(() => {
-  const query_client = createQueryClient({ url: indexerUrl });
-
-  const sourceChain = EvmChain.fromParams({
-    chainId: _evmChain.chainId,
-    rpcUrl: Source.rpcUrls[0],
-    host: Source.ismpHost,
-    consensusStateId: Source.consensus.stateId,
-  });
-
-  return Promise.all([
-    SubstrateChain.connect({
-      wsUrl: Destination.rpcUrls[0],
-      consensusStateId: Destination.consensus.stateId,
-      hasher: _substrateChain.hasher,
-      stateMachineId: Destination.chainId,
-    }),
-    SubstrateChain.connect({
-      wsUrl: indexerUrl.replace("https://", "wss://"),
-      consensusStateId: "PAS0",
-      hasher: "Blake2",
-      stateMachineId: "KUSAMA-4009",
-    }),
-  ]).then(
-    ([destChain, hyperbridgeChain]) =>
-      new IsmpClient({
-        source: sourceChain,
-        dest: destChain,
-        hyperbridge: hyperbridgeChain,
-        queryClient: query_client,
-        pollInterval: 1000,
-      })
-  );
-});
-
-async function createHelpers(
+function createHelpers(
   hftAddress: Address,
   walletClient: WalletClient,
-  address: Address
 ) {
   const publicClient = createPublicClient({
     chain: sepolia,
-    transport: rpcTransport(sepoliaRpcURL),
+    transport: rpcTransport(_evmChain.rpcUrl),
   });
 
   const wrappedHft = getContract({
@@ -130,12 +44,7 @@ async function createHelpers(
     client: { public: publicClient, wallet: walletClient },
   });
 
-  return { publicClient, walletClient, wrappedHft, address };
-}
-
-export function encodePolkaAddress(polkaAddress?: string): string {
-  const keyring = new Keyring();
-  return polkaAddress ? keyring.encodeAddress(polkaAddress, 0) : "";
+  return { publicClient, wrappedHft };
 }
 
 export type BridgeTransferParams = {
@@ -146,39 +55,43 @@ export type BridgeTransferParams = {
   address: Address;
 };
 
-type THelper = Awaited<ReturnType<typeof createHelpers>>;
+// The ABI marks quote() as nonpayable, but it's a pure read - use an inline
+// view ABI so viem's readContract accepts it.
+const QUOTE_ABI = [
+  {
+    type: "function",
+    name: "quote",
+    stateMutability: "view",
+    inputs: [
+      {
+        name: "params",
+        type: "tuple",
+        components: [
+          { name: "dest", type: "bytes" },
+          { name: "to", type: "bytes" },
+          { name: "amount", type: "uint256" },
+          { name: "timeout", type: "uint64" },
+          { name: "relayerFee", type: "uint256" },
+          { name: "data", type: "bytes" },
+        ],
+      },
+    ],
+    outputs: [{ name: "", type: "uint256" }],
+  },
+] as const;
 
-async function getCommitment(helper: THelper, tx_hash: HexString) {
-  await new Promise((resolve) => setTimeout(resolve, 5000));
+/** Before the request is sent, a network that cannot be read means that no coins moved. */
+const read = <T>(work: Promise<T>): Promise<T> =>
+  work.catch((cause) => { throw cause instanceof BridgeStopped ? cause : new BridgeStopped("unread", cause); });
 
-  const receipt = await helper.publicClient.waitForTransactionReceipt({
-    hash: tx_hash,
-    confirmations: 1,
-  });
-
-  const event = parseEventLogs({
-    abi: HOST_MODULE.ABI,
-    logs: receipt.logs,
-  })[0];
-
-  if (event.eventName !== "PostRequestEvent") {
-    throw new Error("Unexpected Event type");
-  }
-
-  const request = event.args;
-  const commitment = postRequestCommitment(request).commitment;
-
-  return { ...request, commitment };
-}
-
+/**
+ * Send coins from the source network to the wallet on this chain.
+ *
+ * A BridgeStopped error says that no coins moved, and why. Any other error after the wallet was asked
+ * leaves the outcome unknown.
+ */
 export async function transferTokens(params: BridgeTransferParams) {
-  const {
-    amount,
-    recipient,
-    token,
-    walletClient: sourceWalletClient,
-    address: sourceAddress,
-  } = params;
+  const { amount, recipient, token, walletClient, address } = params;
 
   const amountWei = bridgeUnits(amount, token.decimals);
   const hftAddress = (token.chains.sepolia?.hftAddress ?? "") as Address;
@@ -189,52 +102,15 @@ export async function transferTokens(params: BridgeTransferParams) {
     );
   }
 
-  const { address, publicClient, walletClient, wrappedHft } =
-    await createHelpers(hftAddress, sourceWalletClient, sourceAddress);
-
-  const tokenAddress = (token.chains.sepolia?.address ?? "") as Address;
-
+  const { publicClient, wrappedHft } = createHelpers(hftAddress, walletClient);
   const to: HexString = u8aToHex(decodeAddress(recipient, false));
-  const destBytes = toHex(Destination.chainId);
 
-  // ── Step 1: Check if contract uses native ETH (isWeth mode) ──────────────
-  // When isWeth=true the contract wraps native ETH itself - no ERC20 approval.
-  // When isWeth=false the underlying ERC20 must be approved to the HFT contract.
-  const isWeth = (await publicClient.readContract({
-    address: hftAddress,
-    abi: WrappedHyperFungibleTokenABI,
-    functionName: "isWeth",
-  })) as boolean;
-
-  if (!isWeth) {
-    const wethAllowance = await publicClient.readContract({
-      address: tokenAddress,
-      abi: FEE_TOKEN_MODULE.ABI,
-      functionName: "allowance",
-      args: [address, hftAddress],
-    });
-
-    if ((wethAllowance as bigint) < amountWei) {
-      const approveTxHash = await walletClient.writeContract({
-        address: tokenAddress,
-        abi: FEE_TOKEN_MODULE.ABI,
-        functionName: "approve",
-        args: [hftAddress, maxUint256],
-        account: address,
-        chain: sepolia,
-      });
-
-      await publicClient.waitForTransactionReceipt({ hash: approveTxHash });
-    }
-  }
-
-  // ── Step 2: Build send params ─────────────────────────────────────────────
   // relayerFee must be 0 for the isWeth=true path. When relayerFee > 0 the
   // contract tries to pull that amount in WETH9 ERC20 (the underlying) from
   // the caller, which fails unless the user has pre-approved the underlying.
   // The ISMP dispatch fee is covered by msg.value on this testnet (fee = 0).
   const sendParams = {
-    dest: destBytes,
+    dest: toHex(_substrateChain.stateMachineId),
     to,
     amount: amountWei,
     timeout: BigInt(3600),
@@ -242,66 +118,51 @@ export async function transferTokens(params: BridgeTransferParams) {
     data: "0x" as `0x${string}`,
   } as const;
 
-  // quote() may revert if the destination chain isn't configured yet in the
-  // HFT contract. Treat that as 0 native fee (same behaviour as the SDK).
-  // The ABI marks quote() as nonpayable, but it's a pure read - use an inline
-  // view ABI so viem's readContract accepts it.
-  const QUOTE_ABI = [
-    {
-      type: "function",
-      name: "quote",
-      stateMutability: "view",
-      inputs: [
-        {
-          name: "params",
-          type: "tuple",
-          components: [
-            { name: "dest", type: "bytes" },
-            { name: "to", type: "bytes" },
-            { name: "amount", type: "uint256" },
-            { name: "timeout", type: "uint64" },
-            { name: "relayerFee", type: "uint256" },
-            { name: "data", type: "bytes" },
-          ],
-        },
-      ],
-      outputs: [{ name: "", type: "uint256" }],
-    },
-  ] as const;
+  // When isWeth=true the contract wraps native ETH itself - no ERC20 approval.
+  const isWeth = (await read(publicClient.readContract({
+    address: hftAddress,
+    abi: WrappedHyperFungibleTokenABI,
+    functionName: "isWeth",
+  }))) as boolean;
 
-  let nativeValue = 0n;
-  try {
-
-    nativeValue = (await publicClient.readContract({
-      address: hftAddress,
-      abi: QUOTE_ABI,
-      functionName: "quote",
-      args: [sendParams],
-    })) as bigint;
-
-  } catch (e) {
-    console.warn(
-      "quote() reverted - destination may not be configured yet. Proceeding with 0 native fee.",
-      e
-    );
+  if (!isWeth) {
+    await allowAmount({
+      publicClient, walletClient, chain: sepolia, token: (token.chains.sepolia?.address ?? "") as Address,
+      spender: hftAddress, owner: address, amount: amountWei,
+    });
   }
+
+  // The contract on the test network does not answer quote() and takes a request without a fee, so a
+  // quote it turns down counts as zero. The trial below is what decides.
+  const nativeValue = (await read(publicClient.readContract({
+    address: hftAddress,
+    abi: QUOTE_ABI,
+    functionName: "quote",
+    args: [sendParams],
+  }).catch((cause) => { if (saidNo(cause)) return 0n; throw cause; }))) as bigint;
 
   // When isWeth=true, msg.value must cover both the bridge amount and the fee
   // because the contract wraps native ETH internally (no separate ERC20 lock).
-  const txValue = isWeth ? amountWei + nativeValue : nativeValue;
+  const value = isWeth ? amountWei + nativeValue : nativeValue;
 
-  // ── Step 3: Send ──────────────────────────────────────────────────────────
+  // Try this exact request without sending it. One the network would turn down costs its fee for nothing.
+  await read(publicClient.simulateContract({
+    address: hftAddress, abi: WrappedHyperFungibleTokenABI, functionName: "send", args: [sendParams], value, account: address,
+  }).catch((cause) => { throw saidNo(cause) ? new BridgeStopped("trial", cause) : cause; }));
 
-  const hash = await wrappedHft.write.send([sendParams], {
-    value: txValue,
-    account: address,
-    chain: sepolia,
-  });
+  const hash = await wrappedHft.write.send([sendParams], { value, account: address, chain: sepolia });
 
-  await getCommitment(
-    { publicClient, walletClient, wrappedHft, address },
-    hash
-  );
+  let receipt = await publicClient.waitForTransactionReceipt({ hash, confirmations: 1 });
+  // One block can still be replaced, and the request can then succeed in another. Say no only when it stays no.
+  if (receipt.status !== "success") {
+    await publicClient.waitForTransactionReceipt({ hash, confirmations: 3 });
+    // Asked again: the wait gives back the receipt it first saw.
+    receipt = await publicClient.getTransactionReceipt({ hash });
+  }
+  if (receipt.status !== "success") throw new BridgeStopped("refused");
+  // A wallet can replace a request with an empty one, which also succeeds. Only the bridge's own event counts.
+  const sent = parseEventLogs({ abi: HOST_MODULE.ABI, logs: receipt.logs });
+  if (!sent.some(({ eventName }) => eventName === "PostRequestEvent")) throw new Error("The receipt holds no bridge request");
 
   return hash;
 }

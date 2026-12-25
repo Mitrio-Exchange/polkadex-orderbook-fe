@@ -1,5 +1,6 @@
 import BigNumber from "bignumber.js";
 import { canonicalAmountText } from "@/lib/amount/amountFormat";
+import { BridgeStopped } from "@/lib/bridge/stopped";
 import { BridgePrecisionError, fitsScale } from "@/lib/bridge/units";
 import { AMOUNT_INPUT } from "@/copy/amountInput";
 import { useEffect, useId, useRef, useState } from "react";
@@ -477,6 +478,9 @@ function BridgeLiveInner() {
         toast.error(B.precision(e.places));
       } else if (walletDeclined(e)) {
         toast.error(B.declined, { description: B.afterDecline });
+      } else if (e instanceof BridgeStopped) {
+        if (e.reason === "refused") toast.error(B.refused, { description: B.afterRefused });
+        else toast.error(B.notSent, { description: B.stopped[e.reason] });
       } else {
         toast.error(B.unknown, { description: B.afterUnknown });
       }

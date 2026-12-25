@@ -6,6 +6,8 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { mainnet, sepolia } from "viem/chains";
 import { CHAIN } from "@/config/brand";
 import { BRIDGE_CHAINS } from "@/config/bridge";
+import { BRIDGE as B } from "@/copy/bridge";
+import { BridgeStopped } from "@/lib/bridge/stopped";
 import { MemoryRouter } from "react-router-dom";
 import { Bridge } from "./Bridge";
 
@@ -146,6 +148,7 @@ it.each([
 it.each([
   ["in", { code: 4001 }],
   ["out", { cause: { cause: { code: 4001 } } }],
+  ["in", new BridgeStopped("wallet", { code: 4001 })],
 ] as const)("gives a remedy for an explicit wallet refusal on %s", async (dir, error) => {
   (dir === "in" ? wallet.inbound : wallet.outbound).mockRejectedValueOnce(error);
   render(<Bridge />);
@@ -171,6 +174,23 @@ it.each(["in", "out"] as const)("keeps an unconfirmed %s result unknown and hide
     { description: "Check recent sends in your wallet before you send again." },
   ));
   expect(wallet.success).not.toHaveBeenCalled();
+});
+
+it.each(["wallet", "waiting", "approval", "trial", "unread"] as const)("says that no coins were sent when it stopped before sending (%s)", async (reason) => {
+  wallet.inbound.mockRejectedValueOnce(new BridgeStopped(reason));
+  render(<Bridge />);
+  enterAmount();
+  send();
+  await waitFor(() => expect(wallet.error).toHaveBeenCalledExactlyOnceWith(B.notSent, { description: B.stopped[reason] }));
+  expect(wallet.info).not.toHaveBeenCalled();
+});
+
+it("says that the network turned a sent request down, and that the coins did not move", async () => {
+  wallet.inbound.mockRejectedValueOnce(new BridgeStopped("refused"));
+  render(<Bridge />);
+  enterAmount();
+  send();
+  await waitFor(() => expect(wallet.error).toHaveBeenCalledExactlyOnceWith(B.refused, { description: B.afterRefused }));
 });
 
 it("asks for the EVM wallet when its sending client is missing but can still receive there", async () => {
