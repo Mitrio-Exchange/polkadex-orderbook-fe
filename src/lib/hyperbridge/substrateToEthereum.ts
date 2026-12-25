@@ -2,7 +2,7 @@ import { ApiPromise, WsProvider } from "@polkadot/api";
 import { web3Enable, web3FromAddress } from "@polkadot/extension-dapp";
 import { bridgeUnits } from "@/lib/bridge/units";
 
-import { BRIDGE_CHAINS } from "@/config/bridge";
+import { BRIDGE_CHAINS, RELAYER_FEE } from "@/config/bridge";
 import type { EvmChainConfig, SubstrateChainConfig } from "@/config/bridge";
 
 const _substrateChain = BRIDGE_CHAINS.polkadex as SubstrateChainConfig;
@@ -50,8 +50,6 @@ export type SubstrateToEvmParams = {
   assetId: number;
   /** Compare only. The fresh read is the sole source of the scale. */
   expectedDecimals?: number;
-  /** Relayer fee in the same asset+units as `amount`. Default 0 (testnet). */
-  relayerFee?: number;
 };
 
 // TODO(hft-migration): Replace with new HFT pallet extrinsic once Polkadex team
@@ -65,11 +63,6 @@ export async function transferSubstrateToEvm(
     recipient,
     senderAddress,
     assetId,
-    // Human units of the SAME asset as `amount`; scaled with the same decimals
-    // below. Testnet callers omit it (relayers are subsidised); on mainnet the
-    // relayer fee is pulled from the sender's asset balance, so it must be both
-    // budgeted for in the UI and attached here.
-    relayerFee = 0,
   } = params;
 
   if (!recipient.startsWith("0x")) {
@@ -93,7 +86,6 @@ export async function transferSubstrateToEvm(
     throw new Error("Bridge asset scale changed");
   }
   const amountBigInt = bridgeUnits(amount, decimals);
-  const relayerFeeBigInt = relayerFee === 0 ? 0n : bridgeUnits(String(relayerFee), decimals);
 
   // ── Enable extensions ─────────────────────────────────────────────
   const extensions = await web3Enable("Polkadex Bridge");
@@ -133,7 +125,7 @@ export async function transferSubstrateToEvm(
   //   recipient     → EVM 0x address bytes (20 bytes)
   //   amount        → transfer amount in asset's native units
   //   timeout       → seconds until request expires
-  //   relayer_fee   → 0 (non-zero pulls from user's asset balance; testnet works fine with 0)
+  //   relayer_fee   → RELAYER_FEE (it would come from the sender's asset balance)
   //   call_data     → None
   const sendParams = {
     assetId,
@@ -141,7 +133,7 @@ export async function transferSubstrateToEvm(
     recipient,
     amount: amountBigInt,
     timeout: BigInt(3600),
-    relayerFee: relayerFeeBigInt,
+    relayerFee: RELAYER_FEE,
     callData: null,
   };
 

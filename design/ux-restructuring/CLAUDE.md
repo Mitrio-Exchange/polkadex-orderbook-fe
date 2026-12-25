@@ -54,7 +54,7 @@ All token movement is via **Hyperbridge** (`apps/hestia/src/components/bridge/`,
 - **Auto-swap for gas:** if the destination Polkadex balance is < **1.5 PDEX**, a small slice of
   the bridged amount auto-swaps to PDEX so the user can sign/trade — no separate gas token. Surface
   this as a reassurance, not a chore. (`THEA_AUTOSWAP = 1.5`.)
-- Fees = **source fee + destination fee** (relayer rate ~0.12%). Settlement copy: funds "reflect
+- Fees = **source fee + destination fee** (no relayer fee; the prototypes still show an old 0.12%). Settlement copy: funds "reflect
   in your Funding wallet in **2–3 mins**". Bridge has a maintenance state.
 - Branding string: "Cross-chain bridge powered by Hyperbridge".
 

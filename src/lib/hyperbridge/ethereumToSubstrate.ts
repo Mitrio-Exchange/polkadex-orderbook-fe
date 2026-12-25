@@ -16,7 +16,7 @@ import {
 
 import { bridgeUnits } from "@/lib/bridge/units";
 import { BridgeStopped } from "@/lib/bridge/stopped";
-import { BRIDGE_CHAINS } from "@/config/bridge";
+import { BRIDGE_CHAINS, RELAYER_FEE } from "@/config/bridge";
 import type {
   BridgeTokenConfig,
   EvmChainConfig,
@@ -105,16 +105,15 @@ export async function transferTokens(params: BridgeTransferParams) {
   const { publicClient, wrappedHft } = createHelpers(hftAddress, walletClient);
   const to: HexString = u8aToHex(decodeAddress(recipient, false));
 
-  // relayerFee must be 0 for the isWeth=true path. When relayerFee > 0 the
-  // contract tries to pull that amount in WETH9 ERC20 (the underlying) from
-  // the caller, which fails unless the user has pre-approved the underlying.
+  // With a relayer fee above 0 the contract would pull WETH9 from the caller on the isWeth=true
+  // path, which fails without an approval for it.
   // The ISMP dispatch fee is covered by msg.value on this testnet (fee = 0).
   const sendParams = {
     dest: toHex(_substrateChain.stateMachineId),
     to,
     amount: amountWei,
     timeout: BigInt(3600),
-    relayerFee: 0n,
+    relayerFee: RELAYER_FEE,
     data: "0x" as `0x${string}`,
   } as const;
 

@@ -106,8 +106,6 @@ export const APP_ENV_KEYS: EnvKey[] = [
   { name: "BRIDGE_SEPOLIA_RPC_URL", fallback: "", note: "Comma-separated failover list. FREE endpoints first; keyed URLs only in the untracked deploy env file." },
   { name: "BRIDGE_DESTINATION_RPC_URL", fallback: "" },
   { name: "BRIDGE_MIN_PDEX", fallback: "" },
-  { name: "BRIDGE_RELAYER_FEE", fallback: "" },
-  { name: "BRIDGE_MAINNET_FEES", fallback: "" },
   {
     name: "SERVER_BASE_URL",
     fallback: "",

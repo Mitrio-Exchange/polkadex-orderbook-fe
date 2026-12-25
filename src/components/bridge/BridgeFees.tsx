@@ -9,9 +9,9 @@ import { num } from "@/lib/format";
 const displayAmount = (value: number, places = 6) =>
   value > 0 && value < 0.000001 ? BRIDGE.below("0.000001") : num(value, places);
 
-export function feeDescription(id: string, { gas }: BridgeCosts) {
+export function feeDescription(id: string, { gas, lines }: BridgeCosts) {
   return [
-    `${id}-deduction`,
+    lines.some(line => line.payer === "from-the-amount") && `${id}-deduction`,
     id,
     gas.state === "needs-gas" && gas.hasSome && `${id}-shortfall`,
     gas.state !== "has-gas" && `${id}-guidance`,

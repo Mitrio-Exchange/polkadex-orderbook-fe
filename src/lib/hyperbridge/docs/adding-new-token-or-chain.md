@@ -86,7 +86,7 @@ The UI accounts for this by displaying "ETH" instead of "WETH" in the token sele
 
 ### `relayerFee: 0n` is required
 
-Always set `relayerFee: 0n`. With `isWeth = true`, any non-zero `relayerFee` causes the contract to try pulling WETH9 ERC-20 from the caller as the fee, which fails with `ERC20InsufficientAllowance` because no approval was granted (and the entire point of `isWeth` is to avoid approvals).
+`RELAYER_FEE` in `config/bridge.ts` is the one place it is set, for the screen and for both directions. Keep it at zero. With `isWeth = true`, any non-zero `relayerFee` causes the contract to try pulling WETH9 ERC-20 from the caller as the fee, which fails with `ERC20InsufficientAllowance` because no approval was granted (and the entire point of `isWeth` is to avoid approvals).
 
 ### `quote()` may revert for Substrate destinations
 
@@ -167,7 +167,6 @@ export const BRIDGE_ROUTES: BridgeRouteConfig[] = [
     sourceChainId: "sepolia",
     destinationChainId: "polkadex",
     supportedTokenIds: ["weth", "usdc"], // <-- add "usdc" here
-    relayerFeeRate: 0.0012,
     timeout: 3600,
     indexerUrl: process.env.NEXT_PUBLIC_BRIDGE_INDEXER_URL ?? "...",
   },
@@ -319,7 +318,6 @@ export const BRIDGE_ROUTES: BridgeRouteConfig[] = [
     sourceChainId: "mainnet",
     destinationChainId: "polkadex",
     supportedTokenIds: ["weth"],
-    relayerFeeRate: 0.0012,
     timeout: 3600,
     indexerUrl:
       process.env.NEXT_PUBLIC_BRIDGE_INDEXER_URL ??
@@ -434,7 +432,6 @@ weth: {
   sourceChainId: "sepolia",
   destinationChainId: "assetHub",
   supportedTokenIds: ["weth"],
-  relayerFeeRate: 0.0012,
   timeout: 3600,
   indexerUrl: process.env.NEXT_PUBLIC_BRIDGE_INDEXER_URL ?? "...",
 },
@@ -560,7 +557,7 @@ After adding a new token or chain, verify the following before merging:
 - [ ] Call `isWeth()` on the HFT contract - confirm expected value (`true` for native-ETH-backed, `false` for ERC-20)
 - [ ] If `isWeth = false`: ERC-20 approval path is exercised in `ethereumToSubstrate.ts`
 - [ ] Call `supportedChain(destStateMachineId)` on the HFT contract - must return a non-null/non-empty peer module ID; if it returns empty bytes, contact the Hyperbridge team before going live
-- [ ] Confirm `relayerFee: 0n` in both `ethereumToSubstrate.ts` and `useHyperbridgeFees.ts` - never set non-zero
+- [ ] Confirm that `RELAYER_FEE` in `config/bridge.ts` is still zero
 - [ ] A `quote()` the contract turns down counts as `0n`, and the trial of `send()` decides (already in place; do not remove either)
 
 ### Substrate → EVM destination encoding

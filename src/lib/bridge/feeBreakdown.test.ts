@@ -260,3 +260,12 @@ it("keeps the source coin, rate and network distinct in the fee labels", () => {
     "Network fee in ETH", "Bridge fee (0.12%)", CHAIN.name + " network fee",
   ]);
 });
+
+it.each([0, 0.5, 500, 1e-18])("takes nothing from %s and names no bridge fee when there is none (#413)", amount => {
+  for (const pdexBalance of [0, 10, null]) {
+    const costs = bridgeCosts(input({ amount, relayerFeeRate: 0, pdexBalance }));
+    expect(costs.youReceive).toBe(amount);
+    expect(costs.lines.some(line => line.payer === "from-the-amount")).toBe(false);
+    expect(costs.lines[0].payer).toBe("source-wallet");
+  }
+});

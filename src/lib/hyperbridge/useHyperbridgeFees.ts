@@ -4,7 +4,7 @@ import { sepolia } from "viem/chains";
 
 import { rpcTransport } from "./rpcTransport";
 
-import { BRIDGE_CHAINS, BRIDGE_TOKENS } from "@/config/bridge";
+import { BRIDGE_CHAINS, BRIDGE_TOKENS, RELAYER_FEE } from "@/config/bridge";
 import type { EvmChainConfig, SubstrateChainConfig } from "@/config/bridge";
 
 export interface FeeEstimate {
@@ -84,7 +84,7 @@ export function useHyperbridgeFees({
           to: recipientAddress as `0x${string}`,
           amount: amountWei,
           timeout: BigInt(3600),
-          relayerFee: 0n,
+          relayerFee: RELAYER_FEE,
           data: "0x" as `0x${string}`,
         } as const;
 

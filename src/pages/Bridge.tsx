@@ -26,7 +26,7 @@ import { Card, Button, Select, Input, Field, Segmented } from "@/ui";
 import {
   BRIDGE_CHAINS,
   getRouteSupportedTokens,
-  getRouteConfig,
+  RELAYER_FEE,
   type BridgeTokenConfig,
   type EvmChainConfig,
 } from "@/config/bridge";
@@ -72,7 +72,6 @@ const display = (ticker: string) =>
 const EVM = BRIDGE_CHAINS.sepolia as EvmChainConfig;
 const SUBSTRATE = BRIDGE_CHAINS.polkadex;
 const TOKENS = getRouteSupportedTokens(EVM.id, SUBSTRATE.id);
-const ROUTE = getRouteConfig(EVM.id, SUBSTRATE.id);
 
 function useFormState() {
   const [dir, setDir] = useState<"in" | "out">("in"); // in = deposit, out = withdraw
@@ -145,7 +144,6 @@ function BridgeForm({
     : exact && typeof balance === "number" && new BigNumber(exact).gt(balance)
       ? AMOUNT_INPUT.balance(new BigNumber(balance).toFixed(), display(token.ticker))
       : null);
-  const relayerRate = ROUTE?.relayerFeeRate ?? 0.0012;
 
   /*
     UX learnings 7.7. Max used to do `setAmount(String(balance))` and the check
@@ -174,8 +172,8 @@ function BridgeForm({
         /*
           NULL, and this was wrong in my first version.
 
-          I passed `amt * relayerRate` here, which is the RELAYER FEE - a different
-          cost with a different payer. feeBreakdown.ts already records it as
+          I passed the relayer's share of the amount here, which is the RELAYER FEE - a different
+          cost with a different payer. feeBreakdown.ts records one, when there is one, as
           `payer: "from-the-amount"`: it is deducted from what the user receives,
           not from the balance that pays gas. Reserving it here double-counted it,
           and it says nothing about the constraint that actually binds.
@@ -216,7 +214,8 @@ function BridgeForm({
     amount: amt,
     assetTicker,
     sourceNativeTicker,
-    relayerFeeRate: relayerRate,
+    // The setting is in the smallest unit of the coin. This takes the part of the amount that it is.
+    relayerFeeRate: amt > 0 ? Number(RELAYER_FEE) / 10 ** (places ?? token.decimals) / amt : 0,
     minPdexForGas: AUTOSWAP_PDEX,
     pdexBalance,
     // E12-S16: do not promise conversion until that route actually exists.

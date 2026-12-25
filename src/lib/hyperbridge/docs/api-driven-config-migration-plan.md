@@ -82,7 +82,6 @@ Response 200:
       "sourceChainId": "sepolia",
       "destinationChainId": "polkadex",
       "supportedTokenIds": ["weth", "usdc", "usdt", "wbtc", "link", "uni", "aave", "wsteth"],
-      "relayerFeeRate": 0.0012,
       "timeout": 3600,
       "indexerUrl": "https://..."
     }
@@ -101,7 +100,7 @@ The response shape maps 1:1 to `BridgeChainConfig`, `BridgeTokenConfig`, and `Br
 Remove the hardcoded `BRIDGE_CHAINS`, `SEPOLIA_PDEX_TOKENS`, `BRIDGE_TOKENS`, and `BRIDGE_ROUTES` constants. Keep:
 
 - All TypeScript interfaces (`EvmChainConfig`, `SubstrateChainConfig`, `BridgeTokenConfig`, `BridgeRouteConfig`, `BridgeChainConfig`)
-- All helper functions (`getBridgeChain`, `getBridgeToken`, `getRouteSupportedTokens`, `getRouteConfig`)
+- All helper functions (`getBridgeChain`, `getBridgeToken`, `getRouteSupportedTokens`)
 
 The helper functions will need to operate on the runtime data rather than module-level constants - see Step 3 below.
 
