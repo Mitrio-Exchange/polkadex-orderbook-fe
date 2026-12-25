@@ -46,7 +46,6 @@ export interface BridgeRouteConfig {
   sourceChainId: string;
   destinationChainId: string;
   supportedTokenIds: string[];
-  relayerFeeRate: number;
   timeout: number;
   indexerUrl: string;
 }
@@ -226,6 +225,13 @@ export const BRIDGE_TOKENS: Record<string, BridgeTokenConfig> = Object.fromEntri
   SEPOLIA_PDEX_TOKENS.map((t) => [t.id, t]),
 );
 
+/**
+ * What a relayer takes from a transfer, in both directions, in the smallest unit of the coin:
+ * nothing (#91, #413). The screen and the transaction read it here. The type allows only zero:
+ * another fee is a decision first.
+ */
+export const RELAYER_FEE: 0n = 0n;
+
 // ─── Route definitions ────────────────────────────────────────────────────────
 
 export const BRIDGE_ROUTES: BridgeRouteConfig[] = [
@@ -234,7 +240,6 @@ export const BRIDGE_ROUTES: BridgeRouteConfig[] = [
     sourceChainId: "sepolia",
     destinationChainId: "polkadex",
     supportedTokenIds: SEPOLIA_PDEX_TOKENS.map((t) => t.id),
-    relayerFeeRate: 0.0012,
     timeout: 3600,
     indexerUrl:
       import.meta.env.VITE_BRIDGE_INDEXER_URL ??
@@ -267,17 +272,6 @@ export function getRouteSupportedTokens(
   );
   if (!route) return [];
   return route.supportedTokenIds.map((id) => BRIDGE_TOKENS[id]).filter(Boolean);
-}
-
-export function getRouteConfig(
-  sourceChainId: string,
-  destinationChainId: string,
-): BridgeRouteConfig | undefined {
-  return BRIDGE_ROUTES.find(
-    (r) =>
-      r.sourceChainId === sourceChainId &&
-      r.destinationChainId === destinationChainId,
-  );
 }
 
 // EVM chain IDs the bridge currently supports - consumed by wagmi config

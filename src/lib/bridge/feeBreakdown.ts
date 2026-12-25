@@ -7,7 +7,7 @@
  * DIFFERENT WALLETS:
  *
  *   1. source-chain gas   - ETH, from the EVM wallet
- *   2. the relayer fee    - the bridged asset itself (USDC), out of the amount
+ *   2. the relayer fee    - the bridged asset itself (USDC), out of the amount. Zero today, so not shown
  *   3. destination gas    - PDEX, from the Polkadex account
  *
  * The third is the one that ends first bridges. **You need PDEX to receive
@@ -135,14 +135,18 @@ export const bridgeCosts = (input: BridgeCostInput): BridgeCosts => {
       payer: "source-wallet",
       note: BRIDGE.feeReview,
     },
-    {
+  ];
+
+  // A fee that is not taken is not listed (#413).
+  if (rate > 0) {
+    lines.push({
       label: BRIDGE.bridgeFee((rate * 100).toFixed(2)),
       token: input.assetTicker,
       amount: relayerFee,
       certainty: "known",
       payer: "from-the-amount",
-    },
-  ];
+    });
+  }
 
   // The PDEX line only appears when it is a cost the user has to think about.
   // Someone who already holds gas does not need a line item explaining a
