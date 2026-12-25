@@ -19,6 +19,7 @@ const wallet = vi.hoisted(() => ({
   decimals: 12,
   ids: new Map<string, string>(),
   nativeBalance: 2 as number | null,
+  relayerFee: undefined as bigint | undefined,
   chainId: 0,
   main: "trader",
   evm: "0x1234567890123456789012345678901234567890",
@@ -31,6 +32,10 @@ const wallet = vi.hoisted(() => ({
   success: vi.fn(),
 }));
 import { activeNetwork } from "@/config/activeNetwork";
+vi.mock("@/config/bridge", async (original) => {
+  const real = await original<typeof import("@/config/bridge")>();
+  return { ...real, get RELAYER_FEE() { return wallet.relayerFee ?? real.RELAYER_FEE; } };
+});
 vi.mock("@/config/wagmi", () => ({ get bridgeExecutionEnabled() { return wallet.live; } }));
 vi.mock("@/components/bridge/Web3ModalProvider", () => ({ BridgeWalletProvider: ({ children }: PropsWithChildren) => children }));
 vi.mock("@/components/bridge/BridgeProvider", () => ({
@@ -83,6 +88,7 @@ beforeEach(() => {
   wallet.decimals = 12;
   wallet.ids = new Map([["WETH", "3"]]);
   wallet.nativeBalance = 2;
+  wallet.relayerFee = undefined;
   activeNetwork.network = "testnet";
   wallet.chainId = sepolia.id;
   wallet.main = "trader";
@@ -331,19 +337,19 @@ it.each([[0.5, "1"], [0.49999999, "1.00000001"], [1.49999999, "less than 0.00000
   },
 );
 
-it("never rounds a small positive bridge fee or receipt down to zero", () => {
+it("never rounds a small positive receipt down to zero", () => {
   wallet.live = false;
   render(<Bridge />);
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "0.0000001" } });
-  expect(screen.getAllByText("less than 0.000001 ETH")).toHaveLength(2);
+  expect(screen.getAllByText("less than 0.000001 ETH")).toHaveLength(1);
   expect(screen.queryByText("0 ETH")).toBeNull();
 });
 
-it("keeps a true zero separate from a fee below display precision", () => {
+it("keeps a true zero separate from a receipt below display precision", () => {
   wallet.live = false;
   render(<Bridge />);
   expect(screen.queryByText(/less than 0.000001/)).toBeNull();
-  expect(screen.getAllByText("0 ETH")).toHaveLength(2);
+  expect(screen.getAllByText("0 ETH")).toHaveLength(1);
 });
 
 it("links a bad bridge amount to its remedy and clears it after correction", () => {
@@ -545,25 +551,43 @@ it("groups the preview costs by payer and keeps the receipt separate", () => {
   const source = within(fees).getByRole("group", { name: "Paid from your wallet" });
   expect(source).toHaveTextContent("Network fee in ETH");
   expect(source).toHaveTextContent("Your wallet shows this fee.");
-  const taken = within(fees).getByRole("group", { name: "Taken from the amount" });
-  expect(taken).toHaveTextContent("0.0012 ETH");
-  expect(taken).not.toHaveTextContent("You receive");
-  expect(fees).toHaveTextContent("0.9988 ETH");
+  expect(source).not.toHaveTextContent("You receive");
+  const nothingTaken = () => {
+    expect(fees).toHaveTextContent(/You receive1 ETH/);
+    expect(fees).not.toHaveTextContent(/Taken from the amount|Bridge fee \(|0[.]00/);
+  };
+  nothingTaken();
   swap();
+  nothingTaken();
   expect(source).toHaveTextContent("Network fee in " + CHAIN.nativeSymbol);
   expect(screen.queryByRole("button", { name: "Send ETH" })).toBeNull();
+});
+
+it("shows the fee that the transaction carries, in the smallest unit of the coin on each side (#413)", () => {
+  wallet.relayerFee = 10n ** 16n;
+  render(<Bridge />);
+  enterAmount();
+  const fees = screen.getByRole("region", { name: /bridge fees/i });
+  expect(fees).toHaveTextContent(/Bridge fee \(1[.]00%\)0[.]01 ETH/);
+  expect(fees).toHaveTextContent(/You receive0[.]99 ETH/);
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "" } });
+  expect(fees).not.toHaveTextContent(/Bridge fee \(|NaN|Infinity/);
+  wallet.relayerFee = 10n ** 10n;
+  swap();
+  enterAmount();
+  expect(fees).toHaveTextContent(/You receive0[.]99 ETH/);
 });
 
 it("describes the current receipt and unquoted source fee at the send button", () => {
   render(<Bridge />);
   enterAmount();
   const action = screen.getByRole("button", { name: "Send ETH" });
-  expect(action).toHaveAccessibleDescription(/You receive.*0[.]9988 ETH.*network fee in ETH/i);
+  expect(action).toHaveAccessibleDescription(/You receive 1 ETH.*network fee in ETH/i);
   swap();
   expect(action).toHaveAccessibleDescription(expect.stringContaining("network fee in " + CHAIN.nativeSymbol));
   expect(action).not.toHaveAccessibleDescription(/network fee in ETH/i);
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "2" } });
-  expect(action).toHaveAccessibleDescription(/1[.]9976 ETH/);
+  expect(action).toHaveAccessibleDescription(/You receive 2 ETH/);
   expect(wallet.outbound).not.toHaveBeenCalled();
 });
 
@@ -598,22 +622,23 @@ it("keeps the fee descriptions separate when more than one bridge form is mounte
   fireEvent.change(amounts[0], { target: { value: "1" } });
   fireEvent.change(amounts[1], { target: { value: "2" } });
   const actions = screen.getAllByRole("button", { name: "Send ETH" });
-  expect(actions[0]).toHaveAccessibleDescription(/0[.]9988 ETH/);
-  expect(actions[1]).toHaveAccessibleDescription(/1[.]9976 ETH/);
-  expect(actions[1]).not.toHaveAccessibleDescription(/0[.]9988 ETH/);
+  expect(actions[0]).toHaveAccessibleDescription(/You receive 1 ETH/);
+  expect(actions[1]).toHaveAccessibleDescription(/You receive 2 ETH/);
+  expect(actions[1]).not.toHaveAccessibleDescription(/You receive 1 ETH/);
 });
 
-it("includes the fee deduction and missing amount at Send until the wallet is funded", () => {
+it("names no bridge fee, and keeps the missing amount at Send until the wallet is funded", () => {
   wallet.nativeBalance = 0.5;
   const view = render(<Bridge />);
   enterAmount();
   const action = screen.getByRole("button", { name: "Send ETH" });
-  expect(action).toHaveAccessibleDescription(/Bridge fee.*0[.]0012 ETH/);
+  expect(action).toHaveAccessibleDescription(/You receive 1 ETH/);
+  expect(action).not.toHaveAccessibleDescription(/Bridge fee/);
   expect(action).toHaveAccessibleDescription(expect.stringContaining("You need 1 " + CHAIN.nativeSymbol + " more."));
   wallet.nativeBalance = 2;
   view.rerender(<Bridge />);
   expect(action).not.toHaveAccessibleDescription(/You need 1|Move more/i);
-  expect(action).toHaveAccessibleDescription(/0[.]9988 ETH/);
+  expect(action).toHaveAccessibleDescription(/You receive 1 ETH/);
 });
 
 it("does not describe a pending wallet request as a Max problem", async () => {
@@ -626,7 +651,7 @@ it("does not describe a pending wallet request as a Max problem", async () => {
   expect(pending).toBeDisabled();
   expect(pending).not.toHaveAccessibleDescription(/Max is off/i);
   await act(async () => finish("fixture"));
-  expect(pending).toHaveAccessibleDescription(/0[.]9988 ETH/);
+  expect(pending).toHaveAccessibleDescription(/You receive 1 ETH/);
   expect(wallet.inbound).toHaveBeenCalledOnce();
 });
 
