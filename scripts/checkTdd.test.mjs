@@ -888,3 +888,62 @@ test("every test file of this repository is where a runner looks", async () => {
   assert.ok(all.length > 350, `only ${all.length} test files found`);
   assert.deepEqual(all.filter((path) => !runner(path)), []);
 });
+
+// A change to the deploy needs its red commit too (#412).
+const SWITCH = "deploy/switch-release.py", SWITCH_TEST = "deploy/tests/test_switch.py";
+const deploys = (t, testText = "self.assertEqual(switch(), 2)\n", testFile = SWITCH_TEST) => {
+  const dir = from(t, { [SWITCH]: "print(1)\n", [SWITCH_TEST]: "import unittest\n", "deploy/security-headers.conf": "a;\n" });
+  write(dir, testFile, `import unittest\n${testText}`);
+  commit(dir, "red");
+  const red = git(dir, "rev-parse", "HEAD").trim();
+  write(dir, SWITCH, "print(2)\n");
+  commit(dir, "green");
+  return { dir, red };
+};
+
+test("a change to the deploy without its red commit fails and names the file", (t) => {
+  const { dir } = deploys(t);
+  const r = review(dir);
+  assert.equal(r.status, 1, r.stdout);
+  assert.ok(r.stderr.includes(SWITCH), r.stderr);
+  for (const [name, change] of [
+    ["a server setting", (d) => write(d, "deploy/security-headers.conf", "b;\n")],
+    ["an example of one", (d) => write(d, "deploy/nginx.conf.example", "b;\n")],
+    ["a deploy file that goes", (d) => git(d, "rm", "-q", SWITCH)],
+    ["a deploy file that moves away", (d) => { write(d, "tools/keep.txt", "x\n"); git(d, "mv", SWITCH, "tools/switch-release.py"); }],
+    ["a deploy file with a new name", (d) => git(d, "mv", "deploy/security-headers.conf", "deploy/off.conf")],
+    ["a file that moves into the deploy", (d) => git(d, "mv", "src/lib/math/add.ts", "deploy/add.ts")],
+  ]) {
+    const other = from(t, { [SWITCH]: "print(1)\n", "deploy/security-headers.conf": "a;\n" });
+    change(other);
+    commit(other, name);
+    assert.equal(review(other).status, 1, name);
+  }
+});
+
+test("a deploy test or an app test that came first proves a deploy change", (t) => {
+  for (const file of [SWITCH_TEST, "src/config/deployNginx.test.ts"]) {
+    const { dir, red } = deploys(t, undefined, file);
+    const r = review(dir, BODY_OK + evidenceLine(red, file, SWITCH));
+    assert.equal(r.status, 0, r.stderr);
+  }
+});
+
+test("a comment in a Python test, or a file no runner reads, is not a red test", (t) => {
+  const comment = deploys(t, "# self.assertEqual(switch(), 2)\n");
+  assert.equal(review(comment.dir, BODY_OK + evidenceLine(comment.red, SWITCH_TEST, SWITCH)).status, 1);
+  const words = deploys(t, '"""self.assertEqual(switch(), 2)"""\n');
+  assert.equal(review(words.dir, BODY_OK + evidenceLine(words.red, SWITCH_TEST, SWITCH)).status, 1);
+  const helper = deploys(t, undefined, "deploy/tests/rehearse.py");
+  assert.equal(review(helper.dir, BODY_OK + evidenceLine(helper.red, "deploy/tests/rehearse.py", SWITCH)).status, 1);
+});
+
+test("a workflow, a deploy document and a deploy test need no row", (t) => {
+  for (const file of [".github/workflows/ci.yml", "deploy/README.md", SWITCH_TEST, "deploy/tests/rehearse.py"]) {
+    const dir = start(t);
+    write(dir, file, "words: 1\n");
+    commit(dir, "change it");
+    const r = review(dir);
+    assert.equal(r.status, 0, `${file}: ${r.stderr}`);
+  }
+});

@@ -282,9 +282,13 @@ and head SHAs. After a rebase, write the new red commit into them.
 It verifies a branch commit added lines to the named unit or browser test, that
 the test is still present, and that the named implementation changed later.
 It requires this evidence for executable source and styles under `src/` and
-`scripts/`, including deletions and layout changes. It recognizes byte-identical
-moves and omits test files, fixtures, test setup and type declarations from the
-per-file check. CI verifies both sides of renames in a docs-only declaration.
+`scripts/`, and for every file under `deploy/` except a `.md` file and what is in
+`deploy/tests/`, including deletions and layout changes. It recognizes
+byte-identical moves, but not under `deploy/`, where a new name is a change. It
+omits test files, fixtures, test setup and type declarations from the per-file
+check. A change to a workflow under `.github/` is MONEY and has no row: the Fable
+reviewer judges its evidence. CI verifies both sides of renames in a docs-only
+declaration.
 
 At sprint close, the reviewer lists every delivered behavior from the Project
 items and the final diff, including changes to configuration and workflows.
