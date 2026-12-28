@@ -265,6 +265,66 @@ describe("recoverable single-order stops", () => {
     expect(reloaded.cancelAttempts()[0].acknowledged).toBe(true);
     expect(calls.filter(c => c.method === "DELETE")).toHaveLength(1);
   });
+  it("says after a reload that the trade was no longer waiting, not that the stop was refused", async () => {
+    const previous = routes["DELETE /orders/13"]; const storage = memoryStorage();
+    const missing = [[404, { error: "not waiting", reason: "no_such_order" }],
+      [202, { seq: 32, logged: true, rejected: "OrderNotFound", outcome: [{ seq: 32, rejected: "OrderNotFound" }] }]] as const;
+    try {
+      for (const [status, body] of missing) {
+        routes["DELETE /orders/13"] = () => [status, body];
+        await expect(service(storage).account(trader).cancel("13")).rejects.toThrow();
+        expect(service(storage).account(trader).cancelAttempts()[0]).toMatchObject({ state: "refused", settled: "missing" });
+      }
+      routes["DELETE /orders/13"] = () => [429, { reason: "rate_limited" }];
+      await expect(service(storage).account(trader).cancel("13")).rejects.toThrow();
+      expect(service(storage).account(trader).cancelAttempts()[0].settled).toBeUndefined();
+    } finally { routes["DELETE /orders/13"] = previous; }
+  });
+  describe("settling a stop without a reply", () => {
+    const lost = async (storage = memoryStorage()) => {
+      const previous = routes["DELETE /orders/13"];
+      routes["DELETE /orders/13"] = () => { throw Error("lost reply"); };
+      try { await expect(service(storage).account(trader).cancel("13")).rejects.toThrow(); }
+      finally { routes["DELETE /orders/13"] = previous; }
+      const account = service(storage).account(trader);
+      return { account, storage, id: account.cancelAttempts()[0].id };
+    };
+    it("allows a new stop after a fresh read still lists the trade as waiting", async () => {
+      const { account, id } = await lost(); state.orders = [resting(13)]; state.history = [];
+      await expect(account.cancel("13")).rejects.toMatchObject({ reason: "cancel_pending" });
+      expect(await account.settleCancelAttempt(id)).toMatchObject({ state: "waiting", ended: false });
+      expect(account.cancelAttempts()[0]).toMatchObject({ settled: "waiting", acknowledged: true });
+      expect(called("DELETE", "/orders/13")).toHaveLength(1);
+      await account.cancel("13");
+      expect(called("DELETE", "/orders/13")).toHaveLength(2);
+    });
+    it("closes the request when the complete list no longer has the trade", async () => {
+      const { account, id } = await lost(); state.orders = [resting(12)]; state.history = [past(13, "resting")];
+      expect(await account.checkCancelAttempt(id)).toMatchObject({ state: "unknown", ended: true });
+      expect(account.cancelAttempts()[0].state).toBe("pending");
+      await account.settleCancelAttempt(id);
+      expect(account.cancelAttempts()[0]).toMatchObject({ settled: "ended", acknowledged: true });
+      expect(called("DELETE", "/orders/13")).toHaveLength(1);
+    });
+    it("keeps the request when the read fails or cannot tell", async () => {
+      const { account, id } = await lost(); const previous = routes["GET /orders"];
+      try {
+        routes["GET /orders"] = () => [500, { error: "down" }];
+        await expect(account.settleCancelAttempt(id)).rejects.toThrow();
+        state.orders = [resting(12)]; state.history = [];
+        routes["GET /orders"] = call => { const [status, body] = previous(call); return [status, { ...(body as object), total_orders: 900 }]; };
+        expect(await account.settleCancelAttempt(id)).toMatchObject({ state: "unknown", ended: false });
+        expect(account.cancelAttempts()[0].state).toBe("pending");
+      } finally { routes["GET /orders"] = previous; }
+    });
+    it("does not settle while a stop is under way in another tab", async () => {
+      const { storage, id } = await lost(); state.orders = [resting(13)];
+      const busy: OrderLock = async () => { throw new VenueError({ kind: "invalid", message: "busy" }); };
+      const account = service(storage, busy).account(trader);
+      await expect(account.settleCancelAttempt(id)).rejects.toThrow("busy");
+      expect(account.cancelAttempts()[0].state).toBe("pending");
+    });
+  });
   it("reads bounded history after a lost reply without treating closed as cancelled", async () => {
     const previous = routes["DELETE /orders/13"];
     routes["DELETE /orders/13"] = () => { throw Error("lost reply"); };

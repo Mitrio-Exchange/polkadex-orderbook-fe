@@ -7,7 +7,7 @@ import { CANCEL_RECOVERY as T } from "@/copy/cancelRecovery";
 import { STOP_TRADE as C } from "@/copy/stopTrade";
 import { CANCEL_JOURNAL_EVENT, type CancelAttempt } from "@/venue/cancelJournal";
 
-const mock = vi.hoisted(() => ({ read: vi.fn(), check: vi.fn(), acknowledge: vi.fn(), gate: vi.fn(),
+const mock = vi.hoisted(() => ({ read: vi.fn(), check: vi.fn(), acknowledge: vi.fn(), settle: vi.fn(), gate: vi.fn(),
   trader: { mainAddress: "wallet-a", tradeAddress: "key-a", pair: () => undefined },
   held: null as null | (() => Promise<void>), defer: false, issue: null as null | "missingKey",
 }));
@@ -17,6 +17,7 @@ vi.mock("@orderbook/core/hooks/venueQueries", () => ({ useTrader: () => mock.tra
 vi.mock("@orderbook/core/utils/orderbookService/venue/service", () => ({ venueService: () => ({ account: (owner: unknown) => ({
   cancelAttempts: () => mock.read(owner), checkCancelAttempt: (...args: unknown[]) => mock.check(owner, ...args),
   acknowledgeCancelAttempt: (...args: unknown[]) => mock.acknowledge(owner, ...args),
+  settleCancelAttempt: (...args: unknown[]) => mock.settle(owner, ...args),
 }) }) }));
 vi.mock("@/lib/account/useSigningGate", () => ({ useSigningGate: () => ({ issue: mock.issue, unlockFor: null,
   run: async (fn: () => Promise<void>) => { mock.gate(); if (mock.defer) mock.held = fn; else await fn(); }, onDismiss: vi.fn(),
@@ -29,7 +30,7 @@ let client: QueryClient;
 const a: CancelAttempt = { id: "attempt-a", orderId: 13, createdAt: 1000, state: "pending", reply: null, acknowledged: false };
 const tree = (disabled = false, onEmpty?: () => void) => <QueryClientProvider client={client}><MemoryRouter><CancelRecovery disabled={disabled} onEmpty={onEmpty} /></MemoryRouter></QueryClientProvider>;
 beforeEach(() => {
-  client = new QueryClient(); mock.read.mockReset().mockReturnValue([a]); mock.check.mockReset(); mock.acknowledge.mockReset(); mock.gate.mockReset();
+  client = new QueryClient(); mock.read.mockReset().mockReturnValue([a]); mock.check.mockReset(); mock.acknowledge.mockReset(); mock.settle.mockReset(); mock.gate.mockReset();
   mock.trader = { mainAddress: "wallet-a", tradeAddress: "key-a", pair: () => undefined };
   mock.held = null; mock.defer = false; mock.issue = null; config.gatewayUrl = "https://node-a.test";
 });
@@ -577,4 +578,54 @@ it.each(["before", "after"])("drops a failed check %s a receipt arrives from ano
   expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.getByRole("button", { name: T.done })).toBeEnabled();
   expect(mock.acknowledge).not.toHaveBeenCalled();
+});
+
+it("says that the trade was no longer waiting, with where to look, for a stop that came too late", async () => {
+  mock.read.mockReturnValue([{ ...a, state: "refused", settled: "missing" }]);
+  render(tree());
+  expect(await screen.findByText(C.missing)).toBeVisible();
+  expect(screen.getByText(C.missingHelp)).toBeVisible();
+  expect(screen.queryByText(C.refused)).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: T.done })).toHaveAccessibleDescription(/could not find a waiting trade.*may have traded, stopped, or ended/i);
+});
+
+it.each([
+  ["a trade that still waits", { state: "waiting", ended: false }, T.allow, T.allowHelp],
+  ["a trade that filled", { state: "filled", ended: true }, T.close, T.closeHelp],
+  ["a trade that left the list", { state: "unknown", ended: true }, T.close, T.closeHelp],
+] as const)("lets the user settle a stop without a reply after a check finds %s", async (_name, found, action, help) => {
+  mock.check.mockResolvedValue({ ...found, seq: 32, checkedAt: Date.now() });
+  mock.settle.mockImplementation(async () => { mock.read.mockReturnValue([{ ...a, state: "refused", acknowledged: true }]); return { ...found, seq: 33, checkedAt: Date.now() }; });
+  render(tree());
+  fireEvent.click(await screen.findByRole("button", { name: T.check }));
+  const settle = await screen.findByRole("button", { name: action });
+  expect(settle).toHaveAccessibleDescription(new RegExp("Trade 13.*" + help.slice(0, 30)));
+  expect(mock.settle).not.toHaveBeenCalled();
+  fireEvent.click(settle);
+  await waitFor(() => expect(screen.queryByText(T.pending)).not.toBeInTheDocument());
+  expect(mock.settle).toHaveBeenCalledTimes(1);
+  expect(mock.settle.mock.calls[0][1]).toBe(a.id);
+});
+
+it("says that a request cannot be settled here when the check cannot tell", async () => {
+  mock.check.mockResolvedValue({ state: "unknown", ended: false, seq: 32, checkedAt: Date.now() });
+  render(tree());
+  fireEvent.click(await screen.findByRole("button", { name: T.check }));
+  expect(await screen.findByText(T.cannotSettle)).toBeVisible();
+  expect(screen.queryByRole("button", { name: T.allow })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: T.close })).not.toBeInTheDocument();
+});
+
+it("keeps the request and says so when settling fails or finds something else", async () => {
+  mock.check.mockResolvedValue({ state: "waiting", ended: false, seq: 32, checkedAt: Date.now() });
+  mock.settle.mockRejectedValueOnce(Error("private detail")).mockResolvedValueOnce({ state: "unknown", ended: false, seq: 34, checkedAt: Date.now() });
+  render(tree());
+  fireEvent.click(await screen.findByRole("button", { name: T.check }));
+  fireEvent.click(await screen.findByRole("button", { name: T.allow }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(T.settleFailed);
+  expect(screen.getByText(T.pending)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: T.check }));
+  fireEvent.click(await screen.findByRole("button", { name: T.allow }));
+  expect(await screen.findByText(T.cannotSettle)).toBeVisible();
+  expect(screen.queryByRole("button", { name: T.allow })).not.toBeInTheDocument();
 });

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { makeCancelJournal, cancelObservation, withBrowserCancelLock } from "./cancelJournal";
+import { makeCancelJournal, cancelObservation, leftTheBook, withBrowserCancelLock } from "./cancelJournal";
 import type { AccountOrders } from "./wire";
 
 const main = "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY";
@@ -64,6 +64,31 @@ describe("saved stop requests", () => {
     j.acknowledge(first.id); j.begin(101, 1000);
     expect(j.read().map(a => a.orderId)).toEqual(Array.from({ length: 100 }, (_, i) => i + 2));
   });
+  it("remembers after a reload that the trade was no longer waiting", () => {
+    const a = journal().begin(13, 1000); journal().finish(a.id, "refused", null, "missing");
+    expect(journal().read()[0]).toMatchObject({ state: "refused", reply: null, settled: "missing", acknowledged: false });
+    expect(journal().begin(13, 1001).orderId).toBe(13);
+  });
+  it.each(["waiting", "ended"] as const)("settles a pending request that the exchange reports as %s, and allows a new stop", found => {
+    const a = journal().begin(13, 1000); journal().begin(14, 1000);
+    journal().settle(a.id, found);
+    expect(journal().read()[0]).toMatchObject({ orderId: 13, state: "refused", reply: null, settled: found, acknowledged: true });
+    expect(journal().read()[1]).toMatchObject({ orderId: 14, state: "pending" });
+    expect(journal().begin(13, 1001).id).not.toBe(a.id);
+  });
+  it("settles a pending request only, and never replaces a receipt", () => {
+    const a = journal().begin(13, 1000); journal().finish(a.id, "stopped", reply);
+    expect(() => journal().settle(a.id, "waiting")).toThrow();
+    expect(journal().read()[0]).toMatchObject({ state: "stopped", reply });
+    expect(() => journal().settle("missing", "ended")).toThrow();
+  });
+  it("ties a settlement to a request that is not pending, and refuses names it does not know", () => {
+    const j = journal(); const a = j.begin(13, 1000);
+    for (const bad of [{ ...a, settled: "ended" }, { ...a, state: "refused", settled: "won" },
+      { ...a, state: "stopped", reply, settled: "waiting" }, { ...a, state: "unsent", settled: "missing" }]) {
+      values.set(j.key, JSON.stringify({ version: 1, attempts: [bad] })); expect(() => j.read()).toThrow();
+    }
+  });
   it.each([0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, NaN])("rejects invalid order id %s before saving", id => {
     expect(() => journal().begin(id, 1000)).toThrow(); expect(journal().read()).toEqual([]);
   });
@@ -107,5 +132,17 @@ describe("bounded node observations never prove a stop request", () => {
     const row = { order_id: 13, market: "native_local:7", side: "sell" as const, price: "1000", remaining_lots: "2", reserved: "2000", client_id: history.client_id, expires_at_ms: null };
     expect(cancelObservation(13, { ...page(), orders: [row], total_orders: 1 })).toBe("waiting");
     expect(cancelObservation(13, { ...page(), orders: [row, row], total_orders: 2 })).toBe("unknown");
+  });
+  it("knows that a trade is no longer waiting from a complete list only", () => {
+    const row = { order_id: 13, market: history.market, side: history.side, price: "1000",
+      remaining_lots: "2", reserved: "2000", client_id: history.client_id, expires_at_ms: null };
+    const others = { ...row, order_id: 12 };
+    expect(leftTheBook(13, { ...page(), orders: [others], total_orders: 1 })).toBe(true);
+    expect(leftTheBook(13, { ...page(), history: [] })).toBe(true);
+    expect(leftTheBook(13, { ...page(), orders: [row], total_orders: 1 })).toBe(false);
+    expect(leftTheBook(13, { ...page(), orders: [others], total_orders: 2 })).toBe(false);
+    expect(leftTheBook(13, { ...page(), offset: 1 })).toBe(false);
+    expect(leftTheBook(13, { ...page(), seq: 12 })).toBe(false);
+    expect(leftTheBook(0, page())).toBe(false);
   });
 });
