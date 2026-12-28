@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { VenueError } from "@/venue/errors";
 import { QUERY_KEYS } from "../constants";
 import { useFunds } from "./useFunds";
+import { refreshFunds } from "./venueQueries";
 
 const sources = vi.hoisted(() => ({ balances: vi.fn(), holdings: vi.fn() }));
 const mainAddress = "5Main";
@@ -118,12 +119,28 @@ describe("Funds when a source silently stops reporting", () => {
     let finish!: (rows: typeof exchange) => void;
     sources.balances.mockReturnValue(new Promise<typeof exchange>(resolve => { finish = resolve; }));
     const view = open(Date.now(), Date.now());
-    await act(async () => { await vi.advanceTimersByTimeAsync(60_001); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_002); }); // the notice of the 60,001 ms timer runs one tick later
     expect(sources.balances).toHaveBeenCalledTimes(1);
     expect(view.result.current.tradingBalanceState).toBe("stale");
     expect(view.result.current.walletBalanceState).toBe("stale");
     await act(async () => { finish(exchange); await vi.advanceTimersByTimeAsync(5); });
     expect(view.result.current.tradingBalanceState).toBe("ready");
+    expect(view.result.current.walletBalanceState).toBe("stale");
+  });
+
+  it("keeps the last fresh exchange reading on the screen while a timed read runs", async () => {
+    focusManager.setFocused(true);
+    const view = open(Date.now(), Date.now());
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_001); });
+    expect(sources.balances).toHaveBeenCalledTimes(1);
+    expect(view.result.current.tradingBalanceState).toBe("ready");
+    expect(view.result.current.balances[0].freeText).toBe("5");
+  });
+
+  it("marks the reading old at once after a transfer, until both sources are read again", async () => {
+    const view = open(Date.now(), Date.now());
+    await act(async () => { void refreshFunds(client); await vi.advanceTimersByTimeAsync(1); });
+    expect(view.result.current.tradingBalanceState).toBe("stale");
     expect(view.result.current.walletBalanceState).toBe("stale");
   });
 

@@ -7,6 +7,7 @@ import { MaybePaginated, Transaction } from "../utils/orderbookService";
 import { venueService } from "../utils/orderbookService/venue/service";
 
 import { retryRead, useTrader } from "./venueQueries";
+import type { Trader } from "../utils/orderbookService/venue/service";
 
 const DEPOSIT = "DEPOSIT";
 const WITHDRAW = "WITHDRAW";
@@ -15,6 +16,22 @@ const TRANSFER_REFRESH_MS = 30_000;
 const timeOf = (row: Transaction) => row.timestamp instanceof Date ? row.timestamp.getTime() : NaN;
 
 const page = (data: Transaction[]) => ({ data, nextToken: null, checkedAt: Date.now() });
+
+// The deposits the settlement pallet still logs, and whether the venue has applied them
+// (venue api.md §11): the chain and /healthz, so no session is needed.
+export const depositsQuery = (trader: Trader) => ({
+  queryKey: QUERY_KEYS.transactions(trader.mainAddress, DEPOSIT),
+  queryFn: async () => page(await venueService().account(trader).deposits()),
+  retry: retryRead,
+});
+
+// The withdrawals stream's snapshot, each leaf's lane read on chain (venue api.md §7, §12). It
+// needs the trading key's session; without a trading account the list is unknown, not empty.
+export const withdrawalsQuery = (trader: Trader) => ({
+  queryKey: QUERY_KEYS.transactions(trader.mainAddress, WITHDRAW),
+  queryFn: async () => page(await venueService().account(trader).withdrawals()),
+  retry: retryRead,
+});
 
 export function useTransactions() {
   const {
@@ -27,33 +44,25 @@ export function useTransactions() {
     fieldValue: "",
   });
 
-  // The deposits the settlement pallet still logs, and whether the venue has applied them
-  // (venue api.md §11): the chain and /healthz, so no session is needed.
   const readsDeposits = Boolean(mainAddress?.length);
   const {
     data: depositTransactions,
     isPending: depositPending,
     isError: isDepositError,
   } = useQuery({
-    queryKey: QUERY_KEYS.transactions(mainAddress, DEPOSIT),
-    queryFn: async () => page(await venueService().account(trader).deposits()),
+    ...depositsQuery(trader),
     enabled: readsDeposits,
     refetchInterval: TRANSFER_REFRESH_MS,
-    retry: retryRead,
   });
 
-  // The withdrawals stream's snapshot, each leaf's lane read on chain (venue api.md §7, §12). It
-  // needs the trading key's session; without a trading account the list is unknown, not empty.
   const readsWithdrawals = Boolean(mainAddress?.length && tradeAddress?.length);
   const {
     data: withdrawTransactions,
     isPending: withdrawPending,
     isError: isWithdrawReadError,
   } = useQuery({
-    queryKey: QUERY_KEYS.transactions(mainAddress, WITHDRAW),
-    queryFn: async () => page(await venueService().account(trader).withdrawals()),
+    ...withdrawalsQuery(trader),
     enabled: readsWithdrawals,
-    retry: retryRead,
     // A lane opens with the chain's blocks, not with a log entry, so look again.
     refetchInterval: TRANSFER_REFRESH_MS,
   });

@@ -8,12 +8,13 @@ import { venueService } from "../utils/orderbookService/venue/service";
 import { useOrderbookService } from "../providers/public/orderbookServiceProvider/useOrderbookService";
 
 import { useOnChainBalances } from "./useOnChainBalances";
+import { useOnTheWay, type OnTheWayScope } from "./useOnTheWay";
 import { matchTradingBalance } from "./matchTradingBalance";
 import { retryRead, useTrader } from "./venueQueries";
 
 const canRefreshBalance = (error: Error | null) => !error || retryRead(0, error);
 
-export function useFunds() {
+export function useFunds({ onTheWay: scope = "none" }: { onTheWay?: OnTheWayScope } = {}) {
   const queryClient = useQueryClient();
   const { isReady, isError: catalogueFailed, assets: assetsList } = useOrderbookService();
   const {
@@ -38,7 +39,6 @@ export function useFunds() {
     dataUpdatedAt: tradingUpdatedAt,
     isError: isTradingBalanceError,
     error: tradingBalanceError,
-    isFetching: isTradingBalanceFetching,
     refetch: refetchTradingBalance,
     data: tradingBalances,
   } = useQuery({
@@ -53,6 +53,8 @@ export function useFunds() {
     refetchOnWindowFocus: query => canRefreshBalance(query.state.error),
   });
 
+  const onTheWay = useOnTheWay(scope, tradingBalances);
+
   const {
     onChainBalances,
     walletTotals,
@@ -65,7 +67,9 @@ export function useFunds() {
   const balances = useMemo(() => {
     if (!isAssetsFetched) return [];
 
-    return assetsList.map((asset) => {
+    // One row for each coin ID, also when the coin list names it twice.
+    const listed = new Set<string>();
+    return assetsList.filter(({ id }) => !listed.has(id) && listed.add(id)).map((asset) => {
       const currentAssetId = asset.id;
 
       // Default Balance Object. Zero only once the read has said so: an unread balance is
@@ -134,7 +138,8 @@ export function useFunds() {
   const tradingState: BalanceReadState = !shouldFetchTradingBalance ? "loading"
     : isTradingBalanceError ? "failed"
     : isTradingBalanceSuccess && balanceReadStale(tradingStale, tradingUpdatedAt) ? "stale"
-    : isTradingBalanceFetching || !isTradingBalanceSuccess ? "loading" : "ready";
+    // A timed read keeps the last fresh amounts on the screen until it ends or they get old.
+    : !isTradingBalanceSuccess ? "loading" : "ready";
 
   return {
     balances,
@@ -154,6 +159,7 @@ export function useFunds() {
       const read = await refetchTradingBalance();
       return read.isSuccess && read.fetchStatus === "idle" ? read.data : null;
     },
+    onTheWay,
     getFreeProxyBalance,
     onChangeChainBalance,
 

@@ -13,12 +13,12 @@ let chain: { onChainBalances?: Map<string, string>; isOnChainBalanceError: boole
   onChainBalances: undefined,
   isOnChainBalanceError: false,
 };
-const balances = vi.fn();
-const catalogue = { isReady: true, isError: false };
+const balances = vi.fn(), deposits = vi.fn();
+const catalogue = { isReady: true, isError: false, assets: [UNIT, VQ] };
 
 vi.mock("@aksumite/react-providers", () => ({ useUserAccounts: () => ({}) }));
 vi.mock("../providers/public/orderbookServiceProvider/useOrderbookService", () => ({
-  useOrderbookService: () => ({ ...catalogue, assets: [UNIT, VQ] }),
+  useOrderbookService: () => catalogue,
 }));
 vi.mock("@orderbook/core/providers/user/profile", () => ({
   useProfile: () => ({ selectedAddresses: addresses }),
@@ -31,7 +31,7 @@ vi.mock("./venueQueries", async (actual) => ({
   useTrader: () => ({ ...addresses, pair: () => undefined }),
 }));
 vi.mock("../utils/orderbookService/venue/service", () => ({
-  venueService: () => ({ account: () => ({ balances }) }),
+  venueService: () => ({ account: () => ({ balances, deposits }) }),
 }));
 
 const { useFunds } = await import("./useFunds");
@@ -46,7 +46,7 @@ const figures = (rows: { asset: { id: string }; free: number; reserved: number; 
 
 beforeEach(() => {
   balances.mockReset();
-  Object.assign(catalogue, { isReady: true, isError: false });
+  Object.assign(catalogue, { isReady: true, isError: false, assets: [UNIT, VQ] });
   addresses = { mainAddress: "5Main", tradeAddress: "5Trade" };
   chain = { onChainBalances: undefined, isOnChainBalanceError: false };
 });
@@ -128,6 +128,26 @@ it("does not treat retained trading funds as a successful refresh", async () => 
   view.unmount(); client.clear();
 });
 
+it("reads what is on the way only for a screen that asks", async () => {
+  balances.mockResolvedValue([]);
+  deposits.mockReset().mockResolvedValue([{ status: "PENDING: the venue has not applied it yet", asset: VQ, amountText: "7", amount: 7 }]);
+  renderHook(() => useFunds(), { wrapper });
+  await waitFor(() => expect(balances).toHaveBeenCalled());
+  expect(deposits).not.toHaveBeenCalled();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const { result } = renderHook(() => useFunds({ onTheWay: "deposits" }), {
+    wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+  });
+  await waitFor(() => expect(result.current.onTheWay.toExchange).toEqual(new Map([["local:7", "7"]])));
+});
+
+it("lists a coin once when the coin list names it twice", async () => {
+  balances.mockResolvedValue([]);
+  catalogue.assets = [UNIT, VQ, { ...UNIT }];
+  const { result } = renderHook(() => useFunds(), { wrapper });
+  await waitFor(() => expect(result.current.balances.map((b) => b.asset.id)).toEqual([UNIT.id, VQ.id]));
+});
+
 it("passes exact chain and venue text through even when the summary number rounds", async () => {
   const exact = "9007199254740993.000001";
   balances.mockResolvedValue([{ asset: VQ, free: Number(exact), freeText: exact, reserved: 0 }]);
@@ -168,6 +188,6 @@ it("distinguishes a failed asset catalogue from a pending read and a ready one",
   expect(result.current.assetsState).toBe("loading");
   catalogue.isError = true; rerender();
   expect(result.current.assetsState).toBe("failed");
-  Object.assign(catalogue, { isReady: true, isError: false }); rerender();
+  Object.assign(catalogue, { isReady: true, isError: false, assets: [UNIT, VQ] }); rerender();
   expect(result.current.assetsState).toBe("ready");
 });

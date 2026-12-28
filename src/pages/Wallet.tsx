@@ -43,12 +43,12 @@ export function Wallet() {
 function readMessage(state: ReadState, cached: boolean) {
   if (state === "stale") return T.stale;
   if (state === "loading") return T.checking;
-  if (state === "failed") return cached ? T.stale : T.failed;
+  if (state === "failed") return cached ? T.notRefreshed : T.failed;
   return null;
 }
 
 export function WalletOverview() {
-  const { balances, assetsState, tradingBalanceState, walletBalanceState } = useFunds();
+  const { balances, assetsState, tradingBalanceState, walletBalanceState, onTheWay } = useFunds({ onTheWay: "all" });
   const { selectedAddresses: { tradeAddress } } = useProfile();
   const [hideZero, setHideZero] = useState(true);
   const rows = assetsState === "ready"
@@ -59,7 +59,7 @@ export function WalletOverview() {
     const symbol = displaySymbol(row.ticker);
     symbolCounts.set(symbol, (symbolCounts.get(symbol) ?? 0) + 1);
   }
-  const shown = hideZero ? rows.filter(row => !isZeroRow(row)) : rows;
+  const shown = hideZero ? rows.filter(row => !isZeroRow(row) || onTheWay?.toExchange?.has(row.id) || onTheWay?.toWallet?.has(row.id)) : rows;
   const action = "rounded-md border border-border px-3 py-2 text-sm font-semibold hover:bg-surface-2";
   return (
     <div className="flex flex-col gap-4">
@@ -87,6 +87,7 @@ export function WalletOverview() {
             const coinName = sharedSymbol ? SEND_TO_WALLET.namedCoin(symbol, row.id) : symbol;
             const tradingMessage = tradeAddress ? readMessage(tradingBalanceState, row.cachedTrading) : T.noDevice;
             const walletMessage = readMessage(walletBalanceState, row.cachedWallet);
+            const coming = onTheWay?.toExchange?.get(row.id), leaving = onTheWay?.toWallet?.get(row.id);
             return <li key={row.id} className="min-w-0 px-4 py-4">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <div>
@@ -105,6 +106,8 @@ export function WalletOverview() {
               </dl>
               {row.total === null && <p className="mb-2 text-xs text-muted">{T.partial}</p>}
               {tradingMessage && <p className="mb-2 text-xs text-muted">{tradingMessage}</p>}
+              {coming !== undefined && <p className="mb-2 text-sm">{coming === null ? T.toExchangeUnknown : T.toExchange(coming, symbol)}</p>}
+              {leaving !== undefined && <p className="mb-2 text-sm">{leaving === null ? T.toWalletUnknown : T.toWallet(leaving, symbol)}</p>}
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-border/60 pt-2 text-sm">
                 <dl className="flex min-w-0 flex-wrap gap-x-4 gap-y-1">
                   <div className="min-w-0">

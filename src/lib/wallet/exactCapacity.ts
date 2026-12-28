@@ -37,7 +37,8 @@ export function exactCapacity(input: ExactCapacityInput): ExactCapacity {
   if (!input.fromWallet) return source === null ? knownUnknown() : known(source);
   if (native !== null && fee !== null && native < fee) return blocked("fee");
   if (source === null) return knownUnknown();
-  if (!input.isNative) return known(source);
+  // Another coin leaves the network coin for the fee alone, and part of that must stay as well.
+  if (!input.isNative) return native !== null && reserve !== null && native - (fee ?? 0n) < reserve ? blocked("reserve") : known(source);
   if (reserve !== null && source <= reserve) return blocked("reserve");
   if (fee === null || reserve === null) return knownUnknown();
   const max = source - fee - reserve;

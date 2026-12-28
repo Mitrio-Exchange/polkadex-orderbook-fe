@@ -25,6 +25,14 @@ describe("exact transfer limits", () => {
   it.each([null, "", "bad", "-1", "1e3", "NaN"])("never invents a fee for %s", (fee) => {
     expect(exactCapacity({ ...base, fee })).toEqual({ max: null, blocked: null });
   });
+  it("keeps the network coin that must stay when another coin is sent", () => {
+    const other = { ...base, isNative: false, source: "10", fee: "0.0128", reserve: "0.001" };
+    expect(exactCapacity({ ...other, native: "0.0137" })).toEqual({ max: null, blocked: "reserve" });
+    expect(exactCapacity({ ...other, native: "0.0138" })).toEqual({ max: "10", blocked: null });
+    expect(exactCapacity({ ...other, native: "0.0127" }).blocked).toBe("fee");
+    // Nothing is claimed before the network has said how much must stay.
+    expect(exactCapacity({ ...other, native: "0.0137", reserve: null }).max).toBe("10");
+  });
   it("allows the known local balance when the fee is unknown", () => {
     expect(exactCapacity({ ...base, isNative: false, fee: null }).max).toBe("10");
   });
