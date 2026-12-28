@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import { createIndexerClient, type FetchLike } from "./client";
 import { refreshList, resilientStorage } from "./cache";
-import { DEPOSIT_FIELDS, HEALTH, MARKET_TRADES, MY_DEPOSITS, MY_ORDERS, ORDER_RECORD, MY_TRADES, MY_WITHDRAWALS, ORDER_FIELDS, REVOKED_SNAPSHOTS, TRADE_FIELDS, WITHDRAWAL_FIELDS } from "./queries";
+import { DEPOSIT_FIELDS, HEALTH, MARKET_TRADES, MY_DEPOSITS, NEWEST_QUERY, MY_ORDERS, ORDER_RECORD, MY_TRADES, MY_WITHDRAWALS, ORDER_FIELDS, REVOKED_SNAPSHOTS, TRADE_FIELDS, WITHDRAWAL_FIELDS } from "./queries";
 import health from "./fixtures/health.json";
 import marketTrades from "./fixtures/marketTrades.json";
 import myDeposits from "./fixtures/myDeposits.json";
@@ -94,6 +94,13 @@ describe("the fixtures and the queries match INDEXER.md", () => {
     expect(ORDER_RECORD).toContain(ORDER_FIELDS);
     expect(MY_DEPOSITS).toContain("orderBy: [BLOCK_NUMBER_ASC, ID_ASC]");
     expect(MY_WITHDRAWALS).toContain("orderBy: [BLOCK_NUMBER_ASC, ID_ASC]");
+    // The app shows transfers from the newest back; its cached lists go forward.
+    for (const [kind, query] of Object.entries(NEWEST_QUERY)) {
+      expect(query).toContain("orderBy: [BLOCK_NUMBER_DESC, ID_DESC]");
+      expect(query).not.toContain("_ASC");
+      expect(query).toContain(kind === "deposits" ? DEPOSIT_FIELDS : WITHDRAWAL_FIELDS);
+    }
+    expect(INDEXER_MD).toContain("`[BLOCK_NUMBER_DESC, ID_DESC]`");
     expect(MARKET_TRADES).toContain("tsMs: { greaterThanOrEqualTo: $fromMs }");
     expect(MARKET_TRADES).toContain("orderBy: [SEQ_ASC, FILL_ASC]");
     for (const q of [MY_TRADES, MY_ORDERS, MY_DEPOSITS, MY_WITHDRAWALS, MARKET_TRADES]) {

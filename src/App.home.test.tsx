@@ -95,6 +95,25 @@ describe("network record links", () => {
     expect(screen.getByRole("link", { name: "Back to transfers" })).toHaveAttribute("href", historyLink(kind === "deposit" ? HISTORY_TAB.deposits : HISTORY_TAB.withdrawals));
     expect(api.at).toHaveBeenCalledWith(blockHash);
   });
+  const claim = (change: Record<string, string> = {}) => "?" + new URLSearchParams({ wallet: account, coin: "local:7", units: "900719925474099300000001", ...change });
+  it("opens a deposit whose link names the wallet, coin and amount that the network holds", async () => {
+    networkFixture();
+    openRecord(recordPath("deposit", "4790-0") + claim());
+    expect(await screen.findByText(blockHash)).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+  it.each([["wallet", "0x" + "33".repeat(32)], ["coin", "native"], ["units", "900719925474099300000000"]])("shows no record when the link names another %s", async (key, value) => {
+    networkFixture();
+    openRecord(recordPath("deposit", "4790-0") + claim({ [key]: value }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The network holds another wallet, coin or amount there. Do not rely on this link.");
+    for (const shown of [blockHash, transaction, account]) expect(screen.queryByText(shown)).toBeNull();
+  });
+  it("does not read the network for a link whose details cannot be read", async () => {
+    networkFixture();
+    openRecord(recordPath("deposit", "4790-0") + "?wallet=5Main");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/back to transfers/i);
+    expect(networkConnection).not.toHaveBeenCalled();
+  });
   it.each(["deposit", "withdrawal"])("directs a broken %s link back to the right transfer list", async kind => {
     openRecord(recordPath(kind, "bad"));
     const alert = await screen.findByRole("alert");

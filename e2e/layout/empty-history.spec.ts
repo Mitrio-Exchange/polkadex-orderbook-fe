@@ -52,7 +52,7 @@ for (const [kind, source, width, text] of [
     expect(line.split(",")[columns.indexOf(matches)]).toBe("0");
     if (source === "index") {
       expect(line.split(",")[columns.indexOf("Last read (UTC)")]).toBe("");
-      expect(line.split(",")[columns.indexOf("Last page height gap")]).toBe("2");
+      expect(line.split(",")[columns.indexOf("Index height gap")]).toBe("2");
     }
     const count = kind === "deposits" || kind === "withdrawals" ? "Matching transfers" : "Matching records";
     expect(columns).toContain(count);
