@@ -26,14 +26,17 @@ const state = {
   balances: [] as unknown[],
   trading: "ready" as ReadState,
   wallet: "ready" as ReadState,
+  asked: undefined as string | undefined,
+  onTheWay: undefined as undefined | { toExchange: Map<string, string | null> | null; toWallet: Map<string, string | null> | null },
 };
 
 vi.mock("@orderbook/core/hooks", () => ({
-  useFunds: () => ({
+  useFunds: (options?: { onTheWay?: string }) => (state.asked = options?.onTheWay, {
     balances: state.balances, assetsState: state.catalogue,
     tradingBalanceState: state.trading, walletBalanceState: state.wallet,
     loading: state.trading === "loading" || state.wallet === "loading",
     isError: state.trading === "failed" || state.wallet === "failed",
+    onTheWay: state.onTheWay,
   }),
 }));
 vi.mock("@orderbook/core/providers/user/profile", () => ({
@@ -63,6 +66,7 @@ beforeEach(() => {
   state.balances = BALANCES;
   state.trading = "ready";
   state.wallet = "ready";
+  state.onTheWay = undefined;
 });
 
 describe("the Funds page", () => {
@@ -219,7 +223,7 @@ describe("per-coin holdings on Funds", () => {
     state.balances = [{ ...unit, walletTotalText: "83", onChainBalance: undefined }];
     page(WALLET.root, <Wallet />);
     expect(screen.queryByText(figure("83"))).toBeNull();
-    expect(screen.getByText("Out of date")).toBeVisible();
+    expect(screen.getByText(status === "stale" ? "Out of date" : "Could not refresh")).toBeVisible();
     expect(screen.getByText(figure(unit.freeText))).toBeVisible();
   });
 
@@ -271,7 +275,8 @@ it.each(["loading", "failed"] as const)("does not claim an empty wallet when the
 it.each([
   ["loading", undefined, "Checking..."],
   ["failed", undefined, "Could not read"],
-  ["failed", "12", "Out of date"],
+  ["failed", "12", "Could not refresh"],
+  ["stale", "12", "Out of date"],
 ] as const)("names a %s wallet read with cached value %s", (status, saved, message) => {
   state.wallet = status;
   state.balances = [{ ...BALANCES[0], onChainBalance: saved }];
@@ -319,4 +324,26 @@ it.each(["wallet", "trading"] as const)("marks the silent %s source out of date 
   expect(screen.getByText(source === "wallet" ? total : wallet)).toBeVisible();
   expect(screen.queryByText(source === "wallet" ? wallet : total)).toBeNull();
   expect(screen.queryByText("Checking...")).toBeNull();
+});
+
+describe("coins on their way", () => {
+  it("names what left one side and has not reached the other, without adding it to a balance", () => {
+    state.onTheWay = { toExchange: new Map([["1", "7.5"]]), toWallet: new Map([["1", "2"]]) };
+    page(WALLET.root, <Wallet />);
+    expect(screen.getByText(FUNDS.toExchange("7.5", "USDT"))).toBeVisible();
+    expect(screen.getByText(FUNDS.toWallet("2", "USDT"))).toBeVisible();
+    expect(screen.getByText("6 USDT")).toBeVisible(); expect(screen.getByText("10")).toBeVisible();
+  });
+  it("says that something is on its way when the amount cannot be read, and nothing when that is unknown", () => {
+    state.onTheWay = { toExchange: new Map([["1", null]]), toWallet: null };
+    page(WALLET.root, <Wallet />);
+    expect(screen.getByText(FUNDS.toExchangeUnknown)).toBeVisible(); expect(state.asked).toBe("all");
+    expect(screen.queryByText(/on the way to your wallet/i)).toBeNull();
+  });
+  it("keeps a coin on the list while all of it is on its way", () => {
+    state.balances = [{ ...BALANCES[0], freeText: "0", reservedText: "0", onChainBalance: "0" }];
+    state.onTheWay = { toExchange: new Map([["1", "7.5"]]), toWallet: null };
+    page(WALLET.root, <Wallet />);
+    expect(screen.getByText(FUNDS.toExchange("7.5", "USDT"))).toBeVisible();
+  });
 });
