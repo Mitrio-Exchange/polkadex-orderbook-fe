@@ -17,6 +17,7 @@ import type { ExitRecord } from "@/venue/exitGate";
 
 import { historyHash, historyHeight } from "@/lib/account/removalHistory";
 import type { Asset } from "../types";
+import { blockTimeReader } from "./blockTime";
 import { unitsText } from "./units";
 import { CHAIN_TYPES } from "./bareExtrinsic";
 
@@ -91,6 +92,8 @@ export type ChainReader = {
   walletHoldings: (main: string, assets: Asset[]) => Promise<WalletHoldings>;
   holdings: (main: string, assets: Asset[]) => Promise<Map<string, string>>;
   depositLog: (main: string, assets: string[]) => Promise<LoggedDeposit[]>;
+  /** How long a block takes, or null when the network does not show it. */
+  blockTimeMs?(): Promise<number | null>;
   claimRecord: (leaf: { snapshotId: number; index: number; asset: string }) => Promise<ClaimRecord>;
   // Venue ruling 82: what decides whether the forced exit is open, at the finalised head
   // (src/venue/chain.ts exitRecord, which times each read itself).
@@ -206,6 +209,7 @@ export const chainReader = (rpcUrl: string, expected: ChainIdentity): { reader: 
     assertChainIdentity(api, expected);
     return api;
   };
+  const blockTime = blockTimeReader(ready);
   const named = <K extends "query" | "tx" | "consts">(api: Pick<ApiPromise, K>, kind: K, name: string) => {
     const found = (api[kind] as unknown as Record<string, Record<string, unknown>>)[palletKey(pallet)]?.[name];
     if (!found) throw new VenueError({ kind: "config", message: `the chain has no ${pallet}.${name}: check VENUE_PALLET` });
@@ -392,6 +396,8 @@ export const chainReader = (rpcUrl: string, expected: ChainIdentity): { reader: 
         }),
         `for snapshot ${snapshotId}`
       ),
+    // Only for "about how long": a slow or failed read is unknown, never an error on the screen.
+    blockTimeMs: () => timed(blockTime(), "for the block time", 3_000).catch(() => null),
     exitRecord: () => timed(ready().then(api => venueExitRecord(api, pallet)()), "for the exit state"),
   };
 

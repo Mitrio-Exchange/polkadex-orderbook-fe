@@ -1,6 +1,6 @@
 import { readDepositProgress } from "./depositProgress";
 import { transferDeadline } from "./transferDeadline";
-import { consistentWithdrawalReply, withdrawalRequests, withdrawalRefused } from "@/lib/wallet/withdrawalRequests";
+import { consistentWithdrawalReply, withdrawalRequests, withdrawalRefused, withdrawalWhy } from "@/lib/wallet/withdrawalRequests";
 import { createDepositRecovery, withDepositLock } from "@/lib/wallet/depositRecovery";
 import { readDepositAnchor, readDepositReceipt } from "./depositRecovery";
 import { createDepositNodeReader } from "./depositNode";
@@ -61,7 +61,7 @@ import { createDeviceRegistration } from "./deviceRegistration";
 import { readDeviceAccess, readDeviceLink } from "./deviceAccess";
 import { createDeviceRemoval } from "@/lib/account/deviceRemoval";
 import { createRemovalNodeReader } from "./removalNode";
-import { readOrderReadiness, assertOrderEntry } from "./orderReadiness";
+import { readOrderReadiness, assertOrderEntry, assertSendsOpen } from "./orderReadiness";
 import { orderReadinessFresh } from "@/lib/trade/orderReadiness";
 import { readResultBalances } from "./resultBalances";
 import { readRecentPrices } from "./recentPrices";
@@ -71,7 +71,7 @@ import { ResultBalanceError } from "@/lib/trade/resultBalances";
 import { sendRemoval } from "./removalSubmission";
 import { quoteRemovalFee } from "./removalFee";
 import { assertRemovalFeeReview } from "@/lib/account/removalFee";
-import { toDeposit, toPendingWithdrawal, toWithdrawal } from "./funds";
+import { toDeposit, toPendingWithdrawal, toWithdrawal, isWaiting, laneStatus } from "./funds";
 import { exitStatusOf, exitUnavailable } from "./exitStatus";
 import { exitGate } from "@/venue/exitGate";
 import {
@@ -422,10 +422,11 @@ export const createVenueService = (deps: {
     })));
 
     const pending = view.pending.map((p) => toPendingWithdrawal(p.amount, assets.get(p.asset)!));
-    const leaves = await Promise.all(accepted.map(async (leaf) => {
-      const record = await chain.claimRecord({ snapshotId: leaf.snapshot_id, index: leaf.index, asset: leaf.asset });
-      return toWithdrawal(leaf, assets.get(leaf.asset)!, record);
-    }));
+    const records = await Promise.all(accepted.map((leaf) =>
+      chain.claimRecord({ snapshotId: leaf.snapshot_id, index: leaf.index, asset: leaf.asset })));
+    const waits = accepted.some((leaf, i) => records[i].slowLaneOpensAt !== null && isWaiting(laneStatus(BigInt(leaf.amount), records[i])));
+    const blockTimeMs = waits ? await chain.blockTimeMs?.() ?? null : null;
+    const leaves = accepted.map((leaf, i) => toWithdrawal(leaf, assets.get(leaf.asset)!, records[i], blockTimeMs));
     return [...pending, ...leaves.reverse()];
   };
 
@@ -724,10 +725,15 @@ export const createVenueService = (deps: {
       return settled(reply, "DELETE /v1/orders");
     },
     withdrawalAttempts: () => withdrawalRequests(config, t.mainAddress, deps.orderStorage).read(),
+    /** Only for a list that cannot be read. The old text is kept beside it. */
+    resetWithdrawalAttempts: async (): Promise<void> => {
+      const journal = withdrawalRequests(config, t.mainAddress, deps.orderStorage);
+      await (deps.orderLock ?? withDepositLock)(journal.key, async () => journal.reset());
+    },
     withdrawals: () => withdrawalsOf(t),
     deposits: () => depositsOf(t.mainAddress),
     // api.md §5.3: signed by the main account, here its wallet, with the next nonce of its withdrawal counter.
-    withdraw: async (w: { asset: string; amount: string }, main: VenueKey, control?: { beforeSign?: () => void; beforeSend?: () => void }): Promise<WriteReply> => {
+    withdraw: async (w: { asset: string; amount: string; checked?: readonly number[] }, main: VenueKey, control?: { beforeSign?: () => void; beforeSend?: () => void }): Promise<WriteReply> => {
       const c = await markets();
       const asset = c.assets.find((a) => a.id === w.asset) ?? refuse(SEND_TO_WALLET.coinDetails);
       if (!asset.ticker.trim() || !Number.isInteger(asset.decimal) || asset.decimal < 0 || asset.decimal > 38)
@@ -740,9 +746,10 @@ export const createVenueService = (deps: {
       const keeper = noncesOf(t).withdrawal;
       const lock = deps.orderLock ?? withDepositLock;
       return withNonce(keeper, async candidate => {
-        const past = journal.available(w.asset, units);
+        const past = journal.available(w.asset, units, w.checked);
         const nonce = Math.max(candidate, (past.at(-1)?.nonce ?? 0) + 1);
         keeper.observe(nonce);
+        await assertSendsOpen(rest);
         await checkedChallenge(rest, binding, t.tradeAddress);
         control?.beforeSign?.();
         const body = await signWithdraw(binding, main, { main: t.mainAddress, asset: w.asset, amount, nonce });
@@ -759,7 +766,7 @@ export const createVenueService = (deps: {
               throw new VenueError({ kind: "malformed", endpoint: "POST /v1/withdrawals", message: SEND_TO_WALLET.pending });
             settled(reply, "POST /v1/withdrawals");
           } catch (error) {
-            if (withdrawalRefused(error)) journal.finish(nonce, "refused");
+            if (withdrawalRefused(error)) journal.finish(nonce, "refused", null, withdrawalWhy(error));
             else if (error instanceof VenueError && error.kind === "bad_nonce") {
               // withNonce retries a definite stale nonce. A contradictory status stays pending.
               throw new VenueError({ kind: "malformed", endpoint: error.endpoint, message: SEND_TO_WALLET.pending });

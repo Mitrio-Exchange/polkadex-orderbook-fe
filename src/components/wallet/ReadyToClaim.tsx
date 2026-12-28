@@ -10,8 +10,9 @@ import { Button, Card, Spinner } from "@/ui";
 import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
 import { venueNative } from "@/config/venue";
 import { displaySymbol } from "@/lib/chain/displaySymbol";
-import { claimState, claimHint, type ClaimGroup, type ClaimItem } from "@/lib/wallet/claims";
+import { claimState, claimHint, isHeld, isSettling, type ClaimGroup, type ClaimItem } from "@/lib/wallet/claims";
 import { COLLECT as T } from "@/copy/collect";
+import { aboutTime } from "@/copy/wait";
 
 function targetLeaf(item: ClaimItem): CollectionLeaf | null {
   const places = item.asset?.decimal;
@@ -120,7 +121,7 @@ function CollectGroup({ group }: { group: ClaimGroup }) {
 export function ReadyToClaim({
   withdrawals,
 }: {
-  withdrawals: ReadonlyArray<{ snapshot_id?: unknown; status?: unknown }> | null | undefined;
+  withdrawals: ReadonlyArray<{ snapshot_id?: unknown; status?: unknown; opensInMs?: number }> | null | undefined;
 }) {
   const { selectedWallet } = useConnectWalletProvider();
   const state = claimState(withdrawals);
@@ -134,6 +135,9 @@ export function ReadyToClaim({
     pattern, applied to money.
   */
   if (state.kind === "settling") {
+    // The longest wait, and only when every send that is not held has one.
+    const waits = (withdrawals ?? []).filter(w => isSettling(w.status) && !isHeld(w.status)).map(w => w.opensInMs);
+    const wait = waits.length && waits.every(ms => ms !== undefined) ? Math.max(...waits as number[]) : null;
     return (
       <Card className="p-4 mb-4 flex items-start gap-3">
         <Spinner className="w-4 h-4 shrink-0 mt-0.5" />
@@ -146,6 +150,7 @@ export function ReadyToClaim({
             line only when every send is held; with some only not ready yet, both lines.
           */}
           <p className="text-muted text-xs mt-1">{state.held === state.pending ? T.held : T.wait}</p>
+          {wait !== null && <p className="text-muted text-xs mt-1">{T.waitTime(aboutTime(wait))}</p>}
           {state.held > 0 && state.held < state.pending && (
             <p className="text-muted text-xs mt-1">{T.someHeld}</p>
           )}

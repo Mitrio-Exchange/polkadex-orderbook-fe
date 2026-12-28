@@ -133,10 +133,12 @@ describe("the real reducer", () => {
   });
 });
 
-it("corrects the saved expiry notice on reload and preserves unrelated entries and read state", () => {
+it.each([
+  "This send was undone. The coins are back in Ready to trade.",
+  "Time to collect has run out. We do not know if the coins are back in your funds.",
+])("corrects the saved expiry notice on reload and preserves unrelated entries and read state (%s)", old => {
   const account = "expiry-reader";
-  const old = "This send was undone. The coins are back in Ready to trade.";
-  const expected = "Time to collect has run out. We do not know if the coins are back in your funds.";
+  const expected = "Time to collect has run out. The coins go back to your balance on the exchange. Check Funds.";
   const original = { id: "old-send", message: "Send to wallet: 2 VQ", description: old, category: "General",
     type: "Information", active: false, date: 200, href: "/wallet/activity?tab=withdrawals" };
   const other = { ...original, id: "other", description: "Some calls went through.", active: true, date: 190 };

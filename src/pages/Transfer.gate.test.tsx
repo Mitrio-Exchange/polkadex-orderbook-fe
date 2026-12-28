@@ -34,10 +34,11 @@ const withdrawMutate = vi.fn();
 const nativeFunds = { asset: { id: "native", ticker: "Unit", decimal: 12 }, free: "50", freeText: "50", onChainBalance: "100" };
 const localFunds = { ...nativeFunds, asset: { ...nativeFunds.asset, id: "local:7", ticker: "Other" } };
 let funds = [nativeFunds];
-let savedRequests: { nonce: number; asset: string; amount: string; decimals: number; ticker: string; state: string; seq: number | null }[] = [];
+let savedRequests: { nonce: number; asset: string; amount: string; decimals: number; ticker: string; state: string; seq: number | null; why?: string }[] = [];
 let savedFailed = false;
 let savedReading = false;
 const retrySaved = vi.fn();
+const resetSaved = vi.fn();
 
 let addresses = { mainAddress: "5Main", tradeAddress: "5Trade" };
 let keys: { address: string }[] = [{ address: "5Trade" }];
@@ -47,7 +48,7 @@ let pair: { isLocked: boolean; unlock: (p: string) => void } | undefined;
 
 vi.mock("@orderbook/core/hooks", () => ({
   useDeposit: () => ({ mutateAsync: depositMutate, loading: false }),
-  useWithdraw: () => ({ mutateAsync: withdrawMutate, loading: false, attempts: savedRequests, readFailed: savedFailed, reading: savedReading, retrySaved }),
+  useWithdraw: () => ({ mutateAsync: withdrawMutate, loading: false, attempts: savedRequests, readFailed: savedFailed, reading: savedReading, retrySaved, resetSaved }),
   useFunds: () => ({
     walletBalanceState: "ready", tradingBalanceState: "ready", balances: funds,
   }),
@@ -108,7 +109,7 @@ const render = (path: string) =>
 beforeEach(() => {
   transferError.mockClear();
   funds = [nativeFunds];
-  savedRequests = []; savedFailed = false; savedReading = false; retrySaved.mockReset();
+  savedRequests = []; savedFailed = false; savedReading = false; retrySaved.mockReset(); resetSaved.mockReset().mockResolvedValue(undefined);
   depositMutate.mockReset().mockResolvedValue(undefined);
   withdrawMutate.mockReset().mockResolvedValue(undefined);
   addresses = { mainAddress: "5Main", tradeAddress: "5Trade" };
@@ -691,4 +692,140 @@ it("opens the exact Add coin when another ticker matches its id", () => {
   funds = [{ ...localFunds, asset: { ...localFunds.asset, ticker: "native" } }, nativeFunds];
   render("/wallet/transfer?direction=to-trading&asset=native");
   expect(screen.getByRole("combobox")).toHaveValue("native");
+});
+
+describe("sends while the exchange has closed them", () => {
+  it.each([SEND_TO_WALLET.closedBefore, SEND_TO_WALLET.stoppedBefore])("says before the wallet opens that sends are closed (%s)", async message => {
+    withdrawMutate.mockRejectedValueOnce(new VenueError({ kind: "invalid", reason: "withdrawal_preflight_closed", message }));
+    render("/wallet/send");
+    await typeAmount("2");
+    await userEvent.click(screen.getByRole("button", { name: M.confirm }));
+    expect(screen.getByRole("alert")).toHaveTextContent(message);
+    expect(message).toMatch(/nothing was sent/i);
+    expect(message).not.toMatch(/amount|balance/i);
+  });
+  it("does not blame the amount when the exchange closed sends after the signature", async () => {
+    withdrawMutate.mockResolvedValueOnce({ state: "refused", closed: true });
+    render("/wallet/send");
+    await typeAmount("2");
+    await userEvent.click(screen.getByRole("button", { name: M.confirm }));
+    expect(await screen.findByText(SEND_TO_WALLET.closed)).toBeVisible();
+    expect(screen.queryByText(TRANSFER_PROGRESS.refused)).not.toBeInTheDocument();
+  });
+  it("keeps the reason on the saved request", () => {
+    const common = { asset: "native", amount: "5", decimals: 0, ticker: "Unit", state: "refused", seq: null };
+    savedRequests = [{ ...common, nonce: 3, why: "closed" }, { ...common, nonce: 4, why: "number" }];
+    render("/wallet/send");
+    expect(screen.getByText(SEND_TO_WALLET.closed)).toBeVisible();
+    expect(screen.getByText(SEND_TO_WALLET.oldNumber)).toBeVisible();
+    expect(screen.queryByText(SEND_TO_WALLET.refused)).not.toBeInTheDocument();
+  });
+});
+
+describe("an earlier send of the same coin with no clear reply", () => {
+  const unclear = { nonce: 17, asset: "native", amount: "1000000000000", decimals: 12, ticker: "Unit", state: "pending", seq: null };
+  it("asks the user to check it before another amount goes out", async () => {
+    savedRequests = [unclear];
+    withdrawMutate.mockResolvedValue({ state: "requested", seq: 8 });
+    render("/wallet/send");
+    await typeAmount("2");
+    await userEvent.click(screen.getByRole("button", { name: M.confirm }));
+    expect(withdrawMutate).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent(SEND_TO_WALLET.checkFirst);
+    await userEvent.click(screen.getByRole("checkbox", { name: SEND_TO_WALLET.checkedFirst }));
+    await userEvent.click(screen.getByRole("button", { name: M.confirm }));
+    expect(withdrawMutate).toHaveBeenCalledOnce();
+  });
+  it("asks again after the coin changes, and does not ask for another coin or a clear reply", async () => {
+    funds = [nativeFunds, localFunds];
+    savedRequests = [unclear, { ...unclear, nonce: 18, asset: "local:7", state: "requested", seq: 4 as never }];
+    withdrawMutate.mockResolvedValue({ state: "unknown" });
+    render("/wallet/send");
+    await typeAmount("2");
+    await userEvent.click(screen.getByRole("button", { name: M.confirm }));
+    await userEvent.click(screen.getByRole("checkbox", { name: SEND_TO_WALLET.checkedFirst }));
+    await userEvent.selectOptions(screen.getByRole("combobox"), "local:7");
+    expect(screen.queryByRole("checkbox", { name: SEND_TO_WALLET.checkedFirst })).not.toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByRole("combobox"), "native");
+    await userEvent.clear(screen.getByPlaceholderText("0.00"));
+    await typeAmount("2");
+    await userEvent.click(screen.getByRole("button", { name: M.confirm }));
+    expect(withdrawMutate).not.toHaveBeenCalled();
+    await userEvent.selectOptions(screen.getByRole("combobox"), "local:7");
+    await userEvent.clear(screen.getByPlaceholderText("0.00"));
+    await typeAmount("2");
+    await userEvent.click(screen.getByRole("button", { name: M.confirm }));
+    expect(withdrawMutate).toHaveBeenCalledWith(expect.objectContaining({ asset: "local:7" }));
+  });
+});
+
+describe("what a tick covers", () => {
+  const unclear = { nonce: 17, asset: "native", amount: "1000000000000", decimals: 12, ticker: "Unit", state: "pending", seq: null };
+  it("sends the numbers the user looked up, and drops the tick when another unclear send appears", async () => {
+    savedRequests = [unclear]; withdrawMutate.mockResolvedValue({ state: "requested", seq: 8 });
+    const view = render("/wallet/send");
+    await typeAmount("2");
+    await userEvent.click(screen.getByRole("button", { name: M.confirm }));
+    await userEvent.click(screen.getByRole("checkbox", { name: SEND_TO_WALLET.checkedFirst }));
+    savedRequests = [unclear, { ...unclear, nonce: 18, amount: "7" }];
+    view.rerender(<MemoryRouter initialEntries={["/wallet/send"]}><Transfer /></MemoryRouter>);
+    await userEvent.click(screen.getByRole("button", { name: M.confirm }));
+    expect(withdrawMutate).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("checkbox", { name: SEND_TO_WALLET.checkedFirst }));
+    await userEvent.click(screen.getByRole("button", { name: M.confirm }));
+    expect(withdrawMutate).toHaveBeenCalledWith(expect.objectContaining({ checked: [17, 18] }));
+  });
+  it("says that nothing was sent when the exchange closes before the second try", async () => {
+    withdrawMutate.mockImplementationOnce(async ({ onProgress }) => {
+      onProgress("request"); onProgress("preparing");
+      throw new VenueError({ kind: "invalid", reason: "withdrawal_preflight_closed", message: SEND_TO_WALLET.closedBefore });
+    });
+    render("/wallet/send"); await typeAmount("2");
+    await userEvent.click(screen.getByRole("button", { name: M.confirm }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(SEND_TO_WALLET.closedBefore);
+  });
+});
+
+describe("a damaged list of saved sends", () => {
+  it("reads the list again when another tab already repaired it", async () => {
+    savedFailed = true; resetSaved.mockRejectedValueOnce(Error(SEND_TO_WALLET.changed)); retrySaved.mockResolvedValueOnce(true);
+    render("/wallet/send");
+    await userEvent.click(screen.getByText(SEND_TO_WALLET.resetTitle));
+    await userEvent.click(screen.getByRole("checkbox", { name: SEND_TO_WALLET.resetChecked }));
+    await userEvent.click(screen.getByRole("button", { name: SEND_TO_WALLET.reset }));
+    expect(retrySaved).toHaveBeenCalledOnce();
+    expect(screen.queryByText(SEND_TO_WALLET.resetFailed)).not.toBeInTheDocument();
+  });
+  it("drops the tick when the wallet changes, and says when the new list is ready", async () => {
+    savedFailed = true; resetSaved.mockImplementation(async () => { savedFailed = false; });
+    const view = render("/wallet/send");
+    await userEvent.click(screen.getByText(SEND_TO_WALLET.resetTitle));
+    await userEvent.click(screen.getByRole("checkbox", { name: SEND_TO_WALLET.resetChecked }));
+    addresses = { ...addresses, mainAddress: "5Other" }; fundingWallet = { address: "5Other" };
+    view.rerender(<MemoryRouter initialEntries={["/wallet/send"]}><Transfer /></MemoryRouter>);
+    expect(screen.getByRole("checkbox", { name: SEND_TO_WALLET.resetChecked })).not.toBeChecked();
+    await userEvent.click(screen.getByRole("checkbox", { name: SEND_TO_WALLET.resetChecked }));
+    await userEvent.click(screen.getByRole("button", { name: SEND_TO_WALLET.reset }));
+    expect(await screen.findByText(SEND_TO_WALLET.resetDone)).toHaveAttribute("role", "status");
+    expect(screen.getByRole("combobox")).toHaveFocus();
+  });
+  it("can be started again only after the user confirms a check", async () => {
+    savedFailed = true;
+    render("/wallet/send");
+    await userEvent.click(screen.getByText(SEND_TO_WALLET.resetTitle));
+    const reset = screen.getByRole("button", { name: SEND_TO_WALLET.reset });
+    expect(reset).toBeDisabled();
+    await userEvent.click(screen.getByRole("checkbox", { name: SEND_TO_WALLET.resetChecked }));
+    await userEvent.click(reset);
+    expect(resetSaved).toHaveBeenCalledOnce();
+  });
+  it("says so when the list could not be started again", async () => {
+    savedFailed = true; resetSaved.mockRejectedValueOnce(Error("private detail"));
+    render("/wallet/send");
+    await userEvent.click(screen.getByText(SEND_TO_WALLET.resetTitle));
+    await userEvent.click(screen.getByRole("checkbox", { name: SEND_TO_WALLET.resetChecked }));
+    await userEvent.click(screen.getByRole("button", { name: SEND_TO_WALLET.reset }));
+    expect(await screen.findByText(SEND_TO_WALLET.resetFailed)).toBeVisible();
+    expect(document.body).not.toHaveTextContent("private detail");
+  });
 });

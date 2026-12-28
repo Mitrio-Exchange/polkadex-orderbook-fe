@@ -51,7 +51,7 @@ function beforeTransferError(error: unknown, withdrawal: boolean): string {
   if (!withdrawal && error instanceof DepositMinimumError) return L.keep(error.minimum, error.ticker);
   const common = [R.noLocks, R.otherTab, P.changed, P.notReady];
   const remedies: readonly string[] = withdrawal
-    ? [...common, S.pending, S.changed, S.readFailed, S.writeBefore, S.coinDetails, S.amountError]
+    ? [...common, S.pending, S.changed, S.readFailed, S.writeBefore, S.coinDetails, S.amountError, S.closedBefore, S.stoppedBefore]
     : [...common, R.readFailed, R.storage, R.blocked, R.changed, T.connect, T.coinDetails, T.precise, T.noCoins,
       L.accountFrozen, L.assetFrozen, L.inactive, L.changed, L.failed];
   const message = error instanceof Error ? error.message : null;
@@ -236,6 +236,16 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
 
   const samePending = !!row && hasDecimals && savedSends?.some(a => a.state === "pending" && a.asset === row.id &&
     textUnits(amount, decimals)?.toString() === a.amount);
+  // Another amount of a coin whose earlier send has no clear reply goes out only after the user checked.
+  const unclearNumbers = withdrawal && row
+    ? (savedSends ?? []).filter(a => a.state === "pending" && a.asset === row.id).map(a => a.nonce) : [];
+  const unclearSend = unclearNumbers.length > 0;
+  const unclearKey = unclearNumbers.join();
+  const [unclear, setUnclear] = useState({ asked: false, checked: false });
+  // A tick is about the sends that were on the screen, in this wallet.
+  useEffect(() => { setUnclear({ asked: false, checked: false }); }, [selectedId, identity, unclearKey]);
+  const [reset, setReset] = useState<"idle" | "checked" | "busy" | "failed" | "done">("idle");
+  useEffect(() => { if (readFailed) setReset(now => now === "done" ? "idle" : now); else setReset(now => now === "done" ? now : "idle"); }, [readFailed]);
   const sendHeld = withdrawal && (readFailed || withdraw.reading || samePending);
   const canSubmit = !sendHeld && !savedDeposit && !(direction === "to-trading" && (fileReview || recovery.busy)) && !busy && readiness.ok && !!row && !missingFundingWallet && !wrongWallet && !unknownDetails && !imprecise &&
     !capacity?.blocked && !overCapacity && (!needsLocalLimit || !!localLimit) && !(direction === "to-trading" && quote.loading);
@@ -255,13 +265,14 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
   // A result and its late callbacks belong to the wallet/page that submitted it.
   const submit = async (button: HTMLButtonElement) => {
     if (submitting.current || !canSubmit || !readiness.ok || !row) return;
+    if (unclearSend && !unclear.checked) { setUnclear({ asked: true, checked: false }); return; }
     followResult.current = document.activeElement === button ? button : null;
     const canSend = () => mounted.current && liveIdentity.current === identity;
     const config = venueConfig.ok ? venueConfig.config : null;
     const context = fundingContext(mainAddress, config);
     let submitted = false;
     const controls = { canSend, onProgress: (next: TransferPhase) => {
-      if (next === "network" || next === "request") submitted = true;
+      submitted = next === "network" || next === "request";
       if (canSend()) setPhase(next);
     } };
     let reference: string | undefined;
@@ -272,7 +283,7 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
     try {
       const outcome: TransferOutcome = direction === "to-trading"
         ? await deposit.mutateAsync({ asset: { id: row.id }, amount: readiness.text, account: selectedWallet as never, ...controls, onBroadcast: remember })
-        : await withdraw.mutateAsync({ asset: row.id, amount: readiness.text, ...controls });
+        : await withdraw.mutateAsync({ asset: row.id, amount: readiness.text, checked: unclearNumbers, ...controls });
       if (!canSend()) return;
       // An absent receipt is never an optimistic success, including older adapters.
       const observed = outcome ?? { state: "unknown" as const };
@@ -295,7 +306,7 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
       }
     } finally {
       submitting.current = false;
-      if (canSend()) setSending(false);
+      if (canSend()) { setSending(false); setUnclear({ asked: false, checked: false }); }
     }
   };
 
@@ -322,6 +333,7 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
   return (
     <Card className="p-5 flex flex-col gap-4 [overflow-wrap:anywhere]">
       {direction === "to-trading" && <DepositRecoveryFile recovery={recovery} disabled={busy} onReviewChange={setFileReview} />}
+      {withdrawal && reset === "done" && !readFailed && <p role="status" className="text-sm">{S.resetDone}</p>}
       {showRetry && <div>
         <p ref={outcomeRef} tabIndex={-1} role="alert" id={savedId}>{S.readFailed}</p>
         <Button variant="secondary" className="min-h-[44px] max-w-full" aria-describedby={savedId}
@@ -331,6 +343,29 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
           }}>
           {S.retryRead}
         </Button>
+        {readFailed && <details className="mt-2">
+          <summary className="cursor-pointer min-h-[44px] py-3 text-sm">{S.resetTitle}</summary>
+          <p className="text-sm">{S.resetHelp}</p>
+          <label className="flex items-center gap-2 min-h-[44px] text-sm">
+            <input type="checkbox" checked={reset === "checked" || reset === "busy"} disabled={reset === "busy"}
+              onChange={event => setReset(event.target.checked ? "checked" : "idle")} />{S.resetChecked}
+          </label>
+          <Button variant="secondary" className="min-h-[44px]" disabled={reset !== "checked"} onClick={async () => {
+            setReset("busy");
+            try {
+              await withdraw.resetSaved();
+              if (!mounted.current) return;
+              setFailure(null); setReset("done");
+              document.getElementById(savedId + "-coin")?.focus();
+            } catch (error) {
+              if (!mounted.current) return;
+              // Another tab may have made the list readable. Read it again rather than blame storage.
+              if (error instanceof Error && error.message === S.changed && await withdraw.retrySaved()) setFailure(null);
+              else setReset("failed");
+            }
+          }}>{S.reset}</Button>
+          {reset === "failed" && <p role="alert" className="text-sm">{S.resetFailed}</p>}
+        </details>}
       </div>}
       {!fixedDirection && <fieldset disabled={busy} className="contents">
         <Segmented
@@ -484,6 +519,13 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
         {S.collectFallback}{" "}
         {sendToWallet && <Link to={historyLink(HISTORY_TAB.withdrawals)} className="flex items-center min-h-[44px] text-accent-2 font-semibold">{TERMS.history}</Link>}
       </p>}
+      {unclearSend && unclear.asked && <div>
+        <p role="alert" id={amountId + "-unclear"} className="text-sm">{S.checkFirst}</p>
+        <label className="flex items-center gap-2 min-h-[44px] text-sm">
+          <input type="checkbox" checked={unclear.checked} disabled={busy} aria-describedby={amountId + "-unclear"}
+            onChange={event => setUnclear({ asked: true, checked: event.target.checked })} />{S.checkedFirst}
+        </label>
+      </div>}
       {failure && !showRetry && <p ref={outcomeRef} tabIndex={-1} role="alert" className="text-xs text-failure">{failure}</p>}
       <p id={stageId} role="status" className={busy ? "text-sm" : "sr-only"}>{busy ? P[phase] : null}</p>
       {direction === "to-trading" && fileReview && <p role="status" className="text-sm">{R.filePause}</p>}
@@ -516,7 +558,8 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
           <p>{unitsText(a.amount, a.decimals)} {S.namedCoin(a.ticker, a.asset)}</p>
           <p>{S.requestNumber(a.nonce)}</p>
           {a.seq !== null && <p>{S.exchangeRecord(a.seq)}</p>}
-          <p>{a.state === "requested" ? S.received : a.state === "refused" ? S.refused : S.pending}</p>
+          <p>{a.state === "requested" ? S.received : a.state === "pending" ? S.pending
+            : a.why === "closed" ? S.closed : a.why === "number" ? S.oldNumber : S.refused}</p>
         </li>)}</ul>
         <Link to={historyLink(HISTORY_TAB.withdrawals)} className="inline-flex items-center min-h-[44px] text-accent-2">{P.activity}</Link>
       </section>}

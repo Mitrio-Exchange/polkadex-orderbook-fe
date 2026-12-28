@@ -123,6 +123,8 @@ export type Transaction = {
   /** Finalized block where the deposit log was read. */
   logReadBlock?: string;
   snapshot_id?: number;
+  /** About how long until a waiting send can be paid. Absent when the network does not show it. */
+  opensInMs?: number;
   // A venue withdrawal's position in its snapshot's tree, which its claim names (api.md §7).
   index?: number;
 };

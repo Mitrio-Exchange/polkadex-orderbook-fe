@@ -62,7 +62,7 @@ it("accepts current and historical expiry words on a withdrawal without announci
     const tx: Transaction = { txType: "WITHDRAW", status, asset: { id: "native", ticker: "UNIT", name: "Unit", decimal: 12 },
       amountText: "2", amount: 2, fee: NaN, timestamp: new Date(NaN), stid: 2, isReverted: false };
     expect(NOTIFICATIONS.transferToFundingAccount(tx).description).toBe(
-      "Time to collect has run out. We do not know if the coins are back in your funds.");
+      "Time to collect has run out. The coins go back to your balance on the exchange. Check Funds.");
   }
 });
 
