@@ -152,7 +152,7 @@ describe("bounded node observations never prove a stop request", () => {
     expect(leftTheBook(13, { ...later, orders: [at(12), at(14)] })).toBe(true);
     expect(leftTheBook(13, { ...later, orders: [at(14), at(15)] })).toBe(false);
     expect(leftTheBook(13, { ...later, orders: [at(11), at(12)] })).toBe(false);
-    expect(leftTheBook(13, { ...later, orders: [at(14), at(12)] })).toBe(false);
+    expect(leftTheBook(13, { ...later, orders: [at(12), at(16), at(11), at(15)] })).toBe(false);
     expect(leftTheBook(13, { ...later, offset: 7, orders: [at(11), at(12)] })).toBe(true);
   });
 });
