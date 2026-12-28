@@ -1323,6 +1323,18 @@ describe("writes (api.md §5, §6)", () => {
     } finally { routes["GET /healthz"] = original; }
   });
 
+  it("stops an order before signing while the network records a halt, although the exchange says it is open", async () => {
+    const chain = { ...fakeChain(), halted: vi.fn(async () => true) };
+    const venue = service(undefined, undefined, chain); const m = (await venue.markets()).markets[0];
+    const sign = vi.spyOn(proxy, "sign");
+    expect(await venue.orderReadiness()).toMatchObject({ state: "halted" });
+    await expect(venue.account(trader).place({ market: m, side: "Bid", type: "LIMIT", price: "1.5", amount: 0.002 }))
+      .rejects.toMatchObject({ kind: "invalid", reason: "order_preflight_halted" });
+    expect(sign).not.toHaveBeenCalled(); expect(called("POST", "/orders")).toHaveLength(0);
+    chain.halted.mockResolvedValue(null as never);
+    expect(await venue.orderReadiness()).toMatchObject({ state: "open" });
+  });
+
   it("checks again before the order signature when the nonce read outlives the health check", async () => {
     const originalHealth = routes["GET /healthz"]; const originalOrders = routes["GET /orders"];
     const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now());

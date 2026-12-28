@@ -96,6 +96,8 @@ describe("maintenanceState", () => {
     expect(DEFAULT_MAINTENANCE_MESSAGE).toMatch(/maintenance/i);
     expect(DEFAULT_MAINTENANCE_MESSAGE).toMatch(/funds/i);
     expect(DEFAULT_MAINTENANCE_MESSAGE).toMatch(/nothing you need to do/i);
+    // The exchange can keep running behind this page, so a waiting trade can still fill (#431).
+    expect(DEFAULT_MAINTENANCE_MESSAGE).toMatch(/trades that wait can still go through/i);
     expect(DEFAULT_MAINTENANCE_MESSAGE).toBe(SHELL.maintenance(BRAND.name));
   });
 

@@ -52,7 +52,7 @@ function beforeTransferError(error: unknown, withdrawal: boolean): string {
   const common = [R.noLocks, R.otherTab, P.changed, P.notReady];
   const remedies: readonly string[] = withdrawal
     ? [...common, S.pending, S.changed, S.readFailed, S.writeBefore, S.coinDetails, S.amountError, S.closedBefore, S.stoppedBefore]
-    : [...common, R.readFailed, R.storage, R.blocked, R.changed, T.connect, T.coinDetails, T.precise, T.noCoins,
+    : [...common, R.readFailed, R.storage, R.blocked, R.changed, T.connect, T.halted, T.coinDetails, T.precise, T.noCoins,
       L.accountFrozen, L.assetFrozen, L.inactive, L.changed, L.failed];
   const message = error instanceof Error ? error.message : null;
   return remedies.find(text => text === message) ?? P.notSent;

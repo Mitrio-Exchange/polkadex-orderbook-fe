@@ -46,7 +46,8 @@ export function useOrderReadiness(enabled: boolean) {
   const state: OrderReadiness["state"] | "loading" | "checking" | "failed" | "stale" = !enabled || query.isPending ? "loading"
     : query.isFetching ? "checking" : query.isError ? "failed"
     : !orderReadinessFresh(query.data) ? "stale" : query.data!.state;
-  return { state, ready: state === "open", checking: query.isFetching, canSubmit,
+  // The last answer stays the best one while a new check runs, so the way out does not come and go.
+  return { state, halted: enabled && query.data?.state === "halted", ready: state === "open", checking: query.isFetching, canSubmit,
     refresh: () => { if (enabled && !query.isFetching) void query.refetch(); } } as const;
 }
 

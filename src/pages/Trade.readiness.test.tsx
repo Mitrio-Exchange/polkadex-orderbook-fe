@@ -5,12 +5,13 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Trade } from "./Trade";
 import { ORDER_READINESS as T } from "@/copy/orderReadiness";
+import { EXIT_RECOVERY } from "@/copy/exitRecovery";
 import { SIMPLE_TRADE as S } from "@/copy/simpleTrade";
 import { ORDER_READINESS_MAX_AGE_MS } from "@/lib/trade/orderReadiness";
 import { VenueError } from "@/venue/errors";
 
 const state = vi.hoisted(() => ({ check: vi.fn(), place: vi.fn(), simple: vi.fn(), unlock: vi.fn(), deferUnlock: false,
-  pending: null as (() => Promise<void>) | null, status: "open" as "open" | "paused" | "stopped" }));
+  pending: null as (() => Promise<void>) | null, status: "open" as "open" | "paused" | "stopped" | "halted" }));
 const market = { id: "native-local:7", name: "PDEX/USDT", baseAsset: { id: "native", ticker: "PDEX", decimal: 12 },
   quoteAsset: { id: "local:7", ticker: "USDT", decimal: 6 }, price_tick_size: 0.0001, qty_step_size: 0.1,
   minVolume: 5, minNotionalText: "5", takerFeeBps: 20, last: "0.8" };
@@ -85,6 +86,23 @@ describe("new-order readiness in the actual Simple and Advanced forms", () => {
     await userEvent.click(buy);
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: mode === "simple" ? "Buy PDEX" : "Place order" }));
     expect(mode === "pro" ? state.place : state.simple).toHaveBeenCalledTimes(1);
+  });
+  it.each(["simple", "pro"])("shows a halt in the %s form with the way to take coins out", async (mode) => {
+    state.status = "halted"; await open(mode); expect(await screen.findByText(T.halted)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: EXIT_RECOVERY.title })).toHaveAttribute("href", "/exit");
+    await enter(mode); expect(screen.getByRole("button", { name: "Buy PDEX" })).toBeDisabled();
+  });
+  it("keeps the way out on the screen while it checks again", async () => {
+    state.status = "halted"; await open(); await screen.findByText(T.halted);
+    state.check.mockImplementationOnce(() => new Promise(() => undefined));
+    await userEvent.click(screen.getByRole("button", { name: T.retry }));
+    expect(await screen.findByText(T.checking)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: EXIT_RECOVERY.title })).toBeInTheDocument();
+  });
+  it("shows no way out for a pause", async () => {
+    state.status = "paused"; await open(); expect(await screen.findByText(T.paused)).toBeInTheDocument();
+    expect(T.paused).toMatch(/stop/i); expect(T.paused).not.toMatch(/moment|soon/i);
+    expect(screen.queryByRole("link", { name: EXIT_RECOVERY.title })).not.toBeInTheDocument();
   });
   it("keeps a failed read distinct from a known pause and clears cached open status on refresh", async () => {
     await open(); expect(await screen.findByText(T.open)).toBeInTheDocument(); await enter("simple");

@@ -8,11 +8,14 @@ const unavailable = () => new VenueError({ kind: "invalid", reason: "order_prefl
 
 // Only a public read happens here. These errors establish that this preflight
 // sent no order, unlike transport failures after POST /orders begins.
-export const readOrderReadiness = async (rest: VenueRest, signal?: AbortSignal): Promise<OrderReadiness> => {
+export const readOrderReadiness = async (rest: VenueRest, signal?: AbortSignal,
+  halted?: () => Promise<boolean | null>): Promise<OrderReadiness> => {
   signal?.throwIfAborted();
   const stop = new AbortController();
   const abort = () => stop.abort(signal?.reason);
   const checkedAt = Date.now();
+  // A halt is on the network. The exchange's health check has no field for it, so this one wins.
+  const stopped = signal?.aborted ? null : halted?.().catch(() => null) ?? null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     signal?.addEventListener("abort", abort, { once: true });
@@ -20,11 +23,15 @@ export const readOrderReadiness = async (rest: VenueRest, signal?: AbortSignal):
       stop.signal.addEventListener("abort", () => reject(stop.signal.reason), { once: true });
       timer = setTimeout(() => stop.abort(unavailable()), ORDER_READINESS_TIMEOUT_MS);
     });
-    const health = await Promise.race([rest.health(stop.signal), cancelled]);
+    // A known halt does not wait for an exchange that no longer answers.
+    const known = Promise.resolve(stopped).then(value => value === true ? "halted" as const : new Promise<never>(() => undefined));
+    const health = await Promise.race([rest.health(stop.signal), cancelled, known]);
     stop.signal.throwIfAborted();
-    return { state: orderReadinessState(health), checkedAt };
+    if (health === "halted") { stop.abort(); return { state: health, checkedAt }; }
+    return { state: await stopped === true ? "halted" : orderReadinessState(health), checkedAt };
   } catch {
     signal?.throwIfAborted();
+    if (await stopped === true) return { state: "halted", checkedAt };
     throw unavailable();
   } finally { clearTimeout(timer); signal?.removeEventListener("abort", abort); }
 };
@@ -32,7 +39,8 @@ export const readOrderReadiness = async (rest: VenueRest, signal?: AbortSignal):
 export const assertOrderEntry = (readiness: OrderReadiness): void => {
   if (!orderReadinessFresh(readiness)) throw unavailable();
   if (readiness.state !== "open") throw new VenueError({ kind: "invalid",
-    reason: `order_preflight_${readiness.state}`, message: readiness.state === "stopped" ? T.notSentStopped : T.notSentPaused });
+    reason: `order_preflight_${readiness.state}`, message: readiness.state === "halted" ? T.notSentHalted
+      : readiness.state === "stopped" ? T.notSentStopped : T.notSentPaused });
 };
 
 /**

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { copyProblems } from "@/copy/check";
 import { ADVANCED_ORDER as A } from "@/copy/advancedOrder";
 import { DEVICE_TRADE as D } from "@/copy/deviceTrade";
+import { ORDER_READINESS } from "@/copy/orderReadiness";
 import { ORDER_RECOVERY } from "@/copy/orderRecovery";
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
 import { VenueError, refusal, rejection } from "@/venue/errors";
@@ -19,6 +20,20 @@ describe("what the Advanced form says when an order is not placed", () => {
     const capped = refused(403, "the order's notional is over this proxy's single-order cap", "order_notional_exceeded");
     expect(capped).toBe(D.reason.perTrade);
     expect(capped).not.toMatch(/notional|proxy/);
+  });
+
+  it("does not promise a short wait for a closure, and names the long one the exchange names", () => {
+    expect(refused(503, "x", "awaiting_recovery")).toBe(T.why.recovering);
+    expect(refused(503, "x", "entry_budget_reached")).toBe(T.why.paused);
+    expect(T.why.paused).not.toMatch(/moment|soon|minute/i);
+    expect(T.why.recovering).toMatch(/day/);
+  });
+
+  it("says that the exchange has stopped, with the way out, during a halt", () => {
+    const halted = new VenueError({ kind: "invalid", reason: "order_preflight_halted", message: "x" });
+    expect(orderFailureText(halted)).toBe(ORDER_READINESS.notSentHalted);
+    expect(orderFailureText(rejection("VenueHalted", "POST /v1/orders"))).toBe(T.why.halted);
+    expect(refused(503, "x", "venue_stopped")).toBe(T.why.stopped);
   });
 
   it("says a verdict the core logged from the deck where the Simple words would not be true", () => {

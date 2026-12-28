@@ -1,6 +1,6 @@
 import type { ApiPromise } from "@polkadot/api";
 import type { EventRecord } from "@polkadot/types/interfaces";
-import type { ISubmittableResult } from "@polkadot/types/types";
+import type { ISubmittableResult, Registry } from "@polkadot/types/types";
 import { sameAccount } from "@/venue/codec";
 import { DEPOSIT_RECOVERY as T } from "@/copy/depositRecovery";
 import { depositHash, depositInteger, parseDepositHistory, moreDepositHistory, DEPOSIT_HISTORY_PAGE, type DepositHistory } from "@/lib/wallet/depositHistory";
@@ -67,7 +67,7 @@ export const readDepositReceipt = (api: ApiPromise, config: DepositConfig, a: Sa
         const events = await at.query.system.events() as unknown as Iterable<EventRecord>; stop.throwIfAborted();
         const outcome = depositReceipt({ txHash: tx.hash, txIndex: index, events: Array.from(events),
           status: { asFinalized: { toHex: () => cursor } } } as ISubmittableResult, a.hash,
-        { main: a.main, assetId: a.assetId, units: a.units, pallet: config.pallet });
+        { main: a.main, assetId: a.assetId, units: a.units, pallet: config.pallet }, (at as unknown as { registry?: Registry }).registry);
         // Do not advance past a matching transaction without its exact outcome.
         if (outcome.state !== "finalized" && outcome.state !== "failed") return invalid();
         return { outcome, history: next };

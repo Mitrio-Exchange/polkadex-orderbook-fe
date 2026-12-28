@@ -532,7 +532,7 @@ describe("buying with the Simple view", () => {
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Buy PDEX" }));
     expect(await screen.findByText("That did not work. Nothing was bought.")).toBeInTheDocument();
     // In the copy deck's words, never the gateway's sentence.
-    expect(screen.getByText("New orders are paused for a moment. Please try again soon.")).toBeInTheDocument();
+    expect(screen.getByText("New orders are paused for now. Your trade was not placed. Try again later.")).toBeInTheDocument();
     expect(screen.queryByText("order entry is closed")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(screen.getByRole("textbox")).toHaveValue("30");

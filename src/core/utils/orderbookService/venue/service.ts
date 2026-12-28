@@ -625,13 +625,13 @@ export const createVenueService = (deps: {
           }
         };
         const fields = orderFields(o, terms);
-        const readiness = await readOrderReadiness(rest);
+        const readiness = await readOrderReadiness(rest, undefined, chain.halted);
         assertOrderEntry(readiness);
         const key = keyOf(t, unlockToSignMessage());
         return withNonce(noncesOf(t).trading, async (nonce) => {
           await checkedChallenge(rest, binding, t.tradeAddress);
           // A slow session/nonce read must not carry an old approval to signing.
-          if (!orderReadinessFresh(readiness)) assertOrderEntry(await readOrderReadiness(rest));
+          if (!orderReadinessFresh(readiness)) assertOrderEntry(await readOrderReadiness(rest, undefined, chain.halted));
           const client_id = u8aToHex(globalThis.crypto.getRandomValues(new Uint8Array(16)));
           checkApproval();
           const body = await signOrder(binding, key, { main: t.mainAddress, proxy: t.tradeAddress, ...fields, nonce, client_id });
@@ -979,7 +979,7 @@ export const createVenueService = (deps: {
     depositRecovery: (main: string) => createDepositRecovery({ main, config,
       lookup: (attempt, signal) => readDepositReceipt(chainConnection(config.rpcUrl), config, attempt, signal) }),
     depositNode: (main: string, url: string, signal: AbortSignal) => createDepositNodeReader({ main, config, url, signal }),
-    orderReadiness: (signal?: AbortSignal) => readOrderReadiness(rest, signal),
+    orderReadiness: (signal?: AbortSignal) => readOrderReadiness(rest, signal, chain.halted),
     removalNode: (main: string, url: string, signal: AbortSignal) => createRemovalNodeReader({ config, main, url, signal }),
     removalFee: async (main: string, proxy: string) => (await quoteRemovalFee(chainConnection(config.rpcUrl), config, main, proxy, calls)).quote,
     deviceRemoval: (main: string) => createDeviceRemoval({

@@ -140,3 +140,10 @@ it("keeps a pruned or stalled read unresolved and stops late RPC work", async ()
   finish({ block: { header: f.headers.get(1100)!, extrinsics: [f.tx] } }); await vi.advanceTimersByTimeAsync(1);
   expect(f.events).not.toHaveBeenCalled();
 });
+it("names the refusal from the block's own event when the reply was lost", async () => {
+  const f = fixture(1100); const error = { isModule: true, asModule: {} };
+  f.events.mockResolvedValueOnce([f.event("system", "ExtrinsicFailed", [error])]);
+  const at = await f.api.at();
+  f.api.at.mockResolvedValue({ ...at, registry: { findMetaError: () => ({ section: "venueSettlement", name: "HaltedError" }) } } as never);
+  expect((await f.read()).outcome).toEqual({ state: "failed", hash, why: "halted" });
+});
