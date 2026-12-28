@@ -8,7 +8,7 @@
  * src/venue/errors.ts, which keeps the venue's own sentence for Advanced and
  * details). Written for a ten-year-old: no "venue", "snapshot", "block",
  * "dispute window" or "governance". No time is said: the service passes the
- * block the way out opens at, and turning that into a time is the screen's job.
+ * block the way out opens at, and the exit page turns that into a time.
  */
 import type { ExitRefusal } from "@/venue/errors";
 
@@ -21,7 +21,8 @@ export const EXIT_STATUS = {
    * says only that the way is shut; `recovered` is for a recovery record alone.
    */
   reason: {
-    NotHalted: `The exchange is working. Use ${TERMS.sendToWallet} instead.`,
+    /* No record of a stop is not proof that the exchange works: it can be out of reach first. */
+    NotHalted: `The network has no record that the exchange has stopped. This way out opens only then. If the exchange answers, use ${TERMS.sendToWallet}. If not, check here again later.`,
     ExitTooSoon: "The exchange has stopped. You can take your coins out after a set wait.",
     ExitNotOpen: "You cannot take your coins out this way right now.",
     DisputeWindowOpen: "The last records can still be checked. You can take your coins out after that.",

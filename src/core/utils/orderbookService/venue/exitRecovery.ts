@@ -5,14 +5,18 @@ import { assetArg, exitChain, exitRecord, palletKey } from "@/venue/chain";
 import { amount, decodeLedger, ss58 } from "@/venue/codec";
 import { exitArguments, exitProofs, type ExitArguments } from "@/venue/exit";
 import { exitGate } from "@/venue/exitGate";
+import { blockWaitMs } from "@/lib/chain/blockWait";
+import { blockTimeAt, type ClockAt } from "./blockTime";
+import { exitCoin, type ExitCoin } from "./exitCoin";
 import { observeExit } from "./exitReceipt";
 import { exitSigner } from "./exitSigner";
 import { exitStatusOf, exitUnavailable, type ExitStatus } from "./exitStatus";
 import { connectRecoveryNode, RECOVERY_NODE_TIMEOUT } from "./recoveryNodeConnection";
 import { transferDeadline } from "./transferDeadline";
 
-export type ExitPlan = { args: ExitArguments; root: string; units: string };
-export type ExitQuote = { plan: ExitPlan; fee: string };
+/** `coin` is only for the words on the page. The call is built from `args` alone. */
+export type ExitPlan = { args: ExitArguments; root: string; units: string; coin?: ExitCoin | null };
+export type ExitQuote = { plan: ExitPlan; fee: string; feeCoin?: ExitCoin | null };
 type Network = ExitNetwork | null;
 type ChainState = Awaited<ReturnType<typeof accountState>>;
 
@@ -48,7 +52,13 @@ async function finalState(api: ApiPromise, cfg: ExitNetwork) {
 export async function readExitGate(network: Network, signal: AbortSignal) {
   try {
     return await withNode(network, signal, (api, cfg) =>
-      transferDeadline(async () => (await finalState(api, cfg)).status, RECOVERY_NODE_TIMEOUT, signal));
+      transferDeadline(async () => {
+        const { at, status } = await finalState(api, cfg);
+        if (status.state !== "closed" || status.opensAt === null) return status;
+        const blockTimeMs = await blockTimeAt(api, at as unknown as ClockAt, Number(status.now)).catch(() => null);
+        const opensInMs = blockWaitMs(status.opensAt, status.now, blockTimeMs);
+        return opensInMs === null ? status : { ...status, opensInMs };
+      }, RECOVERY_NODE_TIMEOUT, signal));
   } catch (error) { return exitUnavailable(error); }
 }
 
@@ -96,7 +106,7 @@ export function prepareExit(network: Network, address: string, file: (() => Prom
       : await exitProofs({chain: async () => state.source, account,
           fetch: url => fetch(url, {signal: stop, credentials:"omit", redirect:"error", referrerPolicy:"no-referrer"})});
     const plans = await Promise.all(args.map(async args => ({
-      args, root: state.base.balance_root, units: await unitsDue(state, args),
+      args, root: state.base.balance_root, units: await unitsDue(state, args), coin: await exitCoin(api, state.at, args.asset),
     })));
     return plans.filter(plan => plan.units !== "0");
   }, 30_000, signal));
@@ -117,7 +127,7 @@ async function checkedCall(api: ApiPromise, cfg: ExitNetwork, plan: ExitPlan) {
 export function quoteExit(network: Network, plan: ExitPlan, signal: AbortSignal): Promise<ExitQuote> {
   return withNode(network, signal, (api, cfg) => transferDeadline(async () => {
     const { fee } = await checkedCall(api, cfg, plan);
-    return { plan, fee };
+    return { plan, fee, feeCoin: await exitCoin(api, null, "native") };
   }, RECOVERY_NODE_TIMEOUT, signal));
 }
 
