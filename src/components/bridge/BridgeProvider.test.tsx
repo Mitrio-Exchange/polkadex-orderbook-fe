@@ -9,6 +9,12 @@ const fixture = vi.hoisted(() => ({
 vi.mock("@orderbook/core/providers/user/profile", () => ({
   useProfile: () => ({ selectedAddresses: { mainAddress: fixture.address } }),
 }));
+// Every coin in the settings, so these reads are checked for each kind. WETH has no number of its own here.
+vi.mock("@/config/bridge", async (original) => {
+  const real = await original<typeof import("@/config/bridge")>();
+  const coins = real.SEPOLIA_PDEX_TOKENS.map(token => token.id === "weth" ? { ...token, chains: { sepolia: token.chains.sepolia } } : token);
+  return { ...real, getRouteSupportedTokens: () => coins };
+});
 vi.mock("wagmi", () => ({ useAccount: () => ({ isConnected: !!fixture.evm, address: fixture.evm }), useBalance: fixture.native }));
 vi.mock("@/lib/hyperbridge/useHyperbridgeFees", () => ({ useHyperbridgeFees: () => ({ fees: {} }) }));
 vi.mock("@/lib/hyperbridge/useSubstrateNativeBalance", () => ({ useSubstrateNativeBalance: () => ({ balance: null }) }));
@@ -27,8 +33,8 @@ beforeEach(() => {
   fixture.tokens.mockReset().mockReturnValue({ balances: new Map() });
   fixture.offline = false;
   fixture.address = "first";
-  fixture.metadata.mockResolvedValue([[{ args: [3] }, { toJSON: () => ({ symbol: "WETH", decimals: 12 }) }]]);
-  fixture.account.mockResolvedValue({ toJSON: () => ({ balance: "1500000000000" }) });
+  fixture.metadata.mockReset().mockResolvedValue([[{ args: [3] }, { toJSON: () => ({ symbol: "WETH", decimals: 12 }) }]]);
+  fixture.account.mockReset().mockResolvedValue({ toJSON: () => ({ balance: "1500000000000" }) });
 });
 
 it("reads the selected wallet at the chain scale and drops the old balance on wallet change", async () => {
@@ -148,4 +154,26 @@ it("ends the loading state on disconnect even when the old read never resolves",
   fixture.address = "";
   rerender();
   expect(result.current.sourceBalancesLoading).toBe(false);
+});
+
+it("finds a coin by its own number, not by a name that another coin can also carry (#418)", async () => {
+  fixture.metadata.mockResolvedValue([
+    [{ args: [9] }, { toJSON: () => ({ symbol: "USDT", decimals: 12 }) }],
+    [{ args: ["777001"] }, { toJSON: () => ({ symbol: "tUSDT", decimals: 6 }) }],
+  ]);
+  fixture.account.mockImplementation(async (id: string) => ({ toJSON: () => ({ balance: id === "777001" ? "2500000" : "9" }) }));
+  const { result } = renderHook(useBridgeProvider, { wrapper: BridgeProvider });
+  act(() => { result.current.onSwitchChain(); result.current.onSelectAsset(BRIDGE_TOKENS.usdt); });
+  await waitFor(() => expect(result.current.selectedAssetBalance).toBe(2.5));
+  expect(result.current.substrateAssetIds.get("USDT")).toBe("777001");
+  expect(result.current.substrateDecimals.get("USDT")).toBe(6);
+});
+
+it("does not use another coin of the same name when its own number is missing", async () => {
+  fixture.metadata.mockResolvedValue([[{ args: [9] }, { toJSON: () => ({ symbol: "USDT", decimals: 12 }) }]]);
+  const { result } = renderHook(useBridgeProvider, { wrapper: BridgeProvider });
+  act(() => { result.current.onSwitchChain(); result.current.onSelectAsset(BRIDGE_TOKENS.usdt); });
+  await waitFor(() => expect(result.current.sourceBalancesLoading).toBe(false));
+  expect(result.current.substrateAssetIds.has("USDT")).toBe(false);
+  expect(result.current.selectedAssetBalance).toBeUndefined();
 });

@@ -84,6 +84,18 @@ Each `WrappedHFT` contract exposes an `isWeth()` view function. When `isWeth = t
 
 The UI accounts for this by displaying "ETH" instead of "WETH" in the token selector when the ticker is "WETH".
 
+### The rules of our own contracts
+
+Our USDT contract on Ethereum and the runtime on this chain set rules for each send. `terms.ts` reads them, and both senders check them again before the wallet is asked.
+
+- **Bridge fee**: paid on top of the amount, in the coin itself, in both directions. Towards this chain it is `feeOf(dest)` on the contract, and the approval covers the amount plus the fee. Away from this chain it is `ismpParams.bridgeFees`. With no fee set, a send is refused. It is not the relayer fee. The runtime takes the fee as it is when the request arrives, so away from this chain a change while the wallet signs is not caught.
+- **Smallest amount**: `minAmountOf(dest)` on the contract.
+- **Daily limit**: `leftToday()` on the contract limits what it pays out on Ethereum. Older contracts have none.
+- **No expiry**: `timeout` is 0 in both directions.
+- **Registration**: this chain takes a coin from one contract only, in `hyperFungibleToken.tokenContracts`. When that is not the contract in the settings, the bridge is closed for the coin. Coins sent through another contract do not arrive.
+
+A new coin therefore needs its contract, its registration and its fee on both sides before it goes into `supportedTokenIds`. Its `assetId` must be the number it is registered with.
+
 ### `relayerFee: 0n` is required
 
 `RELAYER_FEE` in `config/bridge.ts` is the one place it is set, for the screen and for both directions. Keep it at zero. With `isWeth = true`, any non-zero `relayerFee` causes the contract to try pulling WETH9 ERC-20 from the caller as the fee, which fails with `ERC20InsufficientAllowance` because no approval was granted (and the entire point of `isWeth` is to avoid approvals).
@@ -167,7 +179,6 @@ export const BRIDGE_ROUTES: BridgeRouteConfig[] = [
     sourceChainId: "sepolia",
     destinationChainId: "polkadex",
     supportedTokenIds: ["weth", "usdc"], // <-- add "usdc" here
-    timeout: 3600,
     indexerUrl: process.env.NEXT_PUBLIC_BRIDGE_INDEXER_URL ?? "...",
   },
 ];
@@ -318,7 +329,6 @@ export const BRIDGE_ROUTES: BridgeRouteConfig[] = [
     sourceChainId: "mainnet",
     destinationChainId: "polkadex",
     supportedTokenIds: ["weth"],
-    timeout: 3600,
     indexerUrl:
       process.env.NEXT_PUBLIC_BRIDGE_INDEXER_URL ??
       "https://hyperbridge-paseo-rpc.blockops.network",
@@ -432,7 +442,6 @@ weth: {
   sourceChainId: "sepolia",
   destinationChainId: "assetHub",
   supportedTokenIds: ["weth"],
-  timeout: 3600,
   indexerUrl: process.env.NEXT_PUBLIC_BRIDGE_INDEXER_URL ?? "...",
 },
 ```

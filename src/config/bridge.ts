@@ -46,7 +46,6 @@ export interface BridgeRouteConfig {
   sourceChainId: string;
   destinationChainId: string;
   supportedTokenIds: string[];
-  timeout: number;
   indexerUrl: string;
 }
 
@@ -65,7 +64,7 @@ export const BRIDGE_CHAINS: Record<string, BridgeChainConfig> = {
       // Public endpoints without a key, as in .env.example. This file ships to every browser.
       "https://ethereum-sepolia-rpc.publicnode.com,https://rpc.sepolia.org",
     ismpHost: (import.meta.env.VITE_BRIDGE_ISMP_HOST ??
-      "0x2EdB74C269948b60ec1000040E104cef0eABaae8") as `0x${string}`,
+      "0x9AA003594d59C62EE17A73A569Fd7B1DbdBd71E1") as `0x${string}`,
     consensusStateId: "ETH0",
     nativeCurrency: { symbol: "ETH", decimals: 18 },
   } satisfies EvmChainConfig,
@@ -136,10 +135,12 @@ export const SEPOLIA_PDEX_TOKENS: BridgeTokenConfig[] = [
     chains: {
       sepolia: {
         address: (import.meta.env.VITE_BRIDGE_USDT_ADDRESS ??
-          "0x086d2f4CCD29D6CbD921EF0aa09EC20F67f7d69D") as `0x${string}`,
+          "0xEfEad3Fd6e56a1721789EeF2f23865D137f4AE69") as `0x${string}`,
         hftAddress: (import.meta.env.VITE_BRIDGE_USDT_HFT_ADDRESS ??
-          "0x080e4d3a1AFEC4025De70D0b432359Ee1781E794") as `0x${string}`,
+          "0x48224cdCa08DBEb1b388Ad1d408584C23e33DB3B") as `0x${string}`,
       },
+      // The contract above and this number are registered with each other on this chain (#418).
+      polkadex: { assetId: "777001" },
     },
   },
   {
@@ -239,8 +240,8 @@ export const BRIDGE_ROUTES: BridgeRouteConfig[] = [
     id: "sepolia-polkadex",
     sourceChainId: "sepolia",
     destinationChainId: "polkadex",
-    supportedTokenIds: SEPOLIA_PDEX_TOKENS.map((t) => t.id),
-    timeout: 3600,
+    // Only USDT. This chain has no contract registered for the other coins, so they could not arrive (#418).
+    supportedTokenIds: ["usdt"],
     indexerUrl:
       import.meta.env.VITE_BRIDGE_INDEXER_URL ??
       "https://hyperbridge-paseo-rpc.blockops.network",

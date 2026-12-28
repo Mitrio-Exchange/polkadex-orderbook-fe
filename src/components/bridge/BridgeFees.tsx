@@ -12,6 +12,7 @@ const displayAmount = (value: number, places = 6) =>
 export function feeDescription(id: string, { gas, lines }: BridgeCosts) {
   return [
     lines.some(line => line.payer === "from-the-amount") && `${id}-deduction`,
+    lines.some(line => line.label === BRIDGE.bridgeOwnFee) && `${id}-bridge-fee`,
     id,
     gas.state === "needs-gas" && gas.hasSome && `${id}-shortfall`,
     gas.state !== "has-gas" && `${id}-guidance`,
@@ -53,14 +54,15 @@ export function BridgeFees({ summaryId, costs, assetTicker, sourceNativeTicker }
             </p>
             {group.lines.map((line) => (
               <div key={line.label} className="flex flex-col gap-0.5"
-                id={line.payer === "from-the-amount" ? `${summaryId}-deduction` : undefined}>
+                id={line.payer === "from-the-amount" ? `${summaryId}-deduction`
+                  : line.label === BRIDGE.bridgeOwnFee ? `${summaryId}-bridge-fee` : undefined}>
                 <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
                   <span className="text-muted">{line.label}</span>
                   <span className="mono">
                     {line.amount === null ? (
                       // Never "0". An unquotable cost shown as a number is a
                       // number the user can act on, and it would be wrong.
-                      <span className="text-muted">{BRIDGE.walletFee}</span>
+                      <span className="text-muted">{line.certainty === "read-before-sending" ? BRIDGE.feeLater : BRIDGE.walletFee}</span>
                     ) : (
                       `${displayAmount(line.amount)} ${line.token}`
                     )}

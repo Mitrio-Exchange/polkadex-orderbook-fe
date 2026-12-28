@@ -67,6 +67,8 @@ export const bridgeCapacity = ({
   assetBalance,
   gasBalance,
   gas,
+  coinFee = 0,
+  most = null,
 }: {
   coin?: string;
   places?: number;
@@ -77,6 +79,10 @@ export const bridgeCapacity = ({
   gasBalance: number | null;
   /** Estimated gas, in the native token. Null when we cannot quote it. */
   gas: number | null;
+  /** The bridge's own fee, paid on top in the coin that is sent. */
+  coinFee?: number;
+  /** The most that can be paid out on the other side today, or null without a limit. */
+  most?: number | null;
 }): Capacity => {
   if (assetBalance === null) return { movable: true, max: null };
 
@@ -87,12 +93,16 @@ export const bridgeCapacity = ({
     return { movable: false, reason: BRIDGE.feeShort(new BigNumber(gas).toFixed(), new BigNumber(gasBalance).toFixed()) };
   }
 
-  const reserve = assetIsGasCurrency ? gas ?? 0 : 0;
+  if (coinFee > 0 && new BigNumber(assetBalance).lte(coinFee)) {
+    return { movable: false, reason: BRIDGE.feeUsesAll(new BigNumber(coinFee).toFixed(), new BigNumber(assetBalance).toFixed(), coin) };
+  }
+
+  const reserve = new BigNumber(assetIsGasCurrency ? gas ?? 0 : 0).plus(coinFee);
   const available = new BigNumber(assetBalance).minus(reserve);
   if (available.lte(0)) {
     return { movable: false, reason: BRIDGE.noSpare(new BigNumber(reserve).toFixed(), new BigNumber(assetBalance).toFixed()) };
   }
-  const max = available.decimalPlaces(Math.min(8, places), BigNumber.ROUND_DOWN).toNumber();
+  const max = BigNumber.min(available, most ?? available).decimalPlaces(Math.min(8, places), BigNumber.ROUND_DOWN).toNumber();
   return { movable: true, max: max > 0 ? max : null };
 };
 

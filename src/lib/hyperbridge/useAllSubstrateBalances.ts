@@ -24,6 +24,8 @@ function decodeBytes(raw: unknown): string {
 
 export type SubstrateTokenSpec = {
   ticker: string;
+  /** The coin's own number on this chain. A name is only a guess: two coins can carry the same one. */
+  assetId?: string;
   /**
    * Fallback only, used if the chain has no metadata for this asset.
    *
@@ -55,7 +57,7 @@ export function useAllSubstrateBalances(
   options?: { wsUrl?: string }
 ) {
   const wsUrl = options?.wsUrl ?? defaultSubstrateChain.wsUrl;
-  const tokensKey = tokens?.map((t) => t.ticker).join(",") ?? "";
+  const tokensKey = tokens?.map((t) => `${t.ticker}:${t.assetId ?? ""}`).join(",") ?? "";
 
   const [refreshCount, setRefreshCount] = useState(0);
   const [balances, setBalances] = useState<Map<string, number>>(new Map());
@@ -92,6 +94,8 @@ export function useAllSubstrateBalances(
         try {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const seen = new Set<string>();
+          const own = new Map(tokens?.flatMap((t) => (t.assetId ? [[t.assetId, t.ticker.toUpperCase()] as const] : [])));
+          const numbered = new Set(own.values());
           const entries = await (api.query.assets.metadata as any).entries();
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           for (const [storageKey, meta] of entries as [any, any][]) {
@@ -99,7 +103,8 @@ export function useAllSubstrateBalances(
             const m = meta.toJSON() as Record<string, unknown>;
             const sym = decodeBytes(m?.symbol);
             if (!sym) continue;
-            const key = sym.toUpperCase();
+            const key = own.get(assetId) ?? sym.toUpperCase();
+            if (numbered.has(key) && !own.has(assetId)) continue;
             if (seen.has(key)) {
               tickerToAssetId.delete(key);
               tickerToDecimals.delete(key);
@@ -114,7 +119,7 @@ export function useAllSubstrateBalances(
             // tokens, which looks like an enormous balance rather than an error.
             const dec = m?.decimals;
             if (typeof dec === "number" && Number.isInteger(dec) && dec > 0 && dec <= 255) {
-              tickerToDecimals.set(sym.toUpperCase(), dec);
+              tickerToDecimals.set(key, dec);
             }
           }
         } catch (err) {

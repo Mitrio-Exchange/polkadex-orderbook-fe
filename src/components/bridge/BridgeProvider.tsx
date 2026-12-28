@@ -17,7 +17,6 @@ import { useAllSubstrateBalances } from "@/lib/hyperbridge/useAllSubstrateBalanc
 import { useAllEvmTokenBalances } from "@/lib/hyperbridge/useAllEvmTokenBalances";
 import {
   BRIDGE_CHAINS,
-  BRIDGE_TOKENS,
   getRouteSupportedTokens,
 } from "@/config/bridge";
 import type {
@@ -33,7 +32,6 @@ import type {
 
 export const SEPOLIA_CHAIN = BRIDGE_CHAINS.sepolia;
 export const POLKADEX_CHAIN = BRIDGE_CHAINS.polkadex;
-export const WETH_ASSET = BRIDGE_TOKENS.weth;
 
 export type BridgeDirection = "evm-to-substrate" | "substrate-to-evm";
 
@@ -98,7 +96,6 @@ export function BridgeProvider({ children }: { children: ReactNode }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [substrateAccount, setSubstrateAccount] = useState<any>(null);
   const [transferAmount, setTransferAmount] = useState(0);
-  const [selectedAsset, setSelectedAsset] = useState<BridgeTokenConfig>(WETH_ASSET);
 
   const isEvmSource = direction === "evm-to-substrate";
 
@@ -115,6 +112,7 @@ export function BridgeProvider({ children }: { children: ReactNode }) {
     () => getRouteSupportedTokens(SEPOLIA_CHAIN.id, POLKADEX_CHAIN.id),
     [],
   );
+  const [selectedAsset, setSelectedAsset] = useState<BridgeTokenConfig>(supportedAssets[0]);
 
   // sourceAccount / destinationAccount are aliases based on direction
   const sourceAccount = isEvmSource ? evmAccount : substrateAccount;
@@ -184,7 +182,7 @@ export function BridgeProvider({ children }: { children: ReactNode }) {
   const substrateAddress = selectedAddresses?.mainAddress;
 
   const substrateTokenSpecs = useMemo(
-    () => supportedAssets.map((t) => ({ ticker: t.ticker })),
+    () => supportedAssets.map((t) => ({ ticker: t.ticker, assetId: t.chains.polkadex?.assetId })),
     [supportedAssets],
   );
 

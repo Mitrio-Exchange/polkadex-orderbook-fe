@@ -11,7 +11,7 @@ vi.mock("viem", async importOriginal => ({
 it.each(["1.0000009", "0", "-1", "1e-8"])("rejects invalid USDC units %s before creating clients", async amount => {
   const { createPublicClient } = await import("viem");
   await expect(transferTokens({
-    amount, token: BRIDGE_TOKENS.usdc, walletClient: {} as never,
+    amount, token: BRIDGE_TOKENS.usdc, walletClient: {} as never, shownFee: 0n,
     recipient: "fixture", address: "0x1234",
   })).rejects.toThrow();
   expect(createPublicClient).not.toHaveBeenCalled();

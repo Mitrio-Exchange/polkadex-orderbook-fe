@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import userEvent from "@testing-library/user-event";
-import { act, fireEvent, render as renderPage, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render as renderPage, screen, waitFor, within } from "@testing-library/react";
 import { useState, type PropsWithChildren } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { mainnet, sepolia } from "viem/chains";
@@ -20,6 +20,8 @@ const wallet = vi.hoisted(() => ({
   ids: new Map<string, string>(),
   nativeBalance: 2 as number | null,
   relayerFee: undefined as bigint | undefined,
+  terms: {} as object,
+  refresh: vi.fn(),
   chainId: 0,
   main: "trader",
   evm: "0x1234567890123456789012345678901234567890",
@@ -34,8 +36,10 @@ const wallet = vi.hoisted(() => ({
 import { activeNetwork } from "@/config/activeNetwork";
 vi.mock("@/config/bridge", async (original) => {
   const real = await original<typeof import("@/config/bridge")>();
-  return { ...real, get RELAYER_FEE() { return wallet.relayerFee ?? real.RELAYER_FEE; } };
+  // The form works for every coin in the settings. Which ones the route offers is in src/config/bridge.test.ts.
+  return { ...real, getRouteSupportedTokens: () => real.SEPOLIA_PDEX_TOKENS, get RELAYER_FEE() { return wallet.relayerFee ?? real.RELAYER_FEE; } };
 });
+vi.mock("@/lib/hyperbridge/useBridgeTerms", () => ({ useBridgeTerms: () => ({ ...wallet.terms, refresh: wallet.refresh }) }));
 vi.mock("@/config/wagmi", () => ({ get bridgeExecutionEnabled() { return wallet.live; } }));
 vi.mock("@/components/bridge/Web3ModalProvider", () => ({ BridgeWalletProvider: ({ children }: PropsWithChildren) => children }));
 vi.mock("@/components/bridge/BridgeProvider", () => ({
@@ -49,7 +53,7 @@ vi.mock("@/components/bridge/BridgeProvider", () => ({
       onSwitchChain: () => { if (!wallet.pauseSelection) setSource(prev => !prev); },
       onSelectAsset: (asset: { id: string }) => { if (!wallet.pauseSelection) select(asset); },
       setTransferAmount: vi.fn(), selectedAssetBalance: wallet.assetBalance, substrateAssetIds: wallet.ids,
-      substrateDecimals: new Map([["WETH", wallet.decimals]]),
+      substrateDecimals: new Map([["WETH", wallet.decimals], ["USDT", 6]]),
     };
   },
 }));
@@ -89,6 +93,7 @@ beforeEach(() => {
   wallet.ids = new Map([["WETH", "3"]]);
   wallet.nativeBalance = 2;
   wallet.relayerFee = undefined;
+  wallet.terms = { status: "ready", terms: { fee: 0n, least: 1n, most: null } };
   activeNetwork.network = "testnet";
   wallet.chainId = sepolia.id;
   wallet.main = "trader";
@@ -785,4 +790,122 @@ it("keeps an outbound source error separate from a missing receiving wallet", ()
   enterAmount();
   expect(screen.getByRole("alert")).toHaveTextContent(/could not check your balance/i);
   expect(screen.getByRole("button", { name: "Send ETH" })).toHaveAccessibleDescription(/connect wallet/i);
+});
+
+// The bridge's own fee, smallest amount and daily limit (#418).
+const usdt = (terms: object = {}) => {
+  wallet.terms = { status: "ready", terms: { fee: 1_000_000n, least: 10_000n, most: null, ...terms } };
+  wallet.ids = new Map([["USDT", "777001"]]);
+  render(<Bridge />);
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "usdt" } });
+};
+const amountIs = (value: string) => fireEvent.change(screen.getByRole("textbox"), { target: { value } });
+const action = () => screen.getByRole("button", { name: /^(Send USDT|Enter an amount)$/ });
+
+it("shows the bridge's fee on top of the amount and sends with the fee it showed", async () => {
+  wallet.inbound.mockResolvedValue("hash");
+  usdt();
+  amountIs("4");
+  const fees = screen.getByRole("region", { name: /bridge fees/i });
+  expect(within(fees).getByRole("group", { name: "Paid from your wallet" })).toHaveTextContent("Bridge fee1 USDT");
+  expect(fees).toHaveTextContent(/You receive4 USDT/);
+  expect(fees).not.toHaveTextContent("Taken from the amount");
+  expect(action()).toHaveAccessibleDescription(/Bridge fee 1 USDT.*You receive 4 USDT/);
+  fireEvent.click(action());
+  await waitFor(() => expect(wallet.success.mock.calls.length + wallet.info.mock.calls.length).toBe(1));
+  expect(wallet.inbound).toHaveBeenCalledWith(expect.objectContaining({ amount: "4", shownFee: 1_000_000n }));
+});
+
+it("sends back with the fee of this chain", async () => {
+  wallet.outbound.mockResolvedValue("hash");
+  usdt({ fee: 2_000_000n, least: 1n });
+  swap();
+  amountIs("3");
+  expect(screen.getByRole("region", { name: /bridge fees/i })).toHaveTextContent("Bridge fee2 USDT");
+  fireEvent.click(action());
+  await waitFor(() => expect(wallet.outbound).toHaveBeenCalledWith(expect.objectContaining({
+    amount: "3", assetId: 777001, shownFee: 2_000_000n, token: expect.objectContaining({ id: "usdt" }) })));
+});
+
+it("keeps the fee out of Max and stops an amount that leaves nothing for it", () => {
+  usdt();
+  fireEvent.click(screen.getByRole("button", { name: "Max" }));
+  expect(screen.getByRole("textbox")).toHaveValue("4");
+  expect(action()).toBeEnabled();
+  amountIs("4.000001");
+  expect(screen.getByRole("alert")).toHaveTextContent("The bridge fee is 1 USDT on top. You can send up to 4 USDT.");
+  expect(action()).toBeDisabled();
+  expect(wallet.inbound).not.toHaveBeenCalled();
+});
+
+it("cannot send when the balance does not cover the fee", () => {
+  wallet.assetBalance = 1;
+  usdt();
+  expect(screen.getByRole("alert")).toHaveTextContent("The bridge fee is 1 USDT. You have 1 USDT. Add more USDT to your wallet.");
+  amountIs("0.5");
+  expect(action()).toBeDisabled();
+});
+
+it("names the smallest amount the bridge takes", () => {
+  usdt();
+  amountIs("0.009999");
+  expect(screen.getByRole("alert")).toHaveTextContent("Send at least 0.01 USDT.");
+  expect(action()).toBeDisabled();
+  amountIs("0.01");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(action()).toBeEnabled();
+});
+
+it("names the most that can still be paid out today, also in Max", () => {
+  usdt({ fee: 0n, least: 1n, most: 2_500_000n });
+  swap();
+  amountIs("2.500001");
+  expect(screen.getByRole("alert")).toHaveTextContent("The bridge can send up to 2.5 USDT today. Send less, or try again tomorrow.");
+  expect(action()).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Max" }));
+  expect(screen.getByRole("textbox")).toHaveValue("2.5");
+  expect(action()).toBeEnabled();
+});
+
+it.each([
+  ["closed", "The bridge is not open for USDT yet."],
+  ["unread", "We could not read the bridge fee. Check your connection and try again."],
+])("says why nothing can be sent while the rules are %s", (status, words) => {
+  usdt();
+  cleanup();
+  wallet.terms = { status };
+  render(<Bridge />);
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "usdt" } });
+  amountIs("1");
+  expect(screen.getByRole("alert")).toHaveTextContent(words);
+  expect(screen.getByRole("region", { name: /bridge fees/i })).not.toHaveTextContent("Shown before you send");
+  expect(action()).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Max" })).toBeDisabled();
+  fireEvent.click(action());
+  expect(wallet.inbound).not.toHaveBeenCalled();
+});
+
+it("waits for the rules before it lets anything go", () => {
+  wallet.terms = { status: "reading" };
+  render(<Bridge />);
+  enterAmount();
+  expect(screen.getByRole("button", { name: "Send ETH" })).toBeDisabled();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByRole("region", { name: /bridge fees/i })).toHaveTextContent("Bridge feeShown before you send");
+});
+
+it("tells a preview that the bridge has a fee, without a number", () => {
+  wallet.live = false;
+  render(<Bridge />);
+  enterAmount();
+  expect(screen.getByRole("region", { name: /bridge fees/i })).toHaveTextContent("Bridge feeShown before you send");
+});
+
+it.each([["changed", B.stopped.changed], ["closed", B.stopped.closed]] as const)("reads the rules again after a send that stopped because they are %s", async (reason, words) => {
+  wallet.inbound.mockRejectedValue(new BridgeStopped(reason));
+  usdt();
+  amountIs("4");
+  fireEvent.click(action());
+  await waitFor(() => expect(wallet.error).toHaveBeenCalledWith("No coins were sent.", { description: words }));
+  expect(wallet.refresh).toHaveBeenCalledOnce();
 });

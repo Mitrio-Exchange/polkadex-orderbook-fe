@@ -3,12 +3,13 @@
  *
  * WHY THIS IS A MODULE AND NOT A ROW OF `<Row label="fee" />`
  *
- * A first bridge has up to three costs in THREE DIFFERENT TOKENS, paid from TWO
+ * A first bridge has up to four costs in THREE DIFFERENT TOKENS, paid from TWO
  * DIFFERENT WALLETS:
  *
  *   1. source-chain gas   - ETH, from the EVM wallet
  *   2. the relayer fee    - the bridged asset itself (USDC), out of the amount. Zero today, so not shown
  *   3. destination gas    - PDEX, from the Polkadex account
+ *   4. the bridge's own fee - the bridged asset, from the wallet that sends, on top of the amount (#418)
  *
  * The third is the one that ends first bridges. **You need PDEX to receive
  * tokens, and you have no PDEX, because receiving tokens is what you are trying
@@ -35,7 +36,7 @@ import { BRIDGE } from "@/copy/bridge";
 import { CHAIN } from "@/config/brand";
 
 
-export type FeeCertainty = "known" | "quoted-at-signing";
+export type FeeCertainty = "known" | "quoted-at-signing" | "read-before-sending";
 
 export type FeeLine = {
   /** What this is, in words a person recognises. */
@@ -60,6 +61,11 @@ export type BridgeCostInput = {
   sourceNativeTicker: string;
   /** Fraction, not a percentage: 0.0012 is 0.12%. */
   relayerFeeRate: number;
+  /**
+   * The bridge's own fee in the coin that is sent, on top of the amount (#418). Null until it is read.
+   * It is not the relayer fee.
+   */
+  bridgeFee?: number | null;
   /** PDEX the destination extrinsic needs. */
   minPdexForGas: number;
   /** What the user holds on Polkadex right now. */
@@ -136,6 +142,16 @@ export const bridgeCosts = (input: BridgeCostInput): BridgeCosts => {
       note: BRIDGE.feeReview,
     },
   ];
+
+  if (input.bridgeFee === null || (input.bridgeFee ?? 0) > 0) {
+    lines.push({
+      label: BRIDGE.bridgeOwnFee,
+      token: input.assetTicker,
+      amount: input.bridgeFee ?? null,
+      certainty: input.bridgeFee === null ? "read-before-sending" : "known",
+      payer: "source-wallet",
+    });
+  }
 
   // A fee that is not taken is not listed (#413).
   if (rate > 0) {

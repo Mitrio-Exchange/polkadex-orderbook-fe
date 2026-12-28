@@ -1,9 +1,10 @@
 import { ApiPromise, WsProvider } from "@polkadot/api";
 import { web3Enable, web3FromAddress } from "@polkadot/extension-dapp";
 import { bridgeUnits } from "@/lib/bridge/units";
+import { checkAgreedTerms } from "./agreedTerms";
 
 import { BRIDGE_CHAINS, RELAYER_FEE } from "@/config/bridge";
-import type { EvmChainConfig, SubstrateChainConfig } from "@/config/bridge";
+import type { BridgeTokenConfig, EvmChainConfig, SubstrateChainConfig } from "@/config/bridge";
 
 const _substrateChain = BRIDGE_CHAINS.polkadex as SubstrateChainConfig;
 const _evmChain = BRIDGE_CHAINS.sepolia as EvmChainConfig;
@@ -48,6 +49,9 @@ export type SubstrateToEvmParams = {
   recipient: string; // EVM 0x address on Sepolia
   senderAddress: string; // Substrate ss58 address on Polkadex
   assetId: number;
+  token: BridgeTokenConfig;
+  /** The bridge fee the person saw, in the smallest unit. It is paid on top of the amount. */
+  shownFee: bigint;
   /** Compare only. The fresh read is the sole source of the scale. */
   expectedDecimals?: number;
 };
@@ -69,7 +73,9 @@ export async function transferSubstrateToEvm(
     throw new Error("Recipient must be an EVM address starting with 0x");
   }
 
-  if (!Number.isSafeInteger(assetId) || assetId < 0) throw new Error("Invalid bridge asset id");
+  if (!Number.isSafeInteger(assetId) || String(assetId) !== params.token.chains.polkadex?.assetId) {
+    throw new Error("Invalid bridge asset id");
+  }
   // Check the selected asset and its scale before asking for wallet access.
   const api = await getApi();
 
@@ -86,6 +92,7 @@ export async function transferSubstrateToEvm(
     throw new Error("Bridge asset scale changed");
   }
   const amountBigInt = bridgeUnits(amount, decimals);
+  await checkAgreedTerms(params.token, false, amountBigInt, params.shownFee);
 
   // ── Enable extensions ─────────────────────────────────────────────
   const extensions = await web3Enable("Polkadex Bridge");
@@ -124,7 +131,7 @@ export async function transferSubstrateToEvm(
   //   destination   → target state machine as IsmpHostStateMachine enum
   //   recipient     → EVM 0x address bytes (20 bytes)
   //   amount        → transfer amount in asset's native units
-  //   timeout       → seconds until request expires
+  //   timeout       → 0: the request never expires and arrives when our relayer can deliver it
   //   relayer_fee   → RELAYER_FEE (it would come from the sender's asset balance)
   //   call_data     → None
   const sendParams = {
@@ -132,7 +139,7 @@ export async function transferSubstrateToEvm(
     destination: destinationEnum,
     recipient,
     amount: amountBigInt,
-    timeout: BigInt(3600),
+    timeout: 0n,
     relayerFee: RELAYER_FEE,
     callData: null,
   };

@@ -269,3 +269,15 @@ it.each([0, 0.5, 500, 1e-18])("takes nothing from %s and names no bridge fee whe
     expect(costs.lines[0].payer).toBe("source-wallet");
   }
 });
+
+describe("the bridge's own fee (#418)", () => {
+  const line = (bridgeFee?: number | null) => bridgeCosts(input({ relayerFeeRate: 0, bridgeFee })).lines.find(l => l.label === "Bridge fee");
+  it("is paid on top, from the wallet that sends, in the coin that is sent", () => {
+    expect(line(1)).toMatchObject({ amount: 1, token: "USDC", payer: "source-wallet", certainty: "known" });
+    expect(bridgeCosts(input({ relayerFeeRate: 0, bridgeFee: 1 })).youReceive).toBe(500);
+  });
+  it("is said to be unknown before it is read, never zero", () => {
+    expect(line(null)).toMatchObject({ amount: null, certainty: "read-before-sending" });
+  });
+  it.each([0, undefined])("has no line when it is %s", fee => expect(line(fee)).toBeUndefined());
+});

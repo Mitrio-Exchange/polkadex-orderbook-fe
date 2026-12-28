@@ -20,6 +20,17 @@ export const BRIDGE = {
     `The network fee is about ${fee}. You have ${held}. Add more to your wallet for the fee.`,
   noSpare: (fee: string, held: string) =>
     `The network fee comes from this same balance. You have ${held} and need about ${fee} for fees. Add more to your wallet.`,
+  bridgeOwnFee: "Bridge fee",
+  feeLater: "Shown before you send",
+  feeUsesAll: (fee: string, held: string, coin: string) =>
+    `The bridge fee is ${fee} ${coin}. You have ${held} ${coin}. Add more ${coin} to your wallet.`,
+  feeOnTop: (fee: string, max: string, coin: string) =>
+    `The bridge fee is ${fee} ${coin} on top. You can send up to ${max} ${coin}.`,
+  least: (amount: string, coin: string) => `Send at least ${amount} ${coin}.`,
+  most: (amount: string, coin: string) =>
+    `The bridge can send up to ${amount} ${coin} today. Send less, or try again tomorrow.`,
+  notOpen: (coin: string) => `The bridge is not open for ${coin} yet.`,
+  feeUnread: "We could not read the bridge fee. Check your connection and try again.",
   receive: "You receive",
   below: (limit: string) => `less than ${limit}`,
   extraNeeded: (amount: string, coin: string) => `You need ${amount} ${coin} more.`,
@@ -71,6 +82,8 @@ export const BRIDGE = {
     wallet: "Your wallet did not send the approval. Check its network and its balance for fees, then try again.",
     waiting: "The approval is taking a while. Wait until your wallet shows it as done, then try again.",
     trial: "The network would turn this down. Check that your wallet has enough for the amount and the network fee.",
+    closed: "The bridge does not take this coin right now. Try again later.",
+    changed: "The bridge changed its fee or its limits. Check the new ones, then send again.",
     unread: "We could not reach the network. Check your connection and try again.",
   },
   refused: "The network turned down this request.",
