@@ -64,6 +64,27 @@ it("names the coin and the fee's coin when the network does, and still pays when
   expect(await quoteExit(cfg, plans[1], stop())).toMatchObject({ fee: "30", feeCoin: { symbol: "PDEX", decimals: 12 } });
   expect(tx.mock.calls.at(-1)?.[2]).toEqual({ Local: "7" });
 });
+it("does not let a slow coin name use up the time of the payment check", async () => {
+  vi.useFakeTimers();
+  try {
+    const slow = { ...api, rpc: { ...api.rpc, system: { properties: () => new Promise(() => undefined) } } };
+    const [plan] = await prepare();
+    fixture.connect.mockReturnValue({ ready: Promise.resolve(slow), disconnect: close });
+    tx.mockImplementation(() => ({ paymentInfo: () => new Promise(done => { setTimeout(() => done({ partialFee: json(fee) }), 13_000); }), signAsync: sign }));
+    const quote = quoteExit(cfg, plan, stop());
+    await vi.advanceTimersByTimeAsync(13_000);
+    expect(await quote).toMatchObject({ fee: "30", feeCoin: null });
+  } finally { vi.useRealTimers(); }
+});
+it("gives the reason without a time when the block time is slow", async () => {
+  vi.useFakeTimers(); at.consts.settlement.exitDelay = 20;
+  Object.assign(at.query, { timestamp: { now: () => new Promise(() => undefined) } });
+  try {
+    const gate = readExitGate(cfg, stop());
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(await gate).toMatchObject({ state: "closed", reason: EXIT_STATUS.reason.ExitTooSoon });
+  } finally { vi.useRealTimers(); at.consts.settlement.exitDelay = 3; delete (at.query as { timestamp?: unknown }).timestamp; }
+});
 it("says about how long until the exit opens, only when the network shows the block time", async () => {
   at.consts.settlement.exitDelay = 20;
   try {

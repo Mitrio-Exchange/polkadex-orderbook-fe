@@ -22,7 +22,7 @@ export const EXIT_STATUS = {
    */
   reason: {
     /* No record of a stop is not proof that the exchange works: it can be out of reach first. */
-    NotHalted: `The network has no record that the exchange has stopped. This way out opens only then. If the exchange answers, use ${TERMS.sendToWallet}. If not, check here again later.`,
+    NotHalted: `The network has not recorded that the exchange stopped. This way out opens only after that. If the exchange still works for you, use ${TERMS.sendToWallet}. If not, check here again later.`,
     ExitTooSoon: "The exchange has stopped. You can take your coins out after a set wait.",
     ExitNotOpen: "You cannot take your coins out this way right now.",
     DisputeWindowOpen: "The last records can still be checked. You can take your coins out after that.",

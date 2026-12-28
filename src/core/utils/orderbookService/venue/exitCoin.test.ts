@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { EXIT_COIN_TIMEOUT_MS, exitCoin, exitCoinText } from "./exitCoin";
+import { EXIT_COIN_TIMEOUT_MS, exitCoin, exitCoinText, plainCoin } from "./exitCoin";
 
 const text = (v: unknown) => ({ toString: () => String(v), toUtf8: () => String(v) });
 const some = (values: unknown[]) => ({ isSome: true, unwrap: () => values.map(text) });
@@ -35,6 +35,17 @@ describe("the name and places of a coin that is paid out", () => {
     const read = exitCoin(slow, at(), "native");
     await vi.advanceTimersByTimeAsync(EXIT_COIN_TIMEOUT_MS);
     expect(await read).toBeNull();
+  });
+});
+
+describe("a listed coin that reads as the network's own", () => {
+  const native = { symbol: "PDEX", decimals: 12 };
+  it.each(["PDEX", "pdex", "native", "NATIVE"])("is not shown as %s", symbol => {
+    expect(plainCoin("local:9", { symbol, decimals: 0 }, native)).toBeNull();
+  });
+  it("keeps the real one, and other coins", () => {
+    expect(plainCoin("native", native, native)).toEqual(native);
+    expect(plainCoin("local:7", { symbol: "USDT", decimals: 6 }, null)).toEqual({ symbol: "USDT", decimals: 6 });
   });
 });
 

@@ -40,6 +40,13 @@ export const exitCoin = async (api: ApiPromise, at: unknown, asset: string): Pro
   } finally { clearTimeout(timer); }
 };
 
+/** A coin on the list may carry any name. One that reads as the network's own coin is not shown by name. */
+export const plainCoin = (asset: string, coin: ExitCoin | null, native: ExitCoin | null): ExitCoin | null => {
+  if (asset === "native" || !coin) return coin;
+  const name = coin.symbol.toLowerCase();
+  return name === "native" || name === native?.symbol.toLowerCase() ? null : coin;
+};
+
 /** The exact amount in whole coins, or null for a coin without a name. */
 export const exitCoinText = (units: string, coin: ExitCoin | null | undefined): string | null =>
   coin ? `${unitsText(units, coin.decimals)} ${coin.symbol}` : null;

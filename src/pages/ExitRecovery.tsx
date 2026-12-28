@@ -7,6 +7,7 @@ import { EXIT_RECOVERY as T } from "@/copy/exitRecovery";
 import { EXIT_STATUS } from "@/copy/exitStatus";
 import { aboutTime } from "@/copy/wait";
 import { exitCoinText, type ExitCoin } from "@/core/utils/orderbookService/venue/exitCoin";
+import { unitsText } from "@/core/utils/orderbookService/venue/units";
 import { HISTORY_TAB, historyLink } from "@/lib/routes/history";
 import { ExitGateError, prepareExit, quoteExit, readExitGate, submitExit, type ExitPlan, type ExitQuote } from "@/core/utils/orderbookService/venue/exitRecovery";
 import type { ExitResult } from "@/core/utils/orderbookService/venue/exitReceipt";
@@ -23,7 +24,7 @@ export function ExitRecovery() {
   const [wallets, setWallets] = useState<string[]>([]);
   const [wallet, setWallet] = useState("");
   const [result, setResult] = useState<ExitResult>();
-  const [paidCoin, setPaidCoin] = useState<ExitCoin | null>(null);
+  const [paidCoin, setPaidCoin] = useState<ExitCoin & { asset: string } | null>(null);
   const [issue, setIssue] = useState("");
   const [busy, setBusy] = useState(false);
   const active = useRef<AbortController>();
@@ -91,7 +92,7 @@ export function ExitRecovery() {
   function sign() {
     if (!quote || !wallet) return;
     void run(signal => submitExit(exitNetwork, quote, wallet, signal), receipt => {
-      setPaidCoin(quote.plan.coin ?? null);
+      setPaidCoin(quote.plan.coin ? { ...quote.plan.coin, asset: quote.plan.args.asset } : null);
       setResult(receipt);
       setQuote(undefined);
       setPlans(undefined);
@@ -111,8 +112,10 @@ export function ExitRecovery() {
       <Card className="space-y-4 p-5">
         {!gate && <p role="status">{T.checking}</p>}
         {gate && gate.state !== "open" && <>
-          <p role="status">{gate.reason}</p>
-          {gate.state === "closed" && gate.opensAt != null && gate.opensInMs !== undefined && <p>{T.waitTime(aboutTime(gate.opensInMs))}</p>}
+          <div role="status" className="space-y-2">
+            <p>{gate.reason}</p>
+            {gate.state === "closed" && gate.opensAt != null && gate.opensInMs !== undefined && <p>{T.waitTime(aboutTime(gate.opensInMs))}</p>}
+          </div>
           {gate.state === "closed" && gate.opensAt != null && <p className="text-sm text-muted">{T.wait(String(gate.opensAt))}</p>}
           <Button onClick={refresh}>{T.again}</Button>
         </>}
@@ -134,10 +137,10 @@ export function ExitRecovery() {
           {plans && (plans.length === 0 ? <p role="status">{T.empty}</p> : <section className="space-y-3">
             <h2 className="font-semibold">{T.checked}</h2>
             {plans.map(plan => <Button className="mr-2" key={plan.args.asset} variant="secondary" disabled={busy}
-              onClick={() => review(plan)}>{T.review(plan.coin?.symbol ?? plan.args.asset)}</Button>)}
+              onClick={() => review(plan)}>{T.review(plan.coin ? T.named(plan.coin.symbol, plan.args.asset) : plan.args.asset)}</Button>)}
           </section>)}
-          {plans && <p className="text-sm text-muted">{T.sends}{" "}
-            <Link className="text-accent-2 underline" to={historyLink(HISTORY_TAB.withdrawals)}>{T.sendsLink}</Link></p>}
+          {plans && <p className="text-sm text-muted"><span>{T.sends}</span>{" "}
+            <Link className="text-accent-2 underline" target="_blank" rel="noopener" to={historyLink(HISTORY_TAB.withdrawals)}>{T.sendsLink}</Link>{" "}{T.sendsNote}</p>}
         </section>}
         {quote && <>
           <h2 className="text-lg font-semibold">{T.reviewTitle}</h2>
@@ -148,7 +151,8 @@ export function ExitRecovery() {
             {quote.plan.coin ? <><dt className="text-muted">{T.coinAmount}</dt>
               <dd>{exitCoinText(quote.plan.units, quote.plan.coin)}</dd><dd className="text-sm text-muted">{T.units(quote.plan.units)}</dd></>
               : <><dt className="text-muted">{T.amount}</dt><dd>{quote.plan.units}</dd></>}
-            {quote.feeCoin ? <><dt className="text-muted">{T.coinFee}</dt><dd>{exitCoinText(quote.fee, quote.feeCoin)}</dd></>
+            {quote.feeCoin ? <><dt className="text-muted">{T.coinFee}</dt><dd>{exitCoinText(quote.fee, quote.feeCoin)}</dd>
+              <dd className="text-sm text-muted">{T.units(quote.fee)}</dd></>
               : <><dt className="text-muted">{T.fee}</dt><dd>{quote.fee}</dd></>}
           </dl>
           {!quote.plan.coin && <p className="text-sm">{T.unnamed}</p>}
@@ -168,7 +172,7 @@ export function ExitRecovery() {
         </>}
         {issue && <p role="alert">{issue}</p>}
         {result && <>
-          <p role="status">{result.state === "paid" ? paidCoin ? T.paidCoins(exitCoinText(result.units, paidCoin)!) : T.paid(result.units) : result.state === "unknown" ? T.unknown : T.failed}</p>
+          <p role="status">{result.state === "paid" ? paidCoin ? T.paidCoins(`${unitsText(result.units, paidCoin.decimals)} ${T.named(paidCoin.symbol, paidCoin.asset)}`, result.units) : T.paid(result.units) : result.state === "unknown" ? T.unknown : T.failed}</p>
           <dl className="break-all">
             <dt className="text-muted">{T.request}</dt><dd>{result.hash}</dd>
             {result.state === "paid" && <><dt className="text-muted">{T.block}</dt><dd>{result.block}</dd></>}
