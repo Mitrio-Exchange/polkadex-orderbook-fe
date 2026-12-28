@@ -537,7 +537,7 @@ retry uses the completed range report or the matching row export.
 
 **Save index read details** records zero dated index matches after a complete
 transfer-page read when the recent list is unavailable. It works for collected
-sends even without a trading key. The report carries the last page observation,
+sends even without a trading key. The report carries the observation of the first page, which holds the newest rows,
 including the exact heights and gap, and leaves recent read time and full
 count blank. A pending or failed index request withholds the report. An index
 retry paused for connectivity resumes on reconnect. A first recent request

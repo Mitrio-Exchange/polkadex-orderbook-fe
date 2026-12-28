@@ -90,7 +90,9 @@ const validDate = (ms: number) => Number.isSafeInteger(ms) && Number.isFinite(ne
 const validHistoryRange = (r: HistoryRange | undefined) =>
   r !== undefined && validDate(r.fromMs) && validDate(r.throughMs) && r.fromMs <= r.throughMs;
 
-type AccountRead = { signal?: AbortSignal; previousDeployment?: string | null; range?: HistoryRange };
+type AccountRead = { signal?: AbortSignal; previousDeployment?: string | null; range?: HistoryRange;
+  // For showing deposits and sends. A stored cursor of a cached list goes forward.
+  newestFirst?: boolean };
 
 export type ClientOptions = {
   url: string;
@@ -321,7 +323,7 @@ export const createIndexerClient = (options: ClientOptions) => {
     if (range && (!supportsRange(kind) || !validHistoryRange(range))) return fail("malformed", "invalid history date range");
     const dates = range && { fromMs: String(range.fromMs), throughMs: String(range.throughMs) };
     const query = range ? (kind === "orders" ? ORDER_RANGE : TRADE_RANGE)
-      : newestFirst && !supportsRange(kind) ? NEWEST_QUERY[kind as keyof typeof NEWEST_QUERY] : MY_QUERY[kind];
+      : newestFirst ? NEWEST_QUERY[kind as keyof typeof NEWEST_QUERY] : MY_QUERY[kind];
     return request(query, { account: key.hex, after, first: pageSize, ...dates }, (data) => {
       const source = collectionGenesis === undefined ? undefined : readHealth(data._metadata, "_metadata");
       if (source) {
@@ -390,10 +392,10 @@ export const createIndexerClient = (options: ClientOptions) => {
   };
 
   const accountPages = async <K extends HistoryKind>(kind: K, account: string, genesis: string, after: string | null, since: Position | null,
-    { signal, previousDeployment, range }: AccountRead = {}): Promise<Collected<RowOf[K]> & { deployment: string | null }> => {
+    { signal, previousDeployment, range, newestFirst = false }: AccountRead = {}): Promise<Collected<RowOf[K]> & { deployment: string | null }> => {
     const expected = genesis.toLowerCase();
     const unread = { rows: [], endCursor: after, hasMore: true, pages: 0, deployment: null };
-    if (supportsRange(kind) ? !validHistoryRange(range) : range !== undefined) {
+    if (supportsRange(kind) ? newestFirst || !validHistoryRange(range) : range !== undefined) {
       return { ...unread, error: fail("malformed", "invalid history date range").error };
     }
     const source = await health(signal);
@@ -408,7 +410,7 @@ export const createIndexerClient = (options: ClientOptions) => {
     if (previousDeployment !== undefined && previousDeployment !== deployment) {
       return { ...unread, error: fail("deploymentChanged", "the collection source changed since the previous page").error };
     }
-    return { ...await pages(kind, account, after, since, signal, expected, deployment, range, !supportsRange(kind)), deployment };
+    return { ...await pages(kind, account, after, since, signal, expected, deployment, range, newestFirst), deployment };
   };
 
   const transferPages = <K extends "deposits" | "withdrawals">(kind: K, account: string, genesis: string, after: string | null,

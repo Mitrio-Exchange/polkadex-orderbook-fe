@@ -675,16 +675,16 @@ function IndexedSends({ items, range, checkedAt, url, genesis, account, emptySta
   const source = recentAvailable ? HISTORY.collectionsCoverage : HISTORY.onlyCollections;
   const behind = !!pageRead && isBehind(pageRead.gap);
   const allRead = range && data && !behind && !hasMore && list.fetchStatus === "idle" && !list.isError && !conflict;
-  // The exchange's list is older than the records: read it again rather than show one send twice.
+  // One send may show twice until the exchange names it. A list older than the records is read again.
   const lastPageAt = Math.max(...(data?.pages ?? []).map(page => page.readAt ?? 0));
-  const twice = maybeTwice && checkedAt !== undefined && checkedAt < lastPageAt;
+  const olderList = maybeTwice && checkedAt !== undefined && checkedAt < lastPageAt;
   const queryClient = useQueryClient();
   useEffect(() => {
-    if (twice) void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.transactions(account, "WITHDRAW") });
-  }, [twice, queryClient, account]);
+    if (olderList) void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.transactions(account, "WITHDRAW") });
+  }, [olderList, queryClient, account]);
   const reportFor = allRead ? { account, genesis, indexOnly: !recentAvailable } : undefined;
   const coverage = data || list.isError ? [data ? source : HISTORY.coverage.withdrawals, hasMore && HISTORY.collectionsRemain,
-    list.isError && issue, conflict && HISTORY.collectionsConflict, behind && HISTORY.indexCatchingUp, twice && HISTORY.sendMaybeTwice, allRead && HISTORY.allCollectionPages].filter(Boolean).join(" ") : undefined;
+    list.isError && issue, conflict && HISTORY.collectionsConflict, behind && HISTORY.indexCatchingUp, maybeTwice && HISTORY.sendMaybeTwice, allRead && HISTORY.allCollectionPages].filter(Boolean).join(" ") : undefined;
   return <>
     <ReadyToClaim withdrawals={items.filter(row => stillUncollected(row, confirmed))} />
     <div className="px-4 py-2">
@@ -694,7 +694,7 @@ function IndexedSends({ items, range, checkedAt, url, genesis, account, emptySta
         {data && <p>{source}</p>}
         {hasMore && <p>{HISTORY.collectionsRemain}</p>}
         {behind && <p>{HISTORY.indexCatchingUp}</p>}
-        {twice && <p>{HISTORY.sendMaybeTwice}</p>}
+        {maybeTwice && <p>{HISTORY.sendMaybeTwice}</p>}
         {paused && <p>{HISTORY.rangeReadPaused}</p>}
         {allRead && <p>{HISTORY.allCollectionPages}</p>}
         {list.isError && <p>{issue}</p>}

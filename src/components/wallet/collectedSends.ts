@@ -55,7 +55,7 @@ export function useIndexedHistoryPages<K extends HistoryKind>(
     queryFn: async ({ pageParam, signal }) => {
       const client = createIndexerClient({ url, maxPages: 1 });
       const range = rangeFrom !== undefined && rangeThrough !== undefined ? { fromMs: rangeFrom, throughMs: rangeThrough } : undefined;
-      const options = { signal, previousDeployment: pageParam.deployment, range };
+      const options = { signal, previousDeployment: pageParam.deployment, range, newestFirst: !dated };
       const page = await client.accountPages(kind, account, genesis, pageParam.after, pageParam.since, options);
       if (page.error?.kind === "deploymentChanged") throw new CollectionSourceChanged(page.error.detail);
       if (page.error) throw new Error(page.error.detail);

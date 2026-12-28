@@ -149,7 +149,7 @@ export const HISTORY = {
   collectionsEmpty: "No collection records in this read.",
   collectionsRemain: "There are more sends to read.",
   collectionsConflict: "The send records do not match.",
-  sendMaybeTwice: "A pending send may show twice, because it was collected after the last read.",
+  sendMaybeTwice: "A pending send and a collected send have the same amount. They may be one send.",
   collectionsCoverage: "Recent sends and collected sends read so far.",
   onlyCollections: "Collected sends read so far. Could not read the recent sends.",
   unitsColumn: "Amount in the coin's smallest units",

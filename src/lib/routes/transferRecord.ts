@@ -24,7 +24,7 @@ export function recordClaim(search: URLSearchParams): RecordClaim | null | undef
   const [account, asset, amount] = values.map(([value]) => value);
   const local = /^local:(.+)$/.exec(asset)?.[1];
   return depositHash(account) && (asset === "native" || depositInteger(local, 128)) && depositInteger(amount, 128)
-    ? { account, asset, amount } : null;
+    ? { account: account.toLowerCase(), asset, amount } : null;
 }
 
 export function recordLink(config: Network, kind: TransferTarget["kind"], record: { blockNumber: string; id: string } & Partial<RecordClaim>): string | null {
