@@ -15,20 +15,25 @@ import { DepositNodeChoice } from "./DepositNodeChoice";
 
 export function DepositRecovery({ recovery: r, outcomeRef, onDone, afterApplied }: { outcomeRef?: RefObject<HTMLParagraphElement>; recovery: ReturnType<typeof useDepositRecovery>; onDone?: () => void; afterApplied?: ReactNode }) {
   const id = useId();
-  const focused = useRef<"search" | "stop" | null>(null);
+  const focused = useRef<"search" | "stop" | "withdraw" | null>(null);
+  const withdrawLink = useRef<HTMLAnchorElement>(null);
   const localOutcome = useRef<HTMLParagraphElement>(null);
   const outcome = outcomeRef ?? localOutcome;
   const resolved = !!r.attempt && r.attempt.outcome.state !== "unknown";
   useLayoutEffect(() => {
     if (r.busy && !resolved) return;
     if (focused.current && document.activeElement === document.body) {
-      if (resolved) outcome.current?.focus();
+      if (focused.current === "withdraw") withdrawLink.current?.focus();
+      else if (resolved) outcome.current?.focus();
       else if (focused.current === "stop") document.getElementById(`${id}-search`)?.focus();
     }
     if (resolved || focused.current === "stop") focused.current = null;
   }, [r.busy, resolved, id, outcome]);
 
-  const withdraw = <Link className="flex items-center min-h-[44px] text-accent-2 font-semibold" to={`${WALLET.transfer}?direction=to-funding`}>{T.withdraw}</Link>;
+  const withdraw = <Link ref={withdrawLink}
+    onFocus={() => { focused.current = "withdraw"; }}
+    onBlur={() => { focused.current = null; }}
+    className="flex items-center min-h-[44px] text-accent-2 font-semibold" to={`${WALLET.transfer}?direction=to-funding`}>{T.withdraw}</Link>;
   const scope = <div className="text-xs text-muted flex flex-col gap-2"><p>{T.kept}</p><p>{T.origin}</p>
     {r.nodeHost && <div><p>{T.nodeSelected}</p><code className="break-all">{r.nodeHost}</code><p>{T.nodeUnverified}</p></div>}
     {r.attempt?.imported && <DepositFileDetails {...r.attempt} />}</div>;
@@ -76,7 +81,9 @@ export function DepositRecovery({ recovery: r, outcomeRef, onDone, afterApplied 
       onFocus={() => { focused.current = "stop"; }}
       onBlur={() => { focused.current = null; }}
       onClick={() => { if (!r.stopped) r.stop(); }}>{T.stop}</Button>}
-    <DepositNodeChoice key={`${r.main}:${a.hash}`} recovery={r} hash={a.hash} />
+    <DepositNodeChoice key={`${r.main}:${a.hash}`} recovery={r} hash={a.hash}
+      statusId={r.nodeHost && (r.busy || r.error || r.stopped) ? description : undefined}
+      onCheckFocus={active => { focused.current = active ? "search" : null; }} />
     <TransferReference hash={a.hash} />
     <details className="text-xs"><summary className="min-h-[44px] cursor-pointer">{T.details}</summary><p>{T.wallet}</p><code>{a.main}</code></details>
     <Link className="flex items-center min-h-[44px] text-accent-2 font-semibold" to={WALLET.root}>{P.funds}</Link>{withdraw}

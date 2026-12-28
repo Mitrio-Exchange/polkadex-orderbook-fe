@@ -11,11 +11,13 @@ type NodeCopy = Record<
 type Props = {
   copy: NodeCopy;
   busy: boolean;
+  onCheckFocus?: (focused: boolean) => void;
+  statusId?: string;
   parse: (url: string) => string;
   onCheck: (node: string) => void;
 };
 
-export function RecoveryNodeChoice({ copy: T, busy, parse, onCheck }: Props) {
+export function RecoveryNodeChoice({ copy: T, busy, parse, onCheck, onCheckFocus, statusId }: Props) {
   const id = useId();
   const [url, setUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -31,6 +33,10 @@ export function RecoveryNodeChoice({ copy: T, busy, parse, onCheck }: Props) {
         return;
       }
       setError(null);
+      // Enter in the link field would strand focus when the read locks the input.
+      if (onCheckFocus && document.activeElement?.id === id) {
+        e.currentTarget.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus();
+      }
       onCheck(node);
     }}>
       <p className="text-xs text-muted">{T.nodeHelp}</p>
@@ -43,9 +49,11 @@ export function RecoveryNodeChoice({ copy: T, busy, parse, onCheck }: Props) {
         disabled={busy} aria-invalid={!!error} aria-describedby={`${id}-privacy${error ? ` ${id}-error` : ""}`} />
       {error && <p id={`${id}-error`} role="alert">{error}</p>}
       <p id={`${id}-scope`} className="text-xs text-muted">{T.nodeScope}</p>
-      <Button type="submit" variant="secondary" className="min-h-[44px]"
-        aria-describedby={`${id}-trust ${id}-unverified ${id}-scope`}
-        disabled={busy || !url.trim()}>{T.nodeCheck}</Button>
+      <Button type="submit" variant="secondary" className="min-h-[44px] aria-disabled:opacity-50"
+        aria-describedby={[`${id}-trust ${id}-unverified ${id}-scope`, statusId].filter(Boolean).join(" ")}
+        onFocus={() => onCheckFocus?.(true)} onBlur={() => onCheckFocus?.(false)}
+        aria-disabled={onCheckFocus && busy || undefined} aria-busy={onCheckFocus && busy || undefined}
+        disabled={!url.trim() || (busy && !onCheckFocus)}>{T.nodeCheck}</Button>
       <p className="text-xs text-muted">{T.nodeDefault}</p>
     </form>
   </details>;
