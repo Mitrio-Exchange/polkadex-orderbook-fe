@@ -33,7 +33,9 @@ export function RecoveryNodeChoice({ copy: T, busy, parse, onCheck, onCheckFocus
       try { node = parse(url); } catch {
         // Commit the error description before focus returns to the input.
         flushSync(() => setError(T.nodeUrl));
-        document.getElementById(id)?.focus();
+        const input = document.getElementById(id);
+        input?.focus();
+        input?.scrollIntoView?.({ block: "center" });
         return;
       }
       setError(null);

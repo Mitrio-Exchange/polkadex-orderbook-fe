@@ -25,7 +25,11 @@ export function DepositRecovery({ recovery: r, outcomeRef, onDone, afterApplied 
     if (focused.current && document.activeElement === document.body) {
       if (focused.current === "withdraw") withdrawLink.current?.focus();
       else if (resolved) outcome.current?.focus();
-      else if (focused.current === "stop") document.getElementById(`${id}-search`)?.focus();
+      else if (focused.current === "stop") {
+        const retry = document.getElementById(`${id}-search`);
+        retry?.focus();
+        retry?.scrollIntoView?.({ block: "center" });
+      }
     }
     if (resolved || focused.current === "stop") focused.current = null;
   }, [r.busy, resolved, id, outcome]);
