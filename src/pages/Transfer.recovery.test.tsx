@@ -233,6 +233,32 @@ it("connects only on an explicit custom-node check after the default node fails"
   expect(screen.getByText("archive.test")).toBeInTheDocument(); expect(screen.queryByText("private?key=secret")).not.toBeInTheDocument();
   expect(mock.check).toHaveBeenCalledOnce(); expect(mock.deposit).not.toHaveBeenCalled(); expect(mock.withdraw).not.toHaveBeenCalled();
 });
+it("keeps keyboard focus through a slow custom server failure and checks only once until retry", async () => {
+  const { input, check } = await openTransferNode();
+  let fail!: (cause: Error) => void;
+  mock.nodeCheck.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+  await userEvent.type(input, "wss://archive.test");
+  await userEvent.tab();
+  expect(check).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  await waitFor(() => expect(mock.nodeCheck).toHaveBeenCalledOnce());
+  expect(check).toBeEnabled();
+  expect(check).toHaveAttribute("aria-disabled", "true");
+  expect(check).toHaveAttribute("aria-busy", "true");
+  expect(check).toHaveFocus();
+  await userEvent.keyboard("{Enter} ");
+  expect(mock.node).toHaveBeenCalledOnce();
+  await act(async () => fail(new Error("offline")));
+  await screen.findByText(T.nodeFailed);
+  expect(check).toHaveFocus();
+  expect(check).not.toHaveAttribute("aria-disabled", "true");
+  expect(check).not.toHaveAttribute("aria-busy", "true");
+  await userEvent.keyboard("{Enter}");
+  await waitFor(() => expect(mock.nodeCheck).toHaveBeenCalledTimes(2));
+  expect(mock.check).not.toHaveBeenCalled();
+  expect(mock.deposit).not.toHaveBeenCalled();
+});
+
 it("keeps Stop and withdrawals reachable during a custom search and forgets the URL on reload", async () => {
   mock.saved = saved;
   mock.node.mockImplementation((_main, _url, signal: AbortSignal) => ({ close: mock.close,
