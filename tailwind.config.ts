@@ -12,6 +12,10 @@ export default {
         border: "var(--border)",
         text: "var(--text)",
         muted: "var(--muted)",
+        structure: "var(--structure)",
+        attention: "var(--attention)",
+        "on-attention": "var(--on-attention)",
+        info: "var(--info)",
         accent: "var(--accent)",
         "accent-2": "var(--accent-2)",
         /*

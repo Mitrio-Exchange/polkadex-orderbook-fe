@@ -75,7 +75,7 @@ export function NotificationsPanel() {
         {badge && (
           <span
             aria-hidden="true"
-            className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 grid place-items-center rounded-full bg-accent text-on-accent text-[10px] font-bold"
+            className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 grid place-items-center rounded-full bg-attention text-on-attention text-[10px] font-bold"
           >
             {badge}
           </span>
@@ -158,9 +158,9 @@ export function NotificationsPanel() {
 const TONE_DOT: Record<LogTone, string> = {
   Success: "bg-success",
   Error: "bg-failure",
-  Attention: "bg-accent",
-  Loading: "bg-muted",
-  Information: "bg-muted",
+  Attention: "bg-attention",
+  Loading: "bg-attention",
+  Information: "bg-info",
 };
 
 function Row({
@@ -204,7 +204,7 @@ function Row({
                 onRead();
                 onNavigate();
               }}
-              className="text-[10px] text-accent-2 hover:underline"
+              className="text-[10px] text-text underline"
             >
               {SHELL.openNotice}
             </Link>
