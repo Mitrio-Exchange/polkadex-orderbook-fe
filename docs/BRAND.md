@@ -78,6 +78,8 @@ The neutral tokens (`--bg`, `--surface`, `--surface-2`, `--border`, `--text`, `-
 
 ## Open differences
 
+The design that answers them is in [BRAND_DESIGN.md](BRAND_DESIGN.md).
+
 As read on 2026-12-23 at 20e3e1bd. Token names follow #388. Nothing here is fixed or decided. Line numbers drift; search for the class when they do. "Unclear" marks a use the guidelines do not settle.
 
 **Gradient:** the app uses no gradient today, in `src/`, `tailwind.config.ts` or `index.html`.
