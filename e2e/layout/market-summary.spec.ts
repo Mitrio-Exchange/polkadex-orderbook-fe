@@ -149,3 +149,14 @@ for (const [width, text] of [[320, 100], [320, 200], [768, 100], [1280, 100]]) {
     for (const target of [simple, advanced]) expect.soft((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   });
 }
+
+for (const theme of ["dark", "light"]) {
+  test(`market loading uses the waiting colour with a visible track in ${theme}`, async ({ page }) => {
+    await page.goto("/e2e/layout/index.html?loadingMarkets");
+    await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+    const loading = page.getByRole("status", { name: "Loading", exact: true });
+    await expect(loading).toBeVisible();
+    await expect.soft(loading).toHaveCSS("border-top-color", "rgb(255, 165, 0)", { timeout: 500 });
+    await expect(loading).toHaveCSS("border-left-color", theme === "light" ? "rgb(13, 13, 16)" : "rgb(31, 34, 41)", { timeout: 500 });
+  });
+}

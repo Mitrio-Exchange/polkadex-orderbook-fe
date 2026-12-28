@@ -92,3 +92,10 @@ describe.each([":root", '[data-theme="light"]'])("shared navigation and status c
     expect(contrast(values.accent, values["surface-2"])).toBeGreaterThanOrEqual(3);
   });
 });
+
+it.each([":root", '[data-theme="light"]'])("uses a dark, readable unread count in %s", theme => {
+  const values = tokens(theme);
+  expect(values["on-attention"]).toEqual([6, 7, 10]);
+  expect(contrast(values["on-attention"], values.attention)).toBeGreaterThanOrEqual(4.5);
+  expect(config.theme.extend.colors).toHaveProperty("on-attention", "var(--on-attention)");
+});
