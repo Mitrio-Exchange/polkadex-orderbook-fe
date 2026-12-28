@@ -215,7 +215,10 @@ for (const width of [320, 1280]) {
     await expect(check).toHaveAttribute("aria-busy", "true");
     await page.keyboard.press("Enter");
     await expect(check).toBeFocused();
-    await stop.press("Enter");
+    await expect.soft(stop).toBeInViewport({ ratio: 1, timeout: 700 });
+    await page.keyboard.press("Tab");
+    await expect(stop).toBeFocused({ timeout: 700 });
+    await page.keyboard.press("Enter");
     await expect(page.getByText(transfer.stopped)).toBeVisible();
     await expect(page.getByRole("button", { name: transfer.check, exact: true })).toBeFocused();
     expect(await page.evaluate(key => localStorage.getItem(key), journal)).toBe(saved);

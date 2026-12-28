@@ -256,7 +256,8 @@ it("keeps keyboard focus through a slow custom server failure and checks only on
   await userEvent.keyboard("{Enter} ");
   expect(mock.node).toHaveBeenCalledOnce();
   await act(async () => fail(new Error("offline")));
-  await screen.findByText(T.nodeFailed);
+  const failure = await screen.findByText(T.nodeFailed);
+  expect(check.compareDocumentPosition(failure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(check).toHaveAccessibleDescription(expect.stringContaining(T.nodeFailed));
   expect(check).toHaveFocus();
   expect(check).not.toHaveAttribute("aria-disabled", "true");
