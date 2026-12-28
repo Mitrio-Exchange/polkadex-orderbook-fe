@@ -172,7 +172,7 @@ after pressing:
 | Below the smallest order | "The smallest buy is 5 USDT." |
 | Nobody selling (empty book side) | "Nobody is selling PDEX right now. Try again soon, or set your price." Button disabled with that reason. |
 | Sell leaves a crumb below the smallest amount | "0.0004 PDEX is too small to sell. It stays in your funds." |
-| New orders paused | "New trades are paused. Check again in a moment." beside a disabled trade button and **Check again**; keep the draft |
+| New orders paused | "New trades are paused for now. You can still stop trades that wait." beside a disabled trade button and **Check again**; keep the draft |
 | More than you have | "You can spend up to 120 USDT." |
 | No trading key chosen | Choose a key or review setup through **Check this device** |
 | This browser has no private key for the selected trading key | Choose a key stored here or restore a backup through **Check this device**; explain browser/site isolation |
@@ -568,8 +568,8 @@ this key, prove the engine has caught up, or guarantee an order will succeed.
 |---|---|---|
 | Checking | "Checking if new trades are open..." or "Checking again..." | Edit the draft; new-order buttons wait |
 | Open | "New trades were open at the last check." | Explicit review or submit, subject to existing key and order checks |
-| Paused | "New trades are paused. Check again in a moment." | Check again, edit the draft; cancellation and recovery controls remain available |
-| Stopped | "This exchange has stopped taking new trades. Check again later." | Check again, read status; no promise that cancellations or payouts will work |
+| Paused | "New trades are paused for now. You can still stop trades that wait." | Check again, edit the draft; cancellation and recovery controls remain available |
+| Stopped | "This exchange has stopped. New trades, stops and sends are closed. Check again later." | Check again, read status; no promise that cancellations or payouts will work |
 | Failed read | "We could not check if new trades are open. Try the check again." | Check again, edit the draft; never show cached open status as current |
 | Old check | "This check is old. Check again before you trade." | Check again, edit the draft |
 

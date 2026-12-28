@@ -82,7 +82,7 @@ export const SHELL = {
   wentWrong: "Something went wrong",
   maintenance: (name: string) =>
     `${name} is closed for maintenance and will be back soon. ` +
-    "Your funds and waiting trades stay as they are. There is nothing you need to do.",
+    "Your funds stay where they are. Trades that wait can still go through. There is nothing you need to do.",
   updatesStopped: "Live updates stopped. Reload the page to start them again.",
   updatesNeedDevice: `Live updates stopped. Open ${TERMS.thisDevice} and check that it can still trade.`,
   newTradesFailed: `We could not show your latest trades. Check ${TERMS.history} before you trade again.`,

@@ -1,6 +1,7 @@
-import type { ISubmittableResult } from "@polkadot/types/types";
+import type { DispatchError } from "@polkadot/types/interfaces";
+import type { ISubmittableResult, Registry } from "@polkadot/types/types";
 import { sameAccount } from "@/venue/codec";
-import type { TransferOutcome } from "@/lib/wallet/transferProgress";
+import type { DepositRefusal, TransferOutcome } from "@/lib/wallet/transferProgress";
 import { palletKey, type Extrinsic } from "./chain";
 
 type Target = { main: string; assetId: string; units: string; pallet: string };
@@ -16,7 +17,19 @@ export function depositEventNonce(data: ArrayLike<{ toString(): string }>, targe
   return nonce;
 }
 
-export function depositReceipt(result: ISubmittableResult, hash: string, target: Target): TransferOutcome {
+// The pallet's own names for a deposit it refused (venue pallet, deposit).
+const REFUSALS: Record<string, DepositRefusal> = {
+  HaltedError: "halted", CapExceeded: "full", TooManyPendingDeposits: "waiting", AssetNotEnabled: "closed",
+};
+const refusalOf = (error: DispatchError | undefined, pallet: string, registry?: Registry): { why?: DepositRefusal } => {
+  try {
+    if (!error?.isModule || !registry) return {};
+    const { section, name } = registry.findMetaError(error.asModule);
+    return section === palletKey(pallet) && Object.prototype.hasOwnProperty.call(REFUSALS, name) ? { why: REFUSALS[name] } : {};
+  } catch { return {}; } // The refusal stays definite when its name cannot be read.
+};
+
+export function depositReceipt(result: ISubmittableResult, hash: string, target: Target, registry?: Registry): TransferOutcome {
   const unknown: TransferOutcome = { state: "unknown", hash };
   try {
     const index = result.txIndex;
@@ -28,7 +41,8 @@ export function depositReceipt(result: ISubmittableResult, hash: string, target:
     const passes = events.filter(r => r.event.section === "system" && r.event.method === "ExtrinsicSuccess");
     const failures = events.filter(r => r.event.section === "system" && r.event.method === "ExtrinsicFailed");
     const deposits = events.filter(r => r.event.section === palletKey(target.pallet) && r.event.method === "Deposited");
-    if (failures.length === 1 && passes.length === 0 && deposits.length === 0) return { state: "failed", hash };
+    if (failures.length === 1 && passes.length === 0 && deposits.length === 0) return { state: "failed", hash, // A receipt read from a block has the reason in its event only.
+      ...refusalOf(result.dispatchError ?? failures[0].event.data?.[0] as DispatchError | undefined, target.pallet, registry) };
     if (result.dispatchError || failures.length || passes.length !== 1 || deposits.length !== 1) return unknown;
     const data = deposits[0].event.data;
     const nonce = depositEventNonce(data, target);
@@ -53,7 +67,7 @@ export const sendDeposit = (signed: Extrinsic, target: Target): Promise<Transfer
     signed.send(result => {
       try {
         const { status } = result;
-        if (status.isFinalized) finish(depositReceipt(result, hash, target));
+        if (status.isFinalized) finish(depositReceipt(result, hash, target, signed.registry));
         else if (status.isInvalid || status.isDropped || status.isUsurped || status.isFinalityTimeout) unknown();
       } catch { unknown(); }
     }).then(stop => { if (finished) close(stop); else unsubscribe = stop; }).catch(unknown);

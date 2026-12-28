@@ -20,6 +20,7 @@ export const ADD_FUNDS = {
   check: "This amount came from your trade. You can change it before confirming in your wallet.",
   notTrade: "Adding funds does not place a trade.",
   ignored: "The saved amount does not fit this wallet or network. Please enter it again.",
+  halted: "The exchange has stopped, so you cannot add coins now. Nothing was sent.",
   chooseCoin: "Choose a coin. The one from your link is not listed here.",
   pickCoin: "Choose a coin",
   loadingCoin: "Reading coins...",

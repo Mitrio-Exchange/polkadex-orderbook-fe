@@ -8,6 +8,7 @@ import { DepositMinimumError, type TransferControl } from "@/lib/wallet/transfer
 import { venueService } from "../utils/orderbookService/venue/service";
 import { floorUnits, unitsText } from "../utils/orderbookService/venue/units";
 import { readLocalDepositLimit } from "../utils/orderbookService/venue/localDepositLimit";
+import { readHalted } from "../utils/orderbookService/venue/halt";
 import { sendDeposit } from "../utils/orderbookService/venue/depositSubmission";
 import { transferDeadline } from "../utils/orderbookService/venue/transferDeadline";
 import { refreshFunds } from "./venueQueries";
@@ -44,6 +45,9 @@ export const useDeposit = () => {
           const api = await venue.connection().isReady;
           signal.throwIfAborted(); live();
           if (api.genesisHash.toHex().toLowerCase() !== config.genesisHash.toLowerCase()) throw new Error(T.notReady);
+          // The network refuses a deposit during a halt, and the wallet still pays its fee.
+          if (await readHalted(async () => api, config.pallet)) throw new Error(ADD_FUNDS.halted);
+          signal.throwIfAborted(); live();
           if (id !== "native") {
             const limit = await readLocalDepositLimit(api, account.address, id, signal);
             signal.throwIfAborted(); live();

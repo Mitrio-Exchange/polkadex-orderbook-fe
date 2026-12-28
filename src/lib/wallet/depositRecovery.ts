@@ -1,6 +1,6 @@
 import { sameAccount, ss58 } from "@/venue/codec";
 import { DEPOSIT_RECOVERY as T } from "@/copy/depositRecovery";
-import type { TransferOutcome } from "./transferProgress";
+import { DEPOSIT_REFUSALS, type TransferOutcome } from "./transferProgress";
 import { depositHash, depositInteger, parseDepositHistory, type DepositHistory } from "./depositHistory";
 import { depositIdentity as identityOf, depositPallet } from "./depositIdentity";
 import { assertDepositFileContext, encodeDepositRecovery, parseDepositRecovery } from "./depositRecoveryFile";
@@ -23,7 +23,8 @@ export const withDepositLock: Lock = async (key, action) => {
 };
 const outcomeOf = (o: TransferOutcome, hash: string): DepositOutcome => {
   if (!o || !("hash" in o) || o.hash !== hash) return fail(T.readFailed);
-  if (o.state === "unknown" || o.state === "failed") return { state: o.state, hash };
+  if (o.state === "failed") return { state: "failed", hash, ...(DEPOSIT_REFUSALS.some(why => why === o.why) ? { why: o.why } : {}) };
+  if (o.state === "unknown") return { state: "unknown", hash };
   if (o.state !== "finalized" || !depositHash(o.blockHash) || !depositInteger(o.ingressNonce) || o.ingressNonce === "0") return fail(T.readFailed);
   return { state: "finalized", hash, blockHash: o.blockHash, ingressNonce: o.ingressNonce };
 };

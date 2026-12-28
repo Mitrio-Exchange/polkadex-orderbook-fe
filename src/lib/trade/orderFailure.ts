@@ -23,7 +23,7 @@ const has = (map: object, key: string | null | undefined): key is string =>
 const CORE_WORDS: Record<string, keyof typeof T.why> = {
   InsufficientFunds: "insufficientFunds", BelowMinNotional: "tooSmall",
   ZeroPrice: "zeroPrice", PriceNotOnTick: "priceStep", ZeroQty: "zeroAmount", QtyNotOnLot: "amountStep",
-  AlreadyExpired: "expired", VenueHalted: "stopped", MarketDisabled: "marketClosed", UnknownMarket: "marketClosed",
+  AlreadyExpired: "expired", VenueHalted: "halted", MarketDisabled: "marketClosed", UnknownMarket: "marketClosed",
 };
 
 /** Why a venue call failed, in the copy deck's words; the venue's own sentence is never shown. */
@@ -32,6 +32,7 @@ export const plainReason = (f: TradeFailure): string => {
   if (f.kind === "invalid" && f.reason === "order_preflight_unavailable") return ORDER_READINESS.notSent;
   if (f.kind === "invalid" && f.reason === "order_preflight_paused") return ORDER_READINESS.notSentPaused;
   if (f.kind === "invalid" && f.reason === "order_preflight_stopped") return ORDER_READINESS.notSentStopped;
+  if (f.kind === "invalid" && f.reason === "order_preflight_halted") return ORDER_READINESS.notSentHalted;
   if (f.reason === "order_coordination") return R.noLocks;
   if (f.reason === "order_storage") return f.kind === "config" ? R.readFailed : R.storage;
   const device = deviceFailureProblem(f);
@@ -44,8 +45,9 @@ export const plainReason = (f: TradeFailure): string => {
   switch (f.kind) {
     case "order_entry_closed":
     case "entry_budget_reached":
-    case "awaiting_recovery":
       return W.paused;
+    case "awaiting_recovery":
+      return W.recovering;
     case "venue_stopped":
       return W.stopped;
     case "bad_nonce":

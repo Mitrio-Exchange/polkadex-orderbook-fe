@@ -18,6 +18,9 @@ import type { ExitRecord } from "@/venue/exitGate";
 import { historyHash, historyHeight } from "@/lib/account/removalHistory";
 import type { Asset } from "../types";
 import { blockTimeReader } from "./blockTime";
+import { haltReader } from "./halt";
+import { palletKey } from "./palletKey";
+export { palletKey } from "./palletKey";
 import { unitsText } from "./units";
 import { CHAIN_TYPES } from "./bareExtrinsic";
 
@@ -94,6 +97,8 @@ export type ChainReader = {
   depositLog: (main: string, assets: string[]) => Promise<LoggedDeposit[]>;
   /** How long a block takes, or null when the network does not show it. */
   blockTimeMs?(): Promise<number | null>;
+  /** Whether the network has recorded a halt, or null when it does not show it. */
+  halted?(): Promise<boolean | null>;
   claimRecord: (leaf: { snapshotId: number; index: number; asset: string }) => Promise<ClaimRecord>;
   // Venue ruling 82: what decides whether the forced exit is open, at the finalised head
   // (src/venue/chain.ts exitRecord, which times each read itself).
@@ -108,9 +113,6 @@ export type ChainCalls = {
   deposit: (asset: string, units: bigint) => Promise<Extrinsic>;
   claimWithdrawal: (snapshotId: number, withdrawal: string, proof: string[]) => Promise<Extrinsic>;
 };
-
-// polkadot.js names a pallet in lower camel case: VenueSettlement is api.query.venueSettlement.
-export const palletKey = (pallet: string): string => pallet.charAt(0).toLowerCase() + pallet.slice(1);
 
 // An address in the SS58 format another was written in, so the app's string comparisons hold.
 export const inFormatOf = (asked: string, address: string): string => {
@@ -210,6 +212,7 @@ export const chainReader = (rpcUrl: string, expected: ChainIdentity): { reader: 
     return api;
   };
   const blockTime = blockTimeReader(ready);
+  const halted = haltReader(ready, pallet);
   const named = <K extends "query" | "tx" | "consts">(api: Pick<ApiPromise, K>, kind: K, name: string) => {
     const found = (api[kind] as unknown as Record<string, Record<string, unknown>>)[palletKey(pallet)]?.[name];
     if (!found) throw new VenueError({ kind: "config", message: `the chain has no ${pallet}.${name}: check VENUE_PALLET` });
@@ -396,6 +399,7 @@ export const chainReader = (rpcUrl: string, expected: ChainIdentity): { reader: 
         }),
         `for snapshot ${snapshotId}`
       ),
+    halted,
     // Only for "about how long": a slow or failed read is unknown, never an error on the screen.
     blockTimeMs: () => timed(blockTime(), "for the block time", 3_000).catch(() => null),
     exitRecord: () => timed(ready().then(api => venueExitRecord(api, pallet)()), "for the exit state"),
