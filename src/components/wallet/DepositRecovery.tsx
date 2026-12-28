@@ -58,6 +58,12 @@ export function DepositRecovery({ recovery: r, outcomeRef, onDone, afterApplied 
   }
   const description = [id, r.stopped && `${id}-stopped`, r.error && `${id}-error`].filter(Boolean).join(" ");
   const more = moreDepositHistory(a.history);
+  const failure = r.error && <p id={`${id}-error`} role="alert">{r.error}</p>;
+  const stop = r.busy && <Button variant="secondary" className="min-h-[44px] aria-disabled:opacity-50"
+      aria-disabled={r.stopped} aria-describedby={description}
+      onFocus={() => { focused.current = "stop"; }}
+      onBlur={() => { focused.current = null; }}
+      onClick={() => { if (!r.stopped) r.stop(); }}>{T.stop}</Button>;
   return <Card className="p-5 flex flex-col gap-4 [overflow-wrap:anywhere]" aria-label={T.title}>
     <h2 className="text-lg font-bold">{T.title}</h2>
     <p>{P.summary(unitsText(BigInt(a.units), a.decimals), a.ticker)}</p>
@@ -67,7 +73,7 @@ export function DepositRecovery({ recovery: r, outcomeRef, onDone, afterApplied 
       {!more && <p>{T.searched}</p>}
     </div>}
     {r.stopped && <p id={`${id}-stopped`} role="status">{T.stopped}</p>}
-    {r.error && <p id={`${id}-error`} role="alert">{r.error}</p>}
+    {!r.nodeHost && failure}
     {r.closeError && <p role="alert">{r.closeError}</p>}
     <Button id={`${id}-search`} className="min-h-[44px] aria-disabled:opacity-50"
       aria-describedby={description} aria-disabled={r.busy} aria-busy={r.busy}
@@ -76,14 +82,12 @@ export function DepositRecovery({ recovery: r, outcomeRef, onDone, afterApplied 
       onClick={() => { if (!r.busy) void r.check(a.hash); }}>
       {r.busy ? T.checking : more ? T.more : T.check}
     </Button>
-    {r.busy && <Button variant="secondary" className="min-h-[44px] aria-disabled:opacity-50"
-      aria-disabled={r.stopped} aria-describedby={description}
-      onFocus={() => { focused.current = "stop"; }}
-      onBlur={() => { focused.current = null; }}
-      onClick={() => { if (!r.stopped) r.stop(); }}>{T.stop}</Button>}
+    {!r.nodeHost && stop}
     <DepositNodeChoice key={`${r.main}:${a.hash}`} recovery={r} hash={a.hash}
       statusId={r.nodeHost && (r.busy || r.error || r.stopped) ? description : undefined}
       onCheckFocus={active => { focused.current = active ? "search" : null; }} />
+    {r.nodeHost && stop}
+    {r.nodeHost && failure}
     <TransferReference hash={a.hash} />
     <details className="text-xs"><summary className="min-h-[44px] cursor-pointer">{T.details}</summary><p>{T.wallet}</p><code>{a.main}</code></details>
     <Link className="flex items-center min-h-[44px] text-accent-2 font-semibold" to={WALLET.root}>{P.funds}</Link>{withdraw}
