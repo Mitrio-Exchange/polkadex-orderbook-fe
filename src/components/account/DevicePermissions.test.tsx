@@ -9,6 +9,11 @@ const assets = [{ id: "native", ticker: "PDEX", name: "Polkadex", decimal: 12 },
 const open = (s: DeviceScope | null = scope, block = "1000", coins = assets) => render(<DevicePermissions scope={s} block={block} dailyWindow="7200" assets={coins} />);
 
 describe("installed device permissions", () => {
+  it("names the disclosure during a single key import without adding an address", () => {
+    open();
+    expect(screen.getByText(T.details, { selector: "summary" })).toHaveAccessibleName(T.details);
+  });
+
   it("shows exact limits in the price coin and never guesses remaining usage", () => {
     open();
     expect(screen.getByText("PDEX / USDT")).toBeInTheDocument();
