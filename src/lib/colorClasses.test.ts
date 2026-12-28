@@ -74,3 +74,21 @@ describe.each([":root", '[data-theme="light"]'])("words on a tint in %s", theme 
     expect(contrast(color[text], ground)).toBeGreaterThanOrEqual(least);
   });
 });
+
+describe.each([":root", '[data-theme="light"]'])("shared navigation and status colours in %s", theme => {
+  it("uses the approved roles for progress, waiting and information", () => {
+    const values = tokens(theme);
+    expect(values.structure).toEqual([103, 69, 210]);
+    expect(values.attention).toEqual([255, 165, 0]);
+    expect(values.info).toEqual([20, 143, 232]);
+    expect(config.theme.extend.colors).toMatchObject({
+      structure: "var(--structure)", attention: "var(--attention)", info: "var(--info)",
+    });
+  });
+
+  it("keeps the current label and active bar readable on the raised surface", () => {
+    const values = tokens(theme);
+    expect(contrast(values.text, values["surface-2"])).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(values.accent, values["surface-2"])).toBeGreaterThanOrEqual(3);
+  });
+});
