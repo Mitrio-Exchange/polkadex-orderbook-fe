@@ -122,12 +122,45 @@ describe("the coins and the lot size of a listed market", () => {
   const read = (markets: Market[], recent: Trade[] = [], record = fill) => walletTradeLegs([record], record.taker, recent, undefined, markets)![0];
   it("names the coins and works out a buy from the lots", () => {
     // 40 lots of 0.1, less the fee of 0.04.
-    expect(read([listed])).toMatchObject({ gross: "4000000000000", net: "3960000000000", buyEvidence: "lots",
+    expect(read([listed])).toMatchObject({ gross: "4000000000000", net: "3960000000000", baseUnits: "4000000000000", fromLots: true,
       listed: { id: market.id, name: "UNIT/Q", base, quote, terms: { lot: 100000000000n, tick: 1n } } });
   });
-  it("trusts the receipt of the exchange before the lot size", () => {
+  it("trusts the receipt of the exchange before the lot size, for the size as well", () => {
     const leg = read([listed], [trade]);
-    expect(leg).toMatchObject(known); expect(leg.buyEvidence).toBeUndefined();
+    expect(leg).toMatchObject({ ...known, baseUnits: known.gross }); expect(leg.buyEvidence).toBeUndefined();
+  });
+  it("takes the size of a sell from the exchange, else from the lots", () => {
+    const sell = (recent: Trade[], markets = [listed]) => walletTradeLegs([fill], fill.maker, recent, undefined, markets)![0];
+    const sold = { ...trade, side: "Ask" as const, received: { coin: "Q", gross: "100", fee: "0.1", net: "99.9" } };
+    expect(sell([sold])).toMatchObject({ side: "sell", baseUnits: known.gross }); expect(sell([sold]).fromLots).toBeUndefined();
+    expect(sell([sold], [])).toMatchObject({ baseUnits: known.gross });
+    expect(sell([])).toMatchObject({ baseUnits: "4000000000000", fromLots: true });
+    // Two receipts that disagree, or one that does not fit, leave the size unknown.
+    for (const recent of [[sold, { ...sold, base_qty: "3" }], [{ ...sold, quote_qty: "99" }], [{ ...sold, base_qty: undefined }]]) {
+      expect(sell(recent).baseUnits).toBeNull(); expect(sell(recent).fromLots).toBeUndefined();
+    }
+  });
+  it("leaves the size of a sale open when the checked file and the exchange disagree", () => {
+    const sold = { ...trade, side: "Ask" as const, received: { coin: "Q", gross: "100", fee: "0.1", net: "99.9" } };
+    const size = (baseAmount: string, recent: Trade[]) => {
+      const anchor = { snapshotId: fill.snapshotId, blockNumber: fill.blockNumber, outcomesRoot: "0x" + "11".repeat(32), governance: false, status: "accepted" };
+      const reads = new Map([[snapshotKey(fill), { anchor, file: { matchingBaseAmount: () => baseAmount } } as unknown as SnapshotRead]]);
+      return walletTradeLegs([fill], fill.maker, recent, reads, [listed])![0].baseUnits;
+    };
+    expect(size(known.gross, [sold])).toBe(known.gross); expect(size(known.gross, [])).toBe(known.gross);
+    expect(size("3", [sold])).toBeNull();
+    // A receipt that does not fit says nothing about the file.
+    expect(size(known.gross, [{ ...sold, quote_qty: "99" }])).toBe(known.gross);
+  });
+  it("does not use the lot size when a receipt or a check speaks against the trade", () => {
+    const lots = { ...unknown, baseUnits: null };
+    expect(read([listed], [{ ...trade, base_qty: "3" }])).toMatchObject(lots);
+    expect(read([listed], [trade, { ...trade, base_qty: "3", received: { ...receipt, gross: "3", net: "2.96" } }])).toMatchObject(lots);
+    expect(read([listed], [], { ...fill, revoked: true })).toMatchObject(lots);
+    for (const status of ["disputed", "revoked", "accepted"]) {
+      const reads = new Map([[snapshotKey(fill), { anchor: { status } } as unknown as SnapshotRead]]);
+      expect(walletTradeLegs([fill], fill.taker, [], reads, [listed])![0], status).toMatchObject(lots);
+    }
   });
   it("gives no total when the fee is more than the lots", () => {
     expect(read([listed], [], { ...fill, takerFee: "4000000000001" })).toMatchObject(unknown);

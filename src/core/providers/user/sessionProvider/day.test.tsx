@@ -32,6 +32,23 @@ it.each(["focus", "visibilitychange"])("looks again on %s, because a sleeping de
   act(() => { (event === "focus" ? window : document).dispatchEvent(new Event(event)); });
   expect(shown()).toBe("2026-12-01 00:00:00 to 2026-12-31 23:59:59");
 });
+it("goes on although the clock was set back a little before midnight", () => {
+  render(<SessionProvider><Dates /></SessionProvider>);
+  act(() => { vi.advanceTimersByTime(9 * 60_000); });
+  vi.setSystemTime(at(30, 23, 57));
+  act(() => { vi.advanceTimersByTime(5 * 60_000); });
+  expect(shown()).toBe("2026-12-01 00:00:00 to 2026-12-31 23:59:59");
+});
+it("still goes on after the usual dates were applied once more", () => {
+  function Same() {
+    const { dateFrom, dateTo, dispatchUserSessionData } = useSessionProvider();
+    return <button onClick={() => dispatchUserSessionData({ dateFrom: new Date(dateFrom), dateTo: new Date(dateTo) })}>{time(dateFrom)} to {time(dateTo)}</button>;
+  }
+  render(<SessionProvider><Same /></SessionProvider>);
+  act(() => screen.getByRole("button").click());
+  act(() => { vi.advanceTimersByTime(11 * 60_000); });
+  expect(shown()).toBe("2026-12-01 00:00:00 to 2026-12-31 23:59:59");
+});
 it("keeps the dates the user chose", () => {
   render(<SessionProvider><Dates /></SessionProvider>);
   act(() => screen.getByRole("button").click());

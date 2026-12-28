@@ -18,7 +18,7 @@ afterEach(() => onlineManager.setOnline(true));
 
 it("gives the time of the read, and puts an order without a date last", async () => {
   const before = Date.now();
-  mock.orders.mockResolvedValue({ open: [row("none", NaN), row("old", 1), row("new", 2)] });
+  mock.orders.mockResolvedValue({ open: [row("old", 1), row("none", NaN), row("new", 2)] });
   const { result } = open();
   expect(result.current).toMatchObject({ isLoading: true, checkedAt: undefined });
   await waitFor(() => expect(result.current.isLoading).toBe(false));

@@ -3864,16 +3864,50 @@ describe("indexed trade range export", () => {
       const rows = Object.fromEntries(csvRecords(await downloadHistoryCsv(name)).map(row => [row["Trade ID"], row]));
       expect(rows[buy.id], name).toMatchObject({ Market: market.name, "Market ID": market.id, "Coin received": "UNIT", "Coin received ID": "native", "Coin received decimals": "12",
         "Base coin": "UNIT", "Quote coin": "Q", Price: "25", "Amount traded": "4", "Quote total": "100", "Before fee": "4", "Trade fee": "0.04", "After fee": "3.96",
-        "Gross in the coin's smallest units": "4000000000000", "Amount note": HISTORY.lotBuyTotals });
+        "Gross in the coin's smallest units": "4000000000000", "Amount note": HISTORY.lotAmounts });
+      expect(screen.queryByText(HISTORY.marketUnlisted)).toBeNull();
       expect(rows[sell.id], name).toMatchObject({ "Coin received": "Q", "Coin received ID": "local:1", "Coin received decimals": "6",
-        Price: "25.1", "Amount traded": "1.5", "Quote total": "37.65", "Before fee": "37.65", "Trade fee": "0.03765", "After fee": "37.61235", "Amount note": "" });
+        Price: "25.1", "Amount traded": "1.5", "Quote total": "37.65", "Before fee": "37.65", "Trade fee": "0.03765", "After fee": "37.61235", "Amount note": HISTORY.lotAmounts });
     }
+  });
+  it("gives the size and price of the receipt, not of the current lot size, and the size of a trade with yourself once", async () => {
+    wallet.trade = "5Trade";
+    const { trade } = matchedBuy();
+    const own = { ...sell, taker: sell.maker };
+    const lot = { ...trade.market, orderTerms: { ...(trade.market as { orderTerms: object }).orderTerms, lot: "100000000000" } };
+    vi.mocked(useTradeHistory).mockReturnValue({ trades: [trade], isLoading: false, isError: false } as ReturnType<typeof useTradeHistory>);
+    serve([page([buy, own], "both")]);
+    try {
+      render(<MarketsContext value={{ ...noMarkets, markets: [lot as never], isReady: true, enable: async () => {} }}>{tree()}</MarketsContext>);
+      await userEvent.click(screen.getByRole("button", { name: read }));
+      await screen.findByRole("button", { name: download });
+      const rows = csvRecords(await downloadHistoryCsv(download));
+      const bought = rows.find(row => row["Trade ID"] === buy.id)!;
+      expect(bought).toMatchObject({ "Amount traded": trade.base_qty, "Before fee": trade.received!.gross, "Quote total": "100" });
+      expect(Number(bought.Price)).toBeCloseTo(100 / Number(trade.base_qty), 12);
+      expect(bought["Amount note"]).toBe(HISTORY.matchedBuyTotals);
+      expect(rows.filter(row => row["Trade ID"] === own.id).map(row => [row["Amount traded"], row["Quote total"]])).toEqual([["1.5", "37.65"], ["", ""]]);
+    } finally { vi.mocked(useTradeHistory).mockReset(); }
+  });
+  it("names the received coin of a sale from the exchange", async () => {
+    wallet.trade = "5Trade";
+    const { trade } = matchedBuy();
+    const sold = { ...trade, tradeId: "102:21:102", side: "Ask" as const, received: { coin: "Q", gross: "100", fee: "0.1", net: "99.9" } };
+    vi.mocked(useTradeHistory).mockReturnValue({ trades: [sold], checkedAt: through.getTime(), isLoading: false, isError: false } as unknown as ReturnType<typeof useTradeHistory>);
+    serve([page([], null)]);
+    try {
+      render(tree());
+      await userEvent.click(screen.getByRole("button", { name: read }));
+      await screen.findByRole("button", { name: combinedDownload });
+      expect(csvRecords(await downloadHistoryCsv(combinedDownload))[0]).toMatchObject({ "Coin received": "Q", "Coin received ID": "local:1", "Coin received decimals": "6" });
+    } finally { vi.mocked(useTradeHistory).mockReset(); }
   });
   it("leaves the names and whole amounts blank for a market that is not listed", async () => {
     serve([page([buy], "one")]);
     render(tree());
     await userEvent.click(screen.getByRole("button", { name: read }));
     await screen.findByRole("button", { name: download });
+    expect(screen.getByText(HISTORY.marketUnlisted)).toBeVisible();
     expect(csvRecords(await downloadHistoryCsv(download))[0]).toMatchObject({ Market: buy.market, "Coin received": "native", "Coin received ID": "native",
       "Coin received decimals": "", Price: "", "Amount traded": "", "Quote total": "", "Before fee": "", "Trade fee": "", "After fee": "" });
   });
