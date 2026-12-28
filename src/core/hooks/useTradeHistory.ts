@@ -61,8 +61,8 @@ export function useTradeHistory(
   const list = useMemo(() => {
     const tradeHistory = data?.pages?.flatMap((page) => page.data) ?? [];
     return tradeHistory.sort((a, b) => {
-      const timestampA = new Date(a.timestamp).getTime();
-      const timestampB = new Date(b.timestamp).getTime();
+      const timestampA = new Date(a.timestamp).getTime() || 0;
+      const timestampB = new Date(b.timestamp).getTime() || 0;
       return timestampB - timestampA;
     });
   }, [data?.pages]);

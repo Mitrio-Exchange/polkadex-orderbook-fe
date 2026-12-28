@@ -1,4 +1,4 @@
-import type { Trade } from "@orderbook/core/utils/orderbookService/types";
+import type { Asset, Market, Trade } from "@orderbook/core/utils/orderbookService/types";
 import { appMarketId } from "@orderbook/core/utils/orderbookService/venue/mapping";
 import { coinUnits } from "@/lib/wallet/exactCapacity";
 import { signedTrade, type SnapshotReads } from "./tradeFile";
@@ -13,8 +13,21 @@ export type WalletTradeLeg = {
   fee: string;
   gross: string | null;
   net: string | null;
-  buyEvidence?: "file" | "excessFee" | "conflict";
+  buyEvidence?: "file" | "excessFee" | "conflict" | "lots";
+  /** The market as the exchange lists it now. The index gives only IDs and smallest units. */
+  listed?: ListedMarket;
 };
+export type ListedMarket = { id: string; name: string; base: Asset; quote: Asset; terms?: { lot: bigint; tick: bigint } };
+
+/** The one listed market with this ID. Its coins must be the two that the index names. */
+export function listedMarket(markets: readonly Market[], id: string): ListedMarket | undefined {
+  const found = markets.filter(market => market.id === appMarketId(id));
+  const [market] = found;
+  if (found.length !== 1 || !market.baseAsset || !market.quoteAsset || `${market.baseAsset.id}_${market.quoteAsset.id}` !== id) return undefined;
+  const { lot, tick } = market.orderTerms ?? {};
+  const terms = [lot, tick].every(text => text !== undefined && /^[1-9][0-9]*$/.test(text)) ? { lot: BigInt(lot!), tick: BigInt(tick!) } : undefined;
+  return { id: market.id, name: market.name, base: market.baseAsset, quote: market.quoteAsset, terms };
+}
 
 // A recent wallet receipt is in whole coins. Compare both sources in exact smallest units
 // before attributing its gross and net to the wallet's indexed buy.
@@ -49,10 +62,15 @@ function matchedBuy(fill: IndexedTrade, role: WalletTradeLeg["role"], fee: strin
   return agreed;
 }
 
-function buyReceipt(fill: IndexedTrade, role: WalletTradeLeg["role"], fee: string, candidates?: Trade[], reads?: SnapshotReads):
+function buyReceipt(fill: IndexedTrade, role: WalletTradeLeg["role"], fee: string, candidates?: Trade[], reads?: SnapshotReads, lot?: bigint):
   Pick<WalletTradeLeg, "gross" | "net" | "buyEvidence"> {
   const checked = signedTrade(fill, reads);
-  if (!checked) return matchedBuy(fill, role, fee, candidates) ?? { gross: null, net: null };
+  if (!checked) {
+    const matched = matchedBuy(fill, role, fee, candidates);
+    if (matched || lot === undefined) return matched ?? { gross: null, net: null };
+    const gross = BigInt(fill.lots) * lot, net = gross - BigInt(fee);
+    return net < 0n ? { gross: null, net: null } : { gross: gross.toString(), net: net.toString(), buyEvidence: "lots" };
+  }
   const gross = checked.baseAmount;
   const net = BigInt(gross) - BigInt(fee);
   if (net < 0n) return { gross: null, net: null, buyEvidence: "excessFee" };
@@ -66,7 +84,8 @@ function buyReceipt(fill: IndexedTrade, role: WalletTradeLeg["role"], fee: strin
 }
 
 // A self-trade contributes one fill and two distinct receipts for the wallet.
-export function walletTradeLegs(fills: IndexedTrade[], account: string, recent: readonly Trade[] = [], reads?: SnapshotReads): WalletTradeLeg[] | null {
+export function walletTradeLegs(fills: IndexedTrade[], account: string, recent: readonly Trade[] = [], reads?: SnapshotReads,
+  markets: readonly Market[] = []): WalletTradeLeg[] | null {
   const byId = new Map<string, Trade[]>();
   for (const trade of recent) {
     const group = byId.get(trade.tradeId);
@@ -79,6 +98,7 @@ export function walletTradeLegs(fills: IndexedTrade[], account: string, recent: 
     if (ids.has(fill.id) || (fill.maker !== account && fill.taker !== account)) return null;
     ids.add(fill.id);
     const [base, quote] = fill.market.split("_");
+    const listed = listedMarket(markets, fill.market);
     for (const role of ["maker", "taker"] as const) {
       if (fill[role] !== account) continue;
       const maker = role === "maker";
@@ -87,8 +107,8 @@ export function walletTradeLegs(fills: IndexedTrade[], account: string, recent: 
       if (selling && BigInt(fee) > BigInt(fill.quoteAmount)) return null;
       const amounts = selling
         ? { gross: fill.quoteAmount, net: String(BigInt(fill.quoteAmount) - BigInt(fee)) }
-        : buyReceipt(fill, role, fee, byId.get(fill.id), reads);
-      legs.push({ fill, role, side: selling ? "sell" : "buy", coin: selling ? quote : base, fee, ...amounts });
+        : buyReceipt(fill, role, fee, byId.get(fill.id), reads, listed?.terms?.lot);
+      legs.push({ fill, role, side: selling ? "sell" : "buy", coin: selling ? quote : base, fee, ...amounts, ...(listed && { listed }) });
     }
   }
   return legs;

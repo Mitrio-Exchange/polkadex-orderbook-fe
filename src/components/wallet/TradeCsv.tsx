@@ -6,9 +6,10 @@ import type { IndexedTrade } from "@/lib/indexer/types";
 import { hasTradeFile, snapshotKey, type SnapshotReads } from "@/lib/indexer/tradeFile";
 import type { WalletTradeLeg } from "@/lib/indexer/tradeReceipts";
 import { marketLabel } from "@/lib/trading/marketRef";
+import { appMarketId } from "@orderbook/core/utils/orderbookService/venue/mapping";
 import { balanceText } from "@/lib/wallet/exactCapacity";
 import type { Trade } from "@orderbook/core/utils/orderbookService/types";
-import { numberText } from "@orderbook/core/utils/orderbookService/venue/units";
+import { lotsText, numberText, priceText, unitsText } from "@orderbook/core/utils/orderbookService/venue/units";
 
 export { historyPrice, tradeSide };
 
@@ -36,6 +37,17 @@ export const tradeHeaders = [
   H.fillNote,
   H.finalizedHeight,
   H.finalizedHash,
+  H.tradePrice,
+  H.recordedFill,
+  H.baseCoin,
+  H.quoteTotal,
+  H.quoteCoin,
+  H.beforeFee,
+  H.tradeFee,
+  H.afterFee,
+  H.marketId,
+  H.receivedCoinId,
+  H.receivedDecimals,
 ];
 
 type CsvRecord = Record<string, string | null | undefined>;
@@ -45,6 +57,7 @@ export function buyAmountNote(leg: WalletTradeLeg, unknown: string) {
     case "file": return H.fileBuyTotals;
     case "excessFee": return H.fileFeeExceedsBuy;
     case "conflict": return H.buyReceiptConflict;
+    case "lots": return H.lotBuyTotals;
     default: return leg.gross === null ? unknown : H.matchedBuyTotals;
   }
 }
@@ -69,11 +82,20 @@ function indexRecord(leg: WalletTradeLeg, reads?: SnapshotReads): CsvRecord {
   const { fill } = leg;
   const evidence = tradeNetworkRecord(fill, reads);
   const secondLeg = leg.role === "taker" && fill.maker === fill.taker;
+  const { listed } = leg;
+  const received = listed && (leg.side === "sell" ? listed.quote : listed.base);
+  const whole = (units: string | null) => received && units !== null ? unitsText(units, received.decimal) : "";
+  const scale = listed?.terms && { ...listed.terms, baseDecimals: listed.base.decimal, quoteDecimals: listed.quote.decimal };
   return {
-    [H.tradeId]: fill.id, [H.dateColumn]: new Date(fill.tsMs).toISOString(), [H.market]: fill.market,
+    [H.tradePrice]: scale && priceText(fill.price, scale), [H.recordedFill]: scale && !secondLeg ? lotsText(fill.lots, scale) : "",
+    [H.quoteTotal]: listed && !secondLeg ? unitsText(fill.quoteAmount, listed.quote.decimal) : "",
+    [H.baseCoin]: listed?.base.ticker, [H.quoteCoin]: listed?.quote.ticker,
+    [H.beforeFee]: whole(leg.gross), [H.tradeFee]: whole(leg.fee), [H.afterFee]: whole(leg.net),
+    [H.marketId]: appMarketId(fill.market), [H.receivedCoinId]: leg.coin, [H.receivedDecimals]: received && String(received.decimal),
+    [H.tradeId]: fill.id, [H.dateColumn]: new Date(fill.tsMs).toISOString(), [H.market]: listed?.name || fill.market,
     [H.role]: leg.role === "maker" ? H.maker : H.taker, [H.side]: leg.side === "sell" ? H.sell : H.buy,
     [H.lots]: secondLeg ? "" : fill.lots, [H.unitPrice]: fill.price, [H.quoteUnits]: secondLeg ? "" : fill.quoteAmount,
-    [H.receivedCoin]: leg.coin, [H.feeUnits]: leg.fee, [H.grossUnits]: leg.gross, [H.netUnits]: leg.net,
+    [H.receivedCoin]: received?.ticker ?? leg.coin, [H.feeUnits]: leg.fee, [H.grossUnits]: leg.gross, [H.netUnits]: leg.net,
     [H.snapshot]: fill.snapshotId, [H.block]: fill.blockNumber, [H.snapshotEvidence]: evidence.label,
     [H.finalizedHeight]: evidence.anchor?.finalizedHeight, [H.finalizedHash]: evidence.anchor?.finalizedHash,
     [H.amountNote]: leg.side === "buy" ? buyAmountNote(leg, H.buyTotalsUnknown) : "",
@@ -88,6 +110,8 @@ export function tradeCsvCells(leg: WalletTradeLeg, reads?: SnapshotReads) {
 
 function exchangeRecord(trade: Trade & { symbol?: string }): CsvRecord {
   const role = trade.execution?.role;
+  const { baseAsset, quoteAsset } = trade.market ?? {};
+  const received = trade.received && (trade.side === "Bid" ? baseAsset : trade.side === "Ask" ? quoteAsset : undefined);
   return {
     [H.tradeId]: trade.tradeId, [H.dateColumn]: trade.timestamp.toISOString(), [H.market]: marketLabel(trade.market, trade.symbol),
     [H.role]: role === "maker" ? H.maker : role === "taker" ? H.taker : "",
@@ -96,6 +120,7 @@ function exchangeRecord(trade: Trade & { symbol?: string }): CsvRecord {
     [H.snapshotEvidence]: H.snapshotUnchecked, [H.receivedCoin]: trade.received?.coin,
     [H.tradePrice]: historyPrice(trade), [H.recordedFill]: executedAmount(trade), [H.quoteTotal]: balanceText(trade.quote_qty),
     [H.baseCoin]: trade.market?.baseAsset?.ticker, [H.quoteCoin]: trade.market?.quoteAsset?.ticker,
+    [H.marketId]: trade.market?.id, [H.receivedCoinId]: received?.id, [H.receivedDecimals]: received && String(received.decimal),
     [H.beforeFee]: trade.received?.gross, [H.tradeFee]: trade.received?.fee, [H.afterFee]: trade.received?.net,
   };
 }
@@ -105,8 +130,7 @@ export type IndexRangeRead = {
 };
 export type TradeCsvRange = { index: IndexRangeRead; exchangeTime: string; exchangeCoverage: string };
 
-const recordHeaders = [H.recordSource, ...tradeHeaders, H.tradePrice, H.recordedFill, H.baseCoin, H.quoteTotal,
-  H.quoteCoin, H.beforeFee, H.tradeFee, H.afterFee];
+const recordHeaders = [H.recordSource, ...tradeHeaders];
 const rangeHeaders = [H.rangeStart, H.rangeEnd, H.exchangeReadColumn, H.indexReadColumn, H.coverageColumn,
   H.lastPageHeight, H.lastPageTarget, H.lastPageGap, H.withdrawnColumn];
 

@@ -20,6 +20,6 @@ export function LastRead({ checkedAt, label = HISTORY.lastRead, hasUndated, obse
       <span className="block">{HISTORY.earliestRead} <time dateTime={observedDates.earliest}>{HISTORY.utcTime(observedDates.earliest)}</time></span>
       <span className="block">{HISTORY.latestRead} <time dateTime={observedDates.latest}>{HISTORY.utcTime(observedDates.latest)}</time></span>
     </>}
-    {hasUndated && <span className="block">{HISTORY.undatedOmitted}</span>}
+    {hasUndated && <span className="block">{HISTORY.undatedLast}</span>}
   </p>;
 }

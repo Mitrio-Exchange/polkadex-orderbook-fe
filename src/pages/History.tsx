@@ -26,6 +26,7 @@ import {
   useTradeHistory,
   useTransactions,
 } from "@orderbook/core/hooks";
+import { useLagTime } from "@orderbook/core/hooks/useLagTime";
 import { DEFAULT_BATCH_LIMIT, QUERY_KEYS } from "@orderbook/core/constants";
 
 import { Page, PageTitle, ConnectGate } from "./_shared";
@@ -102,13 +103,14 @@ function HistorySourceLag({ url, genesis }: { url: string; genesis: string }) {
     queryFn: ({ signal }) => createIndexerClient({ url }).health(signal),
     refetchInterval: 60_000,
   });
+  const lagTime = useLagTime();
   const result = health.data;
   if (health.isPending) return null;
   if (health.isError || !result?.ok || result.value.genesisHash?.toLowerCase() !== genesis.toLowerCase()) {
     return <p>{HISTORY.sourceUnknown}</p>;
   }
   const lag = blocksBehindTarget(result.value);
-  return <p>{lag === 0n ? HISTORY.sourceAtTarget : HISTORY.sourceBehind(lag)}</p>;
+  return <p>{lag === 0n ? HISTORY.sourceAtTarget : HISTORY.sourceBehind(lag, lagTime(lag))}</p>;
 }
 
 type DateRange = { dateFrom: Date; dateTo: Date };
@@ -159,6 +161,7 @@ export function History() {
                   ? <HistorySourceLag url={indexerSetting.url} genesis={venueConfig.config.genesisHash} />
                   : <p>{HISTORY.sourceUnknown}</p>
               )}
+              {tab !== HISTORY_TAB.open && indexerSetting.state === "none" && <p>{HISTORY.noSource}</p>}
             </div>
           </div>
           <div className="min-h-[300px]">
@@ -247,9 +250,12 @@ function historyDate(timestamp: unknown): string | undefined {
   return timestamp instanceof Date && Number.isFinite(timestamp.getTime()) ? timestamp.toISOString() : undefined;
 }
 
-function rangeCoverage(tab: "orders" | "trades" | TransferTab, hasUndated?: boolean) {
+const localDay = (date: Date) => format(date, "yyyy-MM-dd");
+
+// The list shows records without a date at its end. A file that joins two sources cannot place them.
+function rangeCoverage(tab: "orders" | "trades" | TransferTab, hasUndated?: boolean, undated: string = HISTORY.undatedOmitted) {
   const coverage = HISTORY.coverage[tab];
-  return hasUndated ? `${coverage} ${HISTORY.undatedOmitted}` : coverage;
+  return hasUndated ? `${coverage} ${undated}` : coverage;
 }
 
 function exchangeRangeRead(tab: "orders" | "trades", connected: boolean, count: number, read: {
@@ -271,7 +277,7 @@ function RowDate({ timestamp }: { timestamp: unknown }) {
 
 function OpenOrders() {
   const connected = useIsConnected();
-  const { openOrders, isLoading, isError } = useOpenOrders();
+  const { openOrders, isLoading, isError, checkedAt } = useOpenOrders();
   // Was `isLoading -> Loader; !length -> Empty`, with no failure branch at all.
   // Because these hooks use initialData: [], a failed read reached this code as
   // an empty array and rendered "No open orders" to someone who had some.
@@ -287,7 +293,8 @@ function OpenOrders() {
       emptyText={HISTORY.noWaiting}
     />
   );
-  if (notReady(state)) return state;
+  const lastRead = connected && !isLoading && !isError && checkedAt !== undefined ? <LastRead checkedAt={checkedAt} /> : null;
+  if (notReady(state)) return <>{lastRead}{state}</>;
   const rows = openOrders.map((order: Order & { id?: string; symbol?: string }) => {
     const market: Partial<Market> = order.market;
     return {
@@ -301,11 +308,12 @@ function OpenOrders() {
   const grid = "grid-cols-[1.5fr_1fr_1fr_1fr_1fr_0.8fr]";
   return (
     <Table cols="6">
+      {lastRead}
       <div className="flex justify-end px-3 pt-2">
         <ExportCsvButton
           rows={rows}
           filenameLabel={TERMS.waiting}
-          headers={[HISTORY.orderId, TERMINAL.pair, HISTORY.side, HISTORY.tradePrice, WAITING_TRADES.remaining, HISTORY.baseCoin, HISTORY.quoteCoin, HISTORY.orderStatus, HISTORY.dateColumn, HISTORY.coverageColumn]}
+          headers={[HISTORY.orderId, TERMINAL.pair, HISTORY.side, HISTORY.tradePrice, WAITING_TRADES.remaining, HISTORY.baseCoin, HISTORY.quoteCoin, HISTORY.orderStatus, HISTORY.dateColumn, HISTORY.coverageColumn, HISTORY.lastReadColumn, HISTORY.beforeFee, HISTORY.fee, HISTORY.afterFee, HISTORY.amountNote]}
           toRow={({ order, market, id, pair, side, price, remaining, status }) => [
             id,
             pair,
@@ -317,6 +325,8 @@ function OpenOrders() {
             status,
             historyDate(order.timestamp),
             HISTORY.coverage.open,
+            checkedAt === undefined ? undefined : new Date(checkedAt).toISOString(),
+            undefined, undefined, undefined, HISTORY.waitingFeeNote,
           ]}
         />
       </div>
@@ -354,7 +364,7 @@ function OrderHistoryRows({ range }: { range?: IndexedHistoryRange }) {
       isLoading={isLoading}
       isError={isError}
       count={orderHistory?.length ?? 0}
-      emptyText={HISTORY.noOrders}
+      emptyText={HISTORY.noOrders(localDay(dateFrom), localDay(dateTo))}
     />
   );
   const lastRead = connected && !isLoading && !isError && checkedAt !== undefined
@@ -392,7 +402,7 @@ function OrderHistoryRows({ range }: { range?: IndexedHistoryRange }) {
             o.market?.baseAsset?.ticker,
             o.market?.quoteAsset?.ticker,
             historyDate(o.timestamp),
-            rangeCoverage("orders", hasUndated),
+            rangeCoverage("orders", hasUndated, HISTORY.undatedLast),
             historyDate(dateFrom),
             historyDate(dateTo),
             checkedAt === undefined ? undefined : new Date(checkedAt).toISOString(),
@@ -460,7 +470,7 @@ function TradeHistoryContent({ recent, connected, indexed, indexRead, snapshotSc
       isLoading={isLoading}
       isError={isError}
       count={trades?.length ?? 0}
-      emptyText={HISTORY.noTrades}
+      emptyText={HISTORY.noTrades(localDay(dateFrom), localDay(dateTo))}
     />
   );
   const lastRead = connected && !isLoading && !isError && checkedAt !== undefined
@@ -504,7 +514,7 @@ function TradeHistoryContent({ recent, connected, indexed, indexRead, snapshotSc
             t.received?.fee,
             t.received?.net,
             historyDate(t.timestamp),
-            rangeCoverage("trades", hasUndated),
+            rangeCoverage("trades", hasUndated, HISTORY.undatedLast),
             historyDate(dateFrom),
             historyDate(dateTo),
             checkedAt === undefined ? undefined : new Date(checkedAt).toISOString(),
@@ -603,6 +613,7 @@ function TransferReadButtons({ pager, pageRead, firstLabel, nextLabel, rangeLabe
   pager: TransferPager; pageRead?: ReturnType<typeof transferPageRead>; firstLabel: string; nextLabel: string; rangeLabel?: string;
 }) {
   const { list, readPage, readRange, reading, stopRange, sourceChanged } = pager;
+  const lagTime = useLagTime();
   const busy = list.fetchStatus !== "idle";
   const more = !sourceChanged && list.hasNextPage;
   return <>
@@ -617,7 +628,7 @@ function TransferReadButtons({ pager, pageRead, firstLabel, nextLabel, rangeLabe
     {pageRead === null && <p className="text-xs text-muted">{HISTORY.lastPageUnknown}</p>}
     {pageRead && <>
       {pageRead.readAt !== undefined && <LastRead checkedAt={pageRead.readAt} label={HISTORY.indexedLastRead} />}
-      <p className="text-xs text-muted">{pageRead.gap === 0n ? HISTORY.lastPageAtTarget : HISTORY.lastPageBehind(pageRead.gap)}</p>
+      <p className="text-xs text-muted">{pageRead.gap === 0n ? HISTORY.lastPageAtTarget : HISTORY.lastPageBehind(pageRead.gap, lagTime(pageRead.gap))}</p>
     </>}
   </>;
 }
@@ -774,7 +785,7 @@ function TxList({ items, tab, range, hasUndated, checkedAt, coverage, pageRead }
         <ExportCsvButton
           rows={items}
           filenameLabel={tab}
-          headers={[HISTORY.asset, HISTORY.orderAmount, HISTORY.orderStatus, HISTORY.dateColumn, HISTORY.coverageColumn, referenceLabel, ...(isSend ? [] : [HISTORY.depositLogBlock]), HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.lastReadColumn, ...(isSend ? [HISTORY.collectionDateColumn, HISTORY.unitsColumn] : hasDepositEvents ? [HISTORY.depositEvent, HISTORY.collectionTransaction, HISTORY.unitsColumn] : []), ...pageHeaders]}
+          headers={[HISTORY.asset, HISTORY.orderAmount, HISTORY.orderStatus, HISTORY.dateColumn, HISTORY.coverageColumn, referenceLabel, ...(isSend ? [] : [HISTORY.depositLogBlock]), HISTORY.rangeStart, HISTORY.rangeEnd, HISTORY.lastReadColumn, ...(isSend ? [HISTORY.collectionDateColumn, HISTORY.unitsColumn] : hasDepositEvents ? [HISTORY.depositEvent, HISTORY.collectionTransaction, HISTORY.unitsColumn] : []), ...pageHeaders, HISTORY.beforeFee, HISTORY.fee, HISTORY.afterFee, HISTORY.amountNote]}
           toRow={(t: any) => [
             t.asset?.ticker ?? t.asset ?? t.ticker,
             transferAmount(t),
@@ -788,6 +799,7 @@ function TxList({ items, tab, range, hasUndated, checkedAt, coverage, pageRead }
             (t.networkRecord || t.depositRecord) && t.sourceIndex === undefined ? undefined : readTime,
             ...(isSend ? [historyDate(t.collectedAt), t.networkRecord?.amount] : hasDepositEvents ? [t.depositRecord?.id, t.depositRecord?.extrinsicHash, t.depositRecord?.amount] : []),
             ...pageCells,
+            transferAmount(t), undefined, undefined, HISTORY.transferFeeNote,
           ]}
         />
       </div>
