@@ -4,7 +4,6 @@ import {
 import type { HexString } from "@polkadot/util/types";
 import { u8aToHex } from "@polkadot/util";
 import { decodeAddress } from "@polkadot/keyring";
-import { sepolia } from "viem/chains";
 import {
   createPublicClient,
   getContract,
@@ -16,10 +15,9 @@ import {
 
 import { bridgeUnits } from "@/lib/bridge/units";
 import { BridgeStopped } from "@/lib/bridge/stopped";
-import { BRIDGE_CHAINS, RELAYER_FEE } from "@/config/bridge";
+import { BRIDGE_CHAINS, EVM_CHAIN, EVM_NETWORK, RELAYER_FEE } from "@/config/bridge";
 import type {
   BridgeTokenConfig,
-  EvmChainConfig,
   SubstrateChainConfig,
 } from "@/config/bridge";
 import { checkAgreedTerms } from "./agreedTerms";
@@ -28,15 +26,14 @@ import { rpcTransport, saidNo } from "./rpcTransport";
 import HOST_MODULE from "./abis/ethSepoliaHostModule";
 
 const _substrateChain = BRIDGE_CHAINS.polkadex as SubstrateChainConfig;
-const _evmChain = BRIDGE_CHAINS.sepolia as EvmChainConfig;
 
 function createHelpers(
   hftAddress: Address,
   walletClient: WalletClient,
 ) {
   const publicClient = createPublicClient({
-    chain: sepolia,
-    transport: rpcTransport(_evmChain.rpcUrl),
+    chain: EVM_CHAIN,
+    transport: rpcTransport(EVM_NETWORK.rpcUrl),
   });
 
   const wrappedHft = getContract({
@@ -97,10 +94,10 @@ export async function transferTokens(params: BridgeTransferParams) {
   const { amount, recipient, token, shownFee, walletClient, address } = params;
 
   const amountWei = bridgeUnits(amount, token.decimals);
-  const hftAddress = (token.chains.sepolia?.hftAddress ?? "") as Address;
+  const hftAddress = (token.chains[EVM_NETWORK.id]?.hftAddress ?? "") as Address;
   if (!hftAddress) {
     throw new Error(
-      `No HFT address configured for ${token.ticker} on Sepolia. ` +
+      `No HFT address configured for ${token.ticker} on ${EVM_NETWORK.name}. ` +
         "Obtain the WrappedHFT contract address from the Hyperbridge team."
     );
   }
@@ -132,7 +129,7 @@ export async function transferTokens(params: BridgeTransferParams) {
 
   if (!isWeth) {
     await allowAmount({
-      publicClient, walletClient, chain: sepolia, token: (token.chains.sepolia?.address ?? "") as Address,
+      publicClient, walletClient, chain: EVM_CHAIN, token: (token.chains[EVM_NETWORK.id]?.address ?? "") as Address,
       spender: hftAddress, owner: address, amount: amountWei + shownFee,
     });
     // The approval can take minutes, and an older one can cover more than the fee that was shown.
@@ -157,7 +154,7 @@ export async function transferTokens(params: BridgeTransferParams) {
     address: hftAddress, abi: WrappedHyperFungibleTokenABI, functionName: "send", args: [sendParams], value, account: address,
   }).catch((cause) => { throw saidNo(cause) ? new BridgeStopped("trial", cause) : cause; }));
 
-  const hash = await wrappedHft.write.send([sendParams], { value, account: address, chain: sepolia });
+  const hash = await wrappedHft.write.send([sendParams], { value, account: address, chain: EVM_CHAIN });
 
   let receipt = await publicClient.waitForTransactionReceipt({ hash, confirmations: 1 });
   // One block can still be replaced, and the request can then succeed in another. Say no only when it stays no.

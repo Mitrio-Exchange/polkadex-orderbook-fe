@@ -1,13 +1,9 @@
 import { useState, useCallback, useEffect, useMemo } from "react";
 import { createPublicClient, formatUnits, isAddress } from "viem";
-import { sepolia } from "viem/chains";
 
 import { rpcTransport } from "./rpcTransport";
 
-import { BRIDGE_CHAINS } from "@/config/bridge";
-import type { EvmChainConfig } from "@/config/bridge";
-
-const defaultEvmChain = BRIDGE_CHAINS.sepolia as EvmChainConfig;
+import { EVM_CHAIN, EVM_NETWORK } from "@/config/bridge";
 
 const ERC20_ABI = [
   {
@@ -34,14 +30,14 @@ export function useAllEvmTokenBalances(
   tokens?: EvmTokenSpec[],
   options?: { rpcUrl?: string }
 ) {
-  const rpcUrl = options?.rpcUrl ?? defaultEvmChain.rpcUrl;
+  const rpcUrl = options?.rpcUrl ?? EVM_NETWORK.rpcUrl;
   const [revision, setRevision] = useState(0);
   const refetch = useCallback(() => setRevision(n => n + 1), []);
   const scope = JSON.stringify([address, rpcUrl, tokens, revision]);
 
   const publicClient = useMemo(
     () =>
-      createPublicClient({ chain: sepolia, transport: rpcTransport(rpcUrl) }),
+      createPublicClient({ chain: EVM_CHAIN, transport: rpcTransport(rpcUrl) }),
     [rpcUrl]
   );
 

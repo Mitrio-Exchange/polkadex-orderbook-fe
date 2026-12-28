@@ -24,3 +24,11 @@ it.each([["", ""], [undefined, ""], ["beta", "beta"]])("takes %j as the release 
 it.each(["Beta", "public", "true"])("refuses %s as a release stage, which would silently preset the higher limit", stage => {
   expect(() => selectNetworkProfile({ RELEASE_STAGE: stage }, "testnet")).toThrow(/RELEASE_STAGE/);
 });
+
+// The settings of the two bridges do not mix (#414). scripts/networkProfile.test.mjs has every case, through the build itself.
+it.each(["BRIDGE_ETHEREUM_USDT_CONTRACT", "VITE_BRIDGE_ETHEREUM_RPC_URL"])("refuses the mainnet bridge setting %s on testnet", name => {
+  expect(() => selectNetworkProfile({ [name]: "https://one.exchange" }, "testnet")).toThrow(/belongs to mainnet/);
+});
+it.each(["BRIDGE_USDT_HFT_ADDRESS", "NEXT_PUBLIC_BRIDGE_ISMP_HOST"])("refuses the test bridge setting %s on mainnet", name => {
+  expect(() => selectNetworkProfile({ [name]: "0x1234567890123456789012345678901234567890" }, "mainnet")).toThrow(new RegExp(name.replace(/^NEXT_PUBLIC_/, "")));
+});

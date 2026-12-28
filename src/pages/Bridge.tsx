@@ -26,10 +26,10 @@ import { useSubstrateNativeBalance } from "@/lib/hyperbridge/useSubstrateNativeB
 import { Card, Button, Select, Input, Field, Segmented } from "@/ui";
 import {
   BRIDGE_CHAINS,
+  EVM_NETWORK,
   getRouteSupportedTokens,
   RELAYER_FEE,
   type BridgeTokenConfig,
-  type EvmChainConfig,
 } from "@/config/bridge";
 import { activeNetwork } from "@/config/activeNetwork";
 import { bridgeExecutionEnabled } from "@/config/wagmi";
@@ -70,7 +70,7 @@ const AUTOSWAP_PDEX = 1.5; // min PDEX kept tradable; below this we auto-swap a 
 const display = (ticker: string) =>
   displaySymbol(ticker === "WETH" ? "ETH" : ticker);
 
-const EVM = BRIDGE_CHAINS.sepolia as EvmChainConfig;
+const EVM = EVM_NETWORK;
 const SUBSTRATE = BRIDGE_CHAINS.polkadex;
 const TOKENS = getRouteSupportedTokens(EVM.id, SUBSTRATE.id);
 
@@ -531,10 +531,11 @@ function BridgeLiveInner() {
 }
 
 export function Bridge() {
+  const notOnMainnet = activeNetwork.network === "mainnet" && !(bridgeExecutionEnabled && EVM.chainId === 1);
   return (
     <Page className="max-w-md px-[12px] sm:px-4">
       <PageTitle title={B.title} subtitle={B.subtitle} />
-      {activeNetwork.network === "mainnet" ? <p role="status">{B.mainnetUnavailable}</p> : bridgeExecutionEnabled ? (
+      {notOnMainnet ? <p role="status">{B.mainnetUnavailable}</p> : bridgeExecutionEnabled ? (
         <ConnectGate label={B.connectMain(CHAIN.name)}>
           <BridgeWalletProvider>
             <BridgeProvider>

@@ -45,6 +45,12 @@ Configure `VENUE_RPC_URL` and a distinct public `VENUE_FALLBACK_RPC_URL` on the 
 
 During an active session a disconnect withdraws the live API. **Check both links again** reloads and starts selection before the wallet mounts. Advise the trader that a reload can discard unsaved form text. A session configured for fallback authenticates afresh and reads current state before writes. Order and cancel journals stay bound to the wallet, venue and genesis. Check a waiting request in Activity before taking further action. Never submit a replacement solely because a reply was lost.
 
+## Opening the mainnet bridge
+
+A mainnet build keeps the bridge closed until it has `BRIDGE_ETHEREUM_USDT_CONTRACT`, the address of our own contract on Ethereum. Set three settings together: that address, `BRIDGE_ETHEREUM_RPC_URL` (public https endpoints, separated by commas) and `BRIDGE_DESTINATION_RPC_URL` (one wss endpoint of the Polkadex mainnet). The build refuses the contract without both endpoints. It also refuses the test bridge addresses, and endpoints with a test network in their name. For any other endpoint the app checks which network it is and stays closed on a wrong one. Add each origin to the nginx CSP.
+
+The app then still checks the chain itself. It stays closed until the Polkadex mainnet has this contract registered for USDT and the bridge fee is set on both sides. Read these three before opening: `hyperFungibleToken.tokenContracts`, `ismpParams.bridgeFees` and `feeOf` on the contract. Then send a small amount each way with a real wallet before anyone is told. Changing the settings is a new release.
+
 ## Mainnet error reporting
 
 Configure the public browser DSN for the approved project in `SENTRY_DSN`. A mainnet release tag requires the DSN, status URL and second RPC. Authorize the reporting HTTPS origin in the hosted CSP. Configure **14 days of error retention** for this rollout and verify the actual expiry and deletion settings before enabling it. If the available service cannot enforce the period, escalate to the release owner before promotion.

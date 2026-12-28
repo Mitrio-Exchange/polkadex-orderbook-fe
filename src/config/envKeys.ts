@@ -104,6 +104,8 @@ export const APP_ENV_KEYS: EnvKey[] = [
   { name: "BRIDGE_ISMP_HOST", fallback: "" },
   { name: "BRIDGE_INDEXER_URL", fallback: "" },
   { name: "BRIDGE_SEPOLIA_RPC_URL", fallback: "", note: "Comma-separated failover list. FREE endpoints first; keyed URLs only in the untracked deploy env file." },
+  { name: "BRIDGE_ETHEREUM_USDT_CONTRACT", fallback: "", note: "Mainnet only: our contract on Ethereum that USDT is sent through. Empty keeps the mainnet bridge closed." },
+  { name: "BRIDGE_ETHEREUM_RPC_URL", fallback: "", note: "Mainnet only, with the contract: comma-separated public https endpoints of Ethereum, tried in order." },
   { name: "BRIDGE_DESTINATION_RPC_URL", fallback: "" },
   { name: "BRIDGE_MIN_PDEX", fallback: "" },
   {
