@@ -245,7 +245,6 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
   // A tick is about the sends that were on the screen, in this wallet.
   useEffect(() => { setUnclear({ asked: false, checked: false }); }, [selectedId, identity, unclearKey]);
   const [reset, setReset] = useState<"idle" | "checked" | "busy" | "failed" | "done">("idle");
-  useEffect(() => { setReset("idle"); }, [identity]);
   useEffect(() => { if (readFailed) setReset(now => now === "done" ? "idle" : now); else setReset(now => now === "done" ? now : "idle"); }, [readFailed]);
   const sendHeld = withdrawal && (readFailed || withdraw.reading || samePending);
   const canSubmit = !sendHeld && !savedDeposit && !(direction === "to-trading" && (fileReview || recovery.busy)) && !busy && readiness.ok && !!row && !missingFundingWallet && !wrongWallet && !unknownDetails && !imprecise &&

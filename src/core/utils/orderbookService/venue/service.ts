@@ -756,7 +756,7 @@ export const createVenueService = (deps: {
         // The wallet prompt can stay open. Recheck the journal under the tab lock after it returns.
         return lock(journal.key, async () => {
           journal.begin({ main: body.main, asset: body.asset, amount: body.amount, nonce,
-            ticker: asset.ticker, decimals: asset.decimal, state: "pending", seq: null }, w.checked);
+            ticker: asset.ticker, decimals: asset.decimal, state: "pending", seq: null });
           try { control?.beforeSend?.(); }
           catch (error) { journal.finish(nonce, "unsent"); throw error; }
           let reply: WriteReply;

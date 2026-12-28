@@ -114,8 +114,9 @@ export function withdrawalRequests(config: { genesisHash: string; venueId: numbe
       } catch { fail("withdrawal_storage", S.resetFailed); }
       write([], false);
     },
-    begin(attempt: WithdrawalAttempt, checked?: readonly number[]) {
-      const rows = available(attempt.asset, attempt.amount, checked);
+    begin(attempt: WithdrawalAttempt) {
+      const rows = available(attempt.asset, attempt.amount);
+      // Any send from another tab since the check took this number, so it stops here too.
       if (!Number.isSafeInteger(attempt.nonce) || attempt.nonce <= (rows.at(-1)?.nonce ?? 0))
         fail("withdrawal_changed", S.changed);
       write([...rows, attempt], false);

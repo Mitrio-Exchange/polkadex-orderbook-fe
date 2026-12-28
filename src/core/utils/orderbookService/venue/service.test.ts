@@ -2236,9 +2236,9 @@ describe("sends while the exchange has closed them", () => {
     const account = service(storage).account(trader);
     await account.withdraw({ asset: "native", amount: "1" }, keyFromPair(main));
     const key = writes.mock.calls[0][0];
-    for (const text of ["{first", "{second"]) { storage.setItem(key, text); await account.resetWithdrawalAttempts(); }
+    for (const text of ["{first", "{second", "{third"]) { storage.setItem(key, text); await account.resetWithdrawalAttempts(); }
     const copies = new Set(writes.mock.calls.filter(([k]) => k !== key).map(([k]) => storage.getItem(k)));
-    expect(copies).toEqual(new Set(["{first", "{second"]));
+    expect(copies).toEqual(new Set(["{first", "{second", "{third"]));
   });
   it("does not start a new list when the browser drops the copy without an error", async () => {
     const storage = memoryStorage(); const put = storage.setItem.bind(storage); let key = "";
