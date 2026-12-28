@@ -152,8 +152,8 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
   const amount = normaliseTypedAmount(typed);
   const shortfall = fundingShortfall(amount, available);
   // Coins the network has and the exchange has not added yet are not missing. Null: not known.
-  const coming = !funds.onTheWay ? "0" : funds.onTheWay.toExchange === null ? null
-    : funds.onTheWay.toExchange.get(payAsset?.id ?? "") ?? (funds.onTheWay.toExchange.has(payAsset?.id ?? "") ? null : "0");
+  const toExchange = funds.onTheWay?.toExchange ?? null, reading = funds.onTheWay?.reading ?? false;
+  const coming = !toExchange ? null : toExchange.has(payAsset?.id ?? "") ? toExchange.get(payAsset?.id ?? "")! : "0";
   const missing = coming === null ? null : fundingShortfall(amount, addText(available, coming));
   const fundingScope = JSON.stringify([connected, mainAddress, tradeAddress, config, market?.id, payAsset?.id, side, typed]);
   const funding = stage.at === "funding" && stage.scope === fundingScope ? stage.draft : null;
@@ -371,7 +371,7 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
         </div>
 
         <OrderReadinessStatus readiness={readiness} />
-        {connected && shortfall !== null && coming !== "0" && <p role="status" className="text-sm text-muted">
+        {connected && shortfall !== null && coming !== "0" && (toExchange || !reading) && <p role="status" className="text-sm text-muted">
           {coming === null ? T.onTheWayUnknown(payCoin) : T.onTheWay(amountText(coming, payPlaces, "down"), payCoin)}
         </p>}
         {connected && shortfall !== null && coming !== null && missing === null && <p className="text-sm text-muted">{T.waitForIt}</p>}
@@ -396,7 +396,7 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
             {quote.kind === "ok" ? actionLabel(quote, side, coins) : side === "buy" ? T.buyButton(coins.base) : T.sellButton(coins.base)}
           </Button>
         )}
-        {stage.at === "form" && <DeviceTradeHelp issue={deviceProblem} fromNode={!gate.issue && !!readProblem} onCheckFunds={checkFunds} />}
+        {stage.at === "form" && !tracker.restored && <DeviceTradeHelp issue={deviceProblem} fromNode={!gate.issue && !!readProblem} onCheckFunds={checkFunds} />}
 
         <div className="flex flex-wrap justify-between text-sm">
           {onSetPrice && <button type="button" className="text-muted hover:text-text disabled:opacity-50" disabled={busy || !market} onClick={onSetPrice}>
@@ -423,7 +423,7 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
                   read={funds.refreshTradingBalance} review={reviewFundedTrade} unlock={unlockToCheck} />} />}
             </Suspense>
           </ErrorBoundary>
-          <DeviceTradeHelp issue={deviceProblem} fromNode={!gate.issue && !!readProblem} />
+          <DeviceTradeHelp issue={deviceProblem} fromNode={!gate.issue && !!readProblem} onCheckFunds={checkFunds} />
           <Button variant="secondary" disabled={fundingBusy} onClick={closeFunding}>{T.back}</Button>
         </div>
       </Sheet>}

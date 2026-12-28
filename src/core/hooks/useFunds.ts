@@ -15,7 +15,6 @@ import { retryRead, useTrader } from "./venueQueries";
 const canRefreshBalance = (error: Error | null) => !error || retryRead(0, error);
 
 export function useFunds({ onTheWay: scope = "none" }: { onTheWay?: OnTheWayScope } = {}) {
-  const onTheWay = useOnTheWay(scope);
   const queryClient = useQueryClient();
   const { isReady, isError: catalogueFailed, assets: assetsList } = useOrderbookService();
   const {
@@ -53,6 +52,8 @@ export function useFunds({ onTheWay: scope = "none" }: { onTheWay?: OnTheWayScop
     refetchInterval: query => canRefreshBalance(query.state.error) ? 30_000 : false,
     refetchOnWindowFocus: query => canRefreshBalance(query.state.error),
   });
+
+  const onTheWay = useOnTheWay(scope, tradingBalances);
 
   const {
     onChainBalances,

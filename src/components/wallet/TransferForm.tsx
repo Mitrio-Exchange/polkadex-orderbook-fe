@@ -319,9 +319,9 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
         result.outcome.ingressNonce === saved.outcome.ingressNonce && result.outcome.blockHash === saved.outcome.blockHash));
     const details = <DepositRecovery outcomeRef={outcomeRef} recovery={recovery} afterApplied={sameReceipt ? afterApplied : undefined}
       onDone={() => { setResult(null); setFailure(null); }} />;
-    // Inside a trade a transfer that is not known to be through is one line. It stays one after a check.
+    // Inside a trade a transfer that is not known to be through is one line. It opens when a check finds it.
     if (inTrade && saved && (!sameSend || result.outcome.state === "unknown")) {
-      return <details><summary ref={summaryRef} tabIndex={0} className="cursor-pointer font-semibold min-h-[44px] py-3">
+      return <details open={sameSend && saved.outcome.state !== "unknown"}><summary ref={summaryRef} tabIndex={0} className="cursor-pointer font-semibold min-h-[44px] py-3">
         {saved.outcome.state === "unknown" ? R.pending : R.title}
       </summary>{details}</details>;
     }
