@@ -567,10 +567,10 @@ it("moves through adjacent book rows without changing the draft until a row is c
 it("embeds recent orders, trades and account funds under the chart", async () => {
   await renderPro();
   await userEvent.click(screen.getByRole("button", { name: HISTORY.orderList }));
-  expect(await screen.findByText("No recent orders to show.")).toBeVisible();
+  expect(await screen.findByText(/^No recent orders (on|from) 20/)).toBeVisible();
   expect(screen.getByText("Only the most recent orders and trades are shown.")).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: HISTORY.tradeList }));
-  expect(await screen.findByText("No recent trades to show.")).toBeVisible();
+  expect(await screen.findByText(/^No recent trades (on|from) 20/)).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Funds", exact: true }));
   expect((await screen.findAllByText("In your wallet", { exact: true }))[0]).toBeVisible();
   expect(screen.getByText("4.625 VQ")).toBeVisible();

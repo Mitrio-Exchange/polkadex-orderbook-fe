@@ -1,8 +1,8 @@
 import { readTrade } from "./rows";
 import fixture from "./fixtures/myTrades.page1.json";
 import { snapshotKey, type SnapshotRead } from "./tradeFile";
-import { walletTradeLegs } from "./tradeReceipts";
-import type { Trade } from "@orderbook/core/utils/orderbookService/types";
+import { listedMarket, walletTradeLegs } from "./tradeReceipts";
+import type { Market, Trade } from "@orderbook/core/utils/orderbookService/types";
 
 const fill = readTrade(fixture.data.venueTrades.nodes[0], "trade");
 const base = { id: "native", name: "Unit", ticker: "UNIT", decimal: 12 };
@@ -114,4 +114,29 @@ it("keeps a valid disagreement visible alongside incomplete or repeated exchange
     expect(checkedBuy(known.gross, fill, candidates)[0]).toMatchObject({ ...unknown, buyEvidence: "conflict" });
   }
   expect(checkedBuy(known.gross, fill, [incomplete, trade])[0]).toMatchObject({ ...known, buyEvidence: "file" });
+});
+
+describe("the coins and the lot size of a listed market", () => {
+  const orderTerms = { lot: "100000000000", tick: "1", minNotional: "1" };
+  const listed = { ...market, orderTerms } as unknown as Market;
+  const read = (markets: Market[], recent: Trade[] = [], record = fill) => walletTradeLegs([record], record.taker, recent, undefined, markets)![0];
+  it("names the coins and works out a buy from the lots", () => {
+    // 40 lots of 0.1, less the fee of 0.04.
+    expect(read([listed])).toMatchObject({ gross: "4000000000000", net: "3960000000000", buyEvidence: "lots",
+      listed: { id: market.id, name: "UNIT/Q", base, quote, terms: { lot: 100000000000n, tick: 1n } } });
+  });
+  it("trusts the receipt of the exchange before the lot size", () => {
+    const leg = read([listed], [trade]);
+    expect(leg).toMatchObject(known); expect(leg.buyEvidence).toBeUndefined();
+  });
+  it("gives no total when the fee is more than the lots", () => {
+    expect(read([listed], [], { ...fill, takerFee: "4000000000001" })).toMatchObject(unknown);
+  });
+  it("uses no market that is listed twice, has other coins or has no lot size", () => {
+    expect(listedMarket([listed, listed], fill.market)).toBeUndefined();
+    expect(listedMarket([{ ...listed, baseAsset: { ...base, id: "local:7" } } as Market], fill.market)).toBeUndefined();
+    expect(listedMarket([], fill.market)).toBeUndefined();
+    for (const lot of ["0", "", "1.5", "-1"]) expect(listedMarket([{ ...listed, orderTerms: { ...orderTerms, lot } } as Market], fill.market)).toMatchObject({ name: "UNIT/Q", terms: undefined });
+    expect(read([{ ...listed, orderTerms: undefined } as Market])).toMatchObject({ ...unknown, listed: { base } });
+  });
 });

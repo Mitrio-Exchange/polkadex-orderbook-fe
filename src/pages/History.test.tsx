@@ -7,6 +7,7 @@ import { blake2AsHex } from "@polkadot/util-crypto";
 import { compact, concat, u128 } from "@/venue/scale";
 import { format } from "date-fns";
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Provider as MarketsContext, initialState as noMarkets } from "@orderbook/core/providers/public/orderbookServiceProvider/context";
 import { Provider as SessionContext } from "@orderbook/core/providers/user/sessionProvider/context";
 import { useOrderHistory as readOrders } from "@orderbook/core/hooks/useOrderHistory";
 import { useTradeHistory as readTrades } from "@orderbook/core/hooks/useTradeHistory";
@@ -88,8 +89,9 @@ vi.mock("@/components/trading/CancelOrderButton", () => ({
 vi.mock("@aksumite/react-providers", () => ({ useUserAccounts: () => ({ wallet: null }) }));
 const readTradeAnchor = vi.hoisted(() => vi.fn());
 const findTradeRecords = vi.hoisted(() => vi.fn());
+const readBlockTime = vi.hoisted(() => vi.fn(async (): Promise<number | null> => null));
 vi.mock("@orderbook/core/utils/orderbookService/venue/service", () => ({
-  venueService: () => ({ tradeSnapshotAnchor: readTradeAnchor, tradeSnapshotPage: findTradeRecords, account: () => ({
+  venueService: () => ({ tradeSnapshotAnchor: readTradeAnchor, tradeSnapshotPage: findTradeRecords, blockTimeMs: readBlockTime, account: () => ({
     trades: async () => lists.trades, orders: async () => ({ history: lists.orderHistory, open: lists.openOrders }),
     deposits: async () => lists.deposits, withdrawals: async () => lists.allWithdrawals,
   }) }),
@@ -207,15 +209,15 @@ describe("each Activity tab shows its rows once the list is ready", () => {
 describe("each Activity tab says why it is empty", () => {
   it("names the empty list, tab by tab", async () => {
     lists = EMPTY;
-    const said: Record<string, string> = {
+    const said: Record<string, string | RegExp> = {
       "Open Orders": "No orders are waiting.",
-      "Order History": "No recent orders to show.",
-      "Trade History": "No recent trades to show.",
+      "Order History": /^No recent orders (on|from) 20/,
+      "Trade History": /^No recent trades (on|from) 20/,
       Withdrawals: "No sends in the latest list from the exchange.",
     };
     for (const [tab, empty] of Object.entries(said)) {
       const view = await open(tab);
-      expect(text()).toContain(empty);
+      expect(screen.getByText(empty)).toBeVisible();
       view.unmount();
     }
   });
@@ -432,8 +434,8 @@ describe("History access with no trading key selected", () => {
 
   it.each([
     ["open", "No orders are waiting."],
-    ["orders", "No recent orders to show."],
-    ["trades", "No recent trades to show."],
+    ["orders", /^No recent orders (on|from) 20/],
+    ["trades", /^No recent trades (on|from) 20/],
     ["withdrawals", "No sends in the latest list from the exchange."],
   ])("opens device setup from %s and reads the list once a key is selected", async (tab, empty) => {
     const client = new QueryClient();
@@ -685,7 +687,7 @@ it.each([
     const to = new Date(2026, 2, 8, 23, 59, 59, 999);
     const times = [from.getTime() - 1, from.getTime(), to.getTime(), to.getTime() + 1];
     if (undated) times.push(NaN);
-    const notice = "Some records had no date and were left out of this range.";
+    const notice = "Records without a date are at the end. They may be from other dates.";
     lists = { ...ROWS, [key]: times.map((ms, i) => ({ ...ROWS[key][0], timestamp: new Date(ms), market: { ...MARKET, name: `Pair ${i}` } })).reverse() };
     function Session() {
       const [range, setRange] = useState({ dateFrom: new Date(2026, 0, 1), dateTo: new Date(2026, 11, 31, 23, 59, 59, 999) });
@@ -716,28 +718,32 @@ it.each([
       expect(screen.queryByText("Pair 3")).toBeNull();
       const [header, ...rows] = await downloadHistoryCsv();
       expect(screen.queryByText(notice) !== null).toBe(undated);
-      expect(screen.queryByText("Pair 4")).toBeNull();
+      expect(screen.queryAllByText("Pair 4")).toHaveLength(undated ? 1 : 0);
+      expect(screen.getAllByText(/^Pair \d$/).map(cell => cell.textContent)).toEqual(undated ? ["Pair 2", "Pair 1", "Pair 4"] : ["Pair 2", "Pair 1"]);
       const labels = ["Earliest record read (UTC)", "Latest record read (UTC)"];
       const observed = [new Date(times[0]).toISOString(), new Date(times[3]).toISOString()];
       const observedOnScreen = () => labels.map(label => screen.getByText(label).querySelector("time")?.dateTime);
       expect(observedOnScreen()).toEqual(observed);
       const dateColumns = labels.map(label => header.split(",").indexOf(label));
-      expect(rows.map(row => dateColumns.map(i => row.split(",")[i]))).toEqual([observed, observed]);
+      expect(rows.map(row => dateColumns.map(i => row.split(",")[i]))).toEqual(rows.map(() => observed));
+      expect(rows).toHaveLength(undated ? 3 : 2);
       const coverageColumn = header.split(",").indexOf("Rows shown");
-      expect(rows.map(row => row.split(",")[coverageColumn].includes(notice))).toEqual([undated, undated]);
+      expect(rows.map(row => row.split(",")[coverageColumn].includes(notice))).toEqual(rows.map(() => undated));
       const readColumn = header.split(",").indexOf("Last read (UTC)");
-      expect(rows.map(row => row.split(",")[readColumn])).toEqual(Array(2).fill(new Date(instant + 120_000).toISOString()));
+      expect(rows.map(row => row.split(",")[readColumn])).toEqual(rows.map(() => new Date(instant + 120_000).toISOString()));
       const columns = ["Range start (UTC)", "Range end (UTC)"].map(name => header.split(",").indexOf(name));
-      expect(rows.map(row => columns.map(i => row.split(",")[i]))).toEqual(Array(2).fill([from.toISOString(), to.toISOString()]));
+      expect(rows.map(row => columns.map(i => row.split(",")[i]))).toEqual(rows.map(() => [from.toISOString(), to.toISOString()]));
       change("From (local date)", "2026-03-10");
       change("Through (local date)", "2026-03-10");
       await userEvent.click(screen.getByRole("button", { name: "Apply dates" }));
-      await screen.findByText(tab === "orders" ? "No recent orders to show." : "No recent trades to show.");
+      // The empty list names its dates, and a record without a date is still there.
+      if (undated) expect(await screen.findByText("Pair 4")).toBeVisible();
+      else await screen.findByText(tab === "orders" ? "No recent orders on 2026-03-10." : "No recent trades on 2026-03-10.");
       expect(screen.queryByText(notice) !== null).toBe(undated);
       expect(observedOnScreen()).toEqual(observed);
       expect(screen.getByLabelText("From (local date)")).toBeVisible();
       expect(screen.getByText("2026-12-09 08:15:25 UTC")).toBeVisible();
-      expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();
+      expect(screen.queryAllByRole("button", { name: "Export CSV" })).toHaveLength(undated ? 1 : 0);
     } finally {
       view.unmount();
       client.clear();
@@ -825,6 +831,29 @@ vi.mock("@/config/venue", async importOriginal => {
 });
 
 describe("older history source lag", () => {
+  it("says in time how far the source and the page are behind", async () => {
+    readBlockTime.mockResolvedValue(12_000);
+    historySource = { state: "ready", url: "/history-index" };
+    const metadata = { ...healthFixture.data._metadata, lastProcessedHeight: "4840", targetHeight: "4860" };
+    vi.stubGlobal("fetch", vi.fn(async (_url, init) => new Response(JSON.stringify({ data: { _metadata: metadata,
+      ...(JSON.parse(init.body).query.includes("venueDeposits") && { venueDeposits: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } } }) } }))));
+    wallet.main = depositFixture.data.venueDeposits.nodes[0].account;
+    const client = new QueryClient();
+    const view = render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/wallet/activity?tab=deposits"]}><History /></MemoryRouter></QueryClientProvider>);
+    try {
+      expect(await screen.findByText("The source of older records is about 4 minutes behind.")).toBeVisible();
+      await userEvent.click(screen.getByRole("button", { name: "Read older records" }));
+      expect(await screen.findByText("The index was about 4 minutes behind.")).toBeVisible();
+    } finally {
+      view.unmount(); client.clear(); wallet.main = "5Main"; historySource = { state: "none" }; vi.unstubAllGlobals();
+      readBlockTime.mockResolvedValue(null);
+    }
+  });
+  it.each(HISTORY_TABS)("says on the %s list whether older history is set up", tab => {
+    render(<MemoryRouter initialEntries={[historyLink(tab)]}><History /></MemoryRouter>);
+    // The waiting list is whole without it.
+    expect(screen.queryAllByText(HISTORY.noSource)).toHaveLength(tab === HISTORY_TAB.open ? 0 : 1);
+  });
   it.each([
     ["matching network", "ready", healthFixture.data._metadata.genesisHash, "1", "9007199254740994", "The history source is 9007199254740993 behind its target height."],
     ["ahead of target", "ready", healthFixture.data._metadata.genesisHash, "105", "104", "History source has reached its target height."],
@@ -982,6 +1011,12 @@ describe("transfer date ranges", () => {
   const apply = () => screen.getByRole("button", { name: "Apply dates" });
   const clear = () => screen.getByRole("button", { name: "Show all dates" });
 
+  it.each(["Deposits", "Withdrawals"])("gives the amount before fees in the %s file, and says that no fee is known", async tab => {
+    await open(tab);
+    const [heading, row] = await downloadHistoryCsv();
+    expect(["Before fee", "Fee", "After fee", "Amount note"].map(name => row.split(",")[heading.split(",").indexOf(name)]))
+      .toEqual([tab === "Deposits" ? "1.5" : "0.25", "", "", HISTORY.transferFeeNote]);
+  });
   it.each([
     ["Deposits", "deposits"], ["Withdrawals", "allWithdrawals"],
   ] as const)("filters and exports %s only after applying local dates", async (tab, key) => {
@@ -1181,6 +1216,18 @@ describe("waiting orders on screen and in CSV", () => {
     ]);
   });
 
+  it("shows when the list was read, and says in the file that a waiting order has no fee yet", async () => {
+    const time = Date.parse("2026-12-09T08:13:25.456Z");
+    vi.mocked(useOpenOrders).mockReturnValue({ openOrders: lists.openOrders, isLoading: false, isError: false, checkedAt: time } as unknown as ReturnType<typeof useOpenOrders>);
+    try {
+      render(<MemoryRouter initialEntries={["/wallet/activity?tab=open"]}><History /></MemoryRouter>);
+      expect(screen.getByText("Last read from the exchange")).toBeVisible();
+      expect(screen.getByText("2026-12-09 08:13:25 UTC")).toBeVisible();
+      const [heading, row] = await downloadHistoryCsv();
+      expect(["Last read (UTC)", "Before fee", "Fee", "After fee", "Amount note"].map(name => row.split(",")[heading.split(",").indexOf(name)]))
+        .toEqual([new Date(time).toISOString(), "", "", "", HISTORY.waitingFeeNote]);
+    } finally { vi.mocked(useOpenOrders).mockReset().mockImplementation(() => ({ openOrders: lists.openOrders, isLoading: false, isError: false }) as unknown as ReturnType<typeof useOpenOrders>); }
+  });
   it.each(["empty", "loading", "failed"])("hides the waiting export when the list is %s", state => {
     vi.mocked(useOpenOrders).mockReturnValueOnce({
       openOrders: state === "empty" ? [] : [row], isLoading: state === "loading", isError: state === "failed",
@@ -3577,7 +3624,7 @@ describe("indexed trade range export", () => {
       lists = { ...ROWS, trades: [] };
       view.rerender(tree());
       expect(screen.queryByText("UNIT/Q")).toBeNull();
-      expect(await screen.findByText("No recent trades to show.")).toBeVisible();
+      expect(await screen.findByText(/^No recent trades (on|from) 20/)).toBeVisible();
     } finally {
       view.unmount();
       vi.mocked(useTradeHistory).mockReset();
@@ -3771,7 +3818,7 @@ describe("indexed trade range export", () => {
     try {
       await userEvent.click(screen.getByRole("button", { name: read }));
       await screen.findByRole("button", { name: "Save details for these dates" });
-      expect(screen.queryByText("No recent trades to show.")).toBeNull();
+      expect(screen.queryByText(/^No recent trades (on|from) 20/)).toBeNull();
       expect(screen.getByText("Your trades will load when you are back online.")).toBeVisible();
       const partial = await emptyRangeReport();
       expect(partial["Exchange last read (UTC)"]).toBe("");
@@ -3802,6 +3849,33 @@ describe("indexed trade range export", () => {
       await act(async () => onlineManager.setOnline(true));
       expect(await screen.findByRole("button", { name: combinedDownload })).toBeVisible();
     } finally { view.unmount(); onlineManager.setOnline(online); vi.mocked(useTradeHistory).mockReset(); }
+  });
+
+  it("names the coins and gives whole amounts for trades from the index, as for the exchange", async () => {
+    wallet.trade = "5Trade"; lists = { ...ROWS, trades: [] };
+    const base = { id: "native", ticker: "UNIT", name: "Unit", decimal: 12 }, quote = { id: "local:1", ticker: "Q", name: "Quote", decimal: 6 };
+    const { market } = toMarket({ id: buy.market, base: base.id, quote: quote.id, tick: "1", lot: "100000000000", min_notional: "1",
+      maker_fee_bps: 10, taker_fee_bps: 20, enabled: true }, base, quote);
+    serve([page([buy, sell], "both")]);
+    render(<MarketsContext value={{ ...noMarkets, markets: [market], assets: [base, quote], isReady: true, enable: async () => {} }}>{tree()}</MarketsContext>);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    for (const name of [download, combinedDownload]) {
+      await screen.findByRole("button", { name });
+      const rows = Object.fromEntries(csvRecords(await downloadHistoryCsv(name)).map(row => [row["Trade ID"], row]));
+      expect(rows[buy.id], name).toMatchObject({ Market: market.name, "Market ID": market.id, "Coin received": "UNIT", "Coin received ID": "native", "Coin received decimals": "12",
+        "Base coin": "UNIT", "Quote coin": "Q", Price: "25", "Amount traded": "4", "Quote total": "100", "Before fee": "4", "Trade fee": "0.04", "After fee": "3.96",
+        "Gross in the coin's smallest units": "4000000000000", "Amount note": HISTORY.lotBuyTotals });
+      expect(rows[sell.id], name).toMatchObject({ "Coin received": "Q", "Coin received ID": "local:1", "Coin received decimals": "6",
+        Price: "25.1", "Amount traded": "1.5", "Quote total": "37.65", "Before fee": "37.65", "Trade fee": "0.03765", "After fee": "37.61235", "Amount note": "" });
+    }
+  });
+  it("leaves the names and whole amounts blank for a market that is not listed", async () => {
+    serve([page([buy], "one")]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    await screen.findByRole("button", { name: download });
+    expect(csvRecords(await downloadHistoryCsv(download))[0]).toMatchObject({ Market: buy.market, "Coin received": "native", "Coin received ID": "native",
+      "Coin received decimals": "", Price: "", "Amount traded": "", "Quote total": "", "Before fee": "", "Trade fee": "", "After fee": "" });
   });
 
   it("exports one reconciled trade range with exact receipts, source coverage and both read times", async () => {
@@ -5126,7 +5200,7 @@ describe("indexed order history for the selected dates", () => {
       lists = { ...ROWS, orderHistory: [] };
       view.rerender(tree());
       expect(screen.queryByText(MARKET.name)).toBeNull();
-      expect(await screen.findByText("No recent orders to show.")).toBeVisible();
+      expect(await screen.findByText(/^No recent orders (on|from) 20/)).toBeVisible();
     } finally {
       view.unmount();
       vi.mocked(useOrderHistory).mockReset();
@@ -5214,7 +5288,7 @@ describe("indexed order history for the selected dates", () => {
       await userEvent.click(screen.getByRole("button", { name: read }));
       await screen.findByRole("button", { name: save });
       expect(screen.queryByRole("button", { name: combinedOrders })).toBeNull();
-      expect(screen.queryByText("No recent orders to show.")).toBeNull();
+      expect(screen.queryByText(/^No recent orders (on|from) 20/)).toBeNull();
       expect(screen.getByText("Your orders will load when you are back online.")).toBeVisible();
       await act(async () => onlineManager.setOnline(true));
       expect(await screen.findByRole("button", { name: combinedOrders })).toBeEnabled();
