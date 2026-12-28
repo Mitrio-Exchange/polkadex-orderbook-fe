@@ -258,6 +258,7 @@ it("shows an exact closed partial trade beside a stored older notice", async () 
   expect(screen.getByText("An older notice")).toBeVisible();
   expect(screen.getByText("Sell at your price: Part done")).toBeVisible();
   expect(screen.getByText(/9007199254740993\.01 of 9007199254740993\.02 PDEX/)).toHaveTextContent("0.01 PDEX was cancelled");
+  expect(screen.getByRole("link", { name: "View" })).toHaveClass("text-text", "underline");
   expect(screen.getByRole("link", { name: "View" })).toHaveAttribute("href", historyLink(HISTORY_TAB.orders));
 });
 

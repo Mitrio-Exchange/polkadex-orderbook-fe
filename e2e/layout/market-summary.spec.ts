@@ -153,6 +153,7 @@ for (const [width, text] of [[320, 100], [320, 200], [768, 100], [1280, 100]]) {
 for (const theme of ["dark", "light"]) {
   test(`market loading uses the waiting colour with a visible track in ${theme}`, async ({ page }) => {
     await page.goto("/e2e/layout/index.html?loadingMarkets");
+    await page.getByRole("button", { name: TERMS.advanced, exact: true }).click();
     await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
     const loading = page.getByRole("status", { name: "Loading", exact: true });
     await expect(loading).toBeVisible();
