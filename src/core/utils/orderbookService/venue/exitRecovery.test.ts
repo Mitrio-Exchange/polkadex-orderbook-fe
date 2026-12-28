@@ -52,6 +52,28 @@ it("uses one finalized head for the gate, ledger, deposit logs and paid markers"
   for(const [block] of api.at.mock.calls) expect(block).toBe(head);
   expect(close).toHaveBeenCalledTimes(2); expect(fixture.signer).not.toHaveBeenCalled();
 });
+it("names the coin and the fee's coin when the network does, and still pays when it does not", async () => {
+  expect((await prepare()).map(p => p.coin)).toEqual([null, null]);
+  const text = (v: unknown) => ({ toString: () => String(v), toUtf8: () => String(v) });
+  const node = { ...api, rpc: { ...api.rpc, system: { properties: async () => ({
+    tokenSymbol: { isSome: true, unwrap: () => [text("PDEX")] }, tokenDecimals: { isSome: true, unwrap: () => [text(12)] } }) } },
+    at: vi.fn(async () => ({ ...at, query: { ...query && at.query, assets: { metadata: async () => ({ symbol: text("USDT"), decimals: text(6) }) } } })) };
+  fixture.connect.mockReturnValue({ ready: Promise.resolve(node), disconnect: close });
+  const plans = await prepare();
+  expect(plans.map(p => p.coin)).toEqual([{ symbol: "PDEX", decimals: 12 }, { symbol: "USDT", decimals: 6 }]);
+  expect(await quoteExit(cfg, plans[1], stop())).toMatchObject({ fee: "30", feeCoin: { symbol: "PDEX", decimals: 12 } });
+  expect(tx.mock.calls.at(-1)?.[2]).toEqual({ Local: "7" });
+});
+it("says about how long until the exit opens, only when the network shows the block time", async () => {
+  at.consts.settlement.exitDelay = 20;
+  try {
+    expect(await readExitGate(cfg, stop())).not.toHaveProperty("opensInMs");
+    Object.assign(at.consts, { babe: { expectedBlockTime: json(12_000) } });
+    expect(await readExitGate(cfg, stop())).toMatchObject({ state: "closed", opensAt: 21n, opensInMs: 108_000 });
+    disputes = 1;
+    expect(await readExitGate(cfg, stop())).not.toHaveProperty("opensInMs");
+  } finally { at.consts.settlement.exitDelay = 3; delete (at.consts as { babe?: unknown }).babe; }
+});
 it("honors independent leaf and deposit payments, including deposit-only exits", async () => {
   paid={leaf:7,deposits:null};
   expect((await prepare()).map(p=>[p.args.asset,p.units])).toEqual([["native","70"]]);
