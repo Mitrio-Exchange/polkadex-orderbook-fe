@@ -570,6 +570,7 @@ this key, prove the engine has caught up, or guarantee an order will succeed.
 | Open | "New trades were open at the last check." | Explicit review or submit, subject to existing key and order checks |
 | Paused | "New trades are paused for now. You can still stop trades that wait." | Check again, edit the draft; cancellation and recovery controls remain available |
 | Stopped | "This exchange has stopped. New trades, stops and sends are closed. Check again later." | Check again, read status; no promise that cancellations or payouts will work |
+| Halted | "This exchange has stopped. The network shows it too. You cannot trade now." with a link to **Take coins out directly** | Check again, open the exit page, which says when it opens |
 | Failed read | "We could not check if new trades are open. Try the check again." | Check again, edit the draft; never show cached open status as current |
 | Old check | "This check is old. Check again before you trade." | Check again, edit the draft |
 

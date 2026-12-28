@@ -86,7 +86,7 @@ export const SIMPLE_TRADE = {
     paused: "New orders are paused for now. Your trade was not placed. Try again later.",
     stopped: "Trading has stopped for now. Please check back later.",
     /* The network recorded the stop. The exit page is linked beside the check of new trades. */
-    halted: "This exchange has stopped. Your trade was not placed. Check back later, or take your coins out.",
+    halted: "This exchange has stopped. Your trade was not placed. Check back later.",
     recovering: "New orders are paused while the network checks its records. This can take a day or more.",
     busy: "Another tab sent an order at the same time. Try again.",
     tooMany: "You have too many waiting orders. Cancel some to place more.",

@@ -4,6 +4,7 @@ import { palletKey } from "./palletKey";
 
 export const HALT_TIMEOUT_MS = 1_500;
 export const HALT_KEEP_MS = 10_000;
+export const HALT_OLD_MS = 30_000;
 
 /**
  * Whether the network has recorded that the exchange stopped. The exchange's own health check has no
@@ -25,12 +26,19 @@ export const readHalted = async (ready: () => Promise<ApiPromise>, pallet: strin
   } finally { clearTimeout(timer); }
 };
 
-/** One answer for a short time, so a slow network does not hold up each order. */
+/** One answer for a short time, so a slow network does not hold up each order. While a new read runs,
+ *  the answer before it stands, unless that one is old (a page that slept). */
 export const haltReader = (ready: () => Promise<ApiPromise>, pallet: string) => {
-  let last: { at: number; value: Promise<boolean | null> } | null = null;
+  let started: number | null = null;
+  let running: Promise<boolean | null> | null = null;
+  let last: { at: number; value: boolean | null } | null = null;
   return (): Promise<boolean | null> => {
     const now = Date.now();
-    if (!last || now < last.at || now - last.at >= HALT_KEEP_MS) last = { at: now, value: readHalted(ready, pallet) };
-    return last.value;
+    if (!running && (started === null || now < started || now - started >= HALT_KEEP_MS)) {
+      started = now;
+      running = readHalted(ready, pallet).then((value) => { last = { at: now, value }; running = null; return value; });
+    }
+    if (running && (!last || now < last.at || now - last.at >= HALT_OLD_MS)) return running;
+    return Promise.resolve(last!.value);
   };
 };

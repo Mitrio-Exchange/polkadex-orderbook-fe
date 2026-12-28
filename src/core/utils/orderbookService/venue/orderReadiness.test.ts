@@ -54,6 +54,10 @@ describe("public order readiness against the gateway's five-field health body", 
     expect(await readOrderReadiness(rest, undefined, async () => true)).toMatchObject({ state: "halted" });
     await expect(readOrderReadiness(rest, undefined, async () => false)).rejects.toMatchObject({ reason: "order_preflight_unavailable" });
   });
+  it("does not wait for a silent exchange once the halt is known", async () => {
+    const { rest } = setup(vi.fn(() => new Promise<Response>(() => undefined)));
+    expect(await readOrderReadiness(rest, undefined, async () => true)).toMatchObject({ state: "halted" });
+  });
   it("says that nothing was sent during a halt, and where to go", () => {
     expect(() => assertOrderEntry({ state: "halted", checkedAt: Date.now() }))
       .toThrow(expect.objectContaining({ reason: "order_preflight_halted", message: T.notSentHalted }));

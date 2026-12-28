@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { HALT_KEEP_MS, HALT_TIMEOUT_MS, haltReader, readHalted } from "./halt";
+import { HALT_KEEP_MS, HALT_OLD_MS, HALT_TIMEOUT_MS, haltReader, readHalted } from "./halt";
 
 const api = (halted: unknown) => ({ query: { venueSettlement: { halted } } }) as never;
 afterEach(() => vi.useRealTimers());
@@ -30,6 +30,17 @@ describe("whether the network has recorded a halt", () => {
     expect(await read()).toBe(false); vi.advanceTimersByTime(HALT_KEEP_MS - 1); await read();
     expect(halted).toHaveBeenCalledTimes(1);
     halted.mockResolvedValue({ toJSON: () => true } as never); vi.advanceTimersByTime(1);
+    // An order does not wait for the new read. The next one has its answer.
+    expect(await read()).toBe(false); expect(halted).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(0);
     expect(await read()).toBe(true); expect(halted).toHaveBeenCalledTimes(2);
+  });
+  it("waits for a new read when the last answer is old, and asks again after an unknown one", async () => {
+    vi.useFakeTimers();
+    const halted = vi.fn(async () => ({ toJSON: () => false })).mockRejectedValueOnce(Error("offline"));
+    const read = haltReader(async () => api(halted), "VenueSettlement");
+    expect(await read()).toBeNull();
+    halted.mockResolvedValue({ toJSON: () => true } as never); vi.advanceTimersByTime(HALT_OLD_MS);
+    expect(await read()).toBe(true);
   });
 });

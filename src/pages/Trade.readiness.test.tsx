@@ -92,6 +92,13 @@ describe("new-order readiness in the actual Simple and Advanced forms", () => {
     expect(screen.getByRole("link", { name: EXIT_RECOVERY.title })).toHaveAttribute("href", "/exit");
     await enter(mode); expect(screen.getByRole("button", { name: "Buy PDEX" })).toBeDisabled();
   });
+  it("keeps the way out on the screen while it checks again", async () => {
+    state.status = "halted"; await open(); await screen.findByText(T.halted);
+    state.check.mockImplementationOnce(() => new Promise(() => undefined));
+    await userEvent.click(screen.getByRole("button", { name: T.retry }));
+    expect(await screen.findByText(T.checking)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: EXIT_RECOVERY.title })).toBeInTheDocument();
+  });
   it("shows no way out for a pause", async () => {
     state.status = "paused"; await open(); expect(await screen.findByText(T.paused)).toBeInTheDocument();
     expect(T.paused).toMatch(/stop/i); expect(T.paused).not.toMatch(/moment|soon/i);

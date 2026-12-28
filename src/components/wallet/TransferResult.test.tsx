@@ -21,6 +21,6 @@ it.each([
   ["an unnamed failure", { state: "failed", hash: "0x1" }, T.failed, T.why.halted],
 ] as const)("says %s in its own words", (_name, outcome, said, other) => {
   show(outcome);
-  expect(screen.getByText(said)).toBeVisible();
+  expect(screen.getAllByRole("status").map(e => e.textContent)).toContain(said);
   expect(screen.queryByText(other)).not.toBeInTheDocument();
 });

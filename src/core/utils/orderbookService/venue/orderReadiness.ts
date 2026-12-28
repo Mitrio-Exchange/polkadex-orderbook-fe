@@ -23,8 +23,11 @@ export const readOrderReadiness = async (rest: VenueRest, signal?: AbortSignal,
       stop.signal.addEventListener("abort", () => reject(stop.signal.reason), { once: true });
       timer = setTimeout(() => stop.abort(unavailable()), ORDER_READINESS_TIMEOUT_MS);
     });
-    const health = await Promise.race([rest.health(stop.signal), cancelled]);
+    // A known halt does not wait for an exchange that no longer answers.
+    const known = Promise.resolve(stopped).then(value => value === true ? "halted" as const : new Promise<never>(() => undefined));
+    const health = await Promise.race([rest.health(stop.signal), cancelled, known]);
     stop.signal.throwIfAborted();
+    if (health === "halted") { stop.abort(); return { state: health, checkedAt }; }
     return { state: await stopped === true ? "halted" : orderReadinessState(health), checkedAt };
   } catch {
     signal?.throwIfAborted();
