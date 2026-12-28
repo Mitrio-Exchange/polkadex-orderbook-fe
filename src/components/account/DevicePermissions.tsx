@@ -3,7 +3,8 @@ import { deviceAmountText } from "@/lib/account/deviceScope";
 import type { Asset } from "@orderbook/core/utils/orderbookService/types";
 import type { DeviceScope } from "@orderbook/core/utils/orderbookService/venue/deviceAccess";
 
-export function DevicePermissions({ scope, block, dailyWindow, assets }: {
+export function DevicePermissions({ scope, block, dailyWindow, assets, keyLabel }: {
+  keyLabel?: string;
   scope: DeviceScope | null; block: string; dailyWindow: string; assets: Asset[];
 }) {
   const markets = scope?.markets ?? [];
@@ -36,7 +37,7 @@ export function DevicePermissions({ scope, block, dailyWindow, assets }: {
       <p>{T.rollingHelp}</p><p>{T.windowUnknown}</p><p>{T.remainingUnknown}</p>
     </div>}
     <details className="text-muted">
-      <summary className="cursor-pointer">{T.details}</summary>
+      <summary className="cursor-pointer" aria-label={keyLabel ? T.details + " " + keyLabel : undefined}>{T.details}</summary>
       <p className="mt-2">{T.window(number(dailyWindow))}</p>
       <ul className="break-all mt-2">{markets.map((m) => <li key={m}>{m}</li>)}</ul>
       <dl className="mt-2 break-all"><dt>{T.rawPerOrder}</dt><dd>{perOrder ?? T.noLimit}</dd>

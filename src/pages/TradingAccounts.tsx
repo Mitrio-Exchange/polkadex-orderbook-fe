@@ -153,6 +153,14 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
     [snapshot?.devices, localTradingAccounts]
   );
 
+  const shortLabels = new Set<string>();
+  const ambiguous = new Set<string>();
+  for (const { address } of entries) {
+    const label = trunc(address, 10, 8);
+    if (shortLabels.has(label)) ambiguous.add(label);
+    shortLabels.add(label);
+  }
+
   const slots = snapshot && proxySlots(snapshot.devices.length, snapshot.maxProxies);
   const [removing, setRemoving] = useState<{ address: string; kind: RemovalKind } | null>(null);
   const [sending, setSending] = useState(false);
@@ -232,6 +240,8 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
         const pair = pairOrUndefined(wallet, e.address);
         const byPasskey = !!passkeyLockOf(pair?.meta);
         const closed = byPasskey && !!pair?.isLocked;
+        const shortLabel = trunc(e.address, 10, 8);
+        const keyLabel = ambiguous.has(shortLabel) ? e.address : shortLabel;
         return (
           <Card key={e.address} className="p-4 flex flex-col gap-3">
             <div className="flex items-start gap-3">
@@ -249,7 +259,7 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
                     </span>
                   )}
                 </div>
-                <div className="text-xs text-muted mono">{trunc(e.address, 10, 8)}</div>
+                <div className="text-xs text-muted mono break-all">{keyLabel}</div>
                 <div className="text-xs text-muted mt-1">{loading ? T.here : !snapshot ? T.chainUnknown : !installed ? T.notLinked : local ? T.here : T.elsewhere}</div>
               </div>
               {canExport(local) && (
@@ -272,7 +282,7 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
               )}
             </div>
 
-            {installed && snapshot && <DevicePermissions scope={installed.scope} block={snapshot.block}
+            {installed && snapshot && <DevicePermissions keyLabel={keyLabel} scope={installed.scope} block={snapshot.block}
               dailyWindow={snapshot.dailyWindow} assets={assets} />}
             {local && !loading && <KeyLock address={e.address} />}
             <div className="flex flex-wrap gap-2 border-t border-border pt-3">
