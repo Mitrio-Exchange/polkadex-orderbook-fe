@@ -250,3 +250,24 @@ it("ignores a previous dismissal completing during a newer wallet visit", async 
   expect(mock.acknowledge).toHaveBeenCalledTimes(2);
   expect(result.current.busy).toBe(true);
 });
+
+it("hands focus to the correct check when two server forms are mounted", async () => {
+  const first = vi.fn();
+  const second = vi.fn();
+  function Panel() {
+    const recovery = useDepositRecovery(saved.main);
+    return recovery.attempt && <>
+      <DepositNodeChoice recovery={recovery} hash={saved.hash} onCheckFocus={first} />
+      <DepositNodeChoice recovery={recovery} hash={saved.hash} onCheckFocus={second} />
+    </>;
+  }
+  mock.nodeCheck.mockResolvedValue({ ...saved, history: undefined });
+  render(<Panel />, { wrapper });
+  for (const summary of await screen.findAllByText(T.nodeTitle)) await userEvent.click(summary);
+  await userEvent.type(screen.getAllByLabelText(T.nodeLabel)[1], "wss://archive.test{Enter}");
+  await waitFor(() => expect(mock.close).toHaveBeenCalledOnce());
+  expect(screen.getAllByRole("button", { name: T.nodeCheck })[1]).toHaveFocus();
+  expect(second).toHaveBeenCalledWith(true);
+  expect(first).not.toHaveBeenCalled();
+  expect(mock.nodeCheck).toHaveBeenCalledOnce();
+});
