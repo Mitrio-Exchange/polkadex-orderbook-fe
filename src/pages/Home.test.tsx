@@ -202,7 +202,7 @@ it.each(["EXPIRED: claims closed", "RETURNED: credited back to your trading bala
     const activity = section("In progress");
     expect(activity.getByRole("link", { name: /91\.000000000000000001 SEND/ }))
       .toHaveAttribute("href", "/wallet/activity?tab=withdrawals");
-    expect(activity.getByText("Time to collect has run out. We do not know if the coins are back in your funds.")).toBeVisible();
+    expect(activity.getByText("Time to collect has run out. The coins go back to your balance on the exchange. Check Funds.")).toBeVisible();
   },
 );
 

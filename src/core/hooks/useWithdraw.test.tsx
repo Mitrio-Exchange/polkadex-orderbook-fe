@@ -15,6 +15,7 @@ import { useWithdraw } from "./useWithdraw";
 const mock = vi.hoisted(() => ({
   withdraw: vi.fn(),
   withdrawalAttempts: vi.fn(),
+  reset: vi.fn(),
   walletKey: vi.fn(),
   getSigner: vi.fn(),
   trader: { main: "5Main", proxy: "5Device" },
@@ -26,7 +27,7 @@ vi.mock("@orderbook/core/providers/user/profile", () => ({
 vi.mock("./venueQueries", () => ({ useTrader: () => mock.trader, refreshFunds: () => Promise.resolve() }));
 vi.mock("../utils/orderbookService/venue/service", () => ({
   walletKey: mock.walletKey,
-  venueService: () => ({ account: () => ({ withdraw: mock.withdraw, withdrawalAttempts: mock.withdrawalAttempts }) }),
+  venueService: () => ({ account: () => ({ withdraw: mock.withdraw, withdrawalAttempts: mock.withdrawalAttempts, resetWithdrawalAttempts: mock.reset }) }),
 }));
 
 let client: QueryClient;
@@ -61,6 +62,17 @@ it("rereads local requests on a storage event without a wallet prompt", async ()
   await waitFor(() => expect(result.current.attempts).toEqual([{ nonce: 19 }]));
   expect(mock.withdraw).not.toHaveBeenCalled();
   expect(mock.getSigner).not.toHaveBeenCalled();
+});
+
+it("reads the list again after it was started anew, and passes on a failure", async () => {
+  mock.withdrawalAttempts.mockReset().mockImplementationOnce(() => { throw Error("unreadable"); }).mockReturnValue([]);
+  mock.reset.mockRejectedValueOnce(Error("full")).mockResolvedValueOnce(undefined);
+  const { result } = renderHook(() => useWithdraw(true), { wrapper });
+  await waitFor(() => expect(result.current.readFailed).toBe(true));
+  await expect(result.current.resetSaved()).rejects.toThrow("full");
+  await act(() => result.current.resetSaved());
+  await waitFor(() => expect(result.current.attempts).toEqual([]));
+  expect(mock.withdraw).not.toHaveBeenCalled();
 });
 
 it("refreshes the tracker on a same-tab write and never waits for network access", async () => {
@@ -101,19 +113,23 @@ it("holds confirmation during a fresh read even when cached requests exist", asy
 
 const endpoint = "POST /v1/withdrawals";
 it.each([
-  ["conflicting retry", refusal(409, { reason: "bad_nonce", error: "the withdrawal is refused" }, endpoint), "unknown"],
-  ["blank rejection", rejection("  ", endpoint), "unknown"],
-  ["named refusal", refusal(409, { reason: "bad_withdrawal" }, endpoint), "refused"],
-  ["legacy refusal", refusal(503, { error: "new withdrawals are closed" }, endpoint), "refused"],
-  ["logged refusal", rejection("InsufficientFunds", endpoint), "refused"],
-] as const)("reports a %s after the wallet sends", async (_label, error, state) => {
+  ["conflicting retry", refusal(409, { reason: "bad_nonce", error: "the withdrawal is refused" }, endpoint), { state: "unknown" }],
+  ["blank rejection", rejection("  ", endpoint), { state: "unknown" }],
+  ["named refusal", refusal(409, { reason: "bad_withdrawal" }, endpoint), { state: "refused" }],
+  ["legacy closure", refusal(503, { error: "new withdrawals are closed" }, endpoint), { state: "refused", closed: true }],
+  ["closure for a used-up budget", refusal(503, { reason: "entry_budget_reached" }, endpoint), { state: "refused", closed: true }],
+  ["closure while a new record is settled", refusal(503, { reason: "awaiting_recovery" }, endpoint), { state: "refused", closed: true }],
+  ["full stop", refusal(503, { reason: "venue_stopped" }, endpoint), { state: "refused", closed: true }],
+  ["contradictory closure", refusal(409, { reason: "withdrawals_closed" }, endpoint), { state: "unknown" }],
+  ["logged refusal", rejection("InsufficientFunds", endpoint), { state: "refused" }],
+] as const)("reports a %s after the wallet sends", async (_label, error, outcome) => {
   mock.withdraw.mockImplementationOnce(async (_send, _key, control) => {
     control.beforeSend();
     throw error;
   });
   const { result } = renderHook(() => useWithdraw(), { wrapper });
   await act(async () => {
-    await expect(result.current.mutateAsync({ asset: "native", amount: "2" })).resolves.toEqual({ state });
+    await expect(result.current.mutateAsync({ asset: "native", amount: "2" })).resolves.toEqual(outcome);
   });
   expect(mock.withdraw).toHaveBeenCalledOnce();
 });

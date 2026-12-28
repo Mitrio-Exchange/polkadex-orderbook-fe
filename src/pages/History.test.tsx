@@ -348,6 +348,22 @@ describe("a withdrawal's status, in words", () => {
     expect(text()).toContain(TRANSFER_STATUS.notReady);
   });
 
+  it("says about how long a send still waits, and that it can take longer, for the longest wait shown", async () => {
+    const waiting = "WAITING: slow lane opens at block 1300 (now 1100)";
+    lists = { ...ROWS, allWithdrawals: [{ ...withdrawal(waiting), opensInMs: 2_400_000 }, { ...withdrawal(waiting, 41), opensInMs: 600_000 }] };
+    await open("Withdrawals");
+    expect(text()).toContain(COLLECT.waitTime("about 40 minutes"));
+    expect(text()).not.toContain("about 10 minutes");
+  });
+
+  it("gives no time when one of the waits is unknown", async () => {
+    const waiting = "WAITING: slow lane opens at block 1300 (now 1100)";
+    lists = { ...ROWS, allWithdrawals: [{ ...withdrawal(waiting), opensInMs: 2_400_000 }, withdrawal("PENDING: waiting for the next snapshot", 41)] };
+    await open("Withdrawals");
+    expect(text()).toContain(COLLECT.wait);
+    expect(text()).not.toMatch(/about \d+ (?:minute|hour|day)/);
+  });
+
   it("says the not-ready panel's usual line when nothing is held", async () => {
     // Twin of the held line: a send waiting for its lane is not called held.
     lists = { ...ROWS, allWithdrawals: [withdrawal("WAITING: slow lane opens at block 1300 (now 1100)")] };
@@ -4278,7 +4294,7 @@ it.each(["EXPIRED: claims closed", "RETURNED: credited back to your trading bala
   async status => {
     lists = { ...ROWS, allWithdrawals: [{ ...ROWS.allWithdrawals[0], status, amountText: "91.000000000000000001" }] };
     await open("Withdrawals");
-    const message = "Time to collect has run out. We do not know if the coins are back in your funds.";
+    const message = "Time to collect has run out. The coins go back to your balance on the exchange. Check Funds.";
     expect(screen.getByText(message)).toBeVisible();
     expect(screen.queryByRole("button", { name: COLLECT.collectYourself })).toBeNull();
     const [header, row] = await downloadHistoryCsv();
