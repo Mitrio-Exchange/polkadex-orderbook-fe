@@ -21,10 +21,13 @@ for (const [width, height, text] of [[320, 568, 100], [320, 568, 200], [640, 360
     await expect(cells).toHaveCount(40);
     expect(await table.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     expect(await cells.evaluateAll(items => items.every(el => el.scrollWidth <= el.clientWidth))).toBe(true);
+    const scrolled = table.evaluate(el => new Promise(done => el.addEventListener("scrollend", () => done(true), { once: true })));
     await page.keyboard.press("End");
     await expect(cells.last()).toBeInViewport({ ratio: 0.99 });
     await expect(table.getByRole("columnheader").first()).toBeInViewport({ ratio: 0.99 });
     await expect.poll(() => table.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    // Home is lost when it is pressed before the browser has finished the scroll to the end.
+    await scrolled;
     await page.keyboard.press("Home");
     await expect(cells.first()).toBeInViewport({ ratio: 0.99 });
     await expect.poll(() => table.evaluate(el => el.scrollTop)).toBe(0);

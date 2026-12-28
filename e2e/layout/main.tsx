@@ -35,6 +35,9 @@ import orderFixture from "../../src/lib/indexer/fixtures/myOrders.json";
 import tradeFixture from "../../src/lib/indexer/fixtures/myTrades.page1.json";
 import health from "../../src/lib/indexer/fixtures/health.json";
 import { Wallet } from "../../src/pages/Wallet";
+import { Help } from "../../src/pages/Help";
+import { HelpLink } from "../../src/components/common/HelpLink";
+import { LegalLinks } from "../../src/components/common/LegalLinks";
 import "../../src/index.css";
 
 const params = new URLSearchParams(location.search);
@@ -60,8 +63,10 @@ function historySource(kind: "trades" | "orders", date: Date) {
 }
 
 createRoot(document.getElementById("root")!).render(
-  <MemoryRouter initialEntries={[params.has("addFunds") ? "/wallet/deposit" : params.has("funds") ? "/wallet" : "/trading/UnitVQ?view=simple"]}>
-    {params.has("startupFailure") ? <RpcUnavailable /> : <div className="flex flex-col min-h-screen">
+  <MemoryRouter initialEntries={[params.has("addFunds") ? "/wallet/deposit" : params.has("funds") ? "/wallet" : params.has("help") ? `/help?topic=${params.get("help")}` : "/trading/UnitVQ?view=simple"]}>
+    {params.has("startupFailure") ? <RpcUnavailable /> : params.has("help") ? <><Help ipfs={false} />
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-2"><LegalLinks /><HelpLink /></footer></>
+    : <div className="flex flex-col min-h-screen">
       <Header onOpenSettings={() => {}} onOpenMobileNav={() => {}} />
       <main className="flex-1 flex flex-col">
         {params.has("keyLock") ? <KeyLockFixture /> : params.has("testCoins") ? <Faucet /> : params.has("priceChart") ? <div className="p-3"><PriceChart marketName="PDEX/USDT" /></div> : params.has("marketsList") ? <Markets /> : params.has("singleCancel") ? (

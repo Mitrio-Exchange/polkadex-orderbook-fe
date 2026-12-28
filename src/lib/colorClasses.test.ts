@@ -1,0 +1,76 @@
+// @vitest-environment node
+import postcss from "postcss";
+import tailwind from "tailwindcss";
+import ts from "typescript";
+import { describe, expect, it } from "vitest";
+
+import config from "../../tailwind.config";
+
+/*
+ * A colour written as "var(--border)" gives no rule at all for border-border/60: Tailwind cannot
+ * put an opacity into it and says nothing. The line then took the colour of the text, white on the
+ * dark theme, and the connection banner had no background.
+ */
+const SOURCES = import.meta.glob<string>(["../**/*.{ts,tsx}", "!../**/*.test.{ts,tsx}"], { query: "?raw", import: "default", eager: true });
+const NAMES = Object.keys(config.theme.extend.colors).sort((a, b) => b.length - a.length).join("|");
+const TINTED = new RegExp(`\\b[a-z]+(?:-[trblxy])?-(?:${NAMES})/\\d+`, "g");
+const used = [...new Set(Object.values(SOURCES).flatMap(source => source.match(TINTED) ?? []))].sort();
+
+const rules = async (...classes: string[]) => (await postcss([
+  tailwind({ ...config, content: [{ raw: classes.join(" ") }], corePlugins: { preflight: false } }),
+]).process("@tailwind utilities", { from: undefined })).css;
+
+describe("a colour with an opacity", () => {
+  it("is looked for in the shipping code", () => {
+    expect(used).toEqual(expect.arrayContaining(["bg-accent/15", "bg-failure/15", "border-border/60"]));
+  });
+
+  it("always gives a rule, mixed from the brand colour", async () => {
+    for (const name of used) {
+      const [, color, share] = name.match(new RegExp(`(${NAMES})/(\\d+)$`))!;
+      expect(await rules(name), name).toContain(`color-mix(in srgb, var(--${color}) ${share}%, transparent)`);
+    }
+  });
+
+  it("leaves a full colour as it was, for a browser that cannot mix", async () => {
+    const plain = await rules("bg-failure", "border-border", "text-muted", "border-b", "bg-black/60");
+    expect(plain).toMatch(/background-color: var\(--failure\)/);
+    expect(plain).toMatch(/border-color: var\(--border\)/);
+    expect(plain).toMatch(/border-bottom-width: 1px/);
+    expect(plain).toMatch(/rgb\(0 0 0 \/ 0\.6\)/);
+    expect(plain).not.toContain("color-mix");
+  });
+});
+
+const css = ts.sys.readFile("src/index.css") ?? "";
+const tokens = (selector: string) => {
+  const at = css.indexOf(`\n${selector} {`);
+  return Object.fromEntries([...css.slice(at, css.indexOf("\n}", at)).matchAll(/^\s*--([\w-]+):\s*(#[0-9a-f]{6});/gm)]
+    .map(([, name, value]) => [name, [1, 3, 5].map(i => parseInt(value.slice(i, i + 2), 16))]));
+};
+const light = (color: number[]) => {
+  const [r, g, b] = color.map(c => c / 255).map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a: number[], b: number[]) => {
+  const [high, low] = [light(a), light(b)].sort((x, y) => y - x);
+  return (high + 0.05) / (low + 0.05);
+};
+
+describe.each([":root", '[data-theme="light"]'])("words on a tint in %s", theme => {
+  // What stands behind the tint, and what WCAG AA asks: 4.5 for words, 3 for a large mark.
+  it.each([
+    ["../components/common/ConnectionBanner.tsx", "bg-failure/15", "bg", 4.5],
+    ["../pages/Demo.tsx", "bg-accent/15", "surface", 4.5],
+    ["../features/simpleTrade/SimpleTrade.tsx", "bg-success/15", "surface", 3],
+    ["../features/simpleTrade/SimpleTrade.tsx", "bg-accent/15", "surface", 3],
+    ["../features/simpleTrade/SimpleTrade.tsx", "bg-failure/15", "surface", 3],
+  ])("%s %s", (file, tint, behind, least) => {
+    const color = tokens(theme);
+    const [quoted] = SOURCES[file].match(new RegExp(`"[^"]*${tint}[^"]*"`)) ?? [];
+    const text = quoted!.match(new RegExp(`text-(${NAMES})\\b(?!/)`))![1];
+    const [, name, share] = tint.match(/^bg-(.+)\/(\d+)$/)!;
+    const ground = color[name].map((c, i) => c * +share / 100 + color[behind][i] * (1 - +share / 100));
+    expect(contrast(color[text], ground)).toBeGreaterThanOrEqual(least);
+  });
+});
