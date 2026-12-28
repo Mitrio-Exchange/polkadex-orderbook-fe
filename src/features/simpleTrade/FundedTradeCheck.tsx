@@ -11,6 +11,8 @@ type Check = "checkingFundedBalance" | "fundedBalanceUnknown" | "fundedBalanceSh
 // Mounts only after this move's receipt passes the exchange progress check.
 export function FundedTradeCheck(props: {
   assetId: string; budget: string; read: () => Promise<Balance[] | null>; review: (available: string) => boolean;
+  /** Asks for this device's password when it is needed, then runs the check the user pressed. */
+  unlock: (check: () => Promise<void>) => void;
 }) {
   const latest = useRef(props); latest.current = props;
   const active = useRef<AbortController | null>(null);
@@ -41,6 +43,6 @@ export function FundedTradeCheck(props: {
   }, []);
   return <div>
     <p role="status">{T[message]}</p>
-    {message !== "checkingFundedBalance" && <Button variant="secondary" onClick={() => void check()}>{T.retryFundedBalance}</Button>}
+    {message !== "checkingFundedBalance" && <Button variant="secondary" onClick={() => latest.current.unlock(check)}>{T.retryFundedBalance}</Button>}
   </div>;
 }

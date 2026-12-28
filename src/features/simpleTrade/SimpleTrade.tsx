@@ -30,6 +30,7 @@ import { UNKNOWN_FIGURE, tickerChange, tickerNumber } from "@/lib/trading/ticker
 import { depositLink, TRADE, WALLET } from "@/lib/routes/wallet";
 import { HISTORY_TAB, historyLink } from "@/lib/routes/history";
 import { fundingContext, fundingShortfall, fundingState, type FundingDraft } from "@/lib/wallet/fundingDraft";
+import { addText } from "@/lib/wallet/onTheWay";
 import { venueConfig } from "@/config/venue";
 import type { SimpleDraft } from "@/lib/trade/draft";
 
@@ -102,15 +103,16 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
   const connected = useIsConnected();
   const { selectedAddresses: { mainAddress, tradeAddress } } = useProfile();
   const gate = useSigningGate();
-  const funds = useFunds();
+  const funds = useFunds({ onTheWay: "deposits" });
   const { balances } = funds;
   const readProblem = funds.tradingBalanceState === "failed" ? deviceFailureProblem(failureOf(funds.tradingBalanceError)) : null;
   const deviceProblem = gate.issue ?? readProblem;
   const [unlockPurpose, setUnlockPurpose] = useState<string>(T.unlockPurpose);
-  const checkFunds = () => {
+  const unlockToCheck = (check: () => Promise<void>) => {
     setUnlockPurpose(DEVICE_TRADE.fundsPurpose);
-    void gate.run(async () => { await funds.refreshTradingBalance(); });
+    void gate.run(check);
   };
+  const checkFunds = () => unlockToCheck(async () => { await funds.refreshTradingBalance(); });
   const book = useBookLevels(market?.id);
   const readiness = useOrderReadiness(!!market);
 
@@ -149,6 +151,10 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
     : available === null ? T.balanceUnknown : T.youHave(amountText(available, payPlaces, "down"), payCoin);
   const amount = normaliseTypedAmount(typed);
   const shortfall = fundingShortfall(amount, available);
+  // Coins the network has and the exchange has not added yet are not missing. Null: not known.
+  const coming = !funds.onTheWay ? "0" : funds.onTheWay.toExchange === null ? null
+    : funds.onTheWay.toExchange.get(payAsset?.id ?? "") ?? (funds.onTheWay.toExchange.has(payAsset?.id ?? "") ? null : "0");
+  const missing = coming === null ? null : fundingShortfall(amount, addText(available, coming));
   const fundingScope = JSON.stringify([connected, mainAddress, tradeAddress, config, market?.id, payAsset?.id, side, typed]);
   const funding = stage.at === "funding" && stage.scope === fundingScope ? stage.draft : null;
   const [fundingBusy, setFundingBusy] = useState(false);
@@ -157,7 +163,7 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
     if ((stage.at === "funding" && !funding) || expiredReview) setStage({ at: "form" });
   }, [stage, funding, expiredReview]);
   const addFunds = () => {
-    const state = fundingState(fundingContext(mainAddress, config), payAsset?.id ?? "", shortfall);
+    const state = fundingState(fundingContext(mainAddress, config), payAsset?.id ?? "", missing);
     if (market && state) setStage({ at: "funding", scope: fundingScope, draft: state.addFunds });
     else navigate(depositLink(payAsset?.id), { state });
   };
@@ -365,6 +371,10 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
         </div>
 
         <OrderReadinessStatus readiness={readiness} />
+        {connected && shortfall !== null && coming !== "0" && <p role="status" className="text-sm text-muted">
+          {coming === null ? T.onTheWayUnknown(payCoin) : T.onTheWay(amountText(coming, payPlaces, "down"), payCoin)}
+        </p>}
+        {connected && shortfall !== null && coming !== null && missing === null && <p className="text-sm text-muted">{T.waitForIt}</p>}
         {!connected ? (
           <Button full size="lg" onClick={() => onToogleConnectExtension(true)}>
             {T.connect}
@@ -410,9 +420,10 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
               {tracker.restored && payAsset ? <RestoredTracker mainAddress={mainAddress} assetId={payAsset.id}
                 hash={tracker.restored.hash} /> : funding && <FundingForm draft={funding} mainAddress={mainAddress} onFundingBusy={setFundingBusy} onBroadcast={tracker.remember}
                 afterApplied={amount && <FundedTradeCheck assetId={funding.assetId} budget={amount}
-                  read={funds.refreshTradingBalance} review={reviewFundedTrade} />} />}
+                  read={funds.refreshTradingBalance} review={reviewFundedTrade} unlock={unlockToCheck} />} />}
             </Suspense>
           </ErrorBoundary>
+          <DeviceTradeHelp issue={deviceProblem} fromNode={!gate.issue && !!readProblem} />
           <Button variant="secondary" disabled={fundingBusy} onClick={closeFunding}>{T.back}</Button>
         </div>
       </Sheet>}

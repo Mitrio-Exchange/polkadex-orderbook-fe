@@ -198,15 +198,15 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
     }
   }
   const stageId = useId();
-  const outcomeRef = useRef<HTMLParagraphElement>(null);
+  const outcomeRef = useRef<HTMLParagraphElement>(null), summaryRef = useRef<HTMLElement>(null);
   const followResult = useRef<HTMLButtonElement | null>(null);
   useLayoutEffect(() => {
     if (busy || (!result && !failure)) return;
     const button = followResult.current;
     followResult.current = null;
-    if (button && (document.activeElement === document.body || document.activeElement === button)) {
-      outcomeRef.current?.focus();
-    }
+    const target = summaryRef.current ?? outcomeRef.current;
+    // A sheet takes the focus itself while the pressed button is off. Leave any other choice alone.
+    if (button && (document.activeElement === button || document.activeElement?.contains(target))) target?.focus();
   }, [busy, result, failure]);
   const amountErrors = [
     amountProblem && amountId + "-format",
@@ -319,8 +319,9 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
         result.outcome.ingressNonce === saved.outcome.ingressNonce && result.outcome.blockHash === saved.outcome.blockHash));
     const details = <DepositRecovery outcomeRef={outcomeRef} recovery={recovery} afterApplied={sameReceipt ? afterApplied : undefined}
       onDone={() => { setResult(null); setFailure(null); }} />;
-    if (inTrade && saved && !sameSend) {
-      return <details><summary className="cursor-pointer font-semibold min-h-[44px] py-3">
+    // Inside a trade a transfer that is not known to be through is one line. It stays one after a check.
+    if (inTrade && saved && (!sameSend || result.outcome.state === "unknown")) {
+      return <details><summary ref={summaryRef} tabIndex={0} className="cursor-pointer font-semibold min-h-[44px] py-3">
         {saved.outcome.state === "unknown" ? R.pending : R.title}
       </summary>{details}</details>;
     }

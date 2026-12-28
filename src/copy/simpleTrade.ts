@@ -36,6 +36,9 @@ export const SIMPLE_TRADE = {
   connect: TERMS.connectWallet,
   addFunds: TERMS.addFunds,
   advanced: TERMS.advancedView,
+  onTheWay: (amount: string, coin: string) => `${amount} ${coin} is on the way to the exchange.`,
+  waitForIt: "That covers this trade. Wait for it before you add more.",
+  onTheWayUnknown: (coin: string) => `Some ${coin} may already be on the way. Check your funds before you add more.`,
 
   // At the amount field, before anything is sent.
   typeANumber: "Type a number, like 25 or 0.5.",
