@@ -49,7 +49,7 @@ export function BridgeFees({ summaryId, costs, assetTicker, sourceNativeTicker }
         {groups.map((group) => (
           <div key={group.payer} role="group" aria-labelledby={`${summaryId}-${group.payer}`}
             className="flex flex-col gap-1.5">
-            <p id={`${summaryId}-${group.payer}`} className="text-[11px] uppercase tracking-wide text-muted/70">
+            <p id={`${summaryId}-${group.payer}`} className="text-[11px] uppercase tracking-wide text-muted">
               {group.heading}
             </p>
             {group.lines.map((line) => (
@@ -74,7 +74,7 @@ export function BridgeFees({ summaryId, costs, assetTicker, sourceNativeTicker }
                   </p>
                 )}
                 {line.note && (
-                  <p className="text-[11px] text-muted/80 max-w-prose">{line.note}</p>
+                  <p className="text-[11px] text-muted max-w-prose">{line.note}</p>
                 )}
               </div>
             ))}
@@ -91,7 +91,7 @@ export function BridgeFees({ summaryId, costs, assetTicker, sourceNativeTicker }
 
           {costs.hasUnquotedCost && (
             // Says the total is partial rather than letting it look complete.
-            <p className="text-[11px] text-muted/80">
+            <p className="text-[11px] text-muted">
               {BRIDGE.extraFee(sourceNativeTicker)}
             </p>
           )}

@@ -155,6 +155,8 @@ function TradeWorkspace({ selector, chooseMarket, market, id, marketsLoading, ma
 
   return (
     <div className="flex-1 flex flex-col min-w-0 [overflow-wrap:anywhere]">
+      {/* The market selector is the visible title. Only the name of a market that was found is said. */}
+      <h1 className="sr-only">{MARKET_SWITCH.heading(unknown ? undefined : market?.name)}</h1>
       <MarketBar selector={selector} chooseMarket={chooseMarket} market={market} day={day} switcher={switcher} mode={mode} setMode={switchView} busy={busy} />
       <div className="trade-actions px-[16px] py-2 text-xs text-muted">
         <p ref={guidance} tabIndex={-1}>{busy ? TRADE_VIEW.busy : TRADE_VIEW.drafts}</p>

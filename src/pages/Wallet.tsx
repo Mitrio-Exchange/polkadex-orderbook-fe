@@ -32,7 +32,7 @@ export function Wallet() {
           </Link>
         }
       />
-      <Link to={EXIT_PATH} className="self-start text-sm text-accent-2 underline">{EXIT_RECOVERY.title}</Link>
+      <Link to={EXIT_PATH} className="mb-3 self-start text-sm text-accent-2 underline">{EXIT_RECOVERY.title}</Link>
       <ConnectGate label={T.connect}>
         <WalletOverview />
       </ConnectGate>
