@@ -96,6 +96,15 @@ export const MY_WITHDRAWALS = `query MyWithdrawals($account: String!, $after: Cu
   }
 }`;
 
+// What History shows is read from the newest record back. The cached lists above go forward, so that
+// a refresh can resume where it stopped.
+const newest = (query: string, name: string) =>
+  query.replace(/^query \w+/, `query ${name}`).replace("[BLOCK_NUMBER_ASC, ID_ASC]", "[BLOCK_NUMBER_DESC, ID_DESC]");
+export const NEWEST_QUERY = {
+  deposits: newest(MY_DEPOSITS, "NewestDeposits"),
+  withdrawals: newest(MY_WITHDRAWALS, "NewestWithdrawals"),
+} as const;
+
 // Recheck the network in the response that carries the event.
 export const COLLECTION_RECORD = `query CollectionRecord($account: String!, $snapshotId: BigFloat!, $index: Int!) {
   _metadata { genesisHash lastProcessedHeight targetHeight }

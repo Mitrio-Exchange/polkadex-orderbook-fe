@@ -543,6 +543,30 @@ describe("deposit history for a funding wallet", () => {
     expect(query.query).toMatch(/_metadata\s*\{[^}]*genesisHash[^}]*deployments/);
     expect(query.variables.account).toBe(ALICE);
   });
+  it.each(["trades", "orders"] as const)("does not turn the %s round", async kind => {
+    const fetch = vi.fn<FetchLike>();
+    const got = await createIndexerClient({ url: URL, fetch }).accountPages(kind, ALICE, genesis, null, null, { newestFirst: true, range: { fromMs: 1, throughMs: 2 } });
+    expect(got.error?.kind).toBe("malformed"); expect(fetch).not.toHaveBeenCalled();
+  });
+  it.each(["deposits", "withdrawals"] as const)("reads the newest %s first and refuses a page in another order", async kind => {
+    const nodes = kind === "deposits" ? myDeposits.data.venueDeposits.nodes : [...Array(2)].map((_, i) => ({ ...myWithdrawals.data.venueWithdrawals.nodes[0], blockNumber: String(4800 + i), id: `1${i}-0`, snapshotId: `1${i}` }));
+    const name = kind === "deposits" ? "venueDeposits" : "venueWithdrawals";
+    const read = (rows: unknown[], after: string | null = null, since: Parameters<ReturnType<typeof createIndexerClient>["transferPages"]>[4] = null) => {
+      const fetch = vi.fn<FetchLike>().mockImplementationOnce(one(healthFixture)).mockImplementationOnce(one({ data: { _metadata: meta,
+        [name]: { nodes: rows, pageInfo: { endCursor: "c", hasNextPage: false } } } }));
+      return { fetch, got: createIndexerClient({ url: URL, fetch }).accountPages(kind, ALICE, genesis, after, since, { newestFirst: true }) };
+    };
+    const down = read([...nodes].reverse());
+    expect((await down.got).rows.map(row => row.id)).toEqual([nodes[1].id, nodes[0].id]);
+    expect(JSON.parse(down.fetch.mock.calls[1][1].body).query).toContain("orderBy: [BLOCK_NUMBER_DESC, ID_DESC]");
+    expect((await read(nodes).got).error?.kind).toBe("malformed");
+    const forward = vi.fn<FetchLike>().mockImplementationOnce(one(healthFixture)).mockImplementationOnce(one({ data: { _metadata: meta, [name]: { nodes, pageInfo: { endCursor: "c", hasNextPage: false } } } }));
+    expect((await createIndexerClient({ url: URL, fetch: forward }).transferPages(kind, ALICE, genesis, null, null)).error).toBeNull();
+    // The next page goes on from the last row of the page before it.
+    const since = { kind, blockNumber: nodes[0].blockNumber, id: nodes[0].id };
+    expect((await read([nodes[1]], "a", since).got).error?.kind).toBe("malformed");
+    expect((await read([nodes[0]], "a", { ...since, blockNumber: nodes[1].blockNumber }).got).error).toBeNull();
+  });
   it.each(["preflight","page","owner","deployment"])("rejects a different %s", async damage => {
     const fetch = vi.fn<FetchLike>().mockImplementationOnce(one({ data: { _metadata: damage === "preflight" ? { ...meta, genesisHash: CAROL } : meta } }))
       .mockImplementationOnce(one(result(damage === "page" ? { ...meta, genesisHash: CAROL } :

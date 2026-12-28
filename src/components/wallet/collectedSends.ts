@@ -55,7 +55,7 @@ export function useIndexedHistoryPages<K extends HistoryKind>(
     queryFn: async ({ pageParam, signal }) => {
       const client = createIndexerClient({ url, maxPages: 1 });
       const range = rangeFrom !== undefined && rangeThrough !== undefined ? { fromMs: rangeFrom, throughMs: rangeThrough } : undefined;
-      const options = { signal, previousDeployment: pageParam.deployment, range };
+      const options = { signal, previousDeployment: pageParam.deployment, range, newestFirst: !dated };
       const page = await client.accountPages(kind, account, genesis, pageParam.after, pageParam.since, options);
       if (page.error?.kind === "deploymentChanged") throw new CollectionSourceChanged(page.error.detail);
       if (page.error) throw new Error(page.error.detail);
@@ -150,7 +150,7 @@ export function mergeCollectedSends(recent: CheckedSend[], events: IndexedWithdr
   const records = new Map<string, IndexedWithdrawal>();
   const conflicts = new Set<string>();
   const confirmed = new Set<string>();
-  if (!events.length) return { rows: recent, conflict: false, confirmed };
+  if (!events.length) return { rows: recent, conflict: false, confirmed, maybeTwice: false };
   for (const event of events) {
     if (records.has(event.id)) conflicts.add(event.id);
     records.set(event.id, event);
@@ -184,8 +184,15 @@ export function mergeCollectedSends(recent: CheckedSend[], events: IndexedWithdr
       amountText: asset ? unitsText(record.amount, asset.decimal) : undefined,
       networkRecord: record, collectedAt: new Date(record.timeMs) });
   }
+  // The exchange lists a send without its reference until the network accepts it.
+  const maybeTwice = recent.some(row => {
+    const asset = metadata.get(row.asset?.id), amount = balanceText(row.amountText);
+    if (hasSendReference(row) || !asset || amount === null) return false;
+    const units = textUnits(amount, asset.decimal)?.toString();
+    return [...records].some(([id, record]) => !seen.has(id) && record.asset === row.asset.id && record.amount === units);
+  });
   const time = (row: CheckedSend) => transferDate(row)?.getTime() ?? -Infinity;
-  return { rows: rows.sort((a, b) => time(b) - time(a)), conflict: conflicts.size > 0, confirmed };
+  return { rows: rows.sort((a, b) => time(b) - time(a)), conflict: conflicts.size > 0, confirmed, maybeTwice };
 }
 
 export const stillUncollected = (row: Transaction, confirmed: Set<string>) =>

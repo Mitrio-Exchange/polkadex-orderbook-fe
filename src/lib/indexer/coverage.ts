@@ -39,6 +39,9 @@ export const blocksBehindTarget = (health: IndexerHealth): bigint => {
   return gap > 0n ? gap : 0n;
 };
 
+/** Records may be missing: the indexer is further behind the chain than it always is. */
+export const isBehind = (gap: bigint): boolean => gap > BigInt(CURRENT_WITHIN_BLOCKS);
+
 export const coverageOf = (input: CoverageInput): Coverage => {
   if (input.setting === "none") return { kind: "noIndexer" };
   if (input.setting === "invalid") return { kind: "misconfigured" };
