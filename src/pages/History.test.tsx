@@ -310,6 +310,13 @@ describe("a row with a missing price", () => {
  * slow lane waits for a dispute on an earlier snapshot". History said statuses
  * as they came; it now says them through lib/wallet/transferStatus.ts.
  */
+it.each([["Trades", true], ["Order History", false], ["Withdrawals", false]])("says on the trades list only that the newest trades are confirmed a little later (%s)", async (tab, shown) => {
+  await open(tab);
+  expect(screen.queryAllByText(HISTORY.newestTrades)).toHaveLength(shown ? 1 : 0);
+  // A time would be a promise: it depends on when the network accepts the next record.
+  expect(HISTORY.newestTrades).not.toMatch(/\d|minute|hour/);
+});
+
 describe("a withdrawal's status, in words", () => {
   const HELD = "DISPUTED: the slow lane waits for a dispute on an earlier snapshot";
   const withdrawal = (status: unknown, snapshot_id = 40) => ({ asset: { ticker: "VQ" }, amount: 0.25, status, snapshot_id, index: 0 });

@@ -492,6 +492,33 @@ describe("buying with the Simple view", () => {
     if (issue === "window") expect(screen.getByText(D.window)).toBeInTheDocument();
     expect(state.mutateAsync).toHaveBeenCalledOnce();
   });
+  it("says after a part that traded that it is confirmed a little later, without naming a time", async () => {
+    state.mutateAsync.mockResolvedValue({ orderId: 9, base: "10", quote: "8", fee: "0.02", feeIn: "base", outcome: "part" }); open();
+    await userEvent.type(screen.getByRole("textbox"), "30");
+    await userEvent.click(screen.getByRole("button", { name: T.buyButton("PDEX") }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: T.buyButton("PDEX") }));
+    expect(await screen.findByText(T.confirmedLater)).toBeVisible();
+    expect(T.confirmedLater).not.toMatch(/\d|minute|hour|second|soon|moment/i);
+  });
+  it("does not speak of a new trade when the order was refused", async () => {
+    state.mutateAsync.mockRejectedValue(new VenueError({ kind: "rejected", reason: "MarketDisabled", message: "x" })); open();
+    await userEvent.type(screen.getByRole("textbox"), "30");
+    await userEvent.click(screen.getByRole("button", { name: T.buyButton("PDEX") }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: T.buyButton("PDEX") }));
+    expect(await screen.findByText(T.failedBuy)).toBeInTheDocument();
+    expect(screen.queryByText(T.confirmedLater)).not.toBeInTheDocument();
+  });
+  it.each([
+    ["traded nothing", { orderId: 9, base: "0", quote: "0", fee: "0", feeIn: "base", outcome: "none" }, T.noneBought("USDT")],
+    ["cannot be read", { orderId: 9, base: "0", quote: "0", fee: "0", feeIn: "base", outcome: "unknown" }, T.unknownResult],
+  ])("does not speak of a new trade when the order %s", async (_name, result, headline) => {
+    state.mutateAsync.mockResolvedValue(result); open();
+    await userEvent.type(screen.getByRole("textbox"), "30");
+    await userEvent.click(screen.getByRole("button", { name: T.buyButton("PDEX") }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: T.buyButton("PDEX") }));
+    expect(await screen.findByText(headline)).toBeInTheDocument();
+    expect(screen.queryByText(T.confirmedLater)).not.toBeInTheDocument();
+  });
   it("shows what you get as you type, after the fee, and a button that names the coin", async () => {
     open();
     await userEvent.type(screen.getByRole("textbox"), "30");
@@ -518,6 +545,7 @@ describe("buying with the Simple view", () => {
     );
     // What the buyer ends up with: 37.1 less the 0.0742 fee.
     expect(await screen.findByText("You bought 37.0258 PDEX for 29.68 USDT.")).toBeInTheDocument();
+    expect(screen.getByText(T.confirmedLater)).toBeVisible();
 
     await userEvent.click(screen.getByRole("button", { name: "Done" }));
     expect(screen.queryByRole("dialog")).toBeNull();
