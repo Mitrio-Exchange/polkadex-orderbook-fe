@@ -492,6 +492,22 @@ describe("buying with the Simple view", () => {
     if (issue === "window") expect(screen.getByText(D.window)).toBeInTheDocument();
     expect(state.mutateAsync).toHaveBeenCalledOnce();
   });
+  it("says after a part that traded that it is confirmed a little later, without naming a time", async () => {
+    state.mutateAsync.mockResolvedValue({ orderId: 9, base: "10", quote: "8", fee: "0.02", feeIn: "base", outcome: "part" }); open();
+    await userEvent.type(screen.getByRole("textbox"), "30");
+    await userEvent.click(screen.getByRole("button", { name: T.buyButton("PDEX") }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: T.buyButton("PDEX") }));
+    expect(await screen.findByText(T.confirmedLater)).toBeVisible();
+    expect(T.confirmedLater).not.toMatch(/\d|minute|hour|second|soon|moment/i);
+  });
+  it("does not speak of a new trade when the order was refused", async () => {
+    state.mutateAsync.mockRejectedValue(new VenueError({ kind: "rejected", reason: "MarketDisabled", message: "x" })); open();
+    await userEvent.type(screen.getByRole("textbox"), "30");
+    await userEvent.click(screen.getByRole("button", { name: T.buyButton("PDEX") }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: T.buyButton("PDEX") }));
+    expect(await screen.findByText(T.failedBuy)).toBeInTheDocument();
+    expect(screen.queryByText(T.confirmedLater)).not.toBeInTheDocument();
+  });
   it.each([
     ["traded nothing", { orderId: 9, base: "0", quote: "0", fee: "0", feeIn: "base", outcome: "none" }, T.noneBought("USDT")],
     ["cannot be read", { orderId: 9, base: "0", quote: "0", fee: "0", feeIn: "base", outcome: "unknown" }, T.unknownResult],
