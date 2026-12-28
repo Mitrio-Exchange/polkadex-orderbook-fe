@@ -27,7 +27,7 @@ const state = {
   trading: "ready" as ReadState,
   wallet: "ready" as ReadState,
   asked: undefined as string | undefined,
-  onTheWay: undefined as undefined | { toExchange: Map<string, string | null> | null; toWallet: Map<string, string | null> | null },
+  onTheWay: { toExchange: null, toWallet: null } as { toExchange: Map<string, string | null> | null; toWallet: Map<string, string | null> | null },
 };
 
 vi.mock("@orderbook/core/hooks", () => ({
@@ -66,7 +66,7 @@ beforeEach(() => {
   state.balances = BALANCES;
   state.trading = "ready";
   state.wallet = "ready";
-  state.onTheWay = undefined;
+  state.onTheWay = { toExchange: null, toWallet: null };
 });
 
 describe("the Funds page", () => {
@@ -332,13 +332,15 @@ describe("coins on their way", () => {
     page(WALLET.root, <Wallet />);
     expect(screen.getByText(FUNDS.toExchange("7.5", "USDT"))).toBeVisible();
     expect(screen.getByText(FUNDS.toWallet("2", "USDT"))).toBeVisible();
+    // A send can wait for a check or for the user, so nothing says that it moves.
+    expect(FUNDS.toWallet("2", "USDT")).toBe("2 USDT sent, but not in your wallet yet. See History.");
     expect(screen.getByText("6 USDT")).toBeVisible(); expect(screen.getByText("10")).toBeVisible();
   });
   it("says that something is on its way when the amount cannot be read, and nothing when that is unknown", () => {
     state.onTheWay = { toExchange: new Map([["1", null]]), toWallet: null };
     page(WALLET.root, <Wallet />);
     expect(screen.getByText(FUNDS.toExchangeUnknown)).toBeVisible(); expect(state.asked).toBe("all");
-    expect(screen.queryByText(/on the way to your wallet/i)).toBeNull();
+    expect(screen.queryByText(/not in your wallet yet/i)).toBeNull();
   });
   it("keeps a coin on the list while all of it is on its way", () => {
     state.balances = [{ ...BALANCES[0], freeText: "0", reservedText: "0", onChainBalance: "0" }];

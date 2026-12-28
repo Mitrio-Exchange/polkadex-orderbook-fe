@@ -58,7 +58,7 @@ vi.mock("@/lib/wallet/depositExtrinsic", () => ({ depositExtrinsic: vi.fn(() => 
 vi.mock("@orderbook/core/hooks/useDepositProgress", () => ({ useDepositProgress: () => ({ state: mock.progress, checking: mock.progressLoading, refresh: mock.refresh }) }));
 
 beforeEach(() => {
-  mock.onTheWay = undefined; mock.asked = undefined; mock.issue = null; mock.gate.mockReset(); mock.recoveryFailed = false; mock.tradingState = "ready"; mock.ask = "0.8"; mock.readTrading.mockReset(); mock.connected = true; mock.saved = null; mock.progress = "waiting"; mock.progressLoading = false; mock.refresh.mockReset(); mock.owner = mock.signer = "wallet-a"; mock.pending = false;
+  mock.onTheWay = { toExchange: new Map(), toWallet: null }; mock.asked = undefined; mock.issue = null; mock.gate.mockReset(); mock.recoveryFailed = false; mock.tradingState = "ready"; mock.ask = "0.8"; mock.readTrading.mockReset(); mock.connected = true; mock.saved = null; mock.progress = "waiting"; mock.progressLoading = false; mock.refresh.mockReset(); mock.owner = mock.signer = "wallet-a"; mock.pending = false;
   mock.funds = assets.map((asset) => ({ asset, free: 0, freeText: "0", onChainBalance: "100" }));
   mock.deposit.mockReset().mockResolvedValue(undefined); mock.withdraw.mockReset(); mock.order.mockReset();
 });
@@ -211,6 +211,31 @@ it("shows an uncertain transfer inside a trade as one line that opens", async ()
   await userEvent.click(summary);
   expect(form.getByRole("button", { name: R.check })).toBeVisible();
 });
+it("opens the line by itself once the transfer is known to be through", async () => {
+  mock.progress = "applied"; mock.readTrading.mockResolvedValue(null);
+  const hash = "0x" + "ab".repeat(32);
+  mock.deposit.mockImplementationOnce(async () => {
+    mock.saved = { hash, assetId: "local:7", outcome: { state: "unknown" }, units: "30000000", decimals: 6, ticker: "USDT" };
+    return { state: "unknown", hash };
+  });
+  const { view, form } = await openFunding();
+  await userEvent.click(form.getByRole("button", { name: M.confirm }));
+  expect((await form.findByText(R.pending, { selector: "summary" })).closest("details")).not.toHaveAttribute("open");
+  mock.saved = { ...mock.saved!, outcome: { state: "finalized", hash, blockHash: "0x" + "cd".repeat(32), ingressNonce: "4" } };
+  view.redraw();
+  expect(form.getByText(R.title, { selector: "summary" }).closest("details")).toHaveAttribute("open");
+  expect(await form.findByText(S.fundedBalanceUnknown)).toBeVisible();
+});
+it("stays quiet about coins on the way while the first read runs, and still suggests no amount", async () => {
+  mock.onTheWay = { toExchange: null, toWallet: null, reading: true };
+  open({ path: "/trading", state: {} });
+  await userEvent.type(screen.getByRole("textbox"), "30");
+  expect(screen.queryByText(S.onTheWayUnknown("USDT"))).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: S.addFunds }));
+  const form = within(await screen.findByRole("dialog", { name: S.addFunds }));
+  expect(await form.findByRole("combobox")).toHaveValue("local:7");
+  expect(form.queryByDisplayValue("30")).toBeNull();
+});
 it("unlocks the device before it checks the funded balance again", async () => {
   mock.progress = "applied"; mock.readTrading.mockResolvedValueOnce(null);
   mock.deposit.mockImplementationOnce(async () => ({ state: "finalized", hash: "0x" + "ab".repeat(32), blockHash: "0x" + "cd".repeat(32), ingressNonce: "4" }));
@@ -225,8 +250,10 @@ it("unlocks the device before it checks the funded balance again", async () => {
 });
 it("says inside the funding sheet why this device cannot check the balance", async () => {
   const { view, form } = await openFunding();
-  mock.issue = "missingKey"; view.redraw();
-  expect(form.getByText(DEVICE_TRADE.reason.missingKey)).toBeVisible();
+  mock.issue = "locked"; view.redraw();
+  expect(screen.getAllByText(DEVICE_TRADE.reason.locked)).toEqual([form.getByText(DEVICE_TRADE.reason.locked)]);
+  await userEvent.click(form.getByRole("button", { name: DEVICE_TRADE.checkFunds }));
+  expect(mock.gate).toHaveBeenCalledOnce(); expect(mock.readTrading).toHaveBeenCalledOnce();
 });
 const fundedReceipt = { state: "finalized", hash: "0x" + "ab".repeat(32), blockHash: "0x" + "cd".repeat(32), ingressNonce: "4" };
 it("does not request another check while the exchange update is pending", async () => {
@@ -396,6 +423,13 @@ describe("reloading the Simple funding tracker", () => {
   }
   afterEach(() => window.history.replaceState(null, "", "/"));
 
+  it("says once why this device cannot trade while the tracker is open", async () => {
+    mock.issue = "locked";
+    mock.saved = null;
+    await sendAndReload(() => { mock.recoveryFailed = true; });
+    await screen.findByRole("dialog", { name: S.addFunds });
+    expect(screen.getAllByText(DEVICE_TRADE.reason.locked)).toHaveLength(1);
+  });
   it("restores an uncertain transfer and its original budget without submitting again", async () => {
     const view = await sendAndReload(() => {
       mock.saved = { hash, assetId: "local:7", outcome: { state: "unknown" }, units: "30000000", decimals: 6, ticker: "USDT" };
