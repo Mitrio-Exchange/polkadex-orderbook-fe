@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import plugin from "tailwindcss/plugin";
 
 export default {
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
@@ -43,5 +44,17 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    /*
+      Tailwind cannot put an opacity into "var(--border)", so border-border/60 gave no rule and no
+      warning. Without an opacity these return nothing and Tailwind's own class stands.
+    */
+    plugin(({ matchUtilities, theme }) => {
+      const tint = (property: string) => (color: string, { modifier }: { modifier: string | null }) =>
+        (modifier ? { [property]: `color-mix(in srgb, ${color} ${modifier}%, transparent)` } : null) as Record<string, string>;
+      const values = Object.fromEntries(Object.entries(theme("colors") as Record<string, unknown>)
+        .filter((entry): entry is [string, string] => typeof entry[1] === "string" && entry[1].startsWith("var(")));
+      matchUtilities({ bg: tint("backgroundColor"), border: tint("borderColor") }, { values, modifiers: "any" });
+    }),
+  ],
 } satisfies Config;

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { TRADE_VIEW_KEY } from "@/lib/trade/viewPreference";
 import { Trade } from "./Trade";
@@ -60,11 +61,13 @@ vi.mock("@orderbook/core/providers/public/settings", () => ({
 
 const renderAt = (path: string) =>
   render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/trading/:id" element={<Trade />} />
-      </Routes>
-    </MemoryRouter>
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/trading/:id" element={<Trade />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>
   );
 
 describe("Trade on a market that does not exist", () => {
@@ -103,6 +106,15 @@ describe("Trade on a market that does not exist", () => {
       cached = false;
       marketsFailed = false;
     }
+  });
+
+  it("names the page in a heading, with the market only once it is known (#89)", () => {
+    marketsLoading = false;
+    const known = renderAt("/trading/PDEX-1");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Trade PDEX\/USDT$/);
+    known.unmount();
+    renderAt("/trading/ETHUSDT");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Trade$/);
   });
 
   it("does not claim 'not found' while the list is still loading", () => {

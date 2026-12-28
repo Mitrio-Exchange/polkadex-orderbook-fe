@@ -8,6 +8,8 @@ import { TERMS, inSentence } from "./terms";
  * why there is nothing else to pick.
  */
 export const MARKET_SWITCH = {
+  /** The heading a screen reader finds; the selector is the visible title. */
+  heading: (pair?: string) => (pair ? `Trade ${pair}` : "Trade"),
   label: "Choose a market",
   find: "Find a market",
   search: "Search by name or symbol",
