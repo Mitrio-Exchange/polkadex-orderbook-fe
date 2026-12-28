@@ -26,6 +26,8 @@ export type ExitStatus =
       detail: string | null;
       opensAt: bigint | null;
       now: bigint;
+      /** About how long until opensAt. Absent when the network does not show how long a block takes. */
+      opensInMs?: number;
     }
   | { state: "unavailable"; reason: string; kind: string };
 

@@ -52,6 +52,52 @@ it("uses one finalized head for the gate, ledger, deposit logs and paid markers"
   for(const [block] of api.at.mock.calls) expect(block).toBe(head);
   expect(close).toHaveBeenCalledTimes(2); expect(fixture.signer).not.toHaveBeenCalled();
 });
+it("names the coin and the fee's coin when the network does, and still pays when it does not", async () => {
+  expect((await prepare()).map(p => p.coin)).toEqual([null, null]);
+  const text = (v: unknown) => ({ toString: () => String(v), toUtf8: () => String(v) });
+  let name = "USDT";
+  const node = { ...api, rpc: { ...api.rpc, system: { properties: async () => ({
+    tokenSymbol: { isSome: true, unwrap: () => [text("PDEX")] }, tokenDecimals: { isSome: true, unwrap: () => [text(12)] } }) } },
+    at: vi.fn(async () => ({ ...at, query: { ...query && at.query, assets: { metadata: async () => ({ symbol: text(name), decimals: text(6) }) } } })) };
+  fixture.connect.mockReturnValue({ ready: Promise.resolve(node), disconnect: close });
+  const plans = await prepare();
+  expect(plans.map(p => p.coin)).toEqual([{ symbol: "PDEX", decimals: 12 }, { symbol: "USDT", decimals: 6 }]);
+  expect(await quoteExit(cfg, plans[1], stop())).toMatchObject({ fee: "30", feeCoin: { symbol: "PDEX", decimals: 12 } });
+  expect(tx.mock.calls.at(-1)?.[2]).toEqual({ Local: "7" });
+  name = "pdex";
+  expect((await prepare()).map(p => p.coin)).toEqual([{ symbol: "PDEX", decimals: 12 }, null]);
+});
+it("does not let a slow coin name use up the time of the payment check", async () => {
+  vi.useFakeTimers();
+  try {
+    const slow = { ...api, rpc: { ...api.rpc, system: { properties: () => new Promise(() => undefined) } } };
+    const [plan] = await prepare();
+    fixture.connect.mockReturnValue({ ready: Promise.resolve(slow), disconnect: close });
+    tx.mockImplementation(() => ({ paymentInfo: () => new Promise(done => { setTimeout(() => done({ partialFee: json(fee) }), 13_000); }), signAsync: sign }));
+    const quote = quoteExit(cfg, plan, stop());
+    await vi.advanceTimersByTimeAsync(13_000);
+    expect(await quote).toMatchObject({ fee: "30", feeCoin: null });
+  } finally { vi.useRealTimers(); }
+});
+it("gives the reason without a time when the block time is slow", async () => {
+  vi.useFakeTimers(); at.consts.settlement.exitDelay = 20;
+  Object.assign(at.query, { timestamp: { now: () => new Promise(() => undefined) } });
+  try {
+    const gate = readExitGate(cfg, stop());
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(await gate).toMatchObject({ state: "closed", reason: EXIT_STATUS.reason.ExitTooSoon });
+  } finally { vi.useRealTimers(); at.consts.settlement.exitDelay = 3; delete (at.query as { timestamp?: unknown }).timestamp; }
+});
+it("says about how long until the exit opens, only when the network shows the block time", async () => {
+  at.consts.settlement.exitDelay = 20;
+  try {
+    expect(await readExitGate(cfg, stop())).not.toHaveProperty("opensInMs");
+    Object.assign(at.consts, { babe: { expectedBlockTime: json(12_000) } });
+    expect(await readExitGate(cfg, stop())).toMatchObject({ state: "closed", opensAt: 21n, opensInMs: 108_000 });
+    disputes = 1;
+    expect(await readExitGate(cfg, stop())).not.toHaveProperty("opensInMs");
+  } finally { at.consts.settlement.exitDelay = 3; delete (at.consts as { babe?: unknown }).babe; }
+});
 it("honors independent leaf and deposit payments, including deposit-only exits", async () => {
   paid={leaf:7,deposits:null};
   expect((await prepare()).map(p=>[p.args.asset,p.units])).toEqual([["native","70"]]);

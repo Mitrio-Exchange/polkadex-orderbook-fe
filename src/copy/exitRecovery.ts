@@ -1,3 +1,5 @@
+import { TERMS } from "./terms";
+
 const again = "Check again";
 const find = "Find my coins";
 
@@ -6,6 +8,8 @@ export const EXIT_RECOVERY = {
   intro: "Check what the network can pay when the exchange has stopped.",
   checking: "Checking the network.",
   again,
+  /* `time` comes from the network's own values (copy/wait.ts). A dispute can make it longer. */
+  waitTime: (time: string) => `At this check, it can open in ${time}. It takes longer if a safety check starts.`,
   wait: (height: string) => `Check again when the network reaches ${height}.`,
   address: "Wallet address",
   ledger: "Balance file (optional)",
@@ -13,9 +17,21 @@ export const EXIT_RECOVERY = {
   find,
   checked: "Coins due",
   empty: "No coins are due for this wallet.",
+  /* What the network pays (venue ruling 6): the last accepted balance, waiting trades included. */
+  counts: "This pays your last balance that the network accepted, if it is not paid yet. Coins in trades that wait are part of it. Coins you added since then count too.",
+  leftOut: "Later trades do not count. So it can differ from the last balance you saw.",
+  sends: "This leaves out sends that the exchange took but has not paid yet. They are paid on their own.",
+  sendsLink: `See your sends in ${TERMS.history}`,
+  sendsNote: "It opens in a new tab and needs the exchange.",
   invalid: "We could not check your coins. Check the address and the balance file.",
   review: (asset: string) => `Review ${asset}`,
   reviewTitle: "Check this payment",
+  coinAmount: "Amount",
+  coinFee: "Network fee",
+  units: (units: string) => `${units} in the coin's smallest units`,
+  unnamed: "The network did not name this coin. Check its number and the amount in smallest units.",
+  named: (symbol: string, id: string) => `${symbol} (${id})`,
+  paidCoins: (amount: string, units: string) => `Coins paid: ${amount}. That is ${units} in the coin's smallest units.`,
   amount: "Amount in the coin's smallest units",
   fee: "Fee in the network coin's smallest units",
   coin: "Coin",

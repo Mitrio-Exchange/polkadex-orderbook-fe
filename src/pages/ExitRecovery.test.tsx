@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach,expect,it,vi } from "vitest";
 import { ExitRecovery } from "./ExitRecovery";
 import { ExitGateError } from "@/core/utils/orderbookService/venue/exitRecovery";
+import { EXIT_RECOVERY as T } from "@/copy/exitRecovery";
 import { EXIT_STATUS } from "@/copy/exitStatus";
 import v from "@/venue/fixtures/exit-proof-vectors.json";
 const api=vi.hoisted(()=>({readExitGate:vi.fn(),prepareExit:vi.fn(),quoteExit:vi.fn(),submitExit:vi.fn()}));
@@ -126,4 +127,60 @@ it("links to recovery help while the network is unavailable", async () => {
   const link = screen.getByRole("link", { name: "Help with this page" });
   expect(link).toHaveAttribute("href", "/help?topic=recovery");
   expect(link).toHaveAttribute("target", "_blank");
+});
+
+it("says about how long until the way out opens, and that it can take longer", async () => {
+  api.readExitGate.mockResolvedValueOnce({ state: "closed", reason: EXIT_STATUS.reason.ExitTooSoon, opensAt: 42n, now: 37n, opensInMs: 3_000_000 });
+  mount();
+  const wait = await screen.findByText(T.waitTime("about 50 minutes"));
+  expect(screen.getByRole("status")).toContainElement(wait);
+  expect(T.waitTime("x")).toMatch(/longer/);
+  expect(screen.getByText(T.wait("42"))).toBeVisible();
+});
+it("gives no time while a dispute is open", async () => {
+  api.readExitGate.mockResolvedValueOnce({ state: "closed", reason: EXIT_STATUS.reason.DisputePending, opensAt: null, now: 37n });
+  mount();
+  expect(await screen.findByText(EXIT_STATUS.reason.DisputePending)).toBeVisible();
+  expect(screen.queryByText(/about \d/)).toBeNull();
+});
+it("does not claim that the exchange works because no stop is recorded", () => {
+  expect(EXIT_STATUS.reason.NotHalted).not.toMatch(/is working/i);
+  expect(EXIT_STATUS.reason.NotHalted).toMatch(/send to wallet/i);
+  expect(EXIT_STATUS.reason.NotHalted).toMatch(/check here again/i);
+});
+it("says what the payment counts, and shows whole coins with the exact units beside them", async () => {
+  const coin = { symbol: "PDEX", decimals: 12 };
+  api.prepareExit.mockResolvedValue([{ ...plan, coin }]);
+  api.quoteExit.mockResolvedValue({ plan: { ...plan, coin }, fee: "12000000000", feeCoin: coin });
+  api.submitExit.mockResolvedValue({ state: "paid", units: "934999", hash: "0x11", block: "0x22" });
+  mount(); await find();
+  fireEvent.click(await screen.findByRole("button", { name: T.review("PDEX (native)") }));
+  await screen.findByText(main, { exact: true });
+  expect(screen.getByText("0.00000093507 PDEX")).toBeVisible(); expect(screen.getByText("0.012 PDEX")).toBeVisible();
+  expect(screen.getByText(T.units("935070"))).toBeVisible(); expect(screen.getByText(T.units("12000000000"))).toBeVisible();
+  expect(screen.getByText("PDEX (native)")).toBeVisible();
+  for (const said of [T.counts, T.leftOut]) expect(screen.getByText(said)).toBeVisible();
+  expect(T.counts).toMatch(/trades that wait/i); expect(T.leftOut).toMatch(/later trades/i);
+  fireEvent.change(screen.getByRole("combobox", { name: "Wallet to use" }), { target: { value: "Demo wallet" } });
+  fireEvent.click(screen.getByRole("button", { name: "Confirm in my wallet" }));
+  expect(await screen.findByText(T.paidCoins("0.000000934999 PDEX (native)", "934999"))).toBeVisible();
+});
+it("keeps the coin's number and the smallest units when the network does not name the coin", async () => {
+  mount(); await review();
+  expect(screen.getByText(T.unnamed)).toBeVisible();
+  expect(screen.getByText("935070")).toBeVisible(); expect(screen.getByText("native")).toBeVisible();
+});
+it("tells two coins with one name apart", async () => {
+  const coin = { symbol: "USDT", decimals: 6 };
+  api.prepareExit.mockResolvedValue(["local:7", "local:9"].map(asset => ({ ...plan, args: { ...plan.args, asset }, coin })));
+  mount(); await find();
+  expect(await screen.findByRole("button", { name: T.review("USDT (local:7)") })).toBeVisible();
+  expect(screen.getByRole("button", { name: T.review("USDT (local:9)") })).toBeVisible();
+});
+it.each([["coins are due", [plan]], ["none are due", []]])("says that earlier sends are paid on their own when %s", async (_name, plans) => {
+  api.prepareExit.mockResolvedValue(plans);
+  mount(); await find();
+  expect(await screen.findByText(T.sends)).toBeVisible();
+  expect(screen.getByRole("link", { name: T.sendsLink })).toHaveAttribute("href", "/wallet/activity?tab=withdrawals");
+  expect(screen.getByRole("link", { name: T.sendsLink })).toHaveAttribute("target", "_blank");
 });

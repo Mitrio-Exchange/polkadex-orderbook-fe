@@ -5,14 +5,18 @@ import { assetArg, exitChain, exitRecord, palletKey } from "@/venue/chain";
 import { amount, decodeLedger, ss58 } from "@/venue/codec";
 import { exitArguments, exitProofs, type ExitArguments } from "@/venue/exit";
 import { exitGate } from "@/venue/exitGate";
+import { blockWaitMs } from "@/lib/chain/blockWait";
+import { blockTimeAt, type ClockAt } from "./blockTime";
+import { exitCoin, plainCoin, type ExitCoin } from "./exitCoin";
 import { observeExit } from "./exitReceipt";
 import { exitSigner } from "./exitSigner";
 import { exitStatusOf, exitUnavailable, type ExitStatus } from "./exitStatus";
 import { connectRecoveryNode, RECOVERY_NODE_TIMEOUT } from "./recoveryNodeConnection";
 import { transferDeadline } from "./transferDeadline";
 
-export type ExitPlan = { args: ExitArguments; root: string; units: string };
-export type ExitQuote = { plan: ExitPlan; fee: string };
+/** `coin` is only for the words on the page. The call is built from `args` alone. */
+export type ExitPlan = { args: ExitArguments; root: string; units: string; coin?: ExitCoin | null };
+export type ExitQuote = { plan: ExitPlan; fee: string; feeCoin?: ExitCoin | null };
 type Network = ExitNetwork | null;
 type ChainState = Awaited<ReturnType<typeof accountState>>;
 
@@ -47,8 +51,16 @@ async function finalState(api: ApiPromise, cfg: ExitNetwork) {
 
 export async function readExitGate(network: Network, signal: AbortSignal) {
   try {
-    return await withNode(network, signal, (api, cfg) =>
-      transferDeadline(async () => (await finalState(api, cfg)).status, RECOVERY_NODE_TIMEOUT, signal));
+    return await withNode(network, signal, async (api, cfg) => {
+      const { at, status } = await transferDeadline(() => finalState(api, cfg), RECOVERY_NODE_TIMEOUT, signal);
+      if (status.state !== "closed" || status.opensAt === null) return status;
+      // The reason is known by now. blockTimeAt has a limit of its own and never rejects, so a slow
+      // block time leaves out the time, not the reason.
+      const blockTimeMs = await blockTimeAt(api, at as unknown as ClockAt, Number(status.now));
+      signal.throwIfAborted();
+      const opensInMs = blockWaitMs(status.opensAt, status.now, blockTimeMs);
+      return opensInMs === null ? status : { ...status, opensInMs };
+    });
   } catch (error) { return exitUnavailable(error); }
 }
 
@@ -95,9 +107,11 @@ export function prepareExit(network: Network, address: string, file: (() => Prom
       ? exitArguments(state.base, decodeLedger(await file()), account, state.source.logs)
       : await exitProofs({chain: async () => state.source, account,
           fetch: url => fetch(url, {signal: stop, credentials:"omit", redirect:"error", referrerPolicy:"no-referrer"})});
-    const plans = await Promise.all(args.map(async args => ({
-      args, root: state.base.balance_root, units: await unitsDue(state, args),
-    })));
+    const native = exitCoin(api, null, "native");
+    const plans = await Promise.all(args.map(async args => {
+      const [units, coin, own] = await Promise.all([unitsDue(state, args), exitCoin(api, state.at, args.asset), native]);
+      return { args, root: state.base.balance_root, units, coin: plainCoin(args.asset, coin, own) };
+    }));
     return plans.filter(plan => plan.units !== "0");
   }, 30_000, signal));
 }
@@ -116,8 +130,9 @@ async function checkedCall(api: ApiPromise, cfg: ExitNetwork, plan: ExitPlan) {
 
 export function quoteExit(network: Network, plan: ExitPlan, signal: AbortSignal): Promise<ExitQuote> {
   return withNode(network, signal, (api, cfg) => transferDeadline(async () => {
-    const { fee } = await checkedCall(api, cfg, plan);
-    return { plan, fee };
+    // The name runs beside the check that decides the payment, so it adds no time to it.
+    const [{ fee }, feeCoin] = await Promise.all([checkedCall(api, cfg, plan), exitCoin(api, null, "native")]);
+    return { plan, fee, feeCoin };
   }, RECOVERY_NODE_TIMEOUT, signal));
 }
 
