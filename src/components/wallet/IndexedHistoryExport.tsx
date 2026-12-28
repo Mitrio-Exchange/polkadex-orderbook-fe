@@ -1,7 +1,7 @@
 import { useState, type ComponentType, type ReactNode } from "react";
 import { ExportCsvButton } from "@/components/common/ExportCsvButton";
 import { HISTORY as H } from "@/copy/history";
-import { blocksBehindTarget } from "@/lib/indexer/coverage";
+import { blocksBehindTarget, isBehind } from "@/lib/indexer/coverage";
 import { accountHex } from "@/lib/indexer/account";
 import { mergeRows, withRevocations } from "@/lib/indexer/cache";
 import type { Trade } from "@orderbook/core/utils/orderbookService/types";
@@ -147,10 +147,12 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
     const count = view.kind === "trades" ? records.length : rows?.length ?? 0;
     const gap = source ? blocksBehindTarget(source) : null;
     const checkedAt = readAt === undefined ? "" : new Date(readAt).toISOString();
+    const behind = gap !== null && isBehind(gap);
+    const covered = behind ? H.indexCatchingUp : view.complete;
     const indexRead = complete && rows ? {
       from: from.toISOString(), through: through.toISOString(), checkedAt,
       height: source?.lastProcessedHeight ?? "", target: source?.targetHeight ?? "",
-      gap: gap?.toString() ?? "", withdrawalNote,
+      gap: gap?.toString() ?? "", withdrawalNote, covered,
     } : null;
     const status = sourceChanged ? H.collectionSourceChanged : list.isError ? H.depositPagesFailed
       : complete ? (rows === null ? view.conflict : count ? view.count(count) : view.empty)
@@ -158,10 +160,10 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
     return <>
       {status && <p role="status" className="text-sm text-muted">{status}</p>}
       {key.ok && <EmptyRangeDetails view={view.kind} account={account} genesis={genesis} from={from} through={through}
-        exchange={props.exchange} index={indexRead && records.length === 0 ? indexRead : undefined}
+        exchange={props.exchange} index={indexRead && records.length === 0 && !behind ? indexRead : undefined}
         indexGap={!url ? H.indexNotRead : list.isError && !list.isFetching ? H.indexReadFailed : undefined} />}
       {indexRead && rows && <>
-        <p className="text-xs text-muted">{view.complete}</p>
+        <p className="text-xs text-muted">{covered}</p>
         {readAt !== undefined && <LastRead checkedAt={readAt} label={H.indexedLastRead} />}
         <p className="text-xs text-muted">{gap === null ? H.sourceUnknown : gap === 0n ? H.lastPageAtTarget : H.lastPageBehind(gap)}</p>
         {withdrawalNote && <p className="text-xs text-muted">{withdrawalNote}</p>}
@@ -169,7 +171,7 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
         {props.renderDownload?.(rows, indexRead)}
         <ExportCsvButton rows={rows} headers={[...view.headers, H.rangeStart, H.rangeEnd, H.lastReadColumn, H.coverageColumn, H.lastPageHeight, H.lastPageTarget, H.lastPageGap, H.withdrawnColumn]}
           label={view.save} filenameLabel={view.file}
-          toRow={row => [...view.cells(row, snapshotScope?.reads), indexRead.from, indexRead.through, indexRead.checkedAt, view.complete,
+          toRow={row => [...view.cells(row, snapshotScope?.reads), indexRead.from, indexRead.through, indexRead.checkedAt, covered,
             indexRead.height, indexRead.target, indexRead.gap, indexRead.withdrawalNote]} />
       </>}
       {props.renderHistory ? props.renderHistory(rows, indexRead, snapshotScope) : rows && <List rows={rows} snapshotScope={snapshotScope} />}

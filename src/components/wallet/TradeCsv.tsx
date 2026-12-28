@@ -101,7 +101,7 @@ function exchangeRecord(trade: Trade & { symbol?: string }): CsvRecord {
 }
 
 export type IndexRangeRead = {
-  from: string; through: string; checkedAt: string; height: string; target: string; gap: string; withdrawalNote: string;
+  from: string; through: string; checkedAt: string; height: string; target: string; gap: string; withdrawalNote: string; covered: string;
 };
 export type TradeCsvRange = { index: IndexRangeRead; exchangeTime: string; exchangeCoverage: string };
 
@@ -136,7 +136,7 @@ export function ReconciledTradeCsv({ fills, receipts, range, recent, rejected, r
   // The list and download use the same ordered fills. A self-trade has a row for each wallet receipt.
   const rows = fills.flatMap<Trade | WalletTradeLeg>(fill => fill.source === "gateway" ? [fill.trade] : receipts.get(fill.id)!);
   const { index } = range;
-  const coverage = [range.exchangeCoverage, H.indexedTradesComplete, rejected ? H.unmatchedTrades : "", rejected ? H.skippedTradeRows : ""].filter(Boolean).join(" ");
+  const coverage = [range.exchangeCoverage, index.covered, rejected ? H.unmatchedTrades : "", rejected ? H.skippedTradeRows : ""].filter(Boolean).join(" ");
   return <ExportCsvButton rows={rows} headers={[...recordHeaders, ...rangeHeaders]}
     label={H.exportTradeRange} filenameLabel={H.tradeRangeFile}
     toRow={row => {

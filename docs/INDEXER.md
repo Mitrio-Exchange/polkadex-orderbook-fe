@@ -501,13 +501,18 @@ keep known marks and disclose the gap. This lookup does not establish inclusion
 in the signed outcomes file.
 
 **My transfers:** `venueDeposits` and `venueWithdrawals` filtered by `account`,
-ordered by `[BLOCK_NUMBER_ASC, ID_ASC]`, with the same cursor paging.
+ordered by `[BLOCK_NUMBER_ASC, ID_ASC]`, with the same cursor paging. History
+reads the same connections as `NewestDeposits` and `NewestWithdrawals`, ordered
+by `[BLOCK_NUMBER_DESC, ID_DESC]`, so that the newest rows load first. While the
+index is more than 5 blocks behind its target, History does not call the list
+complete and offers no file with zero matches.
 
-Both transfer tabs report the time this browser received the last successful
-page and the gap between that page's processed and target heights. The CSV
+Both transfer tabs report the time this browser received the first page, which
+holds the newest rows, and the gap between that page's processed and target
+heights. The CSV
 includes those heights as exact decimal strings, their gap and the index read
 time in UTC. A failed next page retains the earlier observation and the
-partial-read message. An empty final page can update the observation. Clearing
+partial-read message. Clearing
 dates keeps the source details visible. Changing wallets or detecting a
 deployment change clears the old observation from the view. A cached page
 without metadata shows unknown coverage and exports blank index cells. The
@@ -649,7 +654,7 @@ is refused, not worked around.
 | Accounts | `maker`, `taker`, `account` and `recipient` are 32-byte hex keys, lowercase or not. An SS58 address there is malformed |
 | Ids | `VenueTrade.id` must equal `<seq>:<makerOrder>:<takerOrder>`, `VenueDeposit.id` `<blockNumber>-<eventIndex>`, `VenueWithdrawal.id` `<snapshotId>-<index>` |
 | Outcomes | `VenueOrder.outcome` is one of `resting`, `filled`, `cancelled`, `closed`, `rejected` (the proposed aggregate states); a limit order has a `price` |
-| Rows | Every row of "my" lists belongs to the account asked for (maker or taker for trades). Rows arrive in the stated order, after the cursor the app resumes from: trades strictly by `(seq, fill)`, orders by `snapshotId`, transfers by `blockNumber` |
+| Rows | Every row of "my" lists belongs to the account asked for (maker or taker for trades). Rows arrive in the stated order, after the cursor the app resumes from: trades strictly by `(seq, fill)`, orders by `snapshotId`, transfers by `blockNumber` (falling in the two `Newest` queries) |
 | Paging | `first` is 100 (at most 500); a refresh reads at most 20 pages and resumes from its cursor next time. `hasNextPage: true` needs an `endCursor`; each nonempty account-history page must supply a cursor distinct from the starting cursor and all previous page cursors in that read. An empty final page keeps the previous cursor |
 | A bad page | Refused whole, with the field that failed. The list's cursor stays before it, so the app never skips past a row it could not read |
 

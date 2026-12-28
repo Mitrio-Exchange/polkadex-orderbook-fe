@@ -8,7 +8,7 @@
 import { historyHeight } from "@/lib/account/removalHistory";
 import { accountHex, isHex32 } from "./account";
 import { follows, positionOf, type Position } from "./order";
-import { COLLECTION_RECORD, CONNECTION, HEALTH, MARKET_TRADES, MY_QUERY, ORDER_RANGE, ORDER_RECORD, REVOKED_SNAPSHOTS, TRADE_RANGE } from "./queries";
+import { COLLECTION_RECORD, CONNECTION, HEALTH, MARKET_TRADES, MY_QUERY, NEWEST_QUERY, ORDER_RANGE, ORDER_RECORD, REVOKED_SNAPSHOTS, TRADE_RANGE } from "./queries";
 import { INDEXED_MARKET, RowProblem, readDeposit, readHealth, readOrder, readTrade, readWithdrawal } from "./rows";
 import { CollectionSourceChanged } from "./types";
 import type { HistoryKind, IndexerFailure, IndexerHealth, IndexedTrade, Result, RowOf } from "./types";
@@ -313,13 +313,15 @@ export const createIndexerClient = (options: ClientOptions) => {
     signal?: AbortSignal,
     collectionGenesis?: string,
     collectionDeployment?: string | null,
-    range?: HistoryRange
+    range?: HistoryRange,
+    newestFirst = false
   ): Promise<Result<Page<RowOf[K]>>> => {
     const key = accountHex(account);
     if (!key.ok) return fail("malformed", `the account is ${key.problem}`);
     if (range && (!supportsRange(kind) || !validHistoryRange(range))) return fail("malformed", "invalid history date range");
     const dates = range && { fromMs: String(range.fromMs), throughMs: String(range.throughMs) };
-    const query = range ? (kind === "orders" ? ORDER_RANGE : TRADE_RANGE) : MY_QUERY[kind];
+    const query = range ? (kind === "orders" ? ORDER_RANGE : TRADE_RANGE)
+      : newestFirst && !supportsRange(kind) ? NEWEST_QUERY[kind as keyof typeof NEWEST_QUERY] : MY_QUERY[kind];
     return request(query, { account: key.hex, after, first: pageSize, ...dates }, (data) => {
       const source = collectionGenesis === undefined ? undefined : readHealth(data._metadata, "_metadata");
       if (source) {
@@ -340,7 +342,8 @@ export const createIndexerClient = (options: ClientOptions) => {
     }, signal);
   };
 
-  // Pages after `after`, up to the page budget. Rows must arrive in the list's order, after `since`
+  // Pages after `after`, up to the page budget. Rows must arrive in the list's order (`newestFirst`
+  // turns it round), after `since`
   // (the position the cache stands at); an indexer that goes backwards is refused as malformed.
   const pages = async <K extends HistoryKind>(
     kind: K,
@@ -350,7 +353,8 @@ export const createIndexerClient = (options: ClientOptions) => {
     signal?: AbortSignal,
     collectionGenesis?: string,
     collectionDeployment?: string | null,
-    range?: HistoryRange
+    range?: HistoryRange,
+    newestFirst = false
   ): Promise<Collected<RowOf[K]>> => {
     const rows: RowOf[K][] = [];
     let cursor = after;
@@ -359,12 +363,12 @@ export const createIndexerClient = (options: ClientOptions) => {
     let source: IndexerHealth | undefined;
     let count = 0;
     while (count < maxPages) {
-      const result = await page(kind, account, cursor, signal, collectionGenesis, collectionDeployment, range);
+      const result = await page(kind, account, cursor, signal, collectionGenesis, collectionDeployment, range, newestFirst);
       if (!result.ok) return { rows, endCursor: cursor, hasMore: true, pages: count, error: result.error };
       const got = result.value;
       for (let i = 0; i < got.rows.length; i++) {
         const position = positionOf(kind, got.rows[i]);
-        if (last !== null && !follows(last, position)) {
+        if (last !== null && !(newestFirst ? follows(position, last) : follows(last, position))) {
           return { rows, endCursor: cursor, hasMore: true, pages: count, error: { kind: "malformed", detail: `${CONNECTION[kind]}.nodes[${i}] is out of order` } };
         }
         last = position;
@@ -404,7 +408,7 @@ export const createIndexerClient = (options: ClientOptions) => {
     if (previousDeployment !== undefined && previousDeployment !== deployment) {
       return { ...unread, error: fail("deploymentChanged", "the collection source changed since the previous page").error };
     }
-    return { ...await pages(kind, account, after, since, signal, expected, deployment, range), deployment };
+    return { ...await pages(kind, account, after, since, signal, expected, deployment, range, !supportsRange(kind)), deployment };
   };
 
   const transferPages = <K extends "deposits" | "withdrawals">(kind: K, account: string, genesis: string, after: string | null,

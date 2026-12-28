@@ -3,18 +3,18 @@ import { TERMINAL } from "@/copy/terminal";
 import { RecentTransferDetails, transferPageHeaders } from "@/components/wallet/RecentTransferDetails";
 import { LastRead } from "@/components/wallet/HistoryLastRead";
 import { TransferRecordLink } from "@/components/wallet/TransferRecordLink";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { indexerSetting } from "@/config/indexer";
 import { venueConfig } from "@/config/venue";
 import { createIndexerClient } from "@/lib/indexer/client";
 import type { IndexerHealth } from "@/lib/indexer/types";
 import { accountHex } from "@/lib/indexer/account";
-import { blocksBehindTarget } from "@/lib/indexer/coverage";
+import { blocksBehindTarget, isBehind } from "@/lib/indexer/coverage";
 import { HISTORY } from "@/copy/history";
 import { endOfDay, format, parseISO } from "date-fns";
 import { useProfile } from "@orderbook/core/providers/user/profile";
 import { useSessionProvider } from "@orderbook/core/providers/user/sessionProvider";
-import { useRef, useState, type Ref, type ReactElement } from "react";
+import { useEffect, useRef, useState, type Ref, type ReactElement } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { SIMPLE_TRADE as T } from "@/copy/simpleTrade";
 import { WAITING_TRADES } from "@/copy/waitingTrades";
@@ -26,7 +26,7 @@ import {
   useTradeHistory,
   useTransactions,
 } from "@orderbook/core/hooks";
-import { DEFAULT_BATCH_LIMIT } from "@orderbook/core/constants";
+import { DEFAULT_BATCH_LIMIT, QUERY_KEYS } from "@orderbook/core/constants";
 
 import { Page, PageTitle, ConnectGate } from "./_shared";
 import { TERMS } from "@/copy/terms";
@@ -585,7 +585,8 @@ function TransferHistory({ tab, range }: { tab: TransferTab; range: DateRange | 
 
 type TransferPager = ReturnType<typeof useIndexedHistoryPages>;
 function transferPageRead(pages?: readonly { source?: IndexerHealth; readAt?: number }[]) {
-  const page = pages?.[pages.length - 1];
+  // The newest records come first, so nothing newer than the first page was read.
+  const page = pages?.[0];
   if (!page) return undefined;
   // Cached pages from before source coverage was retained still supply their transfer rows.
   if (!page.source) return null;
@@ -633,9 +634,10 @@ function IndexedDeposits({ items, range, checkedAt, url, config, account, emptyS
   const events = data?.pages.flatMap(page => page.rows) ?? [];
   const { rows, checks, unresolved } = useIndexedDeposits(items, events, assets, url, config, account);
   const hasMore = !sourceChanged && list.hasNextPage;
-  const allRead = range && data && !hasMore && list.fetchStatus === "idle" && !list.isError && !unresolved;
+  const behind = !!pageRead && isBehind(pageRead.gap);
+  const allRead = range && data && !behind && !hasMore && list.fetchStatus === "idle" && !list.isError && !unresolved;
   const reportFor = allRead ? { account, genesis: config.genesisHash, indexOnly: !recentAvailable } : undefined;
-  const messages = [allRead && HISTORY.allDepositPages, paused && HISTORY.depositRangePaused, data && HISTORY.depositPagesRead, recentFailed && HISTORY.depositLogFailed, hasMore && HISTORY.depositsRemain,
+  const messages = [allRead && HISTORY.allDepositPages, behind && HISTORY.indexCatchingUp, paused && HISTORY.depositRangePaused, data && HISTORY.depositPagesRead, recentFailed && HISTORY.depositLogFailed, hasMore && HISTORY.depositsRemain,
     list.isError && (sourceChanged ? HISTORY.collectionSourceChanged : HISTORY.depositPagesFailed),
     data && !events.length && !list.isError && HISTORY.depositsEmpty, unresolved && HISTORY.depositMatches].filter(Boolean);
   return <>
@@ -669,12 +671,20 @@ function IndexedSends({ items, range, checkedAt, url, genesis, account, emptySta
   const hasMore = !sourceChanged && list.hasNextPage;
   const issue = sourceChanged ? HISTORY.collectionSourceChanged : HISTORY.collectionsFailed;
   const events = data?.pages.flatMap(page => page.rows) ?? [];
-  const { rows, confirmed, conflict } = mergeCollectedSends(recent, events, [...assets, ...items.map(row => row.asset)]);
+  const { rows, confirmed, conflict, maybeTwice } = mergeCollectedSends(recent, events, [...assets, ...items.map(row => row.asset)]);
   const source = recentAvailable ? HISTORY.collectionsCoverage : HISTORY.onlyCollections;
-  const allRead = range && data && !hasMore && list.fetchStatus === "idle" && !list.isError && !conflict;
+  const behind = !!pageRead && isBehind(pageRead.gap);
+  const allRead = range && data && !behind && !hasMore && list.fetchStatus === "idle" && !list.isError && !conflict;
+  // The exchange's list is older than the records: read it again rather than show one send twice.
+  const lastPageAt = Math.max(...(data?.pages ?? []).map(page => page.readAt ?? 0));
+  const twice = maybeTwice && checkedAt !== undefined && checkedAt < lastPageAt;
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (twice) void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.transactions(account, "WITHDRAW") });
+  }, [twice, queryClient, account]);
   const reportFor = allRead ? { account, genesis, indexOnly: !recentAvailable } : undefined;
   const coverage = data || list.isError ? [data ? source : HISTORY.coverage.withdrawals, hasMore && HISTORY.collectionsRemain,
-    list.isError && issue, conflict && HISTORY.collectionsConflict, allRead && HISTORY.allCollectionPages].filter(Boolean).join(" ") : undefined;
+    list.isError && issue, conflict && HISTORY.collectionsConflict, behind && HISTORY.indexCatchingUp, twice && HISTORY.sendMaybeTwice, allRead && HISTORY.allCollectionPages].filter(Boolean).join(" ") : undefined;
   return <>
     <ReadyToClaim withdrawals={items.filter(row => stillUncollected(row, confirmed))} />
     <div className="px-4 py-2">
@@ -683,6 +693,8 @@ function IndexedSends({ items, range, checkedAt, url, genesis, account, emptySta
       <div role="status" className="text-sm text-muted">
         {data && <p>{source}</p>}
         {hasMore && <p>{HISTORY.collectionsRemain}</p>}
+        {behind && <p>{HISTORY.indexCatchingUp}</p>}
+        {twice && <p>{HISTORY.sendMaybeTwice}</p>}
         {paused && <p>{HISTORY.rangeReadPaused}</p>}
         {allRead && <p>{HISTORY.allCollectionPages}</p>}
         {list.isError && <p>{issue}</p>}

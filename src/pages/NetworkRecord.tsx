@@ -1,27 +1,30 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { venueConfig } from "@/config/venue";
 import { HISTORY as T } from "@/copy/history";
 import { readTransferRecord } from "@/lib/indexer/transferRecord";
 import { HISTORY_TAB, historyLink } from "@/lib/routes/history";
-import { recordTarget } from "@/lib/routes/transferRecord";
+import { recordClaim, recordTarget } from "@/lib/routes/transferRecord";
 import { Button, Card } from "@/ui";
 
 export function NetworkRecord() {
   // A link to a different transfer starts with its own retry and focus state.
-  return <TransferRecord key={useLocation().pathname} />;
+  const { pathname, search } = useLocation();
+  return <TransferRecord key={pathname + search} />;
 }
 
 function TransferRecord() {
   const { genesis, venue, pallet, kind, height, id } = useParams();
   const config = venueConfig.ok ? venueConfig.config : null;
-  const target = config && config.genesisHash.toLowerCase() === genesis?.toLowerCase() &&
+  const claim = recordClaim(useSearchParams()[0]);
+  const target = claim !== null && config && config.genesisHash.toLowerCase() === genesis?.toLowerCase() &&
     String(config.venueId) === venue && config.pallet === pallet ? recordTarget(kind, height, id) : null;
   const read = useQuery({ queryKey: ["finalized-transfer", config?.rpcUrl, genesis, venue, pallet, kind, height, id],
     enabled: !!config && !!target, retry: false, networkMode: "always",
     queryFn: ({ signal }) => readTransferRecord(config!, target!, signal) });
   const row = read.data;
+  const differs = !!row && !!claim && (row.account !== claim.account || row.asset !== claim.asset || row.units !== claim.amount);
   const noticeId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const followRetry = useRef(false);
@@ -51,6 +54,7 @@ function TransferRecord() {
             }}>{T.retryRecord}</Button>
         </>
         : !row ? <p role="status">{T.readingRecord}</p>
+        : differs ? <p role="alert">{T.recordDiffers}</p>
         : <dl className="grid gap-x-3 text-sm [&_dt]:mt-2 [&_dt]:text-muted sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-y-2 sm:[&_dt]:mt-0">
           <dt>{T.recordType}</dt><dd>{kind === "deposit" ? T.recordDeposit : T.recordCollection}</dd>
           {row.destination && <><dt>{T.recordDestination}</dt><dd>{T.payout[row.destination]}</dd></>}
