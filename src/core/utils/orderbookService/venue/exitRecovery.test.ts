@@ -55,14 +55,17 @@ it("uses one finalized head for the gate, ledger, deposit logs and paid markers"
 it("names the coin and the fee's coin when the network does, and still pays when it does not", async () => {
   expect((await prepare()).map(p => p.coin)).toEqual([null, null]);
   const text = (v: unknown) => ({ toString: () => String(v), toUtf8: () => String(v) });
+  let name = "USDT";
   const node = { ...api, rpc: { ...api.rpc, system: { properties: async () => ({
     tokenSymbol: { isSome: true, unwrap: () => [text("PDEX")] }, tokenDecimals: { isSome: true, unwrap: () => [text(12)] } }) } },
-    at: vi.fn(async () => ({ ...at, query: { ...query && at.query, assets: { metadata: async () => ({ symbol: text("USDT"), decimals: text(6) }) } } })) };
+    at: vi.fn(async () => ({ ...at, query: { ...query && at.query, assets: { metadata: async () => ({ symbol: text(name), decimals: text(6) }) } } })) };
   fixture.connect.mockReturnValue({ ready: Promise.resolve(node), disconnect: close });
   const plans = await prepare();
   expect(plans.map(p => p.coin)).toEqual([{ symbol: "PDEX", decimals: 12 }, { symbol: "USDT", decimals: 6 }]);
   expect(await quoteExit(cfg, plans[1], stop())).toMatchObject({ fee: "30", feeCoin: { symbol: "PDEX", decimals: 12 } });
   expect(tx.mock.calls.at(-1)?.[2]).toEqual({ Local: "7" });
+  name = "pdex";
+  expect((await prepare()).map(p => p.coin)).toEqual([{ symbol: "PDEX", decimals: 12 }, null]);
 });
 it("does not let a slow coin name use up the time of the payment check", async () => {
   vi.useFakeTimers();

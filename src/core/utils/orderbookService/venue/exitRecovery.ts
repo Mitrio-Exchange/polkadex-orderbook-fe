@@ -7,7 +7,7 @@ import { exitArguments, exitProofs, type ExitArguments } from "@/venue/exit";
 import { exitGate } from "@/venue/exitGate";
 import { blockWaitMs } from "@/lib/chain/blockWait";
 import { blockTimeAt, type ClockAt } from "./blockTime";
-import { EXIT_COIN_TIMEOUT_MS, exitCoin, plainCoin, type ExitCoin } from "./exitCoin";
+import { exitCoin, plainCoin, type ExitCoin } from "./exitCoin";
 import { observeExit } from "./exitReceipt";
 import { exitSigner } from "./exitSigner";
 import { exitStatusOf, exitUnavailable, type ExitStatus } from "./exitStatus";
@@ -54,9 +54,9 @@ export async function readExitGate(network: Network, signal: AbortSignal) {
     return await withNode(network, signal, async (api, cfg) => {
       const { at, status } = await transferDeadline(() => finalState(api, cfg), RECOVERY_NODE_TIMEOUT, signal);
       if (status.state !== "closed" || status.opensAt === null) return status;
-      // The reason is known by now. A slow block time leaves out the time, not the reason.
-      const blockTimeMs = await transferDeadline(() => blockTimeAt(api, at as unknown as ClockAt, Number(status.now)), EXIT_COIN_TIMEOUT_MS, signal)
-        .catch(() => null);
+      // The reason is known by now. blockTimeAt has a limit of its own and never rejects, so a slow
+      // block time leaves out the time, not the reason.
+      const blockTimeMs = await blockTimeAt(api, at as unknown as ClockAt, Number(status.now));
       signal.throwIfAborted();
       const opensInMs = blockWaitMs(status.opensAt, status.now, blockTimeMs);
       return opensInMs === null ? status : { ...status, opensInMs };
