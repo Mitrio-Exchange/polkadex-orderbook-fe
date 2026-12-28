@@ -187,6 +187,64 @@ describe("linked keys page with its real query hook", () => {
     expect(screen.queryByText(R.feeLoading)).not.toBeInTheDocument();
     expect(state.estimate).not.toHaveBeenCalled();
   });
+  it("updates an open disclosure when a second key with the same ends appears and leaves", async () => {
+    const { client } = open();
+    const summary = await screen.findByText(T.details, { selector: "summary" });
+    await userEvent.click(summary);
+    const other = state.proxy.slice(0, 10) + "33".repeat(24) + state.proxy.slice(-8);
+    state.read.mockResolvedValueOnce({ ...snapshot(), devices: [
+      { address: other, scope: null }, { address: state.proxy, scope: null },
+    ] });
+    await act(async () => { await refreshAccounts(client); });
+    await screen.findByText(T.slots("2", "7"));
+    expect(summary).toHaveAccessibleName(T.details + " " + state.proxy);
+    expect(summary.closest("details")).toHaveAttribute("open");
+    await act(async () => { await refreshAccounts(client); });
+    await screen.findByText(T.slots("1", "7"));
+    expect(summary).toHaveAccessibleName(T.details + " 0x22222222…22222222");
+    expect(summary).toHaveFocus();
+    expect(state.sign).not.toHaveBeenCalled();
+  });
+
+  it("distinguishes linked keys with matching shortened addresses without clipping the label", async () => {
+    const other = state.proxy.slice(0, 10) + "33".repeat(24) + state.proxy.slice(-8);
+    state.read.mockResolvedValueOnce({ ...snapshot(), devices: [
+      { address: state.proxy, scope: null }, { address: other, scope: null },
+    ] });
+    open();
+    await screen.findByText(T.slots("2", "7"));
+    const summaries = screen.getAllByText(T.details, { selector: "summary" });
+    for (const [index, address] of [state.proxy, other].entries()) {
+      expect(summaries[index]).toHaveAccessibleName(T.details + " " + address);
+      expect(screen.getByText(address)).toHaveClass("break-all");
+    }
+  });
+
+  it("identifies network details by linked key and opens only that key's limits", async () => {
+    const other = "0x" + "33".repeat(32);
+    state.read.mockResolvedValueOnce({ ...snapshot(), devices: [
+      { address: state.proxy, scope: null }, { address: other, scope: null },
+    ] });
+    open();
+    await screen.findByText(T.slots("2", "7"));
+    const summaries = screen.getAllByText(T.details, { selector: "summary" });
+    expect(summaries).toHaveLength(2);
+    for (const address of [state.proxy, other]) {
+      const key = address.slice(0, 10) + "…" + address.slice(-8);
+      const label = screen.getByText(key);
+      const summary = summaries.find(item => !!(label.compareDocumentPosition(item) & Node.DOCUMENT_POSITION_FOLLOWING));
+      expect(summary).toHaveAccessibleName(T.details + " " + key);
+    }
+    const [first, second] = summaries;
+    second.focus();
+    await userEvent.click(second);
+    expect(second.closest("details")).toHaveAttribute("open");
+    expect(first.closest("details")).not.toHaveAttribute("open");
+    expect(second).toHaveFocus();
+    expect(state.sign).not.toHaveBeenCalled();
+    expect(state.remove).not.toHaveBeenCalled();
+  });
+
   it("reads chain access without a local key or any wallet action", async () => {
     open();
     expect(await screen.findByText(T.slots("1", "7"))).toBeInTheDocument();

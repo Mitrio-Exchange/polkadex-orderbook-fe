@@ -1,4 +1,5 @@
 import { KeyLockFixture } from "./key-lock";
+import { DevicePermissions } from "../../src/components/account/DevicePermissions";
 import { OrderRecovery } from "../../src/components/trading/OrderRecovery";
 import { Deposit } from "../../src/pages/Deposit";
 import { RpcUnavailable } from "../../src/components/common/RpcUnavailable";
@@ -105,6 +106,12 @@ createRoot(document.getElementById("root")!).render(
                   : [String(12 - index), "1"])}
                 onPick={() => {}} />
             ))}
+          </div>
+        ) : params.has("permissions") ? (
+          <div className="p-4">
+            <DevicePermissions keyLabel="Device 2" assets={[]} dailyWindow="7200" block="1000"
+              scope={{ markets: ["native_local:18446744073709551615"], perOrder: "340282366920938463463374607431768211455",
+                rolling: null, expiresAt: "18446744073709551615" }} />
           </div>
         ) : params.has("setup") ? (
           <Modal open title="Connect wallet" onClose={() => {}}>
