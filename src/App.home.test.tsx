@@ -108,6 +108,17 @@ describe("network record links", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("The network holds another wallet, coin or amount there. Do not rely on this link.");
     for (const shown of [blockHash, transaction, account]) expect(screen.queryByText(shown)).toBeNull();
   });
+  it("checks the details again when a link to the same record names another wallet", async () => {
+    networkFixture();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[recordPath("deposit", "4790-0") + claim()]}>
+      <App /><Link to={recordPath("deposit", "4790-0") + claim({ wallet: "0x" + "33".repeat(32) })}>Other details</Link>
+    </MemoryRouter></QueryClientProvider>);
+    await screen.findByText(blockHash);
+    fireEvent.click(screen.getByRole("link", { name: "Other details" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Do not rely on this link.");
+    expect(screen.queryByText(blockHash)).toBeNull();
+  });
   it("does not read the network for a link whose details cannot be read", async () => {
     networkFixture();
     openRecord(recordPath("deposit", "4790-0") + "?wallet=5Main");

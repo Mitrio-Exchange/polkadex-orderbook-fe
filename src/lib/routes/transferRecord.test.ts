@@ -19,7 +19,7 @@ describe("what a link says about a record", () => {
   });
   it("says nothing for a link without them, and refuses one it cannot read in full", () => {
     expect(read("")).toBeUndefined(); expect(read("other=1")).toBeUndefined();
-    expect(read(text)).toEqual(claim); expect(read(text.replace("local:7", "native"))).toEqual({ ...claim, asset: "native" });
+    expect(read(text)).toEqual(claim); expect(read(text.replaceAll("ab", "AB"))).toEqual(claim); expect(read(text.replace("local:7", "native"))).toEqual({ ...claim, asset: "native" });
     for (const bad of [text.replace(/&units.*/, ""), text + "&units=1", text.replace("local:7", "local:x"), text.replace("local:7", "Coin"),
       text.replace("30000000", "-1"), text.replace("30000000", "1.5"), text.replace("30000000", "9".repeat(60)), text.replace(account, "0x12")]) {
       expect(read(bad), bad).toBeNull();

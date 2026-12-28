@@ -2075,15 +2075,43 @@ describe("collection evidence in Sends to wallet", () => {
     expect(await screen.findByText(HISTORY.sendMaybeTwice)).toBeVisible();
     expect(again).toHaveBeenCalledTimes(1);
     expect(again).toHaveBeenCalledWith({ queryKey: QUERY_KEYS.transactions(wallet.main, "WITHDRAW") });
-    // A newer list still names a pending send: it is another one.
+    // A newer list that still gives no reference proves nothing. The note stays, and nothing is read again.
     transferReads.withdrawCheckedAt = Date.now() + 1_000;
     view.rerender(<QueryClientProvider client={history}><MemoryRouter initialEntries={[historyLink(HISTORY_TAB.withdrawals)]}><History /></MemoryRouter></QueryClientProvider>);
+    expect(screen.getByText(HISTORY.sendMaybeTwice)).toBeVisible(); expect(again).toHaveBeenCalledTimes(1);
+    expect((await downloadHistoryCsv()).join()).toContain(HISTORY.sendMaybeTwice);
+    // The reference names it as the collected send: one row, and no note.
+    lists = { ...ROWS, allWithdrawals: [collected] };
+    view.rerender(<QueryClientProvider client={history}><MemoryRouter initialEntries={[historyLink(HISTORY_TAB.withdrawals)]}><History /></MemoryRouter></QueryClientProvider>);
+    expect(screen.getAllByText("Send reference 12-0")).toHaveLength(1);
     expect(screen.queryByText(HISTORY.sendMaybeTwice)).toBeNull();
     again.mockRestore();
   });
   it.each([["another amount", { amountText: "3" }], ["another coin", { asset: { id: "local:9", ticker: "VQ", decimal: 6 } }]])("does not doubt a pending send of %s", async (_name, change) => {
     const { snapshot_id, index, ...pending } = collected;
     lists = { ...ROWS, allWithdrawals: [{ ...pending, status: "PENDING", ...change }] };
+    transferReads.withdrawCheckedAt = Date.now() - 20_000;
+    serve([collectionResult]);
+    start();
+    await userEvent.click(loadCollections());
+    await screen.findByText("Network height 4826");
+    expect(screen.queryByText(HISTORY.sendMaybeTwice)).toBeNull();
+  });
+  it("does not read again a list that is newer than the records", async () => {
+    const { snapshot_id, index, ...pending } = collected;
+    lists = { ...ROWS, allWithdrawals: [{ ...pending, status: "PENDING" }] };
+    transferReads.withdrawCheckedAt = Date.now() + 60_000;
+    const again = vi.spyOn(history, "invalidateQueries");
+    serve([collectionResult]);
+    start();
+    await userEvent.click(loadCollections());
+    expect(await screen.findByText(HISTORY.sendMaybeTwice)).toBeVisible();
+    expect(again).not.toHaveBeenCalled();
+    again.mockRestore();
+  });
+  it("does not doubt a pending send when the collected one is listed with its reference", async () => {
+    const { snapshot_id, index, ...pending } = collected;
+    lists = { ...ROWS, allWithdrawals: [{ ...pending, status: "PENDING" }, collected] };
     transferReads.withdrawCheckedAt = Date.now() - 20_000;
     serve([collectionResult]);
     start();
@@ -2128,16 +2156,18 @@ describe("indexed deposits in Funds added", () => {
     database.clear(); depositNonceRead.mockReset(); wallet.main = "5Main"; wallet.trade = "5Trade";
     historySource = { state: "none" }; vi.unstubAllGlobals();
   });
-  it("does not call the deposits complete while the index is catching up", async () => {
+  it.each([0, 1])("does not call the deposits complete while the index is catching up (%i found)", async found => {
     lists = { ...ROWS, deposits: [] };
     transferReads.depositCheckedAt = Date.now();
-    const page = answer([]);
+    const page = answer(found ? [verified] : []);
     mount([{ data: { ...page.data, _metadata: { ...healthFixture.data._metadata, lastProcessedHeight: "4840", targetHeight: "4846" } } }]);
     await chooseDepositDay(new Date("2026-11-18T09:54:00Z"));
     await userEvent.click(rangeDeposits());
     expect(await screen.findByText(HISTORY.indexCatchingUp)).toBeVisible();
     expect(screen.queryByText(depositsComplete)).toBeNull();
     expect(screen.queryByRole("button", { name: "Save details for these dates" })).toBeNull();
+    if (found) { const [header, row] = await downloadHistoryCsv();
+      expect(row.split(",")[header.split(",").indexOf("Rows shown")]).toContain(HISTORY.indexCatchingUp); }
   });
   it("links an indexed deposit to its network event even when it has no transaction hash", async () => {
     const bridge = depositFixture.data.venueDeposits.nodes[1];
@@ -2550,6 +2580,22 @@ describe("indexed trade range export", () => {
       nodes: ids.map(id => ({ id })), pageInfo: { endCursor: cursor, hasNextPage: more },
     } } };
   }
+
+  it.each([0, 1])("does not call the trades complete while the index is catching up (%i found)", async found => {
+    wallet.trade = "5Trade"; lists = { ...ROWS, trades: [] };
+    const rows = page(found ? [buy] : [], found ? "last" : null);
+    serve([{ data: { ...rows.data, _metadata: { ...healthFixture.data._metadata, lastProcessedHeight: 4840, targetHeight: 4846 } } }]);
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    expect(await screen.findByText(HISTORY.indexCatchingUp)).toBeVisible();
+    expect(screen.queryByText(HISTORY.indexedTradesComplete)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save details for these dates" })).toBeNull();
+    if (!found) return;
+    for (const name of [download, "Export trades for these dates"]) {
+      const [header, row] = await downloadHistoryCsv(name), shown = row.split(",")[header.split(",").indexOf("Rows shown")];
+      expect(shown, name).toContain(HISTORY.indexCatchingUp); expect(shown, name).not.toContain(HISTORY.indexedTradesComplete);
+    }
+  });
 
   it("checks all withdrawn snapshot pages for the completed trade range before marking its receipt and CSV", async () => {
     const calls = serveSnapshotReads([page([buy], "trades")], [
@@ -5505,6 +5551,18 @@ describe("indexed order history for the selected dates", () => {
     expect(screen.queryByRole("list", { name: "Indexed orders" })).toBeNull();
     expect(screen.queryByRole("button", { name: save })).toBeNull();
     view.unmount();
+  });
+  it("says in both order files that the index was catching up", async () => {
+    wallet.trade = "5Trade"; lists = { ...ROWS, orderHistory: [] };
+    const rows = page([first], "last");
+    rows.data._metadata = { ...rows.data._metadata, lastProcessedHeight: 4840, targetHeight: 4846 };
+    open([rows]);
+    await userEvent.click(screen.getByRole("button", { name: read }));
+    for (const name of [save, combinedOrders]) {
+      await screen.findByRole("button", { name });
+      const [header, row] = await downloadHistoryCsv(name), shown = row.split(",")[header.split(",").indexOf("Rows shown")];
+      expect(shown, name).toContain(HISTORY.indexCatchingUp); expect(shown, name).not.toContain(HISTORY.indexedOrdersComplete);
+    }
   });
   it.each([[4846, false], [4845, true]])("offers an empty order file only when the index is near the network (%i)", async (targetHeight, offered) => {
     const empty = page([], null);
