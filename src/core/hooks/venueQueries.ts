@@ -47,19 +47,20 @@ export const within = <T extends { timestamp: Date }>(rows: T[], from: Date, to:
 export const historyRangePage = <T extends { timestamp: Date }>(rows: T[], from: Date, to: Date) => {
   let earliest = Infinity;
   let latest = -Infinity;
-  let hasUndated = false;
+  const undated: T[] = [];
   for (const row of rows) {
     const time = row.timestamp.getTime();
     if (!Number.isFinite(time)) {
-      hasUndated = true;
+      undated.push(row);
       continue;
     }
     earliest = Math.min(earliest, time);
     latest = Math.max(latest, time);
   }
   return {
-    data: within(rows, from, to),
-    hasUndated,
+    // A record without a date may belong to these dates, so it is shown, and said to have none.
+    data: [...within(rows, from, to), ...undated],
+    hasUndated: undated.length > 0,
     observedDates: Number.isFinite(earliest)
       ? { earliest: new Date(earliest).toISOString(), latest: new Date(latest).toISOString() }
       : null,

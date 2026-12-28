@@ -3,6 +3,7 @@ import { Ifilters } from "@orderbook/core/providers/types";
 import { useProfile } from "@orderbook/core/providers/user/profile";
 import { useInfiniteQuery } from "@tanstack/react-query";
 
+import { sortOrdersDescendingTime } from "../helpers";
 import { QUERY_KEYS } from "../constants";
 import { venueService } from "../utils/orderbookService/venue/service";
 import { useSessionProvider } from "../providers/user/sessionProvider";
@@ -60,11 +61,7 @@ export function useTradeHistory(
 
   const list = useMemo(() => {
     const tradeHistory = data?.pages?.flatMap((page) => page.data) ?? [];
-    return tradeHistory.sort((a, b) => {
-      const timestampA = new Date(a.timestamp).getTime();
-      const timestampB = new Date(b.timestamp).getTime();
-      return timestampB - timestampA;
-    });
+    return sortOrdersDescendingTime(tradeHistory);
   }, [data?.pages]);
 
   const updatedTradeList = useMemo(() => {

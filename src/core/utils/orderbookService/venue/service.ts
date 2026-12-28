@@ -932,6 +932,7 @@ export const createVenueService = (deps: {
     markets,
     tradeSnapshotAnchor: chain.tradeSnapshotAnchor,
     tradeSnapshotPage: chain.tradeSnapshotPage,
+    blockTimeMs: async (): Promise<number | null> => await chain.blockTimeMs?.() ?? null,
     // Venue ruling 82: whether the forced exit is open, and if not why, in plain words (exitStatus.ts).
     // Public: no session, no account. For the exit screen of sprint 19; no screen reads it yet. A
     // failed read, or a runtime with no exit yet, is "unavailable" in the deck's words, never thrown

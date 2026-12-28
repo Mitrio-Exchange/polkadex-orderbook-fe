@@ -4,10 +4,12 @@ import { HISTORY as H } from "@/copy/history";
 import { blocksBehindTarget, isBehind } from "@/lib/indexer/coverage";
 import { accountHex } from "@/lib/indexer/account";
 import { mergeRows, withRevocations } from "@/lib/indexer/cache";
-import type { Trade } from "@orderbook/core/utils/orderbookService/types";
+import type { Market, Trade } from "@orderbook/core/utils/orderbookService/types";
 import type { IndexedOrder, RowOf } from "@/lib/indexer/types";
 import { walletTradeLegs, type WalletTradeLeg } from "@/lib/indexer/tradeReceipts";
 import { venueConfig } from "@/config/venue";
+import { useLagTime } from "@orderbook/core/hooks/useLagTime";
+import { useOrderbookService } from "@orderbook/core/providers/public/orderbookServiceProvider/useOrderbookService";
 import { snapshotKey, type SnapshotReads } from "@/lib/indexer/tradeFile";
 import { IndexedTradeList, TradeSnapshotReads, type TradeSnapshotScope } from "./IndexedTradeList";
 import { tradeHeaders, tradeCsvCells, type IndexRangeRead } from "./TradeCsv";
@@ -39,9 +41,10 @@ export type IndexedHistoryRange = { url?: string; genesis: string; account: stri
 type RangeKind = "orders" | "trades";
 type RangeFormat<K extends RangeKind, R> = {
   kind: K; headers: string[]; read: string; save: string; file: string; note: (rows: R[]) => string | null;
+  unlisted?: (rows: R[]) => boolean;
   complete: string; empty: string; conflict: string; partial: string;
   count: (n: number) => string;
-  format: (rows: RowOf[K][], account: string, withdrawn: ReadonlySet<string>, recent?: Trade[], reads?: SnapshotReads) => R[] | null;
+  format: (rows: RowOf[K][], account: string, withdrawn: ReadonlySet<string>, recent?: Trade[], reads?: SnapshotReads, markets?: readonly Market[]) => R[] | null;
   cells: (row: R, reads?: SnapshotReads) => string[];
   List: ComponentType<{ rows: R[]; snapshotScope?: TradeSnapshotScope }>;
 };
@@ -61,6 +64,7 @@ const orders: RangeFormat<"orders", CheckedOrder> = {
 };
 const trades: RangeFormat<"trades", WalletTradeLeg> = {
   cells: tradeCsvCells, List: IndexedTradeList,
+  unlisted: rows => rows.some(leg => !leg.listed),
   note: rows => {
     const buys = rows.filter(leg => leg.side === "buy");
     if (!buys.some(leg => leg.gross === null)) return null;
@@ -71,7 +75,7 @@ const trades: RangeFormat<"trades", WalletTradeLeg> = {
   kind: "trades", headers: tradeHeaders, read: H.readIndexedTrades, save: H.exportIndexedTrades, file: H.indexedFile,
   complete: H.indexedTradesComplete, empty: H.indexedTradesEmpty,
   conflict: H.indexedTradesConflict, partial: H.indexedTradesPartial, count: H.indexedTradeCount,
-  format: (rows, account, withdrawn, recent, reads) => walletTradeLegs(withRevocations("trades", rows, withdrawn), account, recent, reads),
+  format: (rows, account, withdrawn, recent, reads, markets) => walletTradeLegs(withRevocations("trades", rows, withdrawn), account, recent, reads, markets),
 };
 
 type HistoryRenderer<R> = (rows: R[] | null, indexRead: IndexRangeRead | null, snapshotScope?: TradeSnapshotScope) => ReactNode;
@@ -124,6 +128,8 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
   const { url, genesis, account, from, through, view } = props;
   const { list, readRange, reading, stopRange, paused, sourceChanged } =
     useIndexedHistoryPages(view.kind, url ?? "", genesis, account, from.getTime(), through.getTime());
+  const { markets } = useOrderbookService();
+  const lagTime = useLagTime();
   const [orderReadVersion, setOrderReadVersion] = useState(0);
   function startRange() {
     if (view.kind === "orders") setOrderReadVersion(previous => previous + 1);
@@ -141,7 +147,7 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
   const network = key.ok && venueConfig.ok ? shared.network : undefined;
   const withdrawalNote = records.length ? (lastPage?.withdrawalsChecked ? H.withdrawnChecked : H.withdrawnGap) : "";
   function content(snapshotScope?: TradeSnapshotScope) {
-    const rows = key.ok && complete ? view.format(records, key.hex, withdrawals, props.recent, snapshotScope?.reads) : null;
+    const rows = key.ok && complete ? view.format(records, key.hex, withdrawals, props.recent, snapshotScope?.reads, markets) : null;
     const List = view.List;
     const note = rows?.length ? view.note(rows) : null;
     const count = view.kind === "trades" ? records.length : rows?.length ?? 0;
@@ -165,9 +171,10 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
       {indexRead && rows && <>
         <p className="text-xs text-muted">{covered}</p>
         {readAt !== undefined && <LastRead checkedAt={readAt} label={H.indexedLastRead} />}
-        <p className="text-xs text-muted">{gap === null ? H.sourceUnknown : gap === 0n ? H.lastPageAtTarget : H.lastPageBehind(gap)}</p>
+        <p className="text-xs text-muted">{gap === null ? H.sourceUnknown : gap === 0n ? H.lastPageAtTarget : H.lastPageBehind(gap, lagTime(gap))}</p>
         {withdrawalNote && <p className="text-xs text-muted">{withdrawalNote}</p>}
         {note && <p className="text-xs text-muted">{note}</p>}
+        {view.unlisted?.(rows) && <p className="text-xs text-muted">{H.marketUnlisted}</p>}
         {props.renderDownload?.(rows, indexRead)}
         <ExportCsvButton rows={rows} headers={[...view.headers, H.rangeStart, H.rangeEnd, H.lastReadColumn, H.coverageColumn, H.lastPageHeight, H.lastPageTarget, H.lastPageGap, H.withdrawnColumn]}
           label={view.save} filenameLabel={view.file}

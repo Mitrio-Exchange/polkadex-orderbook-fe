@@ -53,6 +53,12 @@ describe("within", () => {
 });
 
 describe("dated records in the full exchange read", () => {
+  it("keeps records without a date after the dated ones, and says that there are some", () => {
+    const rows = [NaN, 15, 30].map(time => ({ timestamp: new Date(time) }));
+    const page = historyRangePage(rows, new Date(10), new Date(20));
+    expect(page.data).toEqual([rows[1], rows[0]]); expect(page.hasUndated).toBe(true);
+    expect(historyRangePage([rows[1]], new Date(10), new Date(20)).hasUndated).toBe(false);
+  });
   it.each([
     [[], null],
     [[NaN], null],

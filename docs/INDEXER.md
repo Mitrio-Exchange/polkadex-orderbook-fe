@@ -279,7 +279,10 @@ gross in a validated exchange receipt, leaves both totals blank and names
 the reason. A missing or incomplete exchange receipt alone cannot invalidate
 a checked file. A fresh range read or a withdrawn record removes the file
 as an amount source. A separately matched exchange receipt can still supply
-its own figures. Without either source, buy totals remain unknown.
+its own figures. If the exchange has no record of the trade, the record is not
+withdrawn and no check of it was made, the size comes from the lot size in the
+current market list, and a note says so. Otherwise the totals remain unknown.
+Whole coin amounts, the size and the price in the files use the same source.
 
 The completed range also appears on the Trade History screen, newest trade
 first. A shared timestamp is ordered by exact sequence and fill position. A

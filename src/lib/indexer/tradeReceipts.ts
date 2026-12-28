@@ -1,7 +1,7 @@
-import type { Trade } from "@orderbook/core/utils/orderbookService/types";
+import type { Asset, Market, Trade } from "@orderbook/core/utils/orderbookService/types";
 import { appMarketId } from "@orderbook/core/utils/orderbookService/venue/mapping";
 import { coinUnits } from "@/lib/wallet/exactCapacity";
-import { signedTrade, type SnapshotReads } from "./tradeFile";
+import { signedTrade, snapshotKey, type SnapshotReads } from "./tradeFile";
 import { fromAppTrade } from "./merge";
 import type { IndexedTrade } from "./types";
 
@@ -14,26 +14,51 @@ export type WalletTradeLeg = {
   gross: string | null;
   net: string | null;
   buyEvidence?: "file" | "excessFee" | "conflict";
+  /** The size in the base coin's smallest units. */
+  baseUnits: string | null;
+  /** Nothing gave the size, so it comes from the lot size in the market list of today. */
+  fromLots?: true;
+  /** The market as the exchange lists it now. The index gives only IDs and smallest units. */
+  listed?: ListedMarket;
 };
+export type ListedMarket = { id: string; name: string; base: Asset; quote: Asset; terms?: { lot: bigint; tick: bigint } };
 
-// A recent wallet receipt is in whole coins. Compare both sources in exact smallest units
-// before attributing its gross and net to the wallet's indexed buy.
-function buyAmounts(fill: IndexedTrade, role: WalletTradeLeg["role"], fee: string, trade: Trade) {
-  if (trade.side !== "Bid" || trade.isReverted || fromAppTrade(trade)?.tsMs !== fill.tsMs ||
+/** The one listed market with this ID. Its coins must be the two that the index names. */
+export function listedMarket(markets: readonly Market[], id: string): ListedMarket | undefined {
+  const found = markets.filter(market => market.id === appMarketId(id));
+  const [market] = found;
+  if (found.length !== 1 || !market.baseAsset || !market.quoteAsset || `${market.baseAsset.id}_${market.quoteAsset.id}` !== id) return undefined;
+  const { lot, tick } = market.orderTerms ?? {};
+  const terms = [lot, tick].every(text => text !== undefined && /^[1-9][0-9]*$/.test(text)) ? { lot: BigInt(lot!), tick: BigInt(tick!) } : undefined;
+  return { id: market.id, name: market.name, base: market.baseAsset, quote: market.quoteAsset, terms };
+}
+
+// The size of an exchange record in smallest units, if it is this side of the indexed trade.
+function recordedSize(fill: IndexedTrade, role: WalletTradeLeg["role"], side: Trade["side"], trade: Trade) {
+  if (trade.side !== side || trade.isReverted || fromAppTrade(trade)?.tsMs !== fill.tsMs ||
       trade.market?.id !== appMarketId(fill.market)) return null;
   const execution = trade.execution;
   if (execution && (execution.role !== role || execution.price !== fill.price || execution.lots !== fill.lots)) return null;
   const { baseAsset: base, quoteAsset: quote } = trade.market;
+  if (!base || !quote || fill.market !== `${base.id}_${quote.id}` ||
+      coinUnits(trade.quote_qty, quote.decimal)?.toString() !== fill.quoteAmount) return null;
+  const units = coinUnits(trade.base_qty, base.decimal);
+  return units === null ? null : { units, base };
+}
+
+// A recent wallet receipt is in whole coins. Compare both sources in exact smallest units
+// before attributing its gross and net to the wallet's indexed buy.
+function buyAmounts(fill: IndexedTrade, role: WalletTradeLeg["role"], fee: string, trade: Trade) {
+  const size = recordedSize(fill, role, "Bid", trade);
   const receipt = trade.received;
-  if (!receipt?.coin || !base || !quote || receipt.coin !== base.ticker ||
-      fill.market !== `${base.id}_${quote.id}`) return null;
+  if (!size || !receipt?.coin || receipt.coin !== size.base.ticker) return null;
+  const { base } = size;
 
   const gross = coinUnits(receipt.gross, base.decimal);
   const net = coinUnits(receipt.net, base.decimal);
   const charged = coinUnits(receipt.fee, base.decimal);
   if (gross === null || net === null || charged?.toString() !== fee || gross - charged !== net ||
-      gross !== coinUnits(trade.base_qty, base.decimal) ||
-      coinUnits(trade.quote_qty, quote.decimal)?.toString() !== fill.quoteAmount) return null;
+      gross !== size.units) return null;
   return { gross: gross.toString(), net: net.toString() };
 }
 
@@ -47,6 +72,14 @@ function matchedBuy(fill: IndexedTrade, role: WalletTradeLeg["role"], fee: strin
     agreed = amounts;
   }
   return agreed;
+}
+
+// The size of a sale: what the checked file and the exchange agree on, or the one that knows it.
+function soldSize(fill: IndexedTrade, role: WalletTradeLeg["role"], candidates: Trade[] = [], reads?: SnapshotReads): string | null {
+  const own = fill.maker === fill.taker ? [] : candidates.map(trade => recordedSize(fill, role, "Ask", trade)?.units.toString() ?? null);
+  const signed = signedTrade(fill, reads)?.baseAmount;
+  const known = new Set(signed === undefined ? own : [signed, ...own.filter(units => units !== null)]);
+  return known.size === 1 ? [...known][0] : null;
 }
 
 function buyReceipt(fill: IndexedTrade, role: WalletTradeLeg["role"], fee: string, candidates?: Trade[], reads?: SnapshotReads):
@@ -66,7 +99,8 @@ function buyReceipt(fill: IndexedTrade, role: WalletTradeLeg["role"], fee: strin
 }
 
 // A self-trade contributes one fill and two distinct receipts for the wallet.
-export function walletTradeLegs(fills: IndexedTrade[], account: string, recent: readonly Trade[] = [], reads?: SnapshotReads): WalletTradeLeg[] | null {
+export function walletTradeLegs(fills: IndexedTrade[], account: string, recent: readonly Trade[] = [], reads?: SnapshotReads,
+  markets: readonly Market[] = []): WalletTradeLeg[] | null {
   const byId = new Map<string, Trade[]>();
   for (const trade of recent) {
     const group = byId.get(trade.tradeId);
@@ -79,16 +113,23 @@ export function walletTradeLegs(fills: IndexedTrade[], account: string, recent: 
     if (ids.has(fill.id) || (fill.maker !== account && fill.taker !== account)) return null;
     ids.add(fill.id);
     const [base, quote] = fill.market.split("_");
+    const listed = listedMarket(markets, fill.market);
     for (const role of ["maker", "taker"] as const) {
       if (fill[role] !== account) continue;
       const maker = role === "maker";
       const selling = maker === (fill.makerSide === "sell");
       const fee = maker ? fill.makerFee : fill.takerFee;
       if (selling && BigInt(fee) > BigInt(fill.quoteAmount)) return null;
-      const amounts = selling
-        ? { gross: fill.quoteAmount, net: String(BigInt(fill.quoteAmount) - BigInt(fee)) }
-        : buyReceipt(fill, role, fee, byId.get(fill.id), reads);
-      legs.push({ fill, role, side: selling ? "sell" : "buy", coin: selling ? quote : base, fee, ...amounts });
+      const candidates = byId.get(fill.id);
+      const leg: WalletTradeLeg = { fill, role, side: selling ? "sell" : "buy", coin: selling ? quote : base, fee,
+        ...(selling ? { gross: fill.quoteAmount, net: String(BigInt(fill.quoteAmount) - BigInt(fee)), baseUnits: soldSize(fill, role, candidates, reads) }
+          : { ...buyReceipt(fill, role, fee, candidates, reads), baseUnits: null }), ...(listed && { listed }) };
+      if (!selling) leg.baseUnits = leg.gross;
+      legs.push(leg);
+      // Any record of this trade, or any check of it, comes before the lot size, also when it leaves the size open.
+      const size = listed?.terms && BigInt(fill.lots) * listed.terms.lot;
+      if (!size || candidates || fill.revoked || reads?.has(snapshotKey(fill)) || (!selling && size < BigInt(fee))) continue;
+      Object.assign(leg, { baseUnits: String(size), fromLots: true }, !selling && { gross: String(size), net: String(size - BigInt(fee)) });
     }
   }
   return legs;

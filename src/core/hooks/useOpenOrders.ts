@@ -31,13 +31,16 @@ export const useOpenOrders = (
     isFetching,
     isError,
     error,
+    dataUpdatedAt,
   } = useQuery({
     queryKey: QUERY_KEYS.openOrders(address, basedOnFundingAccount),
     enabled: shouldFetchOpenOrders,
     // venue api.md §9: the account's resting orders, whichever of its keys placed them.
     queryFn: async () => (await venueService().account(trader).orders()).open,
     retry: retryRead,
+    // Nothing was read yet: the empty list has no time.
     initialData: [],
+    initialDataUpdatedAt: 0,
   });
 
   const filteredOpenOrders = useMemo(() => {
@@ -60,7 +63,8 @@ export const useOpenOrders = (
 
   return {
     openOrders: filteredOpenOrders,
-    isLoading: !shouldFetchOpenOrders || isLoading || isFetching,
+    isLoading: !shouldFetchOpenOrders || isLoading || isFetching || (!dataUpdatedAt && !isError),
+    checkedAt: dataUpdatedAt || undefined,
     /**
      * A FAILED read and an EMPTY list are not the same thing, and this hook used
      * to report only the latter. Because `initialData: []` means the query always

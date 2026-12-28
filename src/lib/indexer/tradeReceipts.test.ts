@@ -1,8 +1,8 @@
 import { readTrade } from "./rows";
 import fixture from "./fixtures/myTrades.page1.json";
 import { snapshotKey, type SnapshotRead } from "./tradeFile";
-import { walletTradeLegs } from "./tradeReceipts";
-import type { Trade } from "@orderbook/core/utils/orderbookService/types";
+import { listedMarket, walletTradeLegs } from "./tradeReceipts";
+import type { Market, Trade } from "@orderbook/core/utils/orderbookService/types";
 
 const fill = readTrade(fixture.data.venueTrades.nodes[0], "trade");
 const base = { id: "native", name: "Unit", ticker: "UNIT", decimal: 12 };
@@ -114,4 +114,62 @@ it("keeps a valid disagreement visible alongside incomplete or repeated exchange
     expect(checkedBuy(known.gross, fill, candidates)[0]).toMatchObject({ ...unknown, buyEvidence: "conflict" });
   }
   expect(checkedBuy(known.gross, fill, [incomplete, trade])[0]).toMatchObject({ ...known, buyEvidence: "file" });
+});
+
+describe("the coins and the lot size of a listed market", () => {
+  const orderTerms = { lot: "100000000000", tick: "1", minNotional: "1" };
+  const listed = { ...market, orderTerms } as unknown as Market;
+  const read = (markets: Market[], recent: Trade[] = [], record = fill) => walletTradeLegs([record], record.taker, recent, undefined, markets)![0];
+  it("names the coins and works out a buy from the lots", () => {
+    // 40 lots of 0.1, less the fee of 0.04.
+    expect(read([listed])).toMatchObject({ gross: "4000000000000", net: "3960000000000", baseUnits: "4000000000000", fromLots: true,
+      listed: { id: market.id, name: "UNIT/Q", base, quote, terms: { lot: 100000000000n, tick: 1n } } });
+  });
+  it("trusts the receipt of the exchange before the lot size, for the size as well", () => {
+    const leg = read([listed], [trade]);
+    expect(leg).toMatchObject({ ...known, baseUnits: known.gross }); expect(leg.buyEvidence).toBeUndefined();
+  });
+  it("takes the size of a sell from the exchange, else from the lots", () => {
+    const sell = (recent: Trade[], markets = [listed]) => walletTradeLegs([fill], fill.maker, recent, undefined, markets)![0];
+    const sold = { ...trade, side: "Ask" as const, received: { coin: "Q", gross: "100", fee: "0.1", net: "99.9" } };
+    expect(sell([sold])).toMatchObject({ side: "sell", baseUnits: known.gross }); expect(sell([sold]).fromLots).toBeUndefined();
+    expect(sell([sold], [])).toMatchObject({ baseUnits: known.gross });
+    expect(sell([])).toMatchObject({ baseUnits: "4000000000000", fromLots: true });
+    // Two receipts that disagree, or one that does not fit, leave the size unknown.
+    for (const recent of [[sold, { ...sold, base_qty: "3" }], [{ ...sold, quote_qty: "99" }], [{ ...sold, base_qty: undefined }]]) {
+      expect(sell(recent).baseUnits).toBeNull(); expect(sell(recent).fromLots).toBeUndefined();
+    }
+  });
+  it("leaves the size of a sale open when the checked file and the exchange disagree", () => {
+    const sold = { ...trade, side: "Ask" as const, received: { coin: "Q", gross: "100", fee: "0.1", net: "99.9" } };
+    const size = (baseAmount: string, recent: Trade[]) => {
+      const anchor = { snapshotId: fill.snapshotId, blockNumber: fill.blockNumber, outcomesRoot: "0x" + "11".repeat(32), governance: false, status: "accepted" };
+      const reads = new Map([[snapshotKey(fill), { anchor, file: { matchingBaseAmount: () => baseAmount } } as unknown as SnapshotRead]]);
+      return walletTradeLegs([fill], fill.maker, recent, reads, [listed])![0].baseUnits;
+    };
+    expect(size(known.gross, [sold])).toBe(known.gross); expect(size(known.gross, [])).toBe(known.gross);
+    expect(size("3", [sold])).toBeNull();
+    // A receipt that does not fit says nothing about the file.
+    expect(size(known.gross, [{ ...sold, quote_qty: "99" }])).toBe(known.gross);
+  });
+  it("does not use the lot size when a receipt or a check speaks against the trade", () => {
+    const lots = { ...unknown, baseUnits: null };
+    expect(read([listed], [{ ...trade, base_qty: "3" }])).toMatchObject(lots);
+    expect(read([listed], [trade, { ...trade, base_qty: "3", received: { ...receipt, gross: "3", net: "2.96" } }])).toMatchObject(lots);
+    expect(read([listed], [], { ...fill, revoked: true })).toMatchObject(lots);
+    for (const status of ["disputed", "revoked", "accepted"]) {
+      const reads = new Map([[snapshotKey(fill), { anchor: { status } } as unknown as SnapshotRead]]);
+      expect(walletTradeLegs([fill], fill.taker, [], reads, [listed])![0], status).toMatchObject(lots);
+    }
+  });
+  it("gives no total when the fee is more than the lots", () => {
+    expect(read([listed], [], { ...fill, takerFee: "4000000000001" })).toMatchObject(unknown);
+  });
+  it("uses no market that is listed twice, has other coins or has no lot size", () => {
+    expect(listedMarket([listed, listed], fill.market)).toBeUndefined();
+    expect(listedMarket([{ ...listed, baseAsset: { ...base, id: "local:7" } } as Market], fill.market)).toBeUndefined();
+    expect(listedMarket([], fill.market)).toBeUndefined();
+    for (const lot of ["0", "", "1.5", "-1"]) expect(listedMarket([{ ...listed, orderTerms: { ...orderTerms, lot } } as Market], fill.market)).toMatchObject({ name: "UNIT/Q", terms: undefined });
+    expect(read([{ ...listed, orderTerms: undefined } as Market])).toMatchObject({ ...unknown, listed: { base } });
+  });
 });
