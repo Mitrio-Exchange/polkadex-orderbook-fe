@@ -2197,6 +2197,26 @@ describe("sends while the exchange has closed them", () => {
     await account.withdraw({ asset: "native", amount: "1" }, keyFromPair(main));
     expect(account.withdrawalAttempts()).toMatchObject([{ state: "requested" }]);
   });
+  it.each([
+    ["a pending send with a reason", { state: "pending", why: "closed" }],
+    ["a reason it does not know", { state: "refused", seq: null, why: "because" }],
+  ])("treats %s as a damaged list", async (_name, fields) => {
+    const storage = memoryStorage(); const writes = vi.spyOn(storage, "setItem");
+    const account = service(storage).account(trader);
+    await account.withdraw({ asset: "native", amount: "1" }, keyFromPair(main));
+    const key = writes.mock.calls[0][0]; const saved = JSON.parse(storage.getItem(key)!);
+    saved.attempts = [{ ...saved.attempts[0], seq: null, ...fields }]; storage.setItem(key, JSON.stringify(saved));
+    expect(() => account.withdrawalAttempts()).toThrow();
+  });
+  it("does not start a new list when the browser drops the copy without an error", async () => {
+    const storage = memoryStorage(); const put = storage.setItem.bind(storage); let key = "";
+    storage.setItem = (k, v) => { key ||= k; put(k, v); };
+    const account = service(storage).account(trader);
+    await account.withdraw({ asset: "native", amount: "1" }, keyFromPair(main));
+    put(key, "{damaged"); storage.setItem = (k, v) => { if (k === key) put(k, v); };
+    await expect(account.resetWithdrawalAttempts()).rejects.toThrow(SEND_TO_WALLET.resetFailed);
+    expect(storage.getItem(key)).toBe("{damaged");
+  });
   it("does not start a new list when the copy cannot be saved", async () => {
     const storage = memoryStorage(); const put = storage.setItem.bind(storage); let key = "";
     storage.setItem = (k, v) => { key ||= k; put(k, v); };

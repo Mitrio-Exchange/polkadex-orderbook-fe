@@ -25,8 +25,8 @@ export function withdrawalRefused(error: unknown): boolean {
 }
 
 const CLOSURES = ["withdrawals_closed", "venue_stopped", "entry_budget_reached", "awaiting_recovery"];
+/** Only for an error that withdrawalRefused accepted. */
 export function withdrawalWhy(error: unknown): WithdrawalAttempt["why"] {
-  if (!withdrawalRefused(error)) return undefined;
   const { kind } = error as VenueError;
   return CLOSURES.includes(kind) ? "closed" : kind === "bad_nonce" ? "number" : undefined;
 }
