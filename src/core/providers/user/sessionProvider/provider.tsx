@@ -35,7 +35,8 @@ export const SessionProvider: T.SessionComponent = ({ children }) => {
 
   const dispatchUserSessionData = useCallback(
     ({ dateFrom, dateTo }: T.SessionState) => {
-      chosen.current = true;
+      const now = new Date();
+      chosen.current = dateFrom.getTime() !== startOfMonth(now).getTime() || dateTo.getTime() !== endOfDay(now).getTime();
       dispatch(A.userSessionData({ dateFrom, dateTo }));
     },
     []
@@ -49,11 +50,11 @@ export const SessionProvider: T.SessionComponent = ({ children }) => {
   useEffect(() => {
     const follow = () => { if (!chosen.current && Date.now() > dateTo.getTime()) onFetchSession(); };
     // A device can sleep through midnight, so look again when the page comes back.
-    const timer = window.setTimeout(follow, Math.max(1_000, dateTo.getTime() - Date.now() + 1));
+    const timer = window.setInterval(follow, 60_000);
     window.addEventListener("focus", follow);
     document.addEventListener("visibilitychange", follow);
     return () => {
-      window.clearTimeout(timer);
+      window.clearInterval(timer);
       window.removeEventListener("focus", follow);
       document.removeEventListener("visibilitychange", follow);
     };

@@ -9,7 +9,7 @@ import { marketLabel } from "@/lib/trading/marketRef";
 import { appMarketId } from "@orderbook/core/utils/orderbookService/venue/mapping";
 import { balanceText } from "@/lib/wallet/exactCapacity";
 import type { Trade } from "@orderbook/core/utils/orderbookService/types";
-import { lotsText, numberText, priceText, unitsText } from "@orderbook/core/utils/orderbookService/venue/units";
+import { numberText, pow10, ratioText, unitsText } from "@orderbook/core/utils/orderbookService/venue/units";
 
 export { historyPrice, tradeSide };
 
@@ -53,11 +53,11 @@ export const tradeHeaders = [
 type CsvRecord = Record<string, string | null | undefined>;
 
 export function buyAmountNote(leg: WalletTradeLeg, unknown: string) {
+  if (leg.fromLots) return H.lotAmounts;
   switch (leg.buyEvidence) {
     case "file": return H.fileBuyTotals;
     case "excessFee": return H.fileFeeExceedsBuy;
     case "conflict": return H.buyReceiptConflict;
-    case "lots": return H.lotBuyTotals;
     default: return leg.gross === null ? unknown : H.matchedBuyTotals;
   }
 }
@@ -85,9 +85,12 @@ function indexRecord(leg: WalletTradeLeg, reads?: SnapshotReads): CsvRecord {
   const { listed } = leg;
   const received = listed && (leg.side === "sell" ? listed.quote : listed.base);
   const whole = (units: string | null) => received && units !== null ? unitsText(units, received.decimal) : "";
-  const scale = listed?.terms && { ...listed.terms, baseDecimals: listed.base.decimal, quoteDecimals: listed.quote.decimal };
+  // The price follows from the size and the quote sum, so that the three always agree.
+  const size = listed && leg.baseUnits !== null ? BigInt(leg.baseUnits) : 0n;
   return {
-    [H.tradePrice]: scale && priceText(fill.price, scale), [H.recordedFill]: scale && !secondLeg ? lotsText(fill.lots, scale) : "",
+    [H.tradePrice]: listed && size > 0n
+      ? ratioText(BigInt(fill.quoteAmount) * pow10(listed.base.decimal), size * pow10(listed.quote.decimal), 38) : "",
+    [H.recordedFill]: listed && size > 0n && !secondLeg ? unitsText(size, listed.base.decimal) : "",
     [H.quoteTotal]: listed && !secondLeg ? unitsText(fill.quoteAmount, listed.quote.decimal) : "",
     [H.baseCoin]: listed?.base.ticker, [H.quoteCoin]: listed?.quote.ticker,
     [H.beforeFee]: whole(leg.gross), [H.tradeFee]: whole(leg.fee), [H.afterFee]: whole(leg.net),
@@ -98,7 +101,7 @@ function indexRecord(leg: WalletTradeLeg, reads?: SnapshotReads): CsvRecord {
     [H.receivedCoin]: received?.ticker ?? leg.coin, [H.feeUnits]: leg.fee, [H.grossUnits]: leg.gross, [H.netUnits]: leg.net,
     [H.snapshot]: fill.snapshotId, [H.block]: fill.blockNumber, [H.snapshotEvidence]: evidence.label,
     [H.finalizedHeight]: evidence.anchor?.finalizedHeight, [H.finalizedHash]: evidence.anchor?.finalizedHash,
-    [H.amountNote]: leg.side === "buy" ? buyAmountNote(leg, H.buyTotalsUnknown) : "",
+    [H.amountNote]: leg.side === "buy" ? buyAmountNote(leg, H.buyTotalsUnknown) : leg.fromLots ? H.lotAmounts : "",
     [H.fillNote]: secondLeg ? H.fillReportedOnce : "",
   };
 }

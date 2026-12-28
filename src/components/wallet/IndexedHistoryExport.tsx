@@ -41,6 +41,7 @@ export type IndexedHistoryRange = { url?: string; genesis: string; account: stri
 type RangeKind = "orders" | "trades";
 type RangeFormat<K extends RangeKind, R> = {
   kind: K; headers: string[]; read: string; save: string; file: string; note: (rows: R[]) => string | null;
+  unlisted?: (rows: R[]) => boolean;
   complete: string; empty: string; conflict: string; partial: string;
   count: (n: number) => string;
   format: (rows: RowOf[K][], account: string, withdrawn: ReadonlySet<string>, recent?: Trade[], reads?: SnapshotReads, markets?: readonly Market[]) => R[] | null;
@@ -63,6 +64,7 @@ const orders: RangeFormat<"orders", CheckedOrder> = {
 };
 const trades: RangeFormat<"trades", WalletTradeLeg> = {
   cells: tradeCsvCells, List: IndexedTradeList,
+  unlisted: rows => rows.some(leg => !leg.listed),
   note: rows => {
     const buys = rows.filter(leg => leg.side === "buy");
     if (!buys.some(leg => leg.gross === null)) return null;
@@ -172,6 +174,7 @@ function RangeExport<K extends RangeKind, R>(props: ExportProps<K, R>) {
         <p className="text-xs text-muted">{gap === null ? H.sourceUnknown : gap === 0n ? H.lastPageAtTarget : H.lastPageBehind(gap, lagTime(gap))}</p>
         {withdrawalNote && <p className="text-xs text-muted">{withdrawalNote}</p>}
         {note && <p className="text-xs text-muted">{note}</p>}
+        {view.unlisted?.(rows) && <p className="text-xs text-muted">{H.marketUnlisted}</p>}
         {props.renderDownload?.(rows, indexRead)}
         <ExportCsvButton rows={rows} headers={[...view.headers, H.rangeStart, H.rangeEnd, H.lastReadColumn, H.coverageColumn, H.lastPageHeight, H.lastPageTarget, H.lastPageGap, H.withdrawnColumn]}
           label={view.save} filenameLabel={view.file}

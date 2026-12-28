@@ -264,6 +264,7 @@ function exchangeRangeRead(tab: "orders" | "trades", connected: boolean, count: 
 }) {
   if (read.isError) return { coverage: HISTORY.exchangeReadFailed };
   if (!connected || read.isLoading || read.waitingForConnection) return undefined;
+  // A record without a date can belong to these dates, so it stops a file that says there are none.
   return { hasRows: count > 0, checkedAt: read.checkedAt, observedDates: read.observedDates,
     coverage: read.checkedAt === undefined ? HISTORY.missingRangeTime : rangeCoverage(tab, read.hasUndated) };
 }
@@ -326,7 +327,7 @@ function OpenOrders() {
             historyDate(order.timestamp),
             HISTORY.coverage.open,
             checkedAt === undefined ? undefined : new Date(checkedAt).toISOString(),
-            undefined, undefined, undefined, HISTORY.waitingFeeNote,
+            ...["", "", ""], HISTORY.waitingFeeNote,
           ]}
         />
       </div>
@@ -799,7 +800,7 @@ function TxList({ items, tab, range, hasUndated, checkedAt, coverage, pageRead }
             (t.networkRecord || t.depositRecord) && t.sourceIndex === undefined ? undefined : readTime,
             ...(isSend ? [historyDate(t.collectedAt), t.networkRecord?.amount] : hasDepositEvents ? [t.depositRecord?.id, t.depositRecord?.extrinsicHash, t.depositRecord?.amount] : []),
             ...pageCells,
-            transferAmount(t), undefined, undefined, HISTORY.transferFeeNote,
+            transferAmount(t), ...["", ""], HISTORY.transferFeeNote,
           ]}
         />
       </div>

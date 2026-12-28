@@ -13,5 +13,8 @@ export function useLagTime() {
     refetchInterval: query => query.state.data ? false : 60_000,
     retry: false,
   });
-  return useCallback((gap: bigint) => gap > 0n && blockMs ? aboutTime(Number(gap) * blockMs) : undefined, [blockMs]);
+  return useCallback((gap: bigint) => {
+    const ms = Number(gap) * (blockMs ?? NaN);
+    return Number.isSafeInteger(blockMs) && Number.isSafeInteger(ms) && ms > 0 ? aboutTime(ms) : undefined;
+  }, [blockMs]);
 }
