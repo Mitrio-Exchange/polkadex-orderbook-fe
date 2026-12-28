@@ -68,6 +68,8 @@ export const SIMPLE_TRADE = {
   back: "Back",
 
   // The result.
+  /* A trade is matched at once and settled with the next record the network accepts. No time is said. */
+  confirmedLater: "The network confirms new trades a little later.",
   bought: (got: string, coin: string, paid: string, quote: string) => `You bought ${got} ${coin} for ${paid} ${quote}.`,
   sold: (sold: string, coin: string, got: string, quote: string) => `You sold ${sold} ${coin} for ${got} ${quote}.`,
   stoppedBuy: (quote: string) => `The price moved, so we stopped. The rest of your ${quote} is still yours.`,

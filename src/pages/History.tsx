@@ -153,6 +153,7 @@ export function History() {
             />}
             <div className="mt-2 text-xs text-muted">
               <p>{HISTORY.coverage[tab]}</p>
+              {tab === HISTORY_TAB.trades && <p>{HISTORY.newestTrades}</p>}
               {tab !== HISTORY_TAB.open && indexerSetting.state !== "none" && (
                 indexerSetting.state === "ready" && venueConfig.ok
                   ? <HistorySourceLag url={indexerSetting.url} genesis={venueConfig.config.genesisHash} />

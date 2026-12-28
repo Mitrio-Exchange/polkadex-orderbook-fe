@@ -535,6 +535,7 @@ export function Result({
       </div>
       <p className="text-lg font-bold">{v.headline}</p>
       {v.detail && <p className="text-sm text-muted">{v.detail}</p>}
+      {!("error" in result) && (result.outcome === "all" || result.outcome === "part") && <p className="text-xs text-muted">{T.confirmedLater}</p>}
       <DeviceTradeHelp issue={deviceProblem} fromNode showMessage={false} />
       {!("error" in result) && result.balanceTarget && <ResultBalances target={result.balanceTarget} />}
       <Button full size="lg" onClick={onDone} autoFocus>

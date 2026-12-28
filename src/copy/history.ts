@@ -177,6 +177,7 @@ export const HISTORY = {
   utcTime: (iso: string) => iso.replace("T", " ").replace(/\.\d{3}Z$/, " UTC"),
   undatedOmitted: "Some records had no date and were left out of this range.",
   coverageColumn: "Rows shown",
+  newestTrades: "The network confirms new trades a little later.",
   coverage: {
     open: "Orders still on the book.",
     orders: "Recent orders from the exchange. Some past orders may be left out.",
