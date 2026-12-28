@@ -673,6 +673,22 @@ describe("waiting trades inside Simple", () => {
     expect(done).toHaveAccessibleDescription(/Trade 13.*could not find.*may have traded.*Check your trades.*report from the exchange/i);
     expect(done).toHaveClass("waiting-trade-action");
   });
+  it.each([
+    ["shows how much had traded before the stop", { original: "0.003", filled: "0.001" }],
+    ["does not invent an amount that was not read", null],
+  ])("%s", async (_name, progress) => {
+    const snapshot = sample();
+    mock.read.mockResolvedValue({ ...snapshot, rows: snapshot.rows.map(row => ({ ...row, progress })) });
+    mock.cancel.mockImplementation(async (_owner, id, control) => {
+      control.beforeSign(); control.beforeSend();
+      return { seq: 40, logged: true, rejected: null, outcome: [{ closed: Number(id), reason: "Cancelled" }] };
+    });
+    mount(); const review = await reviewStop();
+    fireEvent.click(review.getByRole("button", { name: C.confirm }));
+    await review.findByText(C.stopped);
+    if (progress) expect(review.getByText(C.tradedBefore("0.001 PDEX", "0.003 PDEX"))).toBeVisible();
+    else expect(review.queryByText(/last check before the stop/i)).not.toBeInTheDocument();
+  });
   it("keeps the stop review scrollable for enlarged text", async () => {
     mock.read.mockResolvedValue(sample()); mount(); await reviewStop();
     expect(screen.getByRole("dialog", { name: C.title })).toHaveClass("max-h-[100dvh]", "overflow-y-auto");

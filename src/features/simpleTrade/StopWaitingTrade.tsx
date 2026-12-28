@@ -52,6 +52,8 @@ export function StopWaitingTrade({ row, base, quote, snapshot, readable, onClose
           <div id={outcome} className="space-y-4">
             <p role="status">{stage.storageMessage ?? stage.refusalMessage ?? T[stage.result]}</p>
             {stage.result === "missing" && <p>{T.missingHelp}</p>}
+            {stage.result === "stopped" && row.progress && <p>{T.tradedBefore(
+              `${amountText(row.progress.filled, 38)} ${base}`, `${amountText(row.progress.original, 38)} ${base}`)}</p>}
             {stage.result === "stopped" && <p>{T.balance}</p>}
             {stage.result !== "unknown" && stage.result !== "unsent" && <p className="text-xs text-muted">{T.source}</p>}
           </div>

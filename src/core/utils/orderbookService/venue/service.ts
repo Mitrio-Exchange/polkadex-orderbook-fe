@@ -29,7 +29,7 @@ import { sameAccount, ss58, toBinding } from "@/venue/codec";
 import type { VenueConfig } from "@/venue/config";
 import { VenueError, definiteOrderFailure, rejection } from "@/venue/errors";
 import { consistentRejection, makeOrderJournal, matchOrderAttempt, orderReplyKnown, withBrowserOrderLock, type OrderLock } from "@/venue/orderJournal";
-import { makeCancelJournal, cancelObservation, withBrowserCancelLock, type CancelAttempt, type CancelCheck } from "@/venue/cancelJournal";
+import { makeCancelJournal, cancelObservation, leftTheBook, withBrowserCancelLock, type CancelAttempt, type CancelCheck, type CancelObservation } from "@/venue/cancelJournal";
 import { CANCEL_RECOVERY } from "@/copy/cancelRecovery";
 import { ORDER_RECOVERY } from "@/copy/orderRecovery";
 import { HOME } from "@/copy/home";
@@ -37,7 +37,7 @@ import { COLLECT } from "@/copy/collect";
 import { SEND_TO_WALLET } from "@/copy/sendToWallet";
 import { SIMPLE_TRADE } from "@/copy/simpleTrade";
 import { ORDER_OPTIONS } from "@/copy/orderOptions";
-import { confirmedCancelRefusal } from "@/lib/orders/cancellable";
+import { cancelCameTooLate, confirmedCancelRefusal } from "@/lib/orders/cancellable";
 import { TERMINAL } from "@/copy/terminal";
 import { STOP_TRADE } from "@/copy/stopTrade";
 import { confirmedStop, STOP_TRADE_TIMEOUT_MS } from "@/lib/trade/stopTrade";
@@ -66,7 +66,7 @@ import { orderReadinessFresh } from "@/lib/trade/orderReadiness";
 import { readResultBalances } from "./resultBalances";
 import { readRecentPrices } from "./recentPrices";
 import { readWaitingTrades } from "./waitingTrades";
-import { WaitingTradesError } from "@/lib/trade/waitingTrades";
+import { WAITING_TRADES_PAGE_LIMIT, WaitingTradesError } from "@/lib/trade/waitingTrades";
 import { ResultBalanceError } from "@/lib/trade/resultBalances";
 import { sendRemoval } from "./removalSubmission";
 import { quoteRemovalFee } from "./removalFee";
@@ -450,48 +450,76 @@ export const createVenueService = (deps: {
     return reply;
   };
 
+  /** How the trade of a stop without a reply stands now. Reads only: it never signs or sends a stop. */
+  const readCancel = async (t: Trader, id: string, stop: AbortSignal): Promise<CancelCheck> => {
+    const journal = cancelJournal(t);
+    const attempt = journal.read().find(a => a.id === id);
+    if (attempt?.state !== "pending") throw new VenueError({ kind: "invalid", message: CANCEL_RECOVERY.changed });
+    const requirePending = () => {
+      const current = journal.read().find(row => row.id === id);
+      if (current?.state !== "pending" || current.orderId !== attempt.orderId || current.createdAt !== attempt.createdAt)
+        throw new VenueError({ kind: "invalid", message: CANCEL_RECOVERY.changed });
+    };
+    // A session read may need unlock, but this path never signs or sends a cancel.
+    let renewed = false;
+    const renew = async () => {
+      const key = keyOf(t, unlockToReadMessage());
+      const grant = await openSession(rest, binding, {
+        address: key.address,
+        sign: message => { requirePending(); return key.sign(message); },
+      }, stop);
+      stop.throwIfAborted();
+      if (!sameAccount(grant.main, t.mainAddress)) throw new VenueError({ kind: "malformed", message: CANCEL_RECOVERY.checkFailed });
+      requirePending();
+      renewed = true; return grant.token;
+    };
+    let token = sessionOf(t).cachedToken() ?? await renew();
+    const read = async (offset: number): Promise<AccountOrders> => {
+      try { return await rest.orders(token, { limit: 500, ...(offset ? { offset } : {}) }, stop); }
+      catch (error) {
+        stop.throwIfAborted();
+        if (renewed || !(error instanceof VenueError) || !["bad_token", "missing_token"].includes(error.kind)) throw error;
+        token = await renew();
+        return rest.orders(token, { limit: 500, ...(offset ? { offset } : {}) }, stop);
+      }
+    };
+    // The exchange may cut a page short. Each page is judged on its own, so orders that come and go
+    // between two pages cannot make a waiting trade look gone.
+    let state: CancelObservation = "unknown"; let ended = false; let seq = 0;
+    for (let offset = 0, pages = 0; pages < WAITING_TRADES_PAGE_LIMIT; pages++) {
+      const page = await read(offset);
+      stop.throwIfAborted();
+      requirePending();
+      if (!sameAccount(page.main, t.mainAddress) || page.offset !== offset)
+        throw new VenueError({ kind: "malformed", message: CANCEL_RECOVERY.checkFailed });
+      seq = page.seq;
+      const seen = cancelObservation(attempt.orderId, page);
+      if (seen !== "unknown") state = seen;
+      ended = state === "filled" || state === "closed" || leftTheBook(attempt.orderId, page);
+      offset += page.orders.length;
+      if (state !== "unknown" || ended || !page.orders.length || offset >= page.total_orders) break;
+    }
+    return { state, ended: ended && state !== "waiting", seq, checkedAt: Date.now() };
+  };
+
   const account = (t: Trader) => ({
     cancelAttempts: () => cancelJournal(t).read(),
     acknowledgeCancelAttempt: (id: string) => {
       const journal = cancelJournal(t);
       return cancelLock(journal.key, async () => journal.acknowledge(id));
     },
-    checkCancelAttempt: (id: string, signal?: AbortSignal): Promise<CancelCheck> => transferDeadline(async stop => {
+    checkCancelAttempt: (id: string, signal?: AbortSignal): Promise<CancelCheck> =>
+      transferDeadline(stop => readCancel(t, id, stop), 15_000, signal),
+    /** Read again under the stop lock, then close the request if that read shows how the trade stands. */
+    settleCancelAttempt: (id: string, signal?: AbortSignal): Promise<CancelCheck> => {
       const journal = cancelJournal(t);
-      const attempt = journal.read().find(a => a.id === id);
-      if (attempt?.state !== "pending") throw new VenueError({ kind: "invalid", message: CANCEL_RECOVERY.changed });
-      const requirePending = () => {
-        const current = journal.read().find(row => row.id === id);
-        if (current?.state !== "pending" || current.orderId !== attempt.orderId || current.createdAt !== attempt.createdAt)
-          throw new VenueError({ kind: "invalid", message: CANCEL_RECOVERY.changed });
-      };
-      // A session read may need unlock, but this path never signs or sends a cancel.
-      let renewed = false;
-      const renew = async () => {
-        const key = keyOf(t, unlockToReadMessage());
-        const grant = await openSession(rest, binding, {
-          address: key.address,
-          sign: message => { requirePending(); return key.sign(message); },
-        }, stop);
-        stop.throwIfAborted();
-        if (!sameAccount(grant.main, t.mainAddress)) throw new VenueError({ kind: "malformed", message: CANCEL_RECOVERY.checkFailed });
-        requirePending();
-        renewed = true; return grant.token;
-      };
-      const token = sessionOf(t).cachedToken() ?? await renew();
-      let page: AccountOrders;
-      try { page = await rest.orders(token, { limit: 500 }, stop); }
-      catch (error) {
-        stop.throwIfAborted();
-        if (renewed || !(error instanceof VenueError) || !["bad_token", "missing_token"].includes(error.kind)) throw error;
-        page = await rest.orders(await renew(), { limit: 500 }, stop);
-      }
-      stop.throwIfAborted();
-      requirePending();
-      if (!sameAccount(page.main, t.mainAddress))
-        throw new VenueError({ kind: "malformed", message: CANCEL_RECOVERY.checkFailed });
-      return { state: cancelObservation(attempt.orderId, page), seq: page.seq, checkedAt: Date.now() };
-    }, 15_000, signal),
+      return cancelLock(journal.key, () => transferDeadline(async stop => {
+        const found = await readCancel(t, id, stop);
+        if (found.state === "waiting") journal.settle(id, "waiting");
+        else if (found.ended) journal.settle(id, "ended");
+        return found;
+      }, 15_000, signal));
+    },
     // Local recovery data is available even before a read session is opened.
     orderAttempt: () => orderJournal(t).read(),
     acknowledgeOrderAttempt: (id: string) => {
@@ -671,7 +699,7 @@ export const createVenueService = (deps: {
           if (!confirmedStop(reply, order_id)) throw unknown();
         } catch (error) {
           if (!stop.aborted && attempt && (!dispatched || !uncertain))
-            journal.finish(attempt.id, dispatched ? "refused" : "unsent");
+            dispatched ? journal.finish(attempt.id, "refused", null, cancelCameTooLate(error) ? "missing" : undefined) : journal.finish(attempt.id, "unsent");
           throw error;
         }
         journal.finish(attempt!.id, "stopped", reply);

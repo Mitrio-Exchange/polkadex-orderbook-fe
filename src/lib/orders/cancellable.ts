@@ -124,6 +124,10 @@ export function confirmedCancelRefusal(error: unknown): boolean {
   return error.reason === error.kind && refusalStatus[error.kind] === error.status;
 }
 
+/** The exchange had no such waiting trade: it filled, stopped or ended before the stop arrived. */
+export const cancelCameTooLate = (error: unknown): boolean => error instanceof VenueError &&
+  (error.kind === "no_such_order" || (error.kind === "rejected" && error.reason === "OrderNotFound"));
+
 /** Only typed outcomes can establish a refusal. Never display transport diagnostics. */
 export const describeCancelError = (error: unknown): string => {
   if (!(error instanceof VenueError)) return T.cancelUnknown;
@@ -146,7 +150,7 @@ export const describeCancelError = (error: unknown): string => {
     return T.cancelUnknown;
   }
   if (!confirmedCancelRefusal(error)) return T.cancelUnknown;
-  if (kind === "no_such_order" || (kind === "rejected" && reason === "OrderNotFound")) return T.cancelMissing;
+  if (cancelCameTooLate(error)) return T.cancelMissing;
   if (kind === "venue_stopped") return STOP_TRADE.halted;
   if (kind === "awaiting_recovery") return STOP_TRADE.recovery;
   if (kind === "rate_limited") return T.cancelBusy;
