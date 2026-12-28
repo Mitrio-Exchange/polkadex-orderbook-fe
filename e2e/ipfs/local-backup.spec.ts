@@ -206,6 +206,11 @@ for (const width of [320, 1280]) {
     await page.goto("./#/wallet/transfer?asset=local:7");
     await page.getByText(transfer.nodeTitle, { exact: true }).press("Enter");
     const input = page.getByLabel(transfer.nodeLabel);
+    await input.fill("ws://archive.test");
+    await input.press("Enter");
+    await expect(input).toHaveAttribute("aria-invalid", "true");
+    await expect.soft(input).toBeInViewport({ ratio: 1, timeout: 700 });
+    await expect.soft(page.getByText(transfer.nodeUrl, { exact: true })).toBeInViewport({ ratio: 1, timeout: 700 });
     await input.fill("wss://archive.test");
     await input.press("Enter");
     const check = page.getByRole("button", { name: transfer.nodeCheck });
@@ -220,7 +225,13 @@ for (const width of [320, 1280]) {
     await expect(stop).toBeFocused({ timeout: 700 });
     await page.keyboard.press("Enter");
     await expect(page.getByText(transfer.stopped)).toBeVisible();
-    await expect(page.getByRole("button", { name: transfer.check, exact: true })).toBeFocused();
+    const retry = page.getByRole("button", { name: transfer.check, exact: true });
+    await expect(retry).toBeFocused();
+    await expect(retry).toBeInViewport({ ratio: 1, timeout: 700 });
+    await expect.poll(() => retry.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + 2));
+    }), { timeout: 700 }).toBe(true);
     expect(await page.evaluate(key => localStorage.getItem(key), journal)).toBe(saved);
   });
 }
