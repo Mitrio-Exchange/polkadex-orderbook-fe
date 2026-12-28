@@ -42,6 +42,23 @@ describe("one deposit's finalized receipt", () => {
     const r = final(); r.events = [event("system", "ExtrinsicFailed")];
     expect(await sendDeposit(signed(r).tx as never, target)).toEqual({ state: "failed", hash });
   });
+  it.each([
+    ["HaltedError", "halted"], ["CapExceeded", "full"], ["TooManyPendingDeposits", "waiting"],
+    ["AssetNotEnabled", "closed"], ["ZeroAmount", undefined],
+  ])("names the refusal %s when the network does", async (name, why) => {
+    const r = { ...final(), dispatchError: { isModule: true, asModule: {} } }; r.events = [event("system", "ExtrinsicFailed")];
+    const { tx } = signed(r);
+    const findMetaError = vi.fn(() => ({ section: "venueSettlement", name }));
+    expect(await sendDeposit({ ...tx, registry: { findMetaError } } as never, target)).toEqual({ state: "failed", hash, ...(why ? { why } : {}) });
+  });
+  it.each([
+    ["another pallet's error", () => ({ section: "balances", name: "HaltedError" })],
+    ["an unreadable error", () => { throw Error("metadata"); }],
+  ])("keeps a plain refusal for %s", async (_name, findMetaError) => {
+    const r = { ...final(), dispatchError: { isModule: true, asModule: {} } }; r.events = [event("system", "ExtrinsicFailed")];
+    const { tx } = signed(r);
+    expect(await sendDeposit({ ...tx, registry: { findMetaError } } as never, target)).toEqual({ state: "failed", hash });
+  });
   it("times out an in-block result as unknown and cleans up its subscription", async () => {
     vi.useFakeTimers(); const r = final(); r.status.isFinalized = false;
     const { tx, stop } = signed(r); const pending = sendDeposit(tx as never, target);

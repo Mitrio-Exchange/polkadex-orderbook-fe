@@ -217,6 +217,18 @@ describe("useDeposit", () => {
     await act(async () => { ready({ genesisHash: { toHex: () => venueConfig.ok ? venueConfig.config.genesisHash : "" } }); });
     expect(venue.calls.deposit).not.toHaveBeenCalled(); expect(signedBy).toEqual([]); expect(sent).toEqual([]);
   });
+  it("does not ask the wallet to sign while the network records a halt", async () => {
+    const connection = (halted: unknown) => ({ isReady: Promise.resolve({
+      genesisHash: { toHex: () => venueConfig.ok ? venueConfig.config.genesisHash : "" }, query: { venueSettlement: { halted } } }) }) as never;
+    const { result } = renderHook(() => useDeposit(), { wrapper });
+    const send = () => result.current.mutateAsync({ asset: { id: "local:7" }, amount: "1", account: funding as never });
+    venue.connection.mockReturnValueOnce(connection(async () => ({ toJSON: () => true })));
+    await act(async () => { await expect(send()).rejects.toThrow(ADD_FUNDS.halted); });
+    expect(venue.calls.deposit).not.toHaveBeenCalled(); expect(signedBy).toEqual([]);
+    venue.connection.mockReturnValueOnce(connection(async () => { throw Error("offline"); }));
+    await act(async () => { await send(); });
+    expect(signedBy).toEqual(["5Main"]);
+  });
   it("refuses to ask for a signature when the RPC reports another chain", async () => {
     venue.connection.mockReturnValueOnce({ isReady: Promise.resolve({ genesisHash: { toHex: () => `0x${"ff".repeat(32)}` } }) } as never);
     const { result } = renderHook(() => useDeposit(), { wrapper });

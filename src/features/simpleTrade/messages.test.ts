@@ -106,7 +106,7 @@ describe("the result", () => {
 
   it.each([
     ["BelowMinNotional", "tooSmall"],
-    ["VenueHalted", "stopped"],
+    ["VenueHalted", "halted"],
     ["MarketDisabled", "marketClosed"],
     ["UnknownMarket", "marketClosed"],
   ] as const)("uses %s without depending on its sentence", (reason, words) => {
@@ -190,7 +190,7 @@ describe("the result", () => {
     expect(resultView({ error: { kind: "order_entry_closed", message: "order entry is closed" } }, "sell", coins)).toEqual({
       tone: "bad",
       headline: "That did not work. Nothing was sold.",
-      detail: "New orders are paused for a moment. Please try again soon.",
+      detail: "New orders are paused for now. Your trade was not placed. Try again later.",
     });
     expect(plainReason({ kind: "bad_nonce", message: "the nonce must be greater than 12" })).toBe("Another tab sent an order at the same time. Try again.");
     expect(plainReason({ kind: "rejected", message: "Your trading balance does not cover this order." })).toMatch(/check.*balance/i);

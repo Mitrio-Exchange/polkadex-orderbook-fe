@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createVenueRest } from "@/venue/rest";
 import { readOrderReadiness, assertOrderEntry } from "./orderReadiness";
+import { ORDER_READINESS as T } from "@/copy/orderReadiness";
 import { ORDER_READINESS_TIMEOUT_MS } from "@/lib/trade/orderReadiness";
 
 const health = { role: "sequencer", last_ingress_nonce: 40, chain_lag: 0, order_entry_open: true, fatal: false };
@@ -40,6 +41,22 @@ describe("public order readiness against the gateway's five-field health body", 
     const waiting = setup(vi.fn(async () => new Response(body)));
     const promise = readOrderReadiness(waiting.rest, active.signal); const rejected = expect(promise).rejects.toThrow();
     active.abort(); await rejected;
+  });
+  it.each([
+    [true, {}, "halted"], [true, { order_entry_open: false }, "halted"], [true, { fatal: true }, "halted"],
+    [false, {}, "open"], [null, {}, "open"], [null, { order_entry_open: false }, "paused"],
+  ] as const)("puts a halt on the network (%s) before what the exchange says of itself (%j)", async (halted, fields, state) => {
+    const send = vi.fn(async () => new Response(JSON.stringify({ ...health, ...fields })));
+    expect(await readOrderReadiness(setup(send).rest, undefined, async () => halted)).toMatchObject({ state });
+  });
+  it("knows a halt also when the exchange does not answer", async () => {
+    const { rest } = setup(vi.fn(async () => { throw Error("offline"); }));
+    expect(await readOrderReadiness(rest, undefined, async () => true)).toMatchObject({ state: "halted" });
+    await expect(readOrderReadiness(rest, undefined, async () => false)).rejects.toMatchObject({ reason: "order_preflight_unavailable" });
+  });
+  it("says that nothing was sent during a halt, and where to go", () => {
+    expect(() => assertOrderEntry({ state: "halted", checkedAt: Date.now() }))
+      .toThrow(expect.objectContaining({ reason: "order_preflight_halted", message: T.notSentHalted }));
   });
   it("refuses paused, stopped and stale checks with evidence that no order was sent", () => {
     const now = Date.now();

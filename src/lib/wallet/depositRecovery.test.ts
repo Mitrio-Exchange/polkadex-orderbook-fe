@@ -147,3 +147,11 @@ it("shares the send lock and cancels a late import before writing", async () => 
     lock: async (_key, action) => { stop.abort(); return action(); } });
   await expect(late.restore(text, stop.signal)).rejects.toThrow(); expect(late.read()).toBeNull();
 });
+it("remembers after a reload why the network refused a transfer, and drops a reason it does not know", async () => {
+  const f = fixture(); f.send.mockResolvedValueOnce({ state: "failed", hash: request.hash, why: "halted" } as never);
+  await f.make().start(f.prepare);
+  expect(f.make().read()?.outcome).toEqual({ state: "failed", hash: request.hash, why: "halted" });
+  const [key, text] = [...f.data.entries()][0];
+  f.data.set(key, text.replace('"halted"', '"because"'));
+  expect(f.make().read()?.outcome).toEqual({ state: "failed", hash: request.hash });
+});

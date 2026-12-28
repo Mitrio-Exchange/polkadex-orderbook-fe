@@ -14,8 +14,13 @@ const show = (outcome: TransferOutcome) => render(<MemoryRouter>
 it.each([
   ["a closure", { state: "refused", closed: true }, T.sendsClosed, T.refused],
   ["a refusal", { state: "refused" }, T.refused, T.sendsClosed],
+  ["a deposit during a halt", { state: "failed", hash: "0x1", why: "halted" }, T.why.halted, T.failed],
+  ["a deposit into a full pool", { state: "failed", hash: "0x1", why: "full" }, T.why.full, T.failed],
+  ["too many deposits at once", { state: "failed", hash: "0x1", why: "waiting" }, T.why.waiting, T.failed],
+  ["a coin that is closed", { state: "failed", hash: "0x1", why: "closed" }, T.why.closed, T.failed],
+  ["an unnamed failure", { state: "failed", hash: "0x1" }, T.failed, T.why.halted],
 ] as const)("says %s in its own words", (_name, outcome, said, other) => {
   show(outcome);
-  expect(screen.getByRole("status")).toHaveTextContent(said);
+  expect(screen.getByText(said)).toBeVisible();
   expect(screen.queryByText(other)).not.toBeInTheDocument();
 });
