@@ -187,6 +187,25 @@ describe("linked keys page with its real query hook", () => {
     expect(screen.queryByText(R.feeLoading)).not.toBeInTheDocument();
     expect(state.estimate).not.toHaveBeenCalled();
   });
+  it("updates an open disclosure when a second key with the same ends appears and leaves", async () => {
+    const { client } = open();
+    const summary = await screen.findByText(T.details, { selector: "summary" });
+    await userEvent.click(summary);
+    const other = state.proxy.slice(0, 10) + "33".repeat(24) + state.proxy.slice(-8);
+    state.read.mockResolvedValueOnce({ ...snapshot(), devices: [
+      { address: other, scope: null }, { address: state.proxy, scope: null },
+    ] });
+    await act(async () => { await refreshAccounts(client); });
+    await screen.findByText(T.slots("2", "7"));
+    expect(summary).toHaveAccessibleName(T.details + " " + state.proxy);
+    expect(summary.closest("details")).toHaveAttribute("open");
+    await act(async () => { await refreshAccounts(client); });
+    await screen.findByText(T.slots("1", "7"));
+    expect(summary).toHaveAccessibleName(T.details + " 0x22222222…22222222");
+    expect(summary).toHaveFocus();
+    expect(state.sign).not.toHaveBeenCalled();
+  });
+
   it("distinguishes linked keys with matching shortened addresses without clipping the label", async () => {
     const other = state.proxy.slice(0, 10) + "33".repeat(24) + state.proxy.slice(-8);
     state.read.mockResolvedValueOnce({ ...snapshot(), devices: [
