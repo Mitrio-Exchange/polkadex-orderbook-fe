@@ -211,7 +211,7 @@ body {
   border-top-color: var(--attention);
   animation: spin 0.9s linear infinite;
 }
-/* Amber alone is only 1.67 on white. Keep a dark track behind the moving gap. */
+/* Amber alone is only 1.97 on white. Keep a dark track behind the moving gap. */
 [data-theme="light"] .spinner {
   border-color: var(--text);
   border-top-color: var(--attention);
