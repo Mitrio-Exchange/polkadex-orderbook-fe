@@ -86,13 +86,18 @@ export function CancelRecovery({ disabled = false, onEmpty }: Props) {
     <p>{T.scope}</p><p>{T.keep}</p>
     {rows.map((a, index) => {
       const pending = a.state === "pending";
-      const kind = pending ? "check" : "acknowledge";
-      const action = recovery.action?.id === a.id && recovery.action.kind === kind ? recovery.action : null;
-      const checking = pending && !!action?.busy;
+      const action = recovery.action?.id === a.id && (recovery.action.kind === "acknowledge") !== pending ? recovery.action : null;
+      const settling = action?.kind === "settle" && action.busy;
+      const checking = action?.kind === "check" && action.busy;
+      const found = pending && !action?.busy ? action?.result : undefined;
+      const way = found?.state === "waiting" ? { name: T.allow, help: T.allowHelp } :
+        found?.ended ? { name: T.close, help: T.closeHelp } : null;
+      const late = a.settled === "missing";
       const row = prefix + "-" + index;
       const description = [
         row + "-trade", row + "-state",
         pending && scopeId,
+        late && row + "-late",
         action?.failed && row + "-error",
         action?.result && row + "-report",
         action?.result && row + "-time",
@@ -102,10 +107,25 @@ export function CancelRecovery({ disabled = false, onEmpty }: Props) {
       ].filter(Boolean).join(" ");
       return <div key={a.id} role="group" aria-labelledby={row + "-trade"} className="rounded-lg border border-border p-3 space-y-2">
         <p id={row + "-trade"} className="font-semibold">{W.trade(formatDisplay(a.orderId, { maxDecimals: 0 }))}</p>
-        <p id={row + "-state"} role="status">{a.state === "pending" ? T.pending : C[a.state]}</p>
+        <p id={row + "-state"} role="status">{a.state === "pending" ? T.pending : late ? C.missing : C[a.state]}</p>
+        {late && <p id={row + "-late"}>{C.missingHelp}</p>}
         {pending && action?.result && <><p id={row + "-report"} role="status">{T.reports[action.result.state]}</p>
           <p id={row + "-time"} className="text-xs text-muted">{T.checked}: <time dateTime={new Date(action.result.checkedAt).toISOString()}>{new Date(action.result.checkedAt).toLocaleString()}</time></p></>}
-        {action?.failed && <p id={row + "-error"} role="alert">{pending ? T.checkFailed : T.closeFailed}</p>}
+        {action?.failed && <p id={row + "-error"} role="alert">{action.kind === "settle" ? T.settleFailed : pending ? T.checkFailed : T.closeFailed}</p>}
+        {way && <p id={row + "-way"}>{way.help}</p>}
+        {found && !way && <p role="status">{T.cannotSettle}</p>}
+        {(way || settling) && <Button full className="min-h-[44px]" aria-describedby={way ? row + "-trade " + row + "-way" : row + "-trade"} aria-busy={settling}
+          disabled={disabled || settling || !!gate.unlockFor || !!gate.issue}
+          onClick={event => {
+            const from = { button: event.currentTarget, index, epoch: recovery.epoch };
+            const request = { attempt: a, from }; held.current = request;
+            void gate.run(async () => {
+              if (held.current !== request) return;
+              held.current = null;
+              remember(from.button, from.index);
+              await recovery.settle(a.id);
+            });
+          }}>{settling ? T.settling : way?.name}</Button>}
         <Button className="min-h-[44px] aria-disabled:opacity-50" variant="secondary" aria-describedby={description}
           onBlur={event => {
             if (checking && origin.current?.button === event.currentTarget) origin.current = null;
@@ -128,7 +148,7 @@ export function CancelRecovery({ disabled = false, onEmpty }: Props) {
               void recovery.acknowledge(a.id);
             }
           }}>
-          {action?.busy ? (pending ? T.checking : T.closing) : (pending ? T.check : T.done)}
+          {pending ? (checking ? T.checking : T.check) : action?.busy ? T.closing : T.done}
         </Button>
       </div>;
     })}

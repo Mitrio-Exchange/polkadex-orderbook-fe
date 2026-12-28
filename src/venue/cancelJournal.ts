@@ -9,9 +9,14 @@ export type CancelAttempt = {
   id: string; orderId: number; createdAt: number;
   state: "pending" | "stopped" | "refused" | "unsent";
   reply: WriteReply | null; acknowledged: boolean;
+  /** Why a request without a receipt is over: the exchange had no such waiting trade when the stop
+   *  arrived (missing), or a later read showed that the trade still waits, or no longer does. */
+  settled?: CancelSettlement;
 };
+export type CancelSettlement = "missing" | "waiting" | "ended";
 export type CancelObservation = "waiting" | "filled" | "closed" | "unknown";
-export type CancelCheck = { state: CancelObservation; seq: number; checkedAt: number };
+/** `ended`: the trade is not in the complete list of waiting trades. It says nothing about why. */
+export type CancelCheck = { state: CancelObservation; ended: boolean; seq: number; checkedAt: number };
 const MAX_ATTEMPTS = 100;
 const fail = (message: string, reason = "cancel_storage", kind: "invalid" | "network" | "config" = "config"): never => {
   throw new VenueError({ kind, reason, message });
@@ -33,6 +38,11 @@ export function cancelObservation(id: number, page: AccountOrders): CancelObserv
   return outcome === "filled" || outcome === "closed" ? outcome : "unknown";
 }
 
+/** Only a complete list, read after the trade was placed, shows that the trade no longer waits. */
+export const leftTheBook = (id: number, page: AccountOrders): boolean =>
+  whole(id) && Number.isSafeInteger(page.seq) && page.seq >= id && page.offset === 0 &&
+  page.orders.length === page.total_orders && page.orders.every(row => row.order_id !== id);
+
 // Public request metadata only, never a signed cancel or a reusable payload.
 // Mutations are called under the same wallet/chain/venue browser lock.
 export function makeCancelJournal(deps: { genesisHash: string; venueId: number; main: string; storage?: Storage }) {
@@ -53,7 +63,9 @@ export function makeCancelJournal(deps: { genesisHash: string; venueId: number; 
         ids.add(a.id); orders.add(a.orderId);
         const reply = a.reply === null ? null : parseWriteReply(a.reply, "saved stop reply");
         if (a.state === "stopped" ? !reply || !confirmedStop(reply, a.orderId) : reply !== null) throw Error("receipt");
-        return { id: a.id, orderId: a.orderId, createdAt: a.createdAt, state: a.state, reply, acknowledged: a.acknowledged };
+        if (a.settled !== undefined && (a.state !== "refused" || !["missing", "waiting", "ended"].includes(a.settled))) throw Error("settled");
+        return { id: a.id, orderId: a.orderId, createdAt: a.createdAt, state: a.state, reply, acknowledged: a.acknowledged,
+          ...(a.settled === undefined ? {} : { settled: a.settled }) };
       });
     } catch { return fail(T.readFailed); }
   };
@@ -84,9 +96,14 @@ export function makeCancelJournal(deps: { genesisHash: string; venueId: number; 
       const a: CancelAttempt = { id: crypto.randomUUID(), orderId, createdAt, state: "pending", reply: null, acknowledged: false };
       write([...rows, a], true); return a;
     },
-    finish: (id: string, state: Exclude<CancelAttempt["state"], "pending">, reply: WriteReply | null = null) => update(id, a => {
+    finish: (id: string, state: Exclude<CancelAttempt["state"], "pending">, reply: WriteReply | null = null, settled?: "missing") => update(id, a => {
       if (a.state !== "pending" || (state === "stopped" ? !reply || !confirmedStop(reply, a.orderId) : reply !== null)) fail(T.changed, "cancel_changed");
-      return { ...a, state, reply };
+      return { ...a, state, reply, ...(settled ? { settled } : {}) };
+    }),
+    // A new stop of a trade that still waits is safe: the old one can only stop that same trade.
+    settle: (id: string, settled: "waiting" | "ended") => update(id, a => {
+      if (a.state !== "pending") fail(T.changed, "cancel_changed");
+      return { ...a, state: "refused", settled, acknowledged: true };
     }),
     acknowledge: (id: string) => update(id, a => {
       if (a.state === "pending") fail(T.blocked, "cancel_pending");

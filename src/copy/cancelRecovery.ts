@@ -32,6 +32,13 @@ export const CANCEL_RECOVERY = {
   noRetry: "This check never sends the stop again.",
   source: "Saved replies and new reports come from your trading service. They are not proof from the network.",
   checked: "Last check",
+  allow: "Allow a new stop",
+  allowHelp: "The trade still waits, so the first request has not stopped it. If that request still arrives, it can only stop this same trade.",
+  close: "Close this request",
+  closeHelp: "This trade is no longer in your list of waiting trades. There is nothing left to stop.",
+  settling: "Checking this trade once more...",
+  cannotSettle: "This request cannot be settled here yet. It stays saved. Check it again later.",
+  settleFailed: `We could not check this trade once more. The saved request stays here. Select ${check} to try again.`,
   reports: {
     waiting: "The report still lists the trade as waiting. We do not know if the stop worked.",
     filled: "The report says all coins traded. This does not prove the stop request worked.",

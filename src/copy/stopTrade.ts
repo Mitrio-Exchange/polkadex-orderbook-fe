@@ -9,6 +9,7 @@ export const STOP_TRADE = {
   race: "Some may trade before the rest stops.",
   sending: "Asking the exchange to stop this trade...",
   stopped: "The exchange says the rest of this trade has stopped.",
+  tradedBefore: (filled: string, original: string) => `At our last check before the stop, ${filled} of ${original} had traded.`,
   balance: "We have not checked your new balance.",
   unknown: "We could not tell if the trade stopped. Check your trades before trying again.",
   missing: "The exchange could not find a waiting trade with this number.",

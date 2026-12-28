@@ -5,7 +5,7 @@ import { CANCEL_JOURNAL_EVENT, type CancelAttempt, type CancelCheck } from "@/ve
 import { venueService } from "../utils/orderbookService/venue/service";
 import { useTrader } from "./venueQueries";
 
-type Action = { request?: CancelAttempt; kind: "check" | "acknowledge"; identity: string; id: string; busy: boolean; failed: boolean; result?: CancelCheck };
+type Action = { request?: CancelAttempt; kind: "check" | "acknowledge" | "settle"; identity: string; id: string; busy: boolean; failed: boolean; result?: CancelCheck };
 export function useCancelRecovery(disabled = false) {
   const trader = useTrader();
   const config = venueConfig.ok ? venueConfig.config : null;
@@ -28,7 +28,7 @@ export function useCancelRecovery(disabled = false) {
     return () => { mounted.current = false; active.current?.abort(); active.current = null; };
   }, [identity, disabled, pair]);
   // A storage update can replace the request even while its read is pending.
-  const obsolete = action?.kind === "check" && (query.isError || !query.data?.some(row =>
+  const obsolete = !!action && action.kind !== "acknowledge" && (query.isError || !query.data?.some(row =>
     !row.acknowledged && row.state === "pending" && row.id === action.id &&
     row.orderId === action.request?.orderId && row.createdAt === action.request.createdAt));
   useLayoutEffect(() => {
@@ -51,7 +51,8 @@ export function useCancelRecovery(disabled = false) {
     setAction({ kind, identity, id, request, busy: true, failed: false });
     try {
       const account = venueService().account(trader);
-      const result = kind === "check" ? await account.checkCancelAttempt(id, stop.signal) : undefined;
+      const result = kind === "check" ? await account.checkCancelAttempt(id, stop.signal)
+        : kind === "settle" ? await account.settleCancelAttempt(id, stop.signal) : undefined;
       if (kind === "acknowledge") await account.acknowledgeCancelAttempt(id);
       if (!stop.signal.aborted && mounted.current && live.current.identity === identity) {
         setAction({ kind, identity, id, request, busy: false, failed: false, result }); await refresh();
@@ -63,6 +64,7 @@ export function useCancelRecovery(disabled = false) {
   return {
     epoch, attempts: enabled ? query.data ?? [] : [], loading: enabled && query.isPending, failed: enabled && query.isError,
     action: !disabled && !obsolete && action?.identity === identity ? action : null,
-    check: (id: string) => run(id, "check"), acknowledge: (id: string) => run(id, "acknowledge"), refresh,
+    check: (id: string) => run(id, "check"), acknowledge: (id: string) => run(id, "acknowledge"),
+    settle: (id: string) => run(id, "settle"), refresh,
   };
 }
