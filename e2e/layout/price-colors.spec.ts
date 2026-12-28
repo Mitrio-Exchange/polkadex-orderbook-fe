@@ -37,12 +37,16 @@ for (const theme of ["dark", "light"] as const) {
     expect.soft(await paint(badge, "color")).toBe("rgb(6, 7, 10)");
     expect.soft(await paint(badge, "background-color")).toBe(amber);
     await bell.press("Enter");
+    const panel = page.getByRole("dialog", { name: SHELL.notices });
+    await expect(panel).toBeInViewport({ ratio: 1, timeout: 1000 });
     for (const name of ["Attention", "Loading", "Information"]) {
       const row = page.getByRole("listitem").filter({ hasText: name });
       const dot = row.locator(":scope > span[aria-hidden=true]");
       const color = name === "Information" ? "rgb(20, 143, 232)" : amber;
       expect.soft(await inBoth(page, () => paint(dot, "background-color"))).toEqual({ greenUp: color, redUp: color });
     }
+    await panel.getByRole("button", { name: SHELL.closeNotices }).press("Enter");
+    await expect(panel).toBeHidden();
   });
 
   for (const [result, mark, color] of [["traded", "✓", GOOD], ["InsufficientFunds", "×", BAD]] as const) {
