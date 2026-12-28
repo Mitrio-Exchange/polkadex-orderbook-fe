@@ -245,17 +245,37 @@ it("keeps keyboard focus through a slow custom server failure and checks only on
   expect(check).toBeEnabled();
   expect(check).toHaveAttribute("aria-disabled", "true");
   expect(check).toHaveAttribute("aria-busy", "true");
+  expect(check).toHaveAccessibleDescription(expect.stringContaining(T.checking));
   expect(check).toHaveFocus();
   await userEvent.keyboard("{Enter} ");
   expect(mock.node).toHaveBeenCalledOnce();
   await act(async () => fail(new Error("offline")));
   await screen.findByText(T.nodeFailed);
+  expect(check).toHaveAccessibleDescription(expect.stringContaining(T.nodeFailed));
   expect(check).toHaveFocus();
   expect(check).not.toHaveAttribute("aria-disabled", "true");
   expect(check).not.toHaveAttribute("aria-busy", "true");
   await userEvent.keyboard("{Enter}");
   await waitFor(() => expect(mock.nodeCheck).toHaveBeenCalledTimes(2));
   expect(mock.check).not.toHaveBeenCalled();
+  expect(mock.deposit).not.toHaveBeenCalled();
+});
+
+it.each(["stay", "leave", "blur"])("hands off the server link to the check and respects focus on result: %s", async mode => {
+  const { input, check } = await openTransferNode();
+  const result = { ...saved, outcome: { state: "failed", hash } };
+  let finish!: (value: typeof result) => void;
+  mock.nodeCheck.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  await userEvent.type(input, "wss://archive.test{Enter}");
+  await waitFor(() => expect(mock.nodeCheck).toHaveBeenCalledOnce());
+  expect(check).toHaveFocus();
+  const outside = screen.getByRole("link", { name: T.withdraw });
+  if (mode === "leave") outside.focus();
+  if (mode === "blur") check.blur();
+  mock.saved = result;
+  await act(async () => finish(result));
+  const outcome = await screen.findByText(P.failed);
+  expect(mode === "leave" ? outside : mode === "blur" ? document.body : outcome).toHaveFocus();
   expect(mock.deposit).not.toHaveBeenCalled();
 });
 

@@ -180,6 +180,48 @@ test("reviews a saved removal file and cancels by keyboard at 320 CSS pixels", a
   await expect(page.getByText(copy.pending, { exact: true })).toBeVisible();
 });
 
+for (const width of [320, 1280]) {
+  test(`keeps the keyboard while checking a saved transfer on a custom server at ${width}px`, async ({ page }) => {
+    await cryptoWaitReady();
+    const keyring = new Keyring({ type: "sr25519", ss58Format: 42 });
+    const main = keyring.addFromUri("//Alice").address;
+    const hash = "0x" + "ab".repeat(32);
+    const pallet = process.env.VENUE_PALLET!;
+    const journal = ["venue-deposit", "v1", process.env.VENUE_GENESIS_HASH!.toLowerCase(), process.env.VENUE_ID,
+      pallet.charAt(0).toLowerCase() + pallet.slice(1), main].join(":");
+    const saved = JSON.stringify({
+      version: 1, main, hash, beforeBlock: "1000", beforeHash: "0x" + "cd".repeat(32),
+      assetId: "local:7", units: "1000000", decimals: 6, ticker: "VQ", createdAt: 1,
+      outcome: { state: "unknown", hash },
+    });
+    await page.addInitScript(({ key, main, journal, saved }) => {
+      localStorage.setItem(key, JSON.stringify({ mainAddress: main, tradeAddress: "" }));
+      localStorage.setItem(journal, saved);
+    }, { key: savedAccountKey, main, journal, saved });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => {
+      if (!socket.url().includes("archive.test")) socket.close();
+    });
+    await page.setViewportSize({ width, height: 720 });
+    await page.goto("./#/wallet/transfer?asset=local:7");
+    await page.getByText(transfer.nodeTitle, { exact: true }).press("Enter");
+    const input = page.getByLabel(transfer.nodeLabel);
+    await input.fill("wss://archive.test");
+    await input.press("Enter");
+    const check = page.getByRole("button", { name: transfer.nodeCheck });
+    const stop = page.getByRole("button", { name: transfer.stop });
+    await expect(stop).toBeVisible();
+    await expect(check).toBeFocused({ timeout: 800 });
+    await expect(check).toHaveAttribute("aria-busy", "true");
+    await page.keyboard.press("Enter");
+    await expect(check).toBeFocused();
+    await stop.press("Enter");
+    await expect(page.getByText(transfer.stopped)).toBeVisible();
+    await expect(page.getByRole("button", { name: transfer.check, exact: true })).toBeFocused();
+    expect(await page.evaluate(key => localStorage.getItem(key), journal)).toBe(saved);
+  });
+}
+
 test("checks saved transfer node access and correction at 320 CSS pixels", async ({ page }) => {
   await cryptoWaitReady();
   const keyring = new Keyring({ type: "sr25519", ss58Format: 42 });
