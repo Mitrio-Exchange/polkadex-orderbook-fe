@@ -239,6 +239,48 @@ it("connects only on an explicit custom-node check after the default node fails"
   expect(screen.getByText("archive.test")).toBeInTheDocument(); expect(screen.queryByText("private?key=secret")).not.toBeInTheDocument();
   expect(mock.check).toHaveBeenCalledOnce(); expect(mock.deposit).not.toHaveBeenCalled(); expect(mock.withdraw).not.toHaveBeenCalled();
 });
+it("does not announce the custom server as busy during a default search", async () => {
+  const { input, check } = await openTransferNode();
+  await userEvent.type(input, "wss://archive.test");
+  let finish!: (value: typeof saved) => void;
+  mock.check.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  await userEvent.click(screen.getByRole("button", { name: T.more }));
+  await screen.findByRole("button", { name: T.stop });
+  expect(check).not.toHaveAttribute("aria-busy", "true");
+  expect(check).toBeDisabled();
+  expect(mock.node).not.toHaveBeenCalled();
+  await act(async () => finish(saved));
+});
+
+it("clears the previous server failure description when the link changes", async () => {
+  const { input, check } = await openTransferNode();
+  mock.nodeCheck.mockRejectedValueOnce(new Error("offline"));
+  await userEvent.type(input, "wss://archive.test{Enter}");
+  await screen.findByText(T.nodeFailed);
+  expect(check).toHaveAccessibleDescription(expect.stringContaining(T.nodeFailed));
+  await userEvent.type(input, "/other");
+  expect(check).toHaveAccessibleDescription([T.nodeTrust, T.nodeUnverified, T.nodeScope].join(" "));
+  expect(mock.nodeCheck).toHaveBeenCalledOnce();
+});
+
+it("rejects repeat form submissions before the custom reader is invoked", async () => {
+  mock.saved = saved;
+  const checkAtNode = vi.fn();
+  const client = new QueryClient();
+  function Pending({ busy = false }: { busy?: boolean }) {
+    const recovery = useDepositRecovery(mock.main);
+    return <DepositRecovery recovery={{ ...recovery, checkAtNode, busy, nodeHost: busy ? "archive.test" : null }} />;
+  }
+  const { rerender } = render(<QueryClientProvider client={client}><MemoryRouter><Pending /></MemoryRouter></QueryClientProvider>);
+  await userEvent.click(await screen.findByText(T.nodeTitle));
+  await userEvent.type(screen.getByLabelText(T.nodeLabel), "wss://archive.test{Enter}");
+  expect(checkAtNode).toHaveBeenCalledOnce();
+  rerender(<QueryClientProvider client={client}><MemoryRouter><Pending busy /></MemoryRouter></QueryClientProvider>);
+  const check = screen.getByRole("button", { name: T.nodeCheck });
+  fireEvent.submit(check.closest("form")!);
+  expect(checkAtNode).toHaveBeenCalledOnce();
+});
+
 it("keeps keyboard focus through a slow custom server failure and checks only once until retry", async () => {
   const { input, check } = await openTransferNode();
   let fail!: (cause: Error) => void;
