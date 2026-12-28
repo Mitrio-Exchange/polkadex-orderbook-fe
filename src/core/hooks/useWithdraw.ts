@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useProfile } from "@orderbook/core/providers/user/profile";
-import { withdrawalRefused, WITHDRAWAL_REQUEST_EVENT } from "@/lib/wallet/withdrawalRequests";
+import { withdrawalRefused, withdrawalWhy, WITHDRAWAL_REQUEST_EVENT } from "@/lib/wallet/withdrawalRequests";
 import { venueConfig } from "@/config/venue";
 import { TRANSFER_PROGRESS as T } from "@/copy/transferProgress";
 import type { TransferControl, TransferOutcome } from "@/lib/wallet/transferProgress";
@@ -45,11 +45,13 @@ export const useWithdraw = (readSaved = false) => {
           ? { state: "requested", seq: reply.seq } : { state: "unknown" };
       } catch (error) {
         if (!sent) throw error;
-        return { state: withdrawalRefused(error) ? "refused" : "unknown" };
+        if (!withdrawalRefused(error)) return { state: "unknown" };
+        return withdrawalWhy(error) === "closed" ? { state: "refused", closed: true } : { state: "refused" };
       }
     },
     onSettled: () => { void refreshFunds(queryClient).catch(() => undefined); },
   });
   return { mutateAsync, loading: status === "pending", attempts: saved.data, reading: enabled && (saved.isPending || saved.isFetching), readFailed: enabled && saved.isError,
+    resetSaved: async () => { await venueService().account(trader).resetWithdrawalAttempts(); await saved.refetch(); },
     retrySaved: async () => (await saved.refetch()).isSuccess };
 };

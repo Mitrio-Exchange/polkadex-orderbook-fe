@@ -22,6 +22,7 @@ export const TRANSFER_PROGRESS = {
   claimFallback: COLLECT.fallback,
   failed: `The network refused this transfer. A network fee may still apply. Check your wallet balance in ${TERMS.funds} and review the amount.`,
   refused: SEND_TO_WALLET.refused,
+  sendsClosed: SEND_TO_WALLET.closed,
   unknown: `We could not confirm what happened. Check ${TERMS.history} before sending any more coins.`,
   noRepeat: "Do not send this transfer again based on this screen.",
   notReady: "The network settings are not ready. This transfer was not sent.",

@@ -9,6 +9,8 @@ export const WITHDRAWAL_REQUEST_EVENT = "venue-withdrawal-request";
 export type WithdrawalAttempt = {
   main: string; nonce: number; asset: string; amount: string; ticker: string; decimals: number;
   state: "pending" | "requested" | "refused"; seq: number | null;
+  /** Why a refused send was not about the amount: sends were closed, or its request number was old. */
+  why?: "closed" | "number";
 };
 
 // A status alone cannot distinguish a refused send from an unreadable reply.
@@ -20,6 +22,13 @@ export function withdrawalRefused(error: unknown): boolean {
   if (!(error instanceof VenueError) || error.endpoint !== "POST /v1/withdrawals") return false;
   if (error.kind === "rejected") return error.status === 202 && !!error.reason?.trim();
   return error.reason === error.kind && refusalStatus.get(error.kind) === error.status;
+}
+
+const CLOSURES = ["withdrawals_closed", "venue_stopped", "entry_budget_reached", "awaiting_recovery"];
+export function withdrawalWhy(error: unknown): WithdrawalAttempt["why"] {
+  if (!withdrawalRefused(error)) return undefined;
+  const { kind } = error as VenueError;
+  return CLOSURES.includes(kind) ? "closed" : kind === "bad_nonce" ? "number" : undefined;
 }
 
 export function consistentWithdrawalReply(reply: WriteReply, asset: string, amount: string): boolean {
@@ -49,18 +58,19 @@ export function withdrawalRequests(config: { genesisHash: string; venueId: numbe
       if (records.scope !== key || !Array.isArray(records.attempts)) throw Error();
       let last = 0;
       return records.attempts.map((item: WithdrawalAttempt) => {
-        const { nonce, asset, amount, ticker, decimals, state, seq } = item;
+        const { nonce, asset, amount, ticker, decimals, state, seq, why } = item;
         if (item.main !== main || !Number.isSafeInteger(nonce) || nonce <= last ||
           !(asset === "native" || typeof asset === "string" && asset.startsWith("local:") && depositInteger(asset.slice(6), 128)) ||
           !depositInteger(amount, 128) || amount === "0" || typeof ticker !== "string" || !ticker.trim() ||
           !Number.isInteger(decimals) || decimals < 0 || decimals > 38 || !["pending", "requested", "refused"].includes(state) ||
-          (state === "requested" ? seq === null || !Number.isSafeInteger(seq) || seq < 0 : seq !== null)) throw Error();
+          (state === "requested" ? seq === null || !Number.isSafeInteger(seq) || seq < 0 : seq !== null) ||
+          (why !== undefined && (state !== "refused" || !["closed", "number"].includes(why)))) throw Error();
         last = nonce;
         // Earlier clients saved zero as a confirmed request. Keep the send
         // blocked without writing to storage during a read.
         if (state === "requested" && seq === 0)
           return { main, nonce, asset, amount, ticker, decimals, state: "pending", seq: null };
-        return { main, nonce, asset, amount, ticker, decimals, state, seq };
+        return { main, nonce, asset, amount, ticker, decimals, state, seq, ...(why === undefined ? {} : { why }) };
       });
     } catch { return fail("withdrawal_storage", S.readFailed); }
   };
@@ -83,18 +93,33 @@ export function withdrawalRequests(config: { genesisHash: string; venueId: numbe
   };
   return {
     key, read, available,
+    /** Start again when the list cannot be read. The text is copied first, and stays if that fails. */
+    reset() {
+      let readable = true;
+      try { read(); } catch { readable = false; }
+      if (readable) fail("withdrawal_changed", S.changed);
+      try {
+        const text = storage().getItem(key);
+        const copy = `${key}#damaged`;
+        if (text !== null) {
+          storage().setItem(copy, text);
+          if (storage().getItem(copy) !== text) throw Error();
+        }
+      } catch { fail("withdrawal_storage", S.resetFailed); }
+      write([], false);
+    },
     begin(attempt: WithdrawalAttempt) {
       const rows = available(attempt.asset, attempt.amount);
       if (!Number.isSafeInteger(attempt.nonce) || attempt.nonce <= (rows.at(-1)?.nonce ?? 0))
         fail("withdrawal_changed", S.changed);
       write([...rows, attempt], false);
     },
-    finish(nonce: number, state: "requested" | "refused" | "unsent", seq: number | null = null) {
+    finish(nonce: number, state: "requested" | "refused" | "unsent", seq: number | null = null, why?: WithdrawalAttempt["why"]) {
       const rows = read();
       const index = rows.findIndex(a => a.nonce === nonce && a.state === "pending");
       if (index === -1) fail("withdrawal_storage_after_send", S.writeAfter);
       if (state === "unsent") rows.splice(index, 1);
-      else rows[index] = { ...rows[index], state, seq };
+      else rows[index] = { ...rows[index], state, seq, ...(why ? { why } : {}) };
       write(rows, state !== "unsent");
     },
   };

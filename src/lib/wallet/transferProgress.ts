@@ -12,5 +12,6 @@ export type DepositReceipt = { state: "finalized"; hash: string; blockHash: stri
 export type TransferOutcome = DepositReceipt
   | { state: "requested"; seq: number }
   | { state: "failed"; hash: string }
-  | { state: "refused" }
+  /** `closed`: the exchange took no new sends. The amount is not the reason. */
+  | { state: "refused"; closed?: true }
   | { state: "unknown"; hash?: string };

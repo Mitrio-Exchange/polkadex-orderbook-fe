@@ -4,6 +4,7 @@ import type { WithdrawalLeafView } from "@/venue/wire";
 
 import type { Asset, Transaction, TransactionStatus } from "../types";
 import type { ClaimRecord, LoggedDeposit } from "./chain";
+import { blockWaitMs } from "@/lib/chain/blockWait";
 import { unitsText } from "./units";
 
 // Neither carries a time or a fee: unknown, never a made-up 0, since an unknown is never rendered
@@ -35,10 +36,19 @@ function transferAmount(units: string | bigint, asset: Asset): Pick<Transaction,
   return { amountText, amount: Number(amountText) };
 }
 
+const waitOf = (amount: bigint, r: ClaimRecord, blockTimeMs: number | null): Pick<Transaction, "opensInMs"> => {
+  const ms = isWaiting(laneStatus(amount, r)) ? blockWaitMs(r.slowLaneOpensAt, r.now, blockTimeMs) : null;
+  return ms === null ? {} : { opensInMs: ms };
+};
+
+/** Waiting for a block, not for a dispute to end or a record to be read. */
+export const isWaiting = (status: TransactionStatus): boolean => status.startsWith("WAITING");
+
 // An accepted leaf: claimable, waiting or done, as `laneStatus` says.
-export const toWithdrawal = (leaf: WithdrawalLeafView, asset: Asset, record: ClaimRecord): Transaction => ({
+export const toWithdrawal = (leaf: WithdrawalLeafView, asset: Asset, record: ClaimRecord, blockTimeMs: number | null = null): Transaction => ({
   txType: "WITHDRAW",
   ...transferAmount(leaf.amount, asset),
+  ...waitOf(BigInt(leaf.amount), record, blockTimeMs),
   fee: UNKNOWN,
   timestamp: UNKNOWN_TIME,
   status: laneStatus(BigInt(leaf.amount), record),

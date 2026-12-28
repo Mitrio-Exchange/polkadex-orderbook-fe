@@ -1,6 +1,7 @@
 import type { VenueRest } from "@/venue/rest";
 import { VenueError } from "@/venue/errors";
 import { ORDER_READINESS as T } from "@/copy/orderReadiness";
+import { SEND_TO_WALLET as S } from "@/copy/sendToWallet";
 import { ORDER_READINESS_TIMEOUT_MS, orderReadinessFresh, orderReadinessState, type OrderReadiness } from "@/lib/trade/orderReadiness";
 
 const unavailable = () => new VenueError({ kind: "invalid", reason: "order_preflight_unavailable", message: T.notSent });
@@ -32,4 +33,13 @@ export const assertOrderEntry = (readiness: OrderReadiness): void => {
   if (!orderReadinessFresh(readiness)) throw unavailable();
   if (readiness.state !== "open") throw new VenueError({ kind: "invalid",
     reason: `order_preflight_${readiness.state}`, message: readiness.state === "stopped" ? T.notSentStopped : T.notSentPaused });
+};
+
+/** The exchange closes new sends whenever it closes new orders. Said before the wallet is asked to
+ *  sign. A check that cannot be read is not a closure, so it does not hold the send. */
+export const assertSendsOpen = async (rest: VenueRest): Promise<void> => {
+  const readiness = await readOrderReadiness(rest).catch(() => null);
+  if (!readiness || readiness.state === "open") return;
+  throw new VenueError({ kind: "invalid", reason: "withdrawal_preflight_closed",
+    message: readiness.state === "stopped" ? S.stoppedBefore : S.closedBefore });
 };

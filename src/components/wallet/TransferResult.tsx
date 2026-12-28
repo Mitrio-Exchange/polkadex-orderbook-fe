@@ -76,7 +76,7 @@ export function TransferResult({ result, outcomeRef, back, scope, title = T.titl
   const { outcome } = result;
   const hash = "hash" in outcome ? outcome.hash : undefined;
   const message = outcome.state === "finalized" ? T.finalized : outcome.state === "requested" ? T.requested
-    : outcome.state === "failed" ? T.failed : outcome.state === "refused" ? T.refused : T.unknown;
+    : outcome.state === "failed" ? T.failed : outcome.state === "refused" ? outcome.closed ? T.sendsClosed : T.refused : T.unknown;
   return <Card className="p-5 flex flex-col gap-4 [overflow-wrap:anywhere]" aria-label={title}>
     <h2 className="text-lg font-bold">{title}</h2>
     <p>{T.summary(amountText(result.amount, 38), result.ticker)}</p>

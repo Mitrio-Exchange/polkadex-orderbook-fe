@@ -14,7 +14,8 @@
  * network is sending it, and collecting by hand stays as the fallback, with its
  * fee. A send that is not ready says only that (wait), and a held one says why
  * (held): verifiers pay only while a lane is open, and a held send may be
- * revoked. No sentence says how long, since no time has been measured enough.
+ * revoked. The time a larger send waits is said only when the network shows both the
+ * block it opens at and how long a block takes (lib/chain/blockWait.ts).
  */
 import { TERMS, inSentence } from "./terms";
 
@@ -23,10 +24,12 @@ const collect = inSentence(TERMS.collect);
 const manualCollection = `If they do not arrive, you can ${collect} them yourself.`;
 
 export const COLLECT = {
-  /* Not "on their way": a collect step, its fee and a possible return remain. */
-  notReadyOne: `Your coins are not ready to ${collect} yet.`,
-  notReadyMany: (count: string) => `Coins from ${count} sends are not ready to ${collect} yet.`,
-  wait: `When they are ready, you can ${collect} them here. Then they go to your wallet.`,
+  /* Not "on their way": the network has not started to send them. */
+  notReadyOne: `Your coins are not ready yet. You do not need to ${collect} them yourself.`,
+  notReadyMany: (count: string) => `Coins from ${count} sends are not ready yet. You do not need to ${collect} them yourself.`,
+  wait: "When they are ready, the network sends them to your wallet. There is nothing to do.",
+  /* `time` comes from the network's own values (copy/wait.ts). A dispute can make it longer. */
+  waitTime: (time: string) => `Larger sends wait for an extra check. The wait is ${time}, or longer if a safety check starts.`,
   /*
     A dispute holds the coins (venue ruling 82, or a dispute on their own
     record). No time and no outcome is said: the dispute ends when governance
