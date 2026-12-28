@@ -21,6 +21,10 @@ export function RecoveryNodeChoice({ copy: T, busy, parse, onCheck, onCheckFocus
   const id = useId();
   const [url, setUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState(false);
+  // A default read also locks this form, but only the submitted link owns a status.
+  const status = submitted ? statusId : undefined;
+  const checking = busy && !!status;
   return <details className="text-sm">
     <summary className="cursor-pointer min-h-[44px]">{T.nodeTitle}</summary>
     <form className="flex flex-col gap-3 mt-3" onSubmit={(e) => {
@@ -37,6 +41,7 @@ export function RecoveryNodeChoice({ copy: T, busy, parse, onCheck, onCheckFocus
       if (onCheckFocus && document.activeElement?.id === id) {
         e.currentTarget.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus();
       }
+      setSubmitted(true);
       onCheck(node);
     }}>
       <p className="text-xs text-muted">{T.nodeHelp}</p>
@@ -44,16 +49,16 @@ export function RecoveryNodeChoice({ copy: T, busy, parse, onCheck, onCheckFocus
       <p id={`${id}-unverified`} className="text-xs text-muted">{T.nodeUnverified}</p>
       <p id={`${id}-privacy`} className="text-xs text-muted"><span>{RECOVERY_PRIVACY.reports}</span>{" "}<span>{RECOVERY_PRIVACY.node}</span></p>
       <label htmlFor={id}>{T.nodeLabel}</label>
-      <Input className="min-h-[44px]" id={id} value={url} onChange={(e) => { setUrl(e.target.value); setError(null); }}
+      <Input className="min-h-[44px]" id={id} value={url} onChange={(e) => { setUrl(e.target.value); setError(null); setSubmitted(false); }}
         inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off"
         disabled={busy} aria-invalid={!!error} aria-describedby={`${id}-privacy${error ? ` ${id}-error` : ""}`} />
       {error && <p id={`${id}-error`} role="alert">{error}</p>}
       <p id={`${id}-scope`} className="text-xs text-muted">{T.nodeScope}</p>
       <Button type="submit" variant="secondary" className="min-h-[44px] aria-disabled:opacity-50"
-        aria-describedby={[`${id}-trust ${id}-unverified ${id}-scope`, statusId].filter(Boolean).join(" ")}
+        aria-describedby={[`${id}-trust ${id}-unverified ${id}-scope`, status].filter(Boolean).join(" ")}
         onFocus={() => onCheckFocus?.(true)} onBlur={() => onCheckFocus?.(false)}
-        aria-disabled={onCheckFocus && busy || undefined} aria-busy={onCheckFocus && busy || undefined}
-        disabled={!url.trim() || (busy && !onCheckFocus)}>{T.nodeCheck}</Button>
+        aria-disabled={checking || undefined} aria-busy={checking || undefined}
+        disabled={!url.trim() || (busy && !checking)}>{T.nodeCheck}</Button>
       <p className="text-xs text-muted">{T.nodeDefault}</p>
     </form>
   </details>;
