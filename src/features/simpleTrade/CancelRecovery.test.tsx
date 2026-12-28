@@ -590,18 +590,22 @@ it("says that the trade was no longer waiting, with where to look, for a stop th
 });
 
 it.each([
-  ["a trade that still waits", { state: "waiting", ended: false }, T.allow, T.allowHelp],
-  ["a trade that filled", { state: "filled", ended: true }, T.close, T.closeHelp],
-  ["a trade that left the list", { state: "unknown", ended: true }, T.close, T.closeHelp],
-] as const)("lets the user settle a stop without a reply after a check finds %s", async (_name, found, action, help) => {
+  ["a trade that still waits", { state: "waiting", ended: false }, T.allow, T.allowHelp, T.reports.waiting, T.allowed],
+  ["a trade that filled", { state: "filled", ended: true }, T.close, T.closeHelp, T.reports.filled, T.closed],
+  ["a trade that left the list", { state: "unknown", ended: true }, T.close, T.closeHelp, T.reports.gone, T.closed],
+] as const)("lets the user settle a stop without a reply after a check finds %s", async (_name, found, action, help, report, after) => {
   mock.check.mockResolvedValue({ ...found, seq: 32, checkedAt: Date.now() });
   mock.settle.mockImplementation(async () => { mock.read.mockReturnValue([{ ...a, state: "refused", acknowledged: true }]); return { ...found, seq: 33, checkedAt: Date.now() }; });
   render(tree());
   fireEvent.click(await screen.findByRole("button", { name: T.check }));
   const settle = await screen.findByRole("button", { name: action });
+  expect(screen.getByText(report)).toBeVisible();
+  expect(screen.getByText(help)).toHaveAttribute("role", "status");
+  expect(screen.getByRole("button", { name: T.check }).compareDocumentPosition(settle)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   expect(settle).toHaveAccessibleDescription(new RegExp("Trade 13.*" + help.slice(0, 30)));
   expect(mock.settle).not.toHaveBeenCalled();
   fireEvent.click(settle);
+  expect(await screen.findByText(after)).toHaveAttribute("role", "status");
   await waitFor(() => expect(screen.queryByText(T.pending)).not.toBeInTheDocument());
   expect(mock.settle).toHaveBeenCalledTimes(1);
   expect(mock.settle.mock.calls[0][1]).toBe(a.id);
@@ -628,4 +632,26 @@ it("keeps the request and says so when settling fails or finds something else", 
   fireEvent.click(await screen.findByRole("button", { name: T.allow }));
   expect(await screen.findByText(T.cannotSettle)).toBeVisible();
   expect(screen.queryByRole("button", { name: T.allow })).not.toBeInTheDocument();
+});
+
+it("says what the second check found, not what the button promised", async () => {
+  mock.check.mockResolvedValue({ state: "waiting", ended: false, seq: 32, checkedAt: Date.now() });
+  mock.settle.mockImplementation(async () => { mock.read.mockReturnValue([]); return { state: "filled", ended: true, seq: 33, checkedAt: Date.now() }; });
+  render(tree());
+  fireEvent.click(await screen.findByRole("button", { name: T.check }));
+  fireEvent.click(await screen.findByRole("button", { name: T.allow }));
+  expect(await screen.findByText(T.closed)).toBeVisible();
+  expect(screen.queryByText(T.allowed)).not.toBeInTheDocument();
+});
+
+it("does not carry the note of one wallet to another", async () => {
+  mock.check.mockResolvedValue({ state: "waiting", ended: false, seq: 32, checkedAt: Date.now() });
+  mock.settle.mockImplementation(async () => { mock.read.mockReturnValue([]); return { state: "waiting", ended: false, seq: 33, checkedAt: Date.now() }; });
+  const view = render(tree());
+  fireEvent.click(await screen.findByRole("button", { name: T.check }));
+  fireEvent.click(await screen.findByRole("button", { name: T.allow }));
+  expect(await screen.findByText(T.allowed)).toBeVisible();
+  mock.trader = { mainAddress: "wallet-b", tradeAddress: "key-b", pair: () => undefined };
+  view.rerender(tree());
+  await waitFor(() => expect(screen.queryByText(T.allowed)).not.toBeInTheDocument());
 });

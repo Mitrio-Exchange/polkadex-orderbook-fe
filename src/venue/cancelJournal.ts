@@ -38,10 +38,16 @@ export function cancelObservation(id: number, page: AccountOrders): CancelObserv
   return outcome === "filled" || outcome === "closed" ? outcome : "unknown";
 }
 
-/** Only a complete list, read after the trade was placed, shows that the trade no longer waits. */
-export const leftTheBook = (id: number, page: AccountOrders): boolean =>
-  whole(id) && Number.isSafeInteger(page.seq) && page.seq >= id && page.offset === 0 &&
-  page.orders.length === page.total_orders && page.orders.every(row => row.order_id !== id);
+/** Waiting trades come in order of their number, a page at a time. One page, read after the trade was
+ *  placed, shows that it no longer waits when the page covers its place in the list and lacks it. */
+export const leftTheBook = (id: number, page: AccountOrders): boolean => {
+  const ids = page.orders.map(row => row.order_id);
+  if (!whole(id) || !Number.isSafeInteger(page.seq) || page.seq < id || ids.includes(id) ||
+      ids.some((next, i) => i > 0 && next <= ids[i - 1])) return false;
+  const startsBefore = page.offset === 0 || (ids.length > 0 && ids[0] < id);
+  const endsAfter = page.offset + ids.length === page.total_orders || (ids.length > 0 && ids[ids.length - 1] > id);
+  return startsBefore && endsAfter;
+};
 
 // Public request metadata only, never a signed cancel or a reusable payload.
 // Mutations are called under the same wallet/chain/venue browser lock.
@@ -63,9 +69,11 @@ export function makeCancelJournal(deps: { genesisHash: string; venueId: number; 
         ids.add(a.id); orders.add(a.orderId);
         const reply = a.reply === null ? null : parseWriteReply(a.reply, "saved stop reply");
         if (a.state === "stopped" ? !reply || !confirmedStop(reply, a.orderId) : reply !== null) throw Error("receipt");
-        if (a.settled !== undefined && (a.state !== "refused" || !["missing", "waiting", "ended"].includes(a.settled))) throw Error("settled");
+        if (a.settled !== undefined && a.state === "pending") throw Error("settled");
+        // A later build may know more reasons. Without one it reads as a plain refusal, not as damage.
+        const settled = a.state === "refused" && ["missing", "waiting", "ended"].includes(a.settled!) ? a.settled : undefined;
         return { id: a.id, orderId: a.orderId, createdAt: a.createdAt, state: a.state, reply, acknowledged: a.acknowledged,
-          ...(a.settled === undefined ? {} : { settled: a.settled }) };
+          ...(settled === undefined ? {} : { settled }) };
       });
     } catch { return fail(T.readFailed); }
   };
@@ -100,6 +108,8 @@ export function makeCancelJournal(deps: { genesisHash: string; venueId: number; 
       if (a.state !== "pending" || (state === "stopped" ? !reply || !confirmedStop(reply, a.orderId) : reply !== null)) fail(T.changed, "cancel_changed");
       return { ...a, state, reply, ...(settled ? { settled } : {}) };
     }),
+    // Kept as "refused" with the reason beside it, so that an older build can still read the list.
+    // It is acknowledged at once, so no screen says that the exchange refused it.
     // A new stop of a trade that still waits is safe: the old one can only stop that same trade.
     settle: (id: string, settled: "waiting" | "ended") => update(id, a => {
       if (a.state !== "pending") fail(T.changed, "cancel_changed");

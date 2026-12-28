@@ -15,6 +15,8 @@ export function useCancelRecovery(disabled = false) {
   const query = useQuery({ queryKey: scope, enabled, retry: false, gcTime: 0, staleTime: 0, networkMode: "always",
     queryFn: () => venueService().account(trader).cancelAttempts() });
   const [action, setAction] = useState<Action | null>(null);
+  /** What the last settled request came to. Its row is gone, so this is said on its own. */
+  const [settled, setSettled] = useState<"allowed" | "closed" | null>(null);
   const active = useRef<AbortController | null>(null);
   const mounted = useRef(false);
   const pair = trader.pair();
@@ -24,7 +26,7 @@ export function useCancelRecovery(disabled = false) {
   const epoch = live.current.epoch;
   useEffect(() => {
     mounted.current = true;
-    setAction(null);
+    setAction(null); setSettled(null);
     return () => { mounted.current = false; active.current?.abort(); active.current = null; };
   }, [identity, disabled, pair]);
   // A storage update can replace the request even while its read is pending.
@@ -48,14 +50,16 @@ export function useCancelRecovery(disabled = false) {
     if (!mounted.current || !enabled || live.current.disabled || live.current.epoch !== epoch || active.current) return;
     const request = query.data?.find(row => row.id === id);
     const stop = new AbortController(); active.current = stop;
-    setAction({ kind, identity, id, request, busy: true, failed: false });
+    setAction({ kind, identity, id, request, busy: true, failed: false }); setSettled(null);
     try {
       const account = venueService().account(trader);
       const result = kind === "check" ? await account.checkCancelAttempt(id, stop.signal)
         : kind === "settle" ? await account.settleCancelAttempt(id, stop.signal) : undefined;
       if (kind === "acknowledge") await account.acknowledgeCancelAttempt(id);
       if (!stop.signal.aborted && mounted.current && live.current.identity === identity) {
-        setAction({ kind, identity, id, request, busy: false, failed: false, result }); await refresh();
+        setAction({ kind, identity, id, request, busy: false, failed: false, result });
+        if (kind === "settle" && result) setSettled(result.state === "waiting" ? "allowed" : result.ended ? "closed" : null);
+        await refresh();
       }
     } catch {
       if (!stop.signal.aborted && mounted.current && live.current.identity === identity) setAction({ kind, identity, id, request, busy: false, failed: true });
@@ -65,6 +69,6 @@ export function useCancelRecovery(disabled = false) {
     epoch, attempts: enabled ? query.data ?? [] : [], loading: enabled && query.isPending, failed: enabled && query.isError,
     action: !disabled && !obsolete && action?.identity === identity ? action : null,
     check: (id: string) => run(id, "check"), acknowledge: (id: string) => run(id, "acknowledge"),
-    settle: (id: string) => run(id, "settle"), refresh,
+    settled: disabled ? null : settled, settle: (id: string) => run(id, "settle"), refresh,
   };
 }

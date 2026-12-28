@@ -80,8 +80,9 @@ export function CancelRecovery({ disabled = false, onEmpty }: Props) {
     <Button id={prefix + "-retry"} className="min-h-[44px]" variant="secondary" aria-describedby={warningId}
       onClick={event => { remember(event.currentTarget, 0); void recovery.refresh(); }}>{T.refresh}</Button>
   </div>;
-  if (!rows.length) return null;
-  return <section ref={panel} aria-label={T.title} className="border-t border-border pt-3 mt-3 space-y-3 text-sm">
+  const outcome = recovery.settled && <p role="status" className="text-sm">{T[recovery.settled]}</p>;
+  // The note keeps its place when the last row goes, so a screen reader hears it once.
+  return <>{outcome}{rows.length > 0 && <section ref={panel} aria-label={T.title} className="border-t border-border pt-3 mt-3 space-y-3 text-sm">
     <h3 className="font-semibold">{T.title}</h3>
     <p>{T.scope}</p><p>{T.keep}</p>
     {rows.map((a, index) => {
@@ -100,6 +101,7 @@ export function CancelRecovery({ disabled = false, onEmpty }: Props) {
         late && row + "-late",
         action?.failed && row + "-error",
         action?.result && row + "-report",
+        found && !way && row + "-later",
         action?.result && row + "-time",
         action?.result && limitsId,
         (!pending || action?.result) && sourceId,
@@ -109,23 +111,9 @@ export function CancelRecovery({ disabled = false, onEmpty }: Props) {
         <p id={row + "-trade"} className="font-semibold">{W.trade(formatDisplay(a.orderId, { maxDecimals: 0 }))}</p>
         <p id={row + "-state"} role="status">{a.state === "pending" ? T.pending : late ? C.missing : C[a.state]}</p>
         {late && <p id={row + "-late"}>{C.missingHelp}</p>}
-        {pending && action?.result && <><p id={row + "-report"} role="status">{T.reports[action.result.state]}</p>
+        {pending && action?.result && <><p id={row + "-report"} role="status">{T.reports[action.result.ended && action.result.state === "unknown" ? "gone" : action.result.state]}</p>
           <p id={row + "-time"} className="text-xs text-muted">{T.checked}: <time dateTime={new Date(action.result.checkedAt).toISOString()}>{new Date(action.result.checkedAt).toLocaleString()}</time></p></>}
         {action?.failed && <p id={row + "-error"} role="alert">{action.kind === "settle" ? T.settleFailed : pending ? T.checkFailed : T.closeFailed}</p>}
-        {way && <p id={row + "-way"}>{way.help}</p>}
-        {found && !way && <p role="status">{T.cannotSettle}</p>}
-        {(way || settling) && <Button full className="min-h-[44px]" aria-describedby={way ? row + "-trade " + row + "-way" : row + "-trade"} aria-busy={settling}
-          disabled={disabled || settling || !!gate.unlockFor || !!gate.issue}
-          onClick={event => {
-            const from = { button: event.currentTarget, index, epoch: recovery.epoch };
-            const request = { attempt: a, from }; held.current = request;
-            void gate.run(async () => {
-              if (held.current !== request) return;
-              held.current = null;
-              remember(from.button, from.index);
-              await recovery.settle(a.id);
-            });
-          }}>{settling ? T.settling : way?.name}</Button>}
         <Button className="min-h-[44px] aria-disabled:opacity-50" variant="secondary" aria-describedby={description}
           onBlur={event => {
             if (checking && origin.current?.button === event.currentTarget) origin.current = null;
@@ -150,11 +138,26 @@ export function CancelRecovery({ disabled = false, onEmpty }: Props) {
           }}>
           {pending ? (checking ? T.checking : T.check) : action?.busy ? T.closing : T.done}
         </Button>
+        {way && <p id={row + "-way"} role="status">{way.help}</p>}
+        {found && !way && <p id={row + "-later"} role="status">{T.cannotSettle}</p>}
+        {(way || settling) && <Button full className="min-h-[44px] aria-disabled:opacity-50" aria-describedby={way ? row + "-trade " + row + "-way" : row + "-trade"} aria-busy={settling} aria-disabled={settling || undefined}
+          disabled={disabled || !!gate.unlockFor || !!gate.issue}
+          onClick={event => {
+            if (settling) return;
+            const from = { button: event.currentTarget, index, epoch: recovery.epoch };
+            const request = { attempt: a, from }; held.current = request;
+            void gate.run(async () => {
+              if (held.current !== request) return;
+              held.current = null;
+              remember(from.button, from.index);
+              await recovery.settle(a.id);
+            });
+          }}>{settling ? T.settling : way?.name}</Button>}
       </div>;
     })}
     {gate.issue && <Link id={deviceId} className="inline-flex items-center min-h-[44px] underline text-accent-2" to={WALLET.accounts}>{W.device}</Link>}
     {gate.blocked && <p role="alert">{gate.blocked}</p>}
     <p id={scopeId}>{T.noRetry}</p><p id={limitsId}>{T.bounded}</p><p id={sourceId} className="text-xs text-muted">{T.source}</p>
     <UnlockModal open={!!gate.unlockFor && !disabled} account={gate.pair} purpose={T.unlock} onClose={dismiss} onUnlocked={gate.onUnlocked} />
-  </section>;
+  </section>}</>;
 }

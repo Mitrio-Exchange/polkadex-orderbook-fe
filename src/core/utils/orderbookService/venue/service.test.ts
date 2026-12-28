@@ -326,6 +326,14 @@ describe("recoverable single-order stops", () => {
         expect(account.cancelAttempts()[0]).toMatchObject({ settled: "ended", acknowledged: true });
       } finally { routes["GET /orders"] = previous; }
     });
+    it("reads on to the page that covers the trade", async () => {
+      const { account, id } = await lost(); state.history = [];
+      state.orders = [resting(9), resting(10), resting(13)];
+      expect(await account.checkCancelAttempt(id)).toMatchObject({ state: "waiting", ended: false });
+      state.orders = [resting(9), resting(10), resting(11), resting(14), resting(15)];
+      expect(await account.checkCancelAttempt(id)).toMatchObject({ state: "unknown", ended: true });
+      expect(calls.filter(c => c.path === "/orders" && c.method === "GET").slice(-2).map(c => c.query.get("offset"))).toEqual([null, "2"]);
+    });
     it("does not settle while a stop is under way in another tab", async () => {
       const { storage, id } = await lost(); state.orders = [resting(13)];
       const busy: OrderLock = async () => { throw new VenueError({ kind: "invalid", message: "busy" }); };

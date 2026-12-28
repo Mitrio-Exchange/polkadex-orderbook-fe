@@ -82,11 +82,13 @@ describe("saved stop requests", () => {
     expect(journal().read()[0]).toMatchObject({ state: "stopped", reply });
     expect(() => journal().settle("missing", "ended")).toThrow();
   });
-  it("ties a settlement to a request that is not pending, and refuses names it does not know", () => {
+  it("ties a settlement to a request that is not pending, and drops names it does not know", () => {
     const j = journal(); const a = j.begin(13, 1000);
-    for (const bad of [{ ...a, settled: "ended" }, { ...a, state: "refused", settled: "won" },
-      { ...a, state: "stopped", reply, settled: "waiting" }, { ...a, state: "unsent", settled: "missing" }]) {
-      values.set(j.key, JSON.stringify({ version: 1, attempts: [bad] })); expect(() => j.read()).toThrow();
+    values.set(j.key, JSON.stringify({ version: 1, attempts: [{ ...a, settled: "ended" }] })); expect(() => j.read()).toThrow();
+    // A reason from a later build, or one beside another state, is dropped. The list stays readable.
+    for (const odd of [{ ...a, state: "refused", settled: "won" }, { ...a, state: "stopped", reply, settled: "waiting" },
+      { ...a, state: "unsent", settled: "missing" }]) {
+      values.set(j.key, JSON.stringify({ version: 1, attempts: [odd] })); expect(j.read()[0]).not.toHaveProperty("settled");
     }
   });
   it.each([0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, NaN])("rejects invalid order id %s before saving", id => {
@@ -133,7 +135,7 @@ describe("bounded node observations never prove a stop request", () => {
     expect(cancelObservation(13, { ...page(), orders: [row], total_orders: 1 })).toBe("waiting");
     expect(cancelObservation(13, { ...page(), orders: [row, row], total_orders: 2 })).toBe("unknown");
   });
-  it("knows that a trade is no longer waiting from a complete list only", () => {
+  it("knows that a trade is no longer waiting only from a page that covers its place", () => {
     const row = { order_id: 13, market: history.market, side: history.side, price: "1000",
       remaining_lots: "2", reserved: "2000", client_id: history.client_id, expires_at_ms: null };
     const others = { ...row, order_id: 12 };
@@ -144,5 +146,13 @@ describe("bounded node observations never prove a stop request", () => {
     expect(leftTheBook(13, { ...page(), offset: 1 })).toBe(false);
     expect(leftTheBook(13, { ...page(), seq: 12 })).toBe(false);
     expect(leftTheBook(0, page())).toBe(false);
+    // A later page covers the trade's place only when it starts before it and ends after it.
+    const at = (order_id: number) => ({ ...row, order_id });
+    const later = { ...page(), offset: 2, total_orders: 9 };
+    expect(leftTheBook(13, { ...later, orders: [at(12), at(14)] })).toBe(true);
+    expect(leftTheBook(13, { ...later, orders: [at(14), at(15)] })).toBe(false);
+    expect(leftTheBook(13, { ...later, orders: [at(11), at(12)] })).toBe(false);
+    expect(leftTheBook(13, { ...later, orders: [at(14), at(12)] })).toBe(false);
+    expect(leftTheBook(13, { ...later, offset: 7, orders: [at(11), at(12)] })).toBe(true);
   });
 });

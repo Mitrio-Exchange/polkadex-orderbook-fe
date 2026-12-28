@@ -29,7 +29,7 @@ import { sameAccount, ss58, toBinding } from "@/venue/codec";
 import type { VenueConfig } from "@/venue/config";
 import { VenueError, definiteOrderFailure, rejection } from "@/venue/errors";
 import { consistentRejection, makeOrderJournal, matchOrderAttempt, orderReplyKnown, withBrowserOrderLock, type OrderLock } from "@/venue/orderJournal";
-import { makeCancelJournal, cancelObservation, leftTheBook, withBrowserCancelLock, type CancelAttempt, type CancelCheck } from "@/venue/cancelJournal";
+import { makeCancelJournal, cancelObservation, leftTheBook, withBrowserCancelLock, type CancelAttempt, type CancelCheck, type CancelObservation } from "@/venue/cancelJournal";
 import { CANCEL_RECOVERY } from "@/copy/cancelRecovery";
 import { ORDER_RECOVERY } from "@/copy/orderRecovery";
 import { HOME } from "@/copy/home";
@@ -66,7 +66,7 @@ import { orderReadinessFresh } from "@/lib/trade/orderReadiness";
 import { readResultBalances } from "./resultBalances";
 import { readRecentPrices } from "./recentPrices";
 import { readWaitingTrades } from "./waitingTrades";
-import { WaitingTradesError } from "@/lib/trade/waitingTrades";
+import { WAITING_TRADES_PAGE_LIMIT, WaitingTradesError } from "@/lib/trade/waitingTrades";
 import { ResultBalanceError } from "@/lib/trade/resultBalances";
 import { sendRemoval } from "./removalSubmission";
 import { quoteRemovalFee } from "./removalFee";
@@ -473,20 +473,33 @@ export const createVenueService = (deps: {
       requirePending();
       renewed = true; return grant.token;
     };
-    const token = sessionOf(t).cachedToken() ?? await renew();
-    let page: AccountOrders;
-    try { page = await rest.orders(token, { limit: 500 }, stop); }
-    catch (error) {
+    let token = sessionOf(t).cachedToken() ?? await renew();
+    const read = async (offset: number): Promise<AccountOrders> => {
+      try { return await rest.orders(token, { limit: 500, ...(offset ? { offset } : {}) }, stop); }
+      catch (error) {
+        stop.throwIfAborted();
+        if (renewed || !(error instanceof VenueError) || !["bad_token", "missing_token"].includes(error.kind)) throw error;
+        token = await renew();
+        return rest.orders(token, { limit: 500, ...(offset ? { offset } : {}) }, stop);
+      }
+    };
+    // The exchange may cut a page short. Each page is judged on its own, so orders that come and go
+    // between two pages cannot make a waiting trade look gone.
+    let state: CancelObservation = "unknown"; let ended = false; let seq = 0;
+    for (let offset = 0, pages = 0; pages < WAITING_TRADES_PAGE_LIMIT; pages++) {
+      const page = await read(offset);
       stop.throwIfAborted();
-      if (renewed || !(error instanceof VenueError) || !["bad_token", "missing_token"].includes(error.kind)) throw error;
-      page = await rest.orders(await renew(), { limit: 500 }, stop);
+      requirePending();
+      if (!sameAccount(page.main, t.mainAddress) || page.offset !== offset)
+        throw new VenueError({ kind: "malformed", message: CANCEL_RECOVERY.checkFailed });
+      seq = page.seq;
+      const seen = cancelObservation(attempt.orderId, page);
+      if (seen !== "unknown") state = seen;
+      ended = state === "filled" || state === "closed" || leftTheBook(attempt.orderId, page);
+      offset += page.orders.length;
+      if (state !== "unknown" || ended || !page.orders.length || offset >= page.total_orders) break;
     }
-    stop.throwIfAborted();
-    requirePending();
-    if (!sameAccount(page.main, t.mainAddress))
-      throw new VenueError({ kind: "malformed", message: CANCEL_RECOVERY.checkFailed });
-    const state = cancelObservation(attempt.orderId, page);
-    return { state, ended: state === "filled" || state === "closed" || leftTheBook(attempt.orderId, page), seq: page.seq, checkedAt: Date.now() };
+    return { state, ended: ended && state !== "waiting", seq, checkedAt: Date.now() };
   };
 
   const account = (t: Trader) => ({
