@@ -181,6 +181,12 @@ it("sizes the saved transfer node controls for touch", async () => {
   for (const control of [summary, input, check]) expect(control).toHaveClass("min-h-[44px]");
 });
 
+it("never announces the empty server action as available", async () => {
+  const { check } = await openTransferNode();
+  expect(check).toBeDisabled();
+  expect(check).not.toHaveAttribute("aria-disabled", "false");
+});
+
 it("describes the saved transfer node check before connecting", async () => {
   const { input, check } = await openTransferNode();
   await userEvent.type(input, "wss://archive.test");
@@ -233,6 +239,97 @@ it("connects only on an explicit custom-node check after the default node fails"
   expect(screen.getByText("archive.test")).toBeInTheDocument(); expect(screen.queryByText("private?key=secret")).not.toBeInTheDocument();
   expect(mock.check).toHaveBeenCalledOnce(); expect(mock.deposit).not.toHaveBeenCalled(); expect(mock.withdraw).not.toHaveBeenCalled();
 });
+it("does not announce the custom server as busy during a default search", async () => {
+  const { input, check } = await openTransferNode();
+  await userEvent.type(input, "wss://archive.test");
+  let finish!: (value: typeof saved) => void;
+  mock.check.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  await userEvent.click(screen.getByRole("button", { name: T.more }));
+  await screen.findByRole("button", { name: T.stop });
+  expect(check).not.toHaveAttribute("aria-busy", "true");
+  expect(check).toBeDisabled();
+  expect(mock.node).not.toHaveBeenCalled();
+  await act(async () => finish(saved));
+});
+
+it("clears the previous server failure description when the link changes", async () => {
+  const { input, check } = await openTransferNode();
+  mock.nodeCheck.mockRejectedValueOnce(new Error("offline"));
+  await userEvent.type(input, "wss://archive.test{Enter}");
+  await screen.findByText(T.nodeFailed);
+  expect(check).toHaveAccessibleDescription(expect.stringContaining(T.nodeFailed));
+  await userEvent.type(input, "/other");
+  expect(check).toHaveAccessibleDescription([T.nodeTrust, T.nodeUnverified, T.nodeScope].join(" "));
+  expect(mock.nodeCheck).toHaveBeenCalledOnce();
+});
+
+it("rejects repeat form submissions before the custom reader is invoked", async () => {
+  mock.saved = saved;
+  const checkAtNode = vi.fn();
+  const client = new QueryClient();
+  function Pending({ busy = false }: { busy?: boolean }) {
+    const recovery = useDepositRecovery(mock.main);
+    return <DepositRecovery recovery={{ ...recovery, checkAtNode, busy, nodeHost: busy ? "archive.test" : null }} />;
+  }
+  const { rerender } = render(<QueryClientProvider client={client}><MemoryRouter><Pending /></MemoryRouter></QueryClientProvider>);
+  await userEvent.click(await screen.findByText(T.nodeTitle));
+  await userEvent.type(screen.getByLabelText(T.nodeLabel), "wss://archive.test{Enter}");
+  expect(checkAtNode).toHaveBeenCalledOnce();
+  rerender(<QueryClientProvider client={client}><MemoryRouter><Pending busy /></MemoryRouter></QueryClientProvider>);
+  const check = screen.getByRole("button", { name: T.nodeCheck });
+  fireEvent.submit(check.closest("form")!);
+  expect(checkAtNode).toHaveBeenCalledOnce();
+});
+
+it("keeps keyboard focus through a slow custom server failure and checks only once until retry", async () => {
+  const { input, check } = await openTransferNode();
+  let fail!: (cause: Error) => void;
+  mock.nodeCheck.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+  await userEvent.type(input, "wss://archive.test");
+  await userEvent.tab();
+  expect(check).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  await waitFor(() => expect(mock.nodeCheck).toHaveBeenCalledOnce());
+  expect(check).toBeEnabled();
+  expect(check).toHaveAttribute("aria-disabled", "true");
+  expect(check).toHaveAttribute("aria-busy", "true");
+  expect(check).toHaveAccessibleDescription(expect.stringContaining(T.checking));
+  expect(check).toHaveFocus();
+  await userEvent.keyboard("{Enter} ");
+  expect(mock.node).toHaveBeenCalledOnce();
+  await act(async () => fail(new Error("offline")));
+  const failure = await screen.findByText(T.nodeFailed);
+  expect(check.compareDocumentPosition(failure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(check).toHaveAccessibleDescription(expect.stringContaining(T.nodeFailed));
+  expect(check).toHaveFocus();
+  expect(check).not.toHaveAttribute("aria-disabled", "true");
+  expect(check).not.toHaveAttribute("aria-busy", "true");
+  await userEvent.keyboard("{Enter}");
+  await waitFor(() => expect(mock.nodeCheck).toHaveBeenCalledTimes(2));
+  expect(mock.check).not.toHaveBeenCalled();
+  expect(mock.deposit).not.toHaveBeenCalled();
+});
+
+it.each(["stay", "leave", "blur"])("hands off the server link to the check and respects focus on result: %s", async mode => {
+  const { input, check } = await openTransferNode();
+  const result = { ...saved, outcome: { state: "failed", hash } };
+  let finish!: (value: typeof result) => void;
+  mock.nodeCheck.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  await userEvent.type(input, "wss://archive.test{Enter}");
+  await waitFor(() => expect(mock.nodeCheck).toHaveBeenCalledOnce());
+  expect(check).toHaveFocus();
+  const outside = screen.getByRole("link", { name: T.withdraw });
+  if (mode === "leave") outside.focus();
+  if (mode === "blur") check.blur();
+  mock.saved = result;
+  await act(async () => finish(result));
+  const outcome = await screen.findByText(P.failed);
+  // The pending card is replaced, so check the link on the current screen.
+  const destination = screen.getByRole("link", { name: T.withdraw });
+  expect(mode === "leave" ? destination : mode === "blur" ? document.body : outcome).toHaveFocus();
+  expect(mock.deposit).not.toHaveBeenCalled();
+});
+
 it("keeps Stop and withdrawals reachable during a custom search and forgets the URL on reload", async () => {
   mock.saved = saved;
   mock.node.mockImplementation((_main, _url, signal: AbortSignal) => ({ close: mock.close,
