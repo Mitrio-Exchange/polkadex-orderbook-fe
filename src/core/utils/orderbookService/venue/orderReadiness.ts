@@ -35,8 +35,13 @@ export const assertOrderEntry = (readiness: OrderReadiness): void => {
     reason: `order_preflight_${readiness.state}`, message: readiness.state === "stopped" ? T.notSentStopped : T.notSentPaused });
 };
 
-/** The exchange closes new sends whenever it closes new orders. Said before the wallet is asked to
- *  sign. A check that cannot be read is not a closure, so it does not hold the send. */
+/**
+ * Said before the wallet is asked to sign. /healthz has one flag for both: every cause that sets
+ * `order_entry_open` to false closes new sends too (venue api.md §13 and §14: the liveness floor, a
+ * stale chain, a short disk, the entry budget and a revoked snapshot; frontend guide 4.9). The two
+ * have separate refusal names only because they are separate requests.
+ * A check that cannot be read is not a closure, so it does not hold the send.
+ */
 export const assertSendsOpen = async (rest: VenueRest): Promise<void> => {
   const readiness = await readOrderReadiness(rest).catch(() => null);
   if (!readiness || readiness.state === "open") return;

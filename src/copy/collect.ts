@@ -29,7 +29,7 @@ export const COLLECT = {
   notReadyMany: (count: string) => `Coins from ${count} sends are not ready yet. You do not need to ${collect} them yourself.`,
   wait: "When they are ready, the network sends them to your wallet. There is nothing to do.",
   /* `time` comes from the network's own values (copy/wait.ts). A dispute can make it longer. */
-  waitTime: (time: string) => `Larger sends wait for an extra check. The wait is ${time}, or longer if a safety check starts.`,
+  waitTime: (time: string) => `Some sends wait for an extra check. The wait is ${time}, or longer if a safety check starts.`,
   /*
     A dispute holds the coins (venue ruling 82, or a dispute on their own
     record). No time and no outcome is said: the dispute ends when governance

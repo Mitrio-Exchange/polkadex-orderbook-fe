@@ -361,7 +361,7 @@ describe("a withdrawal's status, in words", () => {
     lists = { ...ROWS, allWithdrawals: [{ ...withdrawal(waiting), opensInMs: 2_400_000 }, withdrawal("PENDING: waiting for the next snapshot", 41)] };
     await open("Withdrawals");
     expect(text()).toContain(COLLECT.wait);
-    expect(text()).not.toContain("Larger sends wait");
+    expect(text()).not.toContain("Some sends wait");
   });
 
   it("says the not-ready panel's usual line when nothing is held", async () => {

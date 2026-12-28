@@ -1,9 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { TRANSFER_PROGRESS as T } from "@/copy/transferProgress";
 import type { TransferOutcome } from "@/lib/wallet/transferProgress";
 import { TransferResult } from "./TransferResult";
+
+vi.mock("@orderbook/core/hooks/useDepositProgress", () => ({ useDepositProgress: () => ({ state: "waiting", checking: false }) }));
 
 const show = (outcome: TransferOutcome) => render(<MemoryRouter>
   <TransferResult result={{ outcome, amount: "2", ticker: "Unit", context: null }} />

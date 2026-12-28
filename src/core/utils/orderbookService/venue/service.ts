@@ -733,7 +733,7 @@ export const createVenueService = (deps: {
     withdrawals: () => withdrawalsOf(t),
     deposits: () => depositsOf(t.mainAddress),
     // api.md §5.3: signed by the main account, here its wallet, with the next nonce of its withdrawal counter.
-    withdraw: async (w: { asset: string; amount: string }, main: VenueKey, control?: { beforeSign?: () => void; beforeSend?: () => void }): Promise<WriteReply> => {
+    withdraw: async (w: { asset: string; amount: string; checked?: readonly number[] }, main: VenueKey, control?: { beforeSign?: () => void; beforeSend?: () => void }): Promise<WriteReply> => {
       const c = await markets();
       const asset = c.assets.find((a) => a.id === w.asset) ?? refuse(SEND_TO_WALLET.coinDetails);
       if (!asset.ticker.trim() || !Number.isInteger(asset.decimal) || asset.decimal < 0 || asset.decimal > 38)
@@ -746,7 +746,7 @@ export const createVenueService = (deps: {
       const keeper = noncesOf(t).withdrawal;
       const lock = deps.orderLock ?? withDepositLock;
       return withNonce(keeper, async candidate => {
-        const past = journal.available(w.asset, units);
+        const past = journal.available(w.asset, units, w.checked);
         const nonce = Math.max(candidate, (past.at(-1)?.nonce ?? 0) + 1);
         keeper.observe(nonce);
         await assertSendsOpen(rest);
@@ -756,7 +756,7 @@ export const createVenueService = (deps: {
         // The wallet prompt can stay open. Recheck the journal under the tab lock after it returns.
         return lock(journal.key, async () => {
           journal.begin({ main: body.main, asset: body.asset, amount: body.amount, nonce,
-            ticker: asset.ticker, decimals: asset.decimal, state: "pending", seq: null });
+            ticker: asset.ticker, decimals: asset.decimal, state: "pending", seq: null }, w.checked);
           try { control?.beforeSend?.(); }
           catch (error) { journal.finish(nonce, "unsent"); throw error; }
           let reply: WriteReply;

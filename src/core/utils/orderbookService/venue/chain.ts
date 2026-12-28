@@ -397,7 +397,7 @@ export const chainReader = (rpcUrl: string, expected: ChainIdentity): { reader: 
         `for snapshot ${snapshotId}`
       ),
     // Only for "about how long": a slow or failed read is unknown, never an error on the screen.
-    blockTimeMs: () => timed(blockTime(), "for the block time").catch(() => null),
+    blockTimeMs: () => timed(blockTime(), "for the block time", 3_000).catch(() => null),
     exitRecord: () => timed(ready().then(api => venueExitRecord(api, pallet)()), "for the exit state"),
   };
 

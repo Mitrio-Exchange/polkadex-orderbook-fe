@@ -64,13 +64,15 @@ export function withdrawalRequests(config: { genesisHash: string; venueId: numbe
           !depositInteger(amount, 128) || amount === "0" || typeof ticker !== "string" || !ticker.trim() ||
           !Number.isInteger(decimals) || decimals < 0 || decimals > 38 || !["pending", "requested", "refused"].includes(state) ||
           (state === "requested" ? seq === null || !Number.isSafeInteger(seq) || seq < 0 : seq !== null) ||
-          (why !== undefined && (state !== "refused" || !["closed", "number"].includes(why)))) throw Error();
+          (why !== undefined && state === "pending")) throw Error();
+        // A later build may save more reasons. Without one it reads as a plain refusal, not as damage.
+        const known = state === "refused" && (why === "closed" || why === "number");
         last = nonce;
         // Earlier clients saved zero as a confirmed request. Keep the send
         // blocked without writing to storage during a read.
         if (state === "requested" && seq === 0)
           return { main, nonce, asset, amount, ticker, decimals, state: "pending", seq: null };
-        return { main, nonce, asset, amount, ticker, decimals, state, seq, ...(why === undefined ? {} : { why }) };
+        return { main, nonce, asset, amount, ticker, decimals, state, seq, ...(known ? { why } : {}) };
       });
     } catch { return fail("withdrawal_storage", S.readFailed); }
   };
@@ -85,8 +87,11 @@ export function withdrawalRequests(config: { genesisHash: string; venueId: numbe
     }
     if (typeof window !== "undefined") window.dispatchEvent(new Event(WITHDRAWAL_REQUEST_EVENT));
   };
-  const available = (asset: string, amount: string) => {
+  /** `checked`: the unclear sends of this coin that the user looked up first. Any other one holds. */
+  const available = (asset: string, amount: string, checked?: readonly number[]) => {
     const rows = read();
+    if (checked && rows.some(a => a.asset === asset && a.state === "pending" && !checked.includes(a.nonce)))
+      fail("withdrawal_changed", S.changed);
     if (rows.some(a => a.asset === asset && a.amount === amount && a.state === "pending"))
       fail("withdrawal_pending", S.pending);
     return rows;
@@ -100,16 +105,17 @@ export function withdrawalRequests(config: { genesisHash: string; venueId: numbe
       if (readable) fail("withdrawal_changed", S.changed);
       try {
         const text = storage().getItem(key);
-        const copy = `${key}#damaged`;
         if (text !== null) {
+          let copy = `${key}#damaged`;
+          for (let n = 2; storage().getItem(copy) !== null && storage().getItem(copy) !== text; n++) copy = `${key}#damaged-${n}`;
           storage().setItem(copy, text);
           if (storage().getItem(copy) !== text) throw Error();
         }
       } catch { fail("withdrawal_storage", S.resetFailed); }
       write([], false);
     },
-    begin(attempt: WithdrawalAttempt) {
-      const rows = available(attempt.asset, attempt.amount);
+    begin(attempt: WithdrawalAttempt, checked?: readonly number[]) {
+      const rows = available(attempt.asset, attempt.amount, checked);
       if (!Number.isSafeInteger(attempt.nonce) || attempt.nonce <= (rows.at(-1)?.nonce ?? 0))
         fail("withdrawal_changed", S.changed);
       write([...rows, attempt], false);

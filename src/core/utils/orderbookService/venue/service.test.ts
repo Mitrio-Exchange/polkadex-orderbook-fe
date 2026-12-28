@@ -2198,15 +2198,47 @@ describe("sends while the exchange has closed them", () => {
     expect(account.withdrawalAttempts()).toMatchObject([{ state: "requested" }]);
   });
   it.each([
-    ["a pending send with a reason", { state: "pending", why: "closed" }],
-    ["a reason it does not know", { state: "refused", seq: null, why: "because" }],
-  ])("treats %s as a damaged list", async (_name, fields) => {
+    ["treats a pending send with a reason as damage", { state: "pending", why: "closed" }, false],
+    ["reads a reason from a later build as a plain refusal", { state: "refused", why: "because" }, true],
+  ])("%s", async (_name, fields, readable) => {
     const storage = memoryStorage(); const writes = vi.spyOn(storage, "setItem");
     const account = service(storage).account(trader);
     await account.withdraw({ asset: "native", amount: "1" }, keyFromPair(main));
     const key = writes.mock.calls[0][0]; const saved = JSON.parse(storage.getItem(key)!);
     saved.attempts = [{ ...saved.attempts[0], seq: null, ...fields }]; storage.setItem(key, JSON.stringify(saved));
-    expect(() => account.withdrawalAttempts()).toThrow();
+    if (!readable) expect(() => account.withdrawalAttempts()).toThrow();
+    else { expect(account.withdrawalAttempts()[0]).toMatchObject({ state: "refused" }); expect(account.withdrawalAttempts()[0]).not.toHaveProperty("why"); }
+  });
+  it("holds a send while an unclear one of the same coin is not among those the user checked, also after the signature", async () => {
+    const original = routes["POST /withdrawals"]; const storage = memoryStorage(); const account = service(storage).account(trader);
+    routes["POST /withdrawals"] = () => { throw Error("no reply"); };
+    try { await expect(account.withdraw({ asset: "native", amount: "2" }, keyFromPair(main))).rejects.toThrow(); }
+    finally { routes["POST /withdrawals"] = original; }
+    const [{ nonce }] = account.withdrawalAttempts();
+    const key = keyFromPair(main); const sign = vi.spyOn(key, "sign");
+    await expect(account.withdraw({ asset: "native", amount: "3", checked: [] }, key)).rejects.toMatchObject({ reason: "withdrawal_changed" });
+    expect(sign).not.toHaveBeenCalled();
+    await account.withdraw({ asset: "local:7", amount: "3", checked: [] }, keyFromPair(main));
+    await account.withdraw({ asset: "native", amount: "3", checked: [nonce] }, keyFromPair(main));
+    // Another tab's send turns unclear while this wallet prompt is open.
+    const slow = { ...key, sign: async (payload: Uint8Array) => {
+      routes["POST /withdrawals"] = () => { throw Error("no reply"); };
+      try { await service(storage).account(trader).withdraw({ asset: "native", amount: "5" }, keyFromPair(main)).catch(() => undefined); }
+      finally { routes["POST /withdrawals"] = original; }
+      return keyFromPair(main).sign(payload);
+    } };
+    const sent = called("POST", "/withdrawals").length;
+    await expect(account.withdraw({ asset: "native", amount: "4", checked: [nonce] }, slow)).rejects.toMatchObject({ reason: "withdrawal_changed" });
+    expect(called("POST", "/withdrawals")).toHaveLength(sent + 1);
+  });
+  it("keeps every damaged text it replaces", async () => {
+    const storage = memoryStorage(); const writes = vi.spyOn(storage, "setItem");
+    const account = service(storage).account(trader);
+    await account.withdraw({ asset: "native", amount: "1" }, keyFromPair(main));
+    const key = writes.mock.calls[0][0];
+    for (const text of ["{first", "{second"]) { storage.setItem(key, text); await account.resetWithdrawalAttempts(); }
+    const copies = new Set(writes.mock.calls.filter(([k]) => k !== key).map(([k]) => storage.getItem(k)));
+    expect(copies).toEqual(new Set(["{first", "{second"]));
   });
   it("does not start a new list when the browser drops the copy without an error", async () => {
     const storage = memoryStorage(); const put = storage.setItem.bind(storage); let key = "";

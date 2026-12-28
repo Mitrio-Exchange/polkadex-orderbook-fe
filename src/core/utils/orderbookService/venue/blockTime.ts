@@ -55,7 +55,8 @@ const whole = (value: Codec | undefined): number => {
 /** What the network publishes, else what its clock shows, else null. It never rejects. */
 export const blockTimeAt = async (api: ApiPromise, at: ClockAt, block: number): Promise<number | null> => {
   const consts = (at.consts ?? api.consts) as Clocked;
-  const published = whole(consts.babe?.expectedBlockTime) || whole(consts.timestamp?.minimumPeriod) * 2;
+  const published = consts.babe?.expectedBlockTime
+    ? whole(consts.babe.expectedBlockTime) : whole(consts.timestamp?.minimumPeriod) * 2;
   return published > 0 ? published : measuredBlockTime(api, at, block);
 };
 

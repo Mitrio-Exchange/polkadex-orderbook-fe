@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { refusal, rejection } from "@/venue/errors";
+import { refusal, rejection, VenueError } from "@/venue/errors";
 import { useWithdraw } from "./useWithdraw";
 
 /*
@@ -132,6 +132,17 @@ it.each([
     await expect(result.current.mutateAsync({ asset: "native", amount: "2" })).resolves.toEqual(outcome);
   });
   expect(mock.withdraw).toHaveBeenCalledOnce();
+});
+
+it("says that nothing was sent when the exchange closes between an old number and the second try", async () => {
+  const closed = new VenueError({ kind: "invalid", reason: "withdrawal_preflight_closed", message: "closed" });
+  mock.withdraw.mockImplementationOnce(async (_send, _key, control) => { control.beforeSign(); control.beforeSend(); throw closed; });
+  const { result } = renderHook(() => useWithdraw(), { wrapper });
+  const phases: string[] = [];
+  await act(async () => {
+    await expect(result.current.mutateAsync({ asset: "native", amount: "2", onProgress: phase => { phases.push(phase); } })).rejects.toBe(closed);
+  });
+  expect(phases.at(-1)).toBe("preparing");
 });
 
 it.each([0, -1])("keeps a send with sequence %s unknown", async seq => {
