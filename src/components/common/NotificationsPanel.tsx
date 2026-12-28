@@ -56,7 +56,7 @@ export function NotificationsPanel() {
   const badge = badgeLabel(unread);
 
   return (
-    <div className="relative">
+    <div className="md:relative">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -94,7 +94,7 @@ export function NotificationsPanel() {
           */}
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
           <div
-            className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] z-50 bg-surface border border-border rounded-xl shadow-2xl overflow-hidden"
+            className="absolute right-4 md:right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] z-50 bg-surface border border-border rounded-xl shadow-2xl overflow-hidden"
             role="dialog"
             aria-label={SHELL.notices}
           >
