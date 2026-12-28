@@ -181,6 +181,12 @@ it("sizes the saved transfer node controls for touch", async () => {
   for (const control of [summary, input, check]) expect(control).toHaveClass("min-h-[44px]");
 });
 
+it("never announces the empty server action as available", async () => {
+  const { check } = await openTransferNode();
+  expect(check).toBeDisabled();
+  expect(check).not.toHaveAttribute("aria-disabled", "false");
+});
+
 it("describes the saved transfer node check before connecting", async () => {
   const { input, check } = await openTransferNode();
   await userEvent.type(input, "wss://archive.test");
@@ -275,7 +281,9 @@ it.each(["stay", "leave", "blur"])("hands off the server link to the check and r
   mock.saved = result;
   await act(async () => finish(result));
   const outcome = await screen.findByText(P.failed);
-  expect(mode === "leave" ? outside : mode === "blur" ? document.body : outcome).toHaveFocus();
+  // The pending card is replaced, so check the link on the current screen.
+  const destination = screen.getByRole("link", { name: T.withdraw });
+  expect(mode === "leave" ? destination : mode === "blur" ? document.body : outcome).toHaveFocus();
   expect(mock.deposit).not.toHaveBeenCalled();
 });
 
