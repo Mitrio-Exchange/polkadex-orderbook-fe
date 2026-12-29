@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { AMOUNT_INPUT } from "../../src/copy/amountInput";
+import { HISTORY } from "../../src/copy/history";
+import { ORDER_OPTIONS } from "../../src/copy/orderOptions";
+import { SIMPLE_TRADE } from "../../src/copy/simpleTrade";
 import { TERMINAL } from "../../src/copy/terminal";
 import { TERMS } from "../../src/copy/terms";
 
@@ -59,3 +62,89 @@ test("Advanced wallet connection has a phone touch target before sign in", async
   await expect(connect).toBeInViewport({ ratio: 0.99 });
   expect((await connect.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });
+
+for (const theme of ["light", "dark"]) {
+  for (const [width, height, text] of [
+    [320, 720, 100], [320, 720, 200], [768, 720, 200], [1280, 720, 100], [1280, 720, 200],
+    // A wrapped header or a long caption can leave just enough room in landscape.
+    [768, 360, 200], [1280, 400, 200],
+  ]) {
+    test(`Advanced keyboard return keeps the field and its unit together in ${theme} at ${width}x${height}px with ${text}% text`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto(`/e2e/layout/index.html?connected&longTradeUnits&sizingBalance=long&text=${text}`);
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+      await page.evaluate(() => document.fonts.ready);
+
+      for (const buy of [true, false]) {
+        const wide = width >= 1280;
+        if (!wide && !buy) await main.getByRole("button", { name: SIMPLE_TRADE.sell, exact: true }).click();
+        const form = main.getByRole("group", { name: buy ? TERMINAL.buyForm : TERMINAL.sellForm, exact: true });
+        const market = form.getByRole("button", { name: ORDER_OPTIONS.market, exact: true });
+        const limit = form.getByRole("button", { name: ORDER_OPTIONS.limit, exact: true });
+        const duration = form.getByRole("combobox", { name: ORDER_OPTIONS.tif });
+        const expires = form.getByRole("combobox", { name: ORDER_OPTIONS.expires });
+        const share = form.getByRole("button", { name: "25%", exact: true });
+        const draftPrice = buy ? "2.000" : "3.00";
+        const draftAmount = buy ? "4.50" : "6.700";
+
+        const priceLabel = TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ");
+        const amountLabel = TERMINAL.tradeColumn(HISTORY.orderAmount, "WWWWWWWWWWWW");
+        for (const [name, previous, next, bad, message, value] of [
+          [priceLabel, market, duration, "1..2", AMOUNT_INPUT.price.format, draftPrice],
+          [amountLabel, expires, share, "0", AMOUNT_INPUT.amount.zero, draftAmount],
+        ] as const) {
+          const field = form.getByRole("textbox", { name, exact: true });
+          await field.fill(bad);
+          await expect(field).toHaveAccessibleDescription(message);
+          for (const [key, from] of [["Tab", previous], ["Shift+Tab", next]] as const) {
+            await from.focus();
+            await expect(from).toBeFocused();
+            // Return to an input already at the edge. Its label can take
+            // several lines, and a sticky header can cover it completely.
+            await field.evaluate(el => {
+              const header = document.querySelector("header")!;
+              const edge = getComputedStyle(header).position === "sticky" ? header.getBoundingClientRect().bottom : 0;
+              window.scrollBy(0, el.getBoundingClientRect().top - edge - 2);
+            });
+            await page.keyboard.press(key);
+            await expect(field).toBeFocused();
+            await expect(field).toHaveAccessibleName(name);
+            await expect(field).toHaveAccessibleDescription(message);
+            await expect(field).toHaveValue(bad);
+            const result = await field.evaluate(async el => {
+              await new Promise(requestAnimationFrame);
+              await new Promise(requestAnimationFrame);
+              const label = (el as HTMLInputElement).labels![0];
+              const caption = label.getBoundingClientRect();
+              const box = el.getBoundingClientRect();
+              const header = document.querySelector("header")!.getBoundingClientRect();
+              const style = getComputedStyle(el);
+              const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+              const clear = (target: Element, r: DOMRect) => [r.top + 1, r.bottom - 1].every(y =>
+                target.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+              return {
+                caption: caption.top >= Math.max(0, header.bottom) && clear(label, caption),
+                input: clear(el, box) && box.top - ring >= Math.max(0, header.bottom) && box.bottom + ring <= innerHeight,
+                outline: style.outlineStyle === "solid" && ring >= 4,
+                fits: label.scrollWidth <= label.clientWidth && document.documentElement.scrollWidth <= innerWidth,
+              };
+            });
+            expect.soft(result, key + " to " + name).toEqual({ caption: true, input: true, outline: true, fits: true });
+          }
+          await field.fill(value);
+          await expect(field).not.toHaveAttribute("aria-invalid", "true");
+          await expect(field).toHaveValue(value);
+        }
+        await expect(limit).toHaveAttribute("aria-pressed", "true");
+        if (wide) await expect(form.getByText(TERMINAL.active)).toBeVisible();
+        else await expect(form.getByRole("button", { name: buy ? SIMPLE_TRADE.buy : SIMPLE_TRADE.sell, exact: true }))
+          .toHaveAttribute("aria-pressed", "true");
+        await expect(form.getByRole("textbox", { name: priceLabel, exact: true })).toHaveValue(draftPrice);
+        await expect(form.getByRole("textbox", { name: amountLabel, exact: true })).toHaveValue(draftAmount);
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+      }
+    });
+  }
+}
