@@ -105,7 +105,6 @@ The colour literals in `src/` are in two files. Neutral values are left out.
 
 | File | Line | Current colour and use | What the guidelines say |
 |---|---|---|---|
-| `src/components/common/ConnectionBanner.tsx` | 43 | Lost connection banner: `--failure` tint 0.15, line 0.30 | Role is right. Tint and line strengths differ (0.12; 0.35 to 0.55) |
 | `src/components/layout/AppShell.tsx` | 49 | Shade behind a dialog: black at 0.6 | The guidelines name no neutral colours: unclear |
 | `src/ui/Sheet.tsx` | 32 | Shade behind a dialog: black at 0.6 | The guidelines name no neutral colours: unclear |
 | `src/ui/index.tsx` | 105 | Shade behind a dialog: black at 0.6 | The guidelines name no neutral colours: unclear |
