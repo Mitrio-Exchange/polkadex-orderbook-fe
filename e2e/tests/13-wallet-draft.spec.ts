@@ -88,6 +88,11 @@ for (const theme of ["dark", "light"]) {
         for (const side of [sell, buy]) {
           await page.keyboard.press(side === sell ? "Tab" : "Shift+Tab");
           await expect(side).toBeFocused();
+          await expect(side).toHaveAttribute("aria-pressed", "false");
+          expect.soft(await side.evaluate(el => {
+            const css = getComputedStyle(el);
+            return [css.outlineStyle, css.outlineWidth, css.outlineColor];
+          })).toEqual(["solid", "2px", theme === "dark" ? "rgb(255, 255, 255)" : "rgb(13, 13, 16)"]);
           await page.keyboard.press(side === sell ? "Enter" : "Space");
           await expect(side).toBeFocused();
           await expect(side).toHaveAttribute("aria-pressed", "true");
