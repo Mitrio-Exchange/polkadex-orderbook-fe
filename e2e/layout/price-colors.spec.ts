@@ -1,4 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { TERMS } from "../../src/copy/terms";
+import { TERMINAL } from "../../src/copy/terminal";
 import { SHELL } from "../../src/copy/shell";
 import { SIMPLE_TRADE as T } from "../../src/copy/simpleTrade";
 
@@ -26,6 +28,70 @@ for (const theme of ["dark", "light"] as const) {
     // Buttons and links fade between colours. Read the end of the fade, not its first frame.
     await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; animation: none !important; }" });
   };
+
+  for (const width of [320, 1280]) {
+    test(`Simple confirmation action labels stay readable, ${theme} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      for (const buy of [true, false]) {
+        await open(page, buy ? "review=buy&funded" : "review=sell");
+        const action = page.getByRole("dialog").getByRole("button", {
+          name: buy ? T.buyButton("Unit") : T.sellButton("Unit"), exact: true,
+        });
+        await expect(action).toBeFocused();
+        const label = theme === "dark" ? "rgb(6, 7, 10)" : "rgb(255, 255, 255)";
+        const fills = buy ? { greenUp: GOOD[theme], redUp: BAD[theme] } : { greenUp: BAD[theme], redUp: GOOD[theme] };
+        expect(await inBoth(page, () => paint(action, "color"))).toEqual({ greenUp: label, redUp: label });
+        expect(await inBoth(page, () => paint(action, "background-color"))).toEqual(fills);
+        await page.keyboard.press("Tab");
+        await page.keyboard.press("Shift+Tab");
+        await expect(action).toBeFocused();
+        await expect(action).toHaveCSS("outline-width", "2px");
+        await expect(action).toBeInViewport({ ratio: 0.99 });
+        const clearance = await action.evaluate(button => {
+          const box = button.getBoundingClientRect();
+          const scroller = button.parentElement!;
+          const left = scroller.getBoundingClientRect().left + scroller.clientLeft;
+          const style = getComputedStyle(button);
+          return Math.min(box.left - left, left + scroller.clientWidth - box.right)
+            - parseFloat(style.outlineWidth) - parseFloat(style.outlineOffset);
+        });
+        expect(clearance).toBeGreaterThanOrEqual(0);
+      }
+    });
+
+    test(`Advanced action labels stay readable with reversed prices, ${theme} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      await open(page, "advancedWaiting&connected&reviewReady");
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+      for (const buy of [true, false]) {
+        if (!buy && width === 320) {
+          await main.getByRole("button", { name: T.sell, exact: true }).press("Enter");
+        }
+        const form = main.getByRole("group", { name: buy ? TERMINAL.buyForm : TERMINAL.sellForm });
+        const action = form.getByRole("button", { name: buy ? T.buyButton("Unit") : T.sellButton("Unit"), exact: true });
+        await form.getByRole("textbox", { name: "Price (VQ)" }).fill("1");
+        const amount = form.getByRole("textbox", { name: "Amount (Unit)" });
+        await amount.fill("0");
+        await expect(action).toBeDisabled();
+        await amount.fill("2");
+        await expect(action).toBeEnabled({ timeout: 1200 });
+        await action.hover();
+        const label = theme === "dark" ? "rgb(6, 7, 10)" : "rgb(255, 255, 255)";
+        const fills = buy ? { greenUp: GOOD[theme], redUp: BAD[theme] } : { greenUp: BAD[theme], redUp: GOOD[theme] };
+        expect(await inBoth(page, () => paint(action, "color"))).toEqual({ greenUp: label, redUp: label });
+        expect(await inBoth(page, () => paint(action, "background-color"))).toEqual(fills);
+        await expect(action).toHaveCSS("color", label);
+        await expect(action).toHaveCSS("filter", "none");
+        await action.press("Shift+Tab");
+        await page.keyboard.press("Tab");
+        await expect(action).toBeFocused();
+        await expect(action).toHaveCSS("outline-width", "2px");
+        await expect(action).toHaveCSS("color", label);
+        await expect(action).toBeInViewport({ ratio: 0.99 });
+      }
+    });
+  }
 
   test(`wallet menu colours stay neutral for either price direction, ${theme}`, async ({ page }) => {
     await page.setViewportSize({ width: theme === "light" ? 320 : 1280, height: 720 });

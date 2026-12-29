@@ -40,6 +40,8 @@ export const useRecentTrades = () => ({
     ? Array.from({ length: 21 }, (_, i) => ({ price: 123456789.25 - i, qty: 123456789.5 + i })) : [],
 });
 export const useOrderReadiness = () => ({
+  // Allow a valid draft to show its enabled button. Submission stays blocked.
+  ready: new URLSearchParams(location.search).has("reviewReady"),
   state: "open", checking: false, canSubmit: () => false, refresh: async () => {},
 });
 export const useOpenOrders = () => ({

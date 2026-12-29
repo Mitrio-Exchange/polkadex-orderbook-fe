@@ -480,7 +480,7 @@ export function Review({
 }) {
   const r = reviewLines(quote, side, coins);
   return (
-    <div className="flex flex-col gap-4 max-h-[75dvh] overflow-y-auto overscroll-contain [overflow-wrap:anywhere]">
+    <div className="flex flex-col gap-4 -mx-[4px] px-[4px] max-h-[75dvh] overflow-y-auto overscroll-contain [overflow-wrap:anywhere]">
       {fundedBalance !== undefined && <p role="status" className="text-sm text-muted">
         <strong>{TERMS.readyToTrade}</strong>{" · "}<span>{fundedBalance}</span>
       </p>}

@@ -93,6 +93,30 @@ test("restores an encrypted development key locally and recognizes it after relo
     expect.soft(box.x).toBeGreaterThanOrEqual(0);
     expect.soft(box.x + box.width).toBeLessThanOrEqual(320);
   }
+  // Read the final fill even when changing price direction would start a transition.
+  await page.addStyleTag({ content: "button { transition: none !important; }" });
+  await input.fill(copy.removeWord);
+  await expect(confirm).toBeEnabled();
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 720 });
+    for (const theme of ["dark", "light"]) {
+      await page.evaluate(value => document.documentElement.setAttribute("data-theme", value), theme);
+      const red = theme === "dark" ? "rgb(235, 87, 87)" : "rgb(164, 19, 19)";
+      const label = theme === "dark" ? "rgb(6, 7, 10)" : "rgb(255, 255, 255)";
+      for (const direction of ["greenup", "redup"]) {
+        await page.evaluate(value => document.documentElement.setAttribute("data-updown", value), direction);
+        await confirm.hover();
+        await expect(confirm).toHaveCSS("background-color", red);
+        await expect(confirm).toHaveCSS("color", label);
+        await expect(confirm).toHaveCSS("filter", "none");
+      }
+      await back.press("Tab");
+      await expect(confirm).toBeFocused();
+      await expect(confirm).toHaveCSS("outline-width", "2px");
+      await expect(confirm).toBeInViewport({ ratio: 0.99 });
+    }
+  }
+  await page.setViewportSize({ width: 320, height: 720 });
   await back.press("Enter");
   await expect.soft(remove).toBeFocused({ timeout: 600 });
   await page.reload();

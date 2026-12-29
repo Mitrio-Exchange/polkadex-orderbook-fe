@@ -39,9 +39,9 @@ export function Button({
     primary: "primary-action text-on-accent bg-accent",
     secondary: "bg-surface-2 text-text border border-border hover:border-accent",
     ghost: "bg-transparent text-muted border border-border hover:text-text",
-    danger: "text-white bg-failure hover:brightness-110",
-    buy: "text-white bg-up hover:brightness-110",
-    sell: "text-white bg-down hover:brightness-110",
+    danger: "primary-action text-on-action bg-failure",
+    buy: "primary-action text-on-action bg-up",
+    sell: "primary-action text-on-action bg-down",
   };
   return (
     <button

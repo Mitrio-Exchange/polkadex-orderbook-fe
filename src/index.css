@@ -104,6 +104,7 @@
   /* What went well and what failed. The same values as prices, but no setting swaps them. */
   --success: #0ca564;
   --failure: #eb5757;
+  --on-action: #06070a; /* 6.31 on green and 5.79 on red, including reversed prices */
 
   /* brand */
   --focus: rgba(230, 0, 122, 0.2);
@@ -134,6 +135,7 @@
   --down: #a41313; /* 7.83 AAA */
   --success: #087f4c;
   --failure: #a41313;
+  --on-action: #ffffff; /* 5.06 on green and 7.83 on red */
 
   --structure: #6745d2;
   --attention: #ffa500;
@@ -169,7 +171,7 @@
   --down: #087f4c;
 }
 
-/* Keep the primary fill stable so its white label retains 4.5:1 contrast. */
+/* Keep filled actions stable on hover so their labels retain at least 4.5:1 contrast. */
 .primary-action:enabled:not([aria-disabled="true"]):hover,
 .primary-action:focus-visible {
   box-shadow: 0 0 0 4px var(--focus);
