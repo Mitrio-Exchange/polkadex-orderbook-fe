@@ -292,10 +292,10 @@ test.describe("grouped notices", () => {
           });
           // Each word fits on the phone when the count can move below the message.
           expect.soft(lineCount).toBeLessThanOrEqual(2);
-          await expect(view).toHaveAttribute("href", "/wallet/activity");
           await expect(read).not.toContainText(SHELL.noticeJustNow);
           await expect(read.getByRole("button", { name: SHELL.readNotice })).toHaveCount(0);
           const view = current.getByRole("link", { name: SHELL.openNotice });
+          await expect(view).toHaveAttribute("href", "/wallet/activity");
           const mark = current.getByRole("button", { name: SHELL.readNotice });
           const clear = panel.getByRole("button", { name: SHELL.clearNotices });
           await page.evaluate(() => document.fonts.ready);
