@@ -198,3 +198,33 @@ it.each(["read", "dismiss"] as const)("ignores a stale %s after the wallet chang
   expect(getNotifications(other)).toEqual([newest, earlier]);
   expect(getNotifications(owner)).toEqual([newest, earlier, unrelated, separate]);
 });
+
+it.each(["read", "dismiss"] as const)("keeps %s scoped to the source when a legacy ID trims to another ID", async action => {
+  const padded = { ...newest, id: " other " };
+  setNotifications([padded, unrelated], owner);
+  const user = userEvent.setup();
+  mountPanel();
+  await user.click(await screen.findByRole("button", { name: SHELL.noticesUnread(2) }));
+  const row = within(screen.getByText(padded.message).closest("li")!);
+  const name = action === "read" ? SHELL.readNotice : SHELL.dismissNotice(padded.message);
+  await user.click(row.getByRole("button", { name }));
+  expect(getNotifications(owner)).toEqual(action === "read" ? [{ ...padded, active: false }, unrelated] : [unrelated]);
+});
+
+it.each(["read all", "clear all"] as const)("ignores a stale %s after the wallet changes", async action => {
+  let settings!: ReturnType<typeof useSettingsProvider>;
+  function Consumer() {
+    settings = useSettingsProvider();
+    return null;
+  }
+  render(<SettingProvider defaultToast={{ onError: vi.fn(), onSuccess: vi.fn() }}>
+    <Consumer />
+  </SettingProvider>);
+  act(() => settings.onNotificationAccountChanged(owner));
+  const stale = action === "read all" ? settings.onReadAllNotifications : settings.onClearNotifications;
+  act(() => settings.onNotificationAccountChanged(other));
+  act(() => stale());
+  expect(settings.notifications).toEqual([newest, earlier]);
+  expect(getNotifications(other)).toEqual([newest, earlier]);
+  expect(getNotifications(owner)).toEqual([newest, earlier, unrelated, separate]);
+});

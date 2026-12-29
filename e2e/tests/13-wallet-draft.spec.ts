@@ -1710,6 +1710,7 @@ test.describe("grouped notices in storage", () => {
         await expect(read).toBeFocused();
         await page.keyboard.press("Enter");
         await expect.soft(read).toHaveCount(0, { timeout: 500 });
+        await expect(panel).toBeFocused();
         expect.soft(await stored()).toEqual([["another", false], ["copy", true], ["first", true], ["later", false]]);
         await page.keyboard.press("Escape");
         await expect(bell(1)).toBeFocused({ timeout: 900 });
@@ -1720,6 +1721,7 @@ test.describe("grouped notices in storage", () => {
         await next.getByRole("button", { name: SHELL.dismissNotice("Another trade") }).tap();
         await expect(rows).toHaveCount(1);
         await expect(first.getByText("x2")).toBeVisible();
+        await expect(panel).toBeFocused();
         expect(await stored()).toEqual([["copy", true], ["first", true]]);
         await first.getByRole("link", { name: SHELL.openNotice }).tap();
         await expect(panel).toHaveCount(0);
