@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { SHELL } from "@/copy/shell";
+import { LIST_STATE } from "@/copy/listState";
+import { DEMO } from "@/copy/demo";
 import { MARKET_SWITCH } from "@/copy/marketSwitch";
 import { HOME } from "@/copy/home";
 import { DAY_FIGURES } from "@/copy/dayFigures";
@@ -16,12 +19,12 @@ import { Markets } from "./Markets";
  * a table of blanks that reads as broken. When no market has either figure, the
  * list drops both columns and says once why.
  */
-const data = vi.hoisted(() => ({ toggle: vi.fn(), list: [] as unknown[], failed: false, tickerLoading: false, tickersRead: 2 }));
+const data = vi.hoisted(() => ({ toggle: vi.fn(), retry: vi.fn(), loading: false, list: [] as unknown[], failed: false, tickerLoading: false, tickersRead: 2 }));
 const market = (id: string, name: string, extra: object) => ({
   id, name, baseAsset: { id, ticker: name.split("/")[0] }, quoteAsset: { id: "q", ticker: name.split("/")[1] }, last: 0.5, ...extra,
 });
 
-vi.mock("@orderbook/core/hooks", () => ({ useMarkets: () => ({ list: data.list, loading: false, isError: data.failed, tickerLoading: data.tickerLoading, tickersRead: data.tickersRead }) }));
+vi.mock("@orderbook/core/hooks", () => ({ useMarkets: () => ({ list: data.list, loading: data.loading, isError: data.failed, retryMarkets: data.retry, tickerLoading: data.tickerLoading, tickersRead: data.tickersRead }) }));
 vi.mock("@orderbook/core/providers/user/profile", () => ({ useProfile: () => ({ onUserFavoriteMarketPush: data.toggle }) }));
 vi.mock("@/lib/onboarding/useTourFacts", () => ({
   useTourFacts: () => ({ isConnected: true, hasTradingAccount: true, hasBalance: true, hasTraded: true }),
@@ -35,6 +38,8 @@ const open = () => render(<MemoryRouter><Markets /></MemoryRouter>);
 beforeEach(() => {
   data.list = [];
   data.toggle.mockClear();
+  data.retry.mockReset().mockResolvedValue(undefined);
+  data.loading = false;
   data.failed = false;
   data.tickerLoading = false;
   data.tickersRead = 2;
@@ -245,4 +250,83 @@ it("keeps keyboard favourite changes separate from opening the selected market",
   await userEvent.keyboard("{Enter}");
   expect(screen.getByText("Selected pair")).toBeVisible();
   expect(data.toggle).toHaveBeenCalledTimes(1);
+});
+
+describe("Markets page read recovery", () => {
+  it.each(["keyboard", "pointer"])("retries only the list by %s and keeps the filter and favourite", async method => {
+    const user = userEvent.setup();
+    data.loading = true;
+    const view = open();
+    const update = (loading: boolean, failed: boolean) => {
+      data.loading = loading;
+      data.failed = failed;
+      view.rerender(<MemoryRouter><Markets /></MemoryRouter>);
+    };
+    const search = screen.getByRole("textbox", { name: MARKET_SWITCH.search });
+    const retry = () => screen.queryByRole("button", { name: MARKET_SWITCH.retry });
+    await user.type(search, "uni");
+    expect(screen.getByRole("status", { name: SHELL.loading })).toBeVisible();
+    expect(retry()).toBeNull();
+    update(false, true);
+    expect(screen.getByRole("alert")).toHaveTextContent(LIST_STATE.failed);
+    expect(search).toHaveFocus();
+    const action = screen.getByRole("button", { name: MARKET_SWITCH.retry });
+    expect(action).toBeEnabled();
+    expect(data.retry).not.toHaveBeenCalled();
+    for (const attempt of [1, 2]) {
+      if (method === "keyboard") {
+        action.focus();
+        await user.keyboard("{Enter}");
+      } else await user.click(action);
+      expect(data.retry).toHaveBeenCalledTimes(attempt);
+      update(true, false);
+      expect(screen.getByRole("status", { name: SHELL.loading })).toBeVisible();
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.queryByText(MARKET_SWITCH.noMatch)).toBeNull();
+      expect(screen.queryByText(HOME.noMarkets)).toBeNull();
+      expect(retry()).toBe(action);
+      expect(action).toHaveAttribute("aria-disabled", "true");
+      expect(action).toHaveFocus();
+      await user.keyboard("{Enter} ");
+      await user.click(action);
+      expect(data.retry).toHaveBeenCalledTimes(attempt);
+      if (attempt === 1) {
+        update(false, true);
+        expect(screen.getByRole("alert")).toHaveTextContent(LIST_STATE.failed);
+        expect(action).toHaveFocus();
+        expect(action).not.toHaveAttribute("aria-disabled", "true");
+      }
+    }
+    const demo = screen.getByRole("link", { name: DEMO.enter });
+    if (method === "pointer") demo.focus();
+    data.list = [market("a", "Unit/VQ", { last: null, isFavourite: true }), market("b", "Other/VQ", {})];
+    update(false, false);
+    expect(retry()).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(method === "keyboard" ? search : demo).toHaveFocus();
+    expect(search).toHaveValue("uni");
+    expect(screen.getByRole("button", { name: MARKET_SWITCH.removeFavourite("Unit/VQ") })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Unit/VQ" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Other/VQ" })).toBeNull();
+    expect(screen.getByText(UNKNOWN_FIGURE)).toBeVisible();
+    expect(data.toggle).not.toHaveBeenCalled();
+    expect(data.retry).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([true, false])("announces an empty result after a successful retry, empty venue %s", async empty => {
+    data.failed = true;
+    const view = open();
+    const search = screen.getByRole("textbox", { name: MARKET_SWITCH.search });
+    await userEvent.type(search, "absent");
+    await userEvent.click(screen.getByRole("button", { name: MARKET_SWITCH.retry }));
+    expect(data.retry).toHaveBeenCalledOnce();
+    data.failed = false;
+    data.list = empty ? [] : [market("a", "Unit/VQ", {})];
+    view.rerender(<MemoryRouter><Markets /></MemoryRouter>);
+    expect(search).toHaveValue("absent");
+    expect(search).toHaveFocus();
+    expect(screen.getByRole("status")).toHaveTextContent(empty ? HOME.noMarkets : MARKET_SWITCH.noMatch);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("button", { name: MARKET_SWITCH.retry })).toBeNull();
+  });
 });

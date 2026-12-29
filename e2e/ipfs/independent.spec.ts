@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { DAY_FIGURES } from "../../src/copy/dayFigures";
 import { TERMS } from "../../src/copy/terms";
+import { SHELL } from "../../src/copy/shell";
+import { LIST_STATE } from "../../src/copy/listState";
 import { MARKET_SWITCH } from "../../src/copy/marketSwitch";
 
 test("loads the demo and all seven font faces from a nested release directory with external services blocked", async ({ page, baseURL }) => {
@@ -435,5 +437,52 @@ for (const width of [320, 1280]) {
     }
     await expect(retry).toBeFocused();
     expect(methods).toEqual(["GET", "GET"]);
+  });
+}
+
+for (const [width, theme] of [[320, "light"], [1280, "dark"]] as const) {
+  test(`Markets page retries only the list after stalls at ${width}px in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await page.clock.install();
+    await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+    const methods: string[] = [];
+    await page.route("https://**/*", route => {
+      const request = route.request();
+      if (new URL(request.url()).pathname.endsWith("/v1/markets")) {
+        methods.push(request.method());
+        return;
+      }
+      if (request.method() !== "GET") methods.push(request.method());
+      return route.abort();
+    });
+    await page.routeWebSocket("wss://**/*", () => {});
+    await page.goto("./#/markets");
+    const main = page.getByRole("main");
+    const search = main.getByRole("textbox", { name: MARKET_SWITCH.search });
+    const retry = main.getByRole("button", { name: MARKET_SWITCH.retry });
+    await search.fill("dot");
+    await expect.poll(() => methods).toEqual(["GET"]);
+    for (const attempt of [1, 2]) {
+      await expect(main.getByRole("status", { name: SHELL.loading })).toBeVisible();
+      await page.clock.fastForward(15_001);
+      await expect(main.getByRole("alert").filter({ hasText: LIST_STATE.failed })).toBeVisible();
+      await expect(main.getByText(MARKET_SWITCH.noMatch)).toHaveCount(0);
+      await expect(search).toHaveValue("dot");
+      await expect(retry).toBeVisible({ timeout: 1000 });
+      await expect(retry).toBeEnabled();
+      if (attempt === 1) {
+        await retry.scrollIntoViewIfNeeded();
+        await expect(retry).toBeInViewport({ ratio: 0.99 });
+        if (width === 320) await retry.click();
+        else await retry.press("Enter");
+        await expect.poll(() => methods).toEqual(["GET", "GET"]);
+        await expect(retry).toBeDisabled();
+        await page.keyboard.press("Space");
+      }
+    }
+    await expect(retry).toBeFocused();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(methods).toEqual(["GET", "GET"]);
+    expect(await main.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }
