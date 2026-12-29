@@ -121,7 +121,7 @@ for (const [width, text] of [[320, 100], [320, 200], [768, 100], [1280, 100]]) {
     const advanced = main.getByRole("button", { name: TERMS.advanced, exact: true });
     const note = main.getByText(MARKET_SWITCH.none, { exact: true });
     for (const info of [note, main.getByText(DAY_FIGURES.notYet), main.getByText(DAY_FIGURES.last, { exact: true })]) {
-      expect.soft(await info.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(11 * text / 100);
+      expect.soft(await info.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(12 * text / 100);
     }
     await selector.focus();
     await page.keyboard.press("Tab");

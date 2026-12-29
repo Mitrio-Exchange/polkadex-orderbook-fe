@@ -416,6 +416,10 @@ describe("the Pro terminal", () => {
     const amount = screen.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
     await user.type(price, "3");
     await user.type(amount, "2");
+    const captions = grouping.closest("[data-book-heading]")!.nextElementSibling!;
+    expect.soft(captions).toHaveClass("text-xs");
+    expect(captions).toHaveTextContent(HISTORY.tradePrice);
+    expect(captions).toHaveTextContent(TERMINAL.size);
     expect(grouping.tagName).toBe("SELECT");
     expect(within(grouping).getAllByRole("option").map(option => option.textContent)).toEqual(["1x", "10x", "100x"]);
     for (const multiple of ["10", "100", "1"]) {
@@ -627,6 +631,7 @@ describe("the market bar's 24-hour figures (issue #52)", () => {
     data.markets = [{ ...MARKET, last: 0.5, volume: null, price_change_percent_num: Number.NaN }, OTHER];
     renderBar();
     expect(screen.getByText(DAY_FIGURES.notYet)).toBeInTheDocument();
+    expect(screen.getByText(DAY_FIGURES.notYet)).toHaveClass("text-xs");
     expect(screen.queryByText("24h Volume")).toBeNull();
     expect(screen.queryByText("24h")).toBeNull();
     // The last price is still a real figure and still shown.

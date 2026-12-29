@@ -45,6 +45,9 @@ test("automatic recovery preserves focus and leaves room for price gaps at doubl
   expect((await chart.boundingBox())!.height).toBeGreaterThanOrEqual(180);
   for (const label of [CHART_COPY.stale, TRADE_VIEW.firstPrice, TRADE_VIEW.gaps]) {
     const message = page.getByText(label, { exact: true });
+    if (label === CHART_COPY.stale) {
+      expect.soft(await message.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(24);
+    }
     await message.scrollIntoViewIfNeeded();
     await expect(message).toBeInViewport({ ratio: 1 });
   }

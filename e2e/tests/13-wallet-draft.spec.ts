@@ -1483,7 +1483,7 @@ for (const theme of ["light", "dark"]) {
       await expect(connect).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
 
-      for (const [target, base] of [[connect, 13], [progress, 11]] as const) {
+      for (const [target, base] of [[connect, 13], [progress, 12]] as const) {
         const metrics = await target.evaluate(el => {
           const box = el.getBoundingClientRect();
           return {

@@ -39,11 +39,24 @@ export const useProfile = () => ({
     tradeAddress: new URLSearchParams(location.search).has("funds") ? "fixture-trader" : "",
   },
 });
+const groupedNotices = () => {
+  const fill = {
+    message: "Order filled", description: "0.5 PDEX at 1.20 USDT. Check the completed trade in History.",
+    type: "Success", active: true, href: "/wallet/activity", date: Date.now(),
+  };
+  return [{ ...fill, id: "copy" }, { ...fill, id: "original" },
+    { message: "Older notice", id: "read", type: "Information", active: false }];
+};
 export const useSettingsProvider = () => ({
-  notifications: new URLSearchParams(location.search).has("unreadNotices")
+  notifications: new URLSearchParams(location.search).has("groupedNotices") ? groupedNotices()
+    : new URLSearchParams(location.search).has("unreadNotices")
     ? ["Attention", "Loading", "Information"].map(type => ({ id: type, date: Date.now(), message: type, type, active: true }))
     : new URLSearchParams(location.search).has("notices")
     ? ["Success", "Error"].map(type => ({ id: type, date: Date.now(), message: type, type, active: false })) : [],
+  onReadNotification() { document.documentElement.dataset.noticeAction = "read"; },
+  onReadAllNotifications() { document.documentElement.dataset.noticeAction = "read-all"; },
+  onRemoveNotification() { document.documentElement.dataset.noticeAction = "remove"; },
+  onClearNotifications() { document.documentElement.dataset.noticeAction = "clear"; },
   onToogleConnectExtension() {},
 });
 export const useConnectWalletProvider = () => ({ localTradingAccounts: [], onLogout() {} });

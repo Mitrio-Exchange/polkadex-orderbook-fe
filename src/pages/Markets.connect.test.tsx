@@ -155,7 +155,7 @@ it("keeps the step ahead of Close and lets the Markets title reflow when text gr
   const close = button(TOUR.close);
   const heading = screen.getByRole("heading", { name: TERMS.markets });
   expect.soft(heading.closest(".flex-1")).toHaveClass("[overflow-wrap:anywhere]");
-  expect.soft(step.parentElement).toHaveClass("text-[0.6875rem]");
+  expect.soft(step.parentElement).toHaveClass("text-xs");
   expect(step.compareDocumentPosition(close) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   close.focus();
   await userEvent.tab();

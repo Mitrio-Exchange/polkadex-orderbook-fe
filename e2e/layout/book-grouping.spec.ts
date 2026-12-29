@@ -83,3 +83,36 @@ for (const theme of ["dark", "light"]) {
     });
   }
 }
+
+for (const theme of ["light", "dark"]) {
+  for (const [width, text] of [[320, 100], [320, 200], [320, 400], [1280, 100], [1280, 200], [1280, 400]]) {
+    test(`Advanced book labels and device warnings scale in ${theme} at ${width}px and ${text}% text`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      await page.goto(`/e2e/layout/index.html?connected&longBook&blockedCancel&text=${text}`);
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+      const heading = main.locator("[data-book-heading] + div");
+      const price = heading.getByText(HISTORY.tradePrice, { exact: true });
+      const size = heading.getByText(TERMINAL.size, { exact: true });
+      const warnings = main.getByRole("alert").filter({ hasText: "Check this device" });
+      await expect(warnings.first()).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      for (const label of [price, size, ...await warnings.all()]) {
+        const metrics = await label.evaluate(el => {
+          const box = el.getBoundingClientRect();
+          return {
+            font: parseFloat(getComputedStyle(el).fontSize),
+            fits: box.left >= 0 && box.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1,
+          };
+        });
+        expect.soft(metrics.font).toBeGreaterThanOrEqual(12 * text / 100);
+        expect.soft(metrics.fits).toBe(true);
+      }
+      const left = (await price.boundingBox())!;
+      const right = (await size.boundingBox())!;
+      expect.soft(left.x + left.width).toBeLessThanOrEqual(right.x + 1);
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    });
+  }
+}
