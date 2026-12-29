@@ -5,7 +5,8 @@ import { TERMINAL } from "../../src/copy/terminal";
 import { TRADE_VIEW } from "../../src/copy/tradeView";
 import { PRICE_DRAFT } from "../../src/copy/priceDraft";
 import { PRICED_ORDER } from "../../src/copy/pricedOrder";
-import { ORDER_OPTIONS, SIMPLE_TRADE, TERMS } from "../lib/words";
+import { TOUR } from "../../src/copy/tour";
+import { CONNECT_WALLET, ORDER_OPTIONS, SIMPLE_TRADE, TERMS } from "../lib/words";
 
 for (const [width, size, theme] of [[1280, 100, "dark"], [320, 100, "light"], [320, 200, "dark"]] as const) {
   test(`market notices leave the connection warning readable at ${width}px and ${size}% text`, async ({ page }) => {
@@ -949,3 +950,74 @@ test("Advanced value labels fit with a long total at 320px and large text", asyn
     expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= 320)).toBe(true);
   }
 });
+
+for (const [width, size] of [[320, 100], [320, 200], [1280, 100]] as const) {
+  for (const theme of ["light", "dark"]) {
+    test(`Markets first visit keeps one primary wallet action at ${width}px in ${theme} at ${size}% text`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+      await page.goto("/markets");
+      await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+      const main = page.getByRole("main");
+      const opener = { name: TERMS.connectWallet, exact: true };
+      const header = page.getByRole("banner").getByRole("button", opener);
+      const body = main.getByRole("button", opener);
+      const guide = main.getByRole("heading", { name: TOUR.connectTitle });
+      const dismiss = main.getByRole("button", { name: TOUR.lookAround, exact: true });
+      const close = main.getByRole("button", { name: TOUR.close, exact: true });
+      const dialog = page.getByRole("dialog", { name: CONNECT_WALLET.title });
+      const retry = dialog.getByRole("button", { name: CONNECT_WALLET.recheck });
+      const inspect = async () => {
+        await expect(header).toHaveCSS("background-color", "rgb(230, 0, 122)");
+        await expect(body).toHaveCount(1);
+        await expect.soft(body).not.toHaveCSS("background-color", "rgb(230, 0, 122)", { timeout: 500 });
+        await expect.soft(body).toHaveCSS("color", theme === "light" ? "rgb(13, 13, 16)" : "rgb(255, 255, 255)", { timeout: 500 });
+        await expect.soft(body).toHaveCSS("text-decoration-line", "underline", { timeout: 500 });
+        for (const target of [header, body]) {
+          const box = (await target.boundingBox())!;
+          expect.soft(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+          expect.soft(box.x >= 0 && box.x + box.width <= width + 1).toBe(true);
+        }
+        expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      };
+      await expect(guide).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await inspect();
+      for (const target of [dismiss, close]) {
+        const box = (await target.boundingBox())!;
+        expect.soft(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      }
+      await body.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("dialog")).toHaveCount(1);
+      await expect(dialog.getByRole("heading", { name: CONNECT_WALLET.getWallet })).toBeVisible();
+      await retry.click();
+      await expect(dialog.getByText(CONNECT_WALLET.notFound)).toBeVisible();
+      await expect(retry).toBeEnabled();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await expect(body).toBeFocused();
+      await expect(guide).toBeVisible();
+      await dismiss.press("Enter");
+      await expect(guide).toHaveCount(0);
+      await expect.soft(body).toBeFocused({ timeout: 600 });
+      await inspect();
+      await body.click();
+      await expect(dialog).toHaveCount(1);
+      await page.keyboard.press("Escape");
+      await expect(body).toBeFocused();
+      await header.press("Enter");
+      await expect(dialog).toHaveCount(1);
+      await page.keyboard.press("Escape");
+      await expect(header).toBeFocused();
+      await expect(page).toHaveURL(/\/markets$/);
+      await page.reload();
+      await expect(body).toBeVisible();
+      await expect(guide).toHaveCount(0);
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    });
+  }
+}
