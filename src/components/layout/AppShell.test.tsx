@@ -215,3 +215,63 @@ it.each(["release", "cancel", "blur"])("holds Close across reconnection until %s
     host.remove();
   }
 });
+
+it("keeps both grouped book actions clear across focus, retry and reconnection", () => {
+  const host = document.createElement("div");
+  host.dataset.noticeHost = "";
+  const notice = document.createElement("li");
+  notice.dataset.sonnerToast = "";
+  notice.dataset.front = "true";
+  host.append(notice);
+  document.body.append(host);
+  try {
+    render(<MemoryRouter><AppShell /></MemoryRouter>);
+    const main = screen.getByRole("main");
+    const side = document.createElement("fieldset");
+    side.dataset.side = "Ask";
+    const heading = document.createElement("div");
+    heading.dataset.bookHeading = "";
+    const grouping = document.createElement("select");
+    heading.append(grouping);
+    const guidance = document.createElement("div");
+    guidance.dataset.bookRecovery = "";
+    const error = document.createElement("p");
+    const hint = document.createElement("p");
+    const retry = document.createElement("button");
+    guidance.append(error, hint, retry);
+    main.append(heading, guidance, side);
+    const rect = (el: Element, top: number, height: number) =>
+      vi.spyOn(el, "getBoundingClientRect").mockReturnValue(new DOMRect(16, top, 288, height));
+    const warning = rect(main.parentElement!.firstElementChild!, -1900, 164);
+    rect(notice, 16, 78);
+    rect(heading, -14, 117);
+    rect(grouping, 42, 44);
+    rect(guidance, 144, 308);
+    rect(error, 168, 80);
+    rect(hint, 256, 120);
+    rect(retry, 384, 44);
+    const bar = rect(screen.getByRole("navigation"), 527, innerHeight - 527);
+    const top = () => parseFloat(host.style.getPropertyValue("--notice-top"));
+    grouping.focus();
+    const initial = top();
+    expect.soft(initial).toBeGreaterThanOrEqual(432);
+    expect.soft(initial + 78).toBeLessThanOrEqual(527);
+    retry.focus();
+    expect.soft(top()).toBe(initial);
+    warning.mockReturnValue(new DOMRect());
+    window.dispatchEvent(new Event("resize"));
+    expect.soft(top()).toBe(initial);
+
+    // When there is no clear strip, the focused action wins.
+    bar.mockReturnValue(new DOMRect(0, 430, 320, innerHeight - 430));
+    window.dispatchEvent(new Event("resize"));
+    expect.soft(top()).toBeGreaterThanOrEqual(90);
+    expect.soft(top() + 78).toBeLessThanOrEqual(380);
+    heading.remove();
+    guidance.remove();
+    window.dispatchEvent(new Event("scroll"));
+    expect(host.style.getPropertyValue("--notice-top")).toBe("");
+  } finally {
+    host.remove();
+  }
+});
