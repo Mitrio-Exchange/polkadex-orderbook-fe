@@ -24,6 +24,7 @@ export default {
           and that is invisible to whoever picks the accent.
         */
         "on-accent": "var(--on-accent)",
+        "on-action": "var(--on-action)",
         /* Prices, sides and changes. The red-means-up setting swaps them. */
         up: "var(--up)",
         down: "var(--down)",
