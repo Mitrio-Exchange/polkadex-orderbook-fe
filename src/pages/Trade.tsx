@@ -545,11 +545,11 @@ function OrderbookPanel({
 
   return (
     <Card className="flex flex-col overflow-hidden">
-      <div data-book-heading className="px-3 py-2 text-xs font-semibold text-muted border-b border-border flex flex-wrap items-center justify-between gap-1">
+      <div data-book-heading className="px-[12px] py-2 text-xs font-semibold text-muted border-b border-border flex flex-wrap items-center justify-between gap-1">
         <span>{ADVANCED_TERMS.book}</span>
         <select
           className={cn(
-            "min-h-[44px] min-w-[44px] max-w-full scroll-my-1 rounded-md border border-muted bg-surface-2 px-2 text-text",
+            "min-h-[44px] min-w-[44px] max-w-full scroll-my-1 rounded-md border border-muted bg-surface-2 px-[8px] text-text",
             "[color-scheme:dark] [[data-theme=light]_&]:[color-scheme:light]",
             "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
           )}
