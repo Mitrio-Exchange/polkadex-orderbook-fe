@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Outlet, NavLink } from "react-router-dom";
 import { RiCloseLine } from "@remixicon/react";
 
@@ -15,13 +15,63 @@ import { HOME } from "@/copy/home";
 import { SHELL } from "@/copy/shell";
 
 
+// Sonner is fixed to the viewport. The warning scrolls with the page and can
+// wrap onto several lines. Keep the stack below its visible part without
+// moving the trading form or remounting (and losing) the current notices.
+function useWarningSpace() {
+  const band = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const region = band.current;
+    const host = document.querySelector<HTMLElement>("[data-notice-host]");
+    if (!region || !host) return;
+    const clear = () => host.style.removeProperty("--notice-top");
+    const place = () => {
+      const warning = region.getBoundingClientRect();
+      if (!warning.height) return clear();
+
+      // Leave room for the close button, which extends above the notice.
+      const gap = 16;
+      let top = Math.max(0, warning.bottom) + gap;
+      const focus = document.activeElement;
+      const front = host.querySelector('[data-sonner-toast][data-front="true"]');
+      if (front && focus && focus !== document.body && !host.contains(focus)) {
+        const control = focus.getBoundingClientRect();
+        const notice = front.getBoundingClientRect();
+        if (control.right > notice.left - gap && control.bottom > top - gap &&
+            control.top < top + notice.height + gap) {
+          top = control.bottom + gap;
+        }
+      }
+      host.style.setProperty("--notice-top", Math.ceil(top) + "px");
+    };
+    const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
+    sizes?.observe(region);
+    const messages = new MutationObserver(place);
+    messages.observe(host, { childList: true, subtree: true });
+    window.addEventListener("scroll", place, { passive: true });
+    window.addEventListener("resize", place);
+    document.addEventListener("focusin", place);
+    place();
+    return () => {
+      sizes?.disconnect();
+      messages.disconnect();
+      window.removeEventListener("scroll", place);
+      window.removeEventListener("resize", place);
+      document.removeEventListener("focusin", place);
+      clear();
+    };
+  }, []);
+  return band;
+}
+
 export function AppShell() {
+  const warnings = useWarningSpace();
   const [settings, setSettings] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   return (
     <div className="flex flex-col min-h-screen">
-      <ConnectionBanner />
+      <div ref={warnings}><ConnectionBanner /></div>
       <Header onOpenSettings={() => setSettings(true)} onOpenMobileNav={() => setDrawerOpen(true)} />
       <LockedNotice />
       <main className="flex-1 flex flex-col">
