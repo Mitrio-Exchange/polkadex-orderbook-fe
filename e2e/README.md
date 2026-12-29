@@ -32,10 +32,9 @@ exact PR head. A filtered, skipped, stale or incomplete run does not qualify.
 
 `ipfs/a11y.spec.ts` opens the main pages of the built app without a wallet, at
 375 and 1280 px, and checks them with axe against WCAG 2.1 A and AA. Problems
-that were there before are counted in `a11y-known.json`; one more fails. While
-that file says `"recorded": false`, the run only reports and prints the list to
-copy into it. After a fix, lower the number. axe finds only part of the
-problems: keyboard use and clear words still need a person.
+that were there before would be counted in `a11y-known.json`. The first run found
+none (29 December 2026), so the list is empty and any problem fails. axe finds
+only part of the problems: keyboard use and clear words still need a person.
 
 ### Endpoint alerts
 
