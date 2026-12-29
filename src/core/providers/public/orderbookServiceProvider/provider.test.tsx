@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useContext } from "react";
 
@@ -51,6 +51,40 @@ describe("OrderbookServiceProvider", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     configured.mockImplementation(() => undefined);
+  });
+
+
+  it("shares a retry, reports another failed read and permits a later recovery", async () => {
+    let state!: React.ContextType<typeof Context>;
+    function Observe() {
+      state = useContext(Context);
+      return null;
+    }
+    markets.mockRejectedValueOnce(Error("offline"));
+    render(<OrderbookServiceProvider><Observe /></OrderbookServiceProvider>);
+    await waitFor(() => expect(state.isError).toBe(true));
+    let reject!: (reason: Error) => void;
+    const pending = new Promise((_, fail) => { reject = fail; });
+    markets.mockReturnValue(pending);
+    let attempts!: Promise<unknown>;
+    act(() => { attempts = Promise.allSettled([state.enable(), state.enable()]); });
+    expect.soft(markets).toHaveBeenCalledTimes(2);
+    expect(state.isError).toBe(false);
+    expect(state.isReady).toBe(false);
+    await act(async () => {
+      reject(Error("still offline"));
+      await attempts;
+    });
+    expect(state.isError).toBe(true);
+    expect(state.errorMessage).toBe("still offline");
+    expect(state.isReady).toBe(false);
+    markets.mockResolvedValue({ markets: [{ id: "native-local:7" }], assets: [] });
+    await act(async () => { await state.enable(); });
+    expect(markets).toHaveBeenCalledTimes(3);
+    expect(state.isError).toBe(false);
+    expect(state.errorMessage).toBeUndefined();
+    expect(state.isReady).toBe(true);
+    expect(state.markets).toEqual([{ id: "native-local:7" }]);
   });
 
   it("records a failed markets read instead of swallowing it", async () => {

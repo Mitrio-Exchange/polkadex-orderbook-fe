@@ -50,10 +50,7 @@ export const marketOptions = ({
   // With nothing listed, failure is checked before emptiness: a failed read
   // looks like an empty list (rule 3). A list that is there, even one kept from
   // before a failed refresh, is still a list of real markets, so it is offered.
-  if (listed.length === 0) {
-    return { value, options: [here], note: failed ? MARKET_SWITCH.failed : loading ? MARKET_SWITCH.loading : MARKET_SWITCH.none };
-  }
-
+  const note = failed ? MARKET_SWITCH.failed : loading ? MARKET_SWITCH.loading : MARKET_SWITCH.none;
   const options = listed.some((o) => o.value === value) ? listed : [here, ...listed];
-  return { value, options, note: options.length > 1 ? null : MARKET_SWITCH.none };
+  return { value, options, note: options.length > 1 ? null : note };
 };

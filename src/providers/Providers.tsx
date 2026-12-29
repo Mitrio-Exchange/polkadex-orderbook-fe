@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-query";
 import { NetworkAccounts } from "./NetworkAccounts";
 import { setLockedOut } from "@/lib/account/lockedOut";
+import { MARKET_SWITCH } from "@/copy/marketSwitch";
 import { VenueError } from "@/venue/errors";
 import { activeNetwork, scopedKey } from "@/config/activeNetwork";
 import { useLocation } from "react-router-dom";
@@ -106,6 +107,9 @@ const queryClient = new QueryClient({
       // Not a failure: LockedNotice asks for the key, on the page that needs it (#403).
       if (error instanceof VenueError && error.kind === "locked") return setLockedOut(true);
       if (query.meta?.errorShownInline) return;
+      if (error instanceof VenueError && error.endpoint === "GET /v1/markets") {
+        return notify("error", MARKET_SWITCH.failed, MARKET_SWITCH.retryHint);
+      }
       // Was `String(error ?? "")` guarded by `if (message)`, which meant a
       // rejection carrying nothing produced NO toast at all - a failed query
       // that looked like a query that never ran.

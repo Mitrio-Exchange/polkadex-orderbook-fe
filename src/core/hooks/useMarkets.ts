@@ -26,7 +26,7 @@ export function useMarkets(market?: string) {
   });
 
   const router = useRouter();
-  const { markets: data, isReady, isError } = useOrderbookService();
+  const { markets: data, isReady, isError, enable: retryMarkets } = useOrderbookService();
   const { favoriteMarkets, onUserFavoriteMarketPush } = useProfile();
   const { tickers: allMarketTickers, tickerLoading } = useTickers(market);
 
@@ -205,6 +205,7 @@ export function useMarkets(market?: string) {
     // to end - see the catch in the orderbook service provider.
     loading: !isReady && !isError,
     isError,
+    retryMarkets,
     tickerLoading,
     // How many markets' tickers were read: none after a failed read, which a
     // screen must not take for a venue without 24-hour figures (#52).

@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 // Only the Markets list fixture supplies daily figures.
 const marketsList = new URLSearchParams(location.search).has("marketsList");
 const market = {
@@ -10,9 +12,21 @@ const market = {
   quoteAsset: { id: "local:7", ticker: "VQ" },
 };
 
-export const useMarkets = () => new URLSearchParams(location.search).has("loadingMarkets")
-  ? { list: [], loading: true, tickersRead: 0 }
-  : { list: [market], loading: false, tickersRead: 1 };
+export function useMarkets() {
+  const [more, setMore] = useState<{ id: string; name: string }[]>();
+  const [loading, setLoading] = useState(false);
+  const params = new URLSearchParams(location.search);
+  if (params.has("loadingMarkets")) return { list: [], loading: true, tickersRead: 0 };
+  if (!params.has("recoverMarkets")) return { list: [market], loading: false, tickersRead: 1 };
+  return {
+    list: [market, ...more ?? []], loading, tickersRead: 1, isError: !more && !loading,
+    retryMarkets: async () => {
+      setLoading(true);
+      setMore(await (await fetch("/layout-markets")).json());
+      setLoading(false);
+    },
+  };
+}
 export const useOrderHistory = () => ({ orderHistory: [] });
 export const useProfile = () => ({
   selectedAddresses: {
