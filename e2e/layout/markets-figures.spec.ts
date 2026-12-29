@@ -66,6 +66,7 @@ for (const theme of ["light", "dark"]) {
             const lines = Array.from(range.getClientRects());
             return {
               content: label.content,
+              lineHeight: parseFloat(getComputedStyle(el).lineHeight),
               valueInset: lines[0].left - box.left,
               innerGap: parseFloat(getComputedStyle(el).rowGap),
               outerGap: parseFloat(getComputedStyle(el.parentElement!).rowGap),
@@ -94,6 +95,11 @@ for (const theme of ["light", "dark"]) {
           if (width === 320 && text === 200) {
             expect.soft(info.valueInset, "value starts under the label").toBeCloseTo(0, 0);
             expect.soft(info.innerGap, "label is closer to its value than the next figure").toBeLessThan(info.outerGap);
+          }
+          // Hosted Chromium measured 23px and 45px text rectangles for the
+          // semibold Last price. Reserve that space even with shorter local fonts.
+          if (headings[i] === D.last) {
+            expect.soft(info.lineHeight, "Last lines do not collide").toBeGreaterThanOrEqual(text === 200 ? 45 : 23);
           }
           if (headings[i] === D.volume) expect.soft(info.rows, "sample volume fits without splitting digits").toBe(1);
           if (headings[i] === D.change) expect.soft(info.rows, "signed change stays together").toBe(1);
