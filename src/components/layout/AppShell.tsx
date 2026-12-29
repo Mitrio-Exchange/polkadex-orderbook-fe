@@ -11,9 +11,28 @@ import { ConnectWallet } from "@/features/connect/ConnectWallet";
 import { cn } from "@/ui";
 import { mobileNav, PRIMARY_NAV } from "@/lib/routes/nav";
 import { LegalLinks } from "@/components/common/LegalLinks";
+import { CHART_COPY } from "@/copy/chart";
 import { HOME } from "@/copy/home";
 import { SHELL } from "@/copy/shell";
 
+
+// Start below the header. Try the space below each visible obstacle as well.
+// On a short screen keep the focused control and header clear first, then
+// trading controls and guidance. Never push Close below the phone navigation.
+function noticeTop(notice: DOMRect, start: number, preferred: number, limit: number, avoid: (Element | null | undefined)[]) {
+  const blocks = avoid.flatMap(node => {
+    const rect = node?.getBoundingClientRect();
+    return rect && rect.height && rect.right > notice.left && rect.left < notice.right ? [rect] : [];
+  });
+  const gap = 16;
+  const below = blocks.map(rect => Math.ceil(rect.bottom + gap)).filter(y => y >= start && y <= limit);
+  let choices = [Math.max(start, Math.min(preferred, limit)), start, ...below.sort((a, b) => a - b)];
+  for (const rect of blocks) {
+    const clear = choices.filter(y => y >= rect.bottom + gap || y + notice.height + gap <= rect.top);
+    if (clear.length) choices = clear;
+  }
+  return Math.ceil(choices[0]);
+}
 
 // The warning scrolls with the page. Sonner stays fixed, above the header
 // layer but below dialogs. Never remount it when the connection changes.
@@ -25,10 +44,13 @@ function useWarningSpace() {
     if (!region || !host) return;
     const header = region.parentElement?.querySelector(":scope > header");
     const bar = region.parentElement?.querySelector(":scope > nav");
+    const main = region.parentElement?.querySelector(":scope > main");
+    let pressingClose = false;
     const clear = () => {
       if (!host.hasAttribute("data-warning")) return;
       host.style.removeProperty("--notice-top");
       host.removeAttribute("data-warning");
+      host.removeAttribute("data-advanced");
       region.style.removeProperty("max-height");
       for (const panel of region.children) panel.removeAttribute("tabindex");
     };
@@ -36,7 +58,10 @@ function useWarningSpace() {
     const place = () => {
       const front = first();
       if (!front || !region.getBoundingClientRect().height) return clear();
+      if (pressingClose) return;
       host.setAttribute("data-warning", "");
+      const advanced = main?.querySelector("fieldset[data-side]");
+      host.toggleAttribute("data-advanced", !!advanced);
       const gap = 16;
       const notice = front.getBoundingClientRect();
       const bottom = window.innerHeight - (bar?.getBoundingClientRect().height ?? 0);
@@ -51,31 +76,33 @@ function useWarningSpace() {
       }
       const start = Math.max(0, region.getBoundingClientRect().bottom) + gap;
       const preferred = (header?.getBoundingClientRect().bottom ?? 0) + gap;
-      let top = Math.max(start, Math.min(preferred, limit));
-      // Trade's first action row holds the market selector and view buttons.
-      // A notice must not make the first click wait for its timeout.
-      const market = region.parentElement?.querySelector("main .trade-actions");
-      const belowMarket = (market?.getBoundingClientRect().bottom ?? 0) + gap;
-      if (belowMarket <= limit) top = Math.max(top, belowMarket);
+      const market = main?.querySelector(".trade-actions");
       const focus = document.activeElement;
-      if (focus && focus !== document.body && !host.contains(focus)) {
-        const control = focus.getBoundingClientRect();
-        if (control.right > notice.left - gap && control.bottom > top - gap &&
-            control.top < top + notice.height + gap) {
-          if (control.bottom + gap <= limit) top = control.bottom + gap;
-          else if (control.top - notice.height - gap >= start) top = control.top - notice.height - gap;
-        }
+      const avoid = [
+        focus && focus !== document.body && !host.contains(focus) ? focus : null,
+        header,
+        ...Array.from(market?.querySelectorAll("select, button") ?? []),
+      ];
+      if (advanced && main) {
+        avoid.push(
+          ...Array.from(main.querySelectorAll("[data-side] h2, .advanced-side")),
+          main.querySelector(`[aria-label="${CHART_COPY.interval}"]`),
+          main.querySelector(".trade-actions + .trade-actions"),
+        );
       }
-      host.style.setProperty("--notice-top", Math.ceil(top) + "px");
+      avoid.push(market);
+      host.style.setProperty("--notice-top", noticeTop(notice, start, preferred, limit, avoid) + "px");
     };
     const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
     sizes?.observe(region);
     if (header) sizes?.observe(header);
     if (bar) sizes?.observe(bar);
+    if (main) sizes?.observe(main);
     let current: Element | null = null;
     const update = () => {
       const next = first();
       if (next !== current) {
+        pressingClose = false;
         if (current) sizes?.unobserve(current);
         if (next) sizes?.observe(next);
         current = next;
@@ -87,6 +114,18 @@ function useWarningSpace() {
     const onFocus = () => {
       if (!host.contains(document.activeElement)) place();
     };
+    // A queued scroll event must not move Close between press and release.
+    const hold = (event: PointerEvent) => {
+      if (event.target instanceof Element && event.target.closest("[data-close-button]")) pressingClose = true;
+    };
+    const release = (event: PointerEvent) => {
+      if (!pressingClose) return;
+      pressingClose = false;
+      if (event.type === "pointercancel" || !(event.target instanceof Node && host.contains(event.target))) place();
+    };
+    host.addEventListener("pointerdown", hold, true);
+    window.addEventListener("pointerup", release, true);
+    window.addEventListener("pointercancel", release, true);
     window.addEventListener("scroll", place, { passive: true });
     window.addEventListener("resize", place);
     document.addEventListener("focusin", onFocus);
@@ -94,6 +133,9 @@ function useWarningSpace() {
     return () => {
       sizes?.disconnect();
       messages.disconnect();
+      host.removeEventListener("pointerdown", hold, true);
+      window.removeEventListener("pointerup", release, true);
+      window.removeEventListener("pointercancel", release, true);
       window.removeEventListener("scroll", place);
       window.removeEventListener("resize", place);
       document.removeEventListener("focusin", onFocus);

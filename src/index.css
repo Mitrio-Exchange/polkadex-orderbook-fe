@@ -365,6 +365,14 @@ button.history-csv {
   }
 }
 
+/* In the wide terminal the chart is on the left. Keep the notice and its
+   dismiss target away from both order forms, including price and amount. */
+@media (min-width: 1024px) {
+  [data-notice-host][data-warning][data-advanced] [data-sonner-toaster] {
+    left: 16px;
+    right: auto;
+  }
+}
 /* Slide transitions cross the connection warning on entry and dismissal.
    Keep the fade and leave the dismiss target inside the measured notice. */
 [data-notice-host][data-warning] [data-sonner-toast] {
