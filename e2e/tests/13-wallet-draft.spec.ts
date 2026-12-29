@@ -51,6 +51,66 @@ for (const [width, size, theme] of [[1280, 100, "dark"], [320, 100, "light"], [3
   });
 }
 
+for (const size of [100, 200]) {
+  test(`market notices leave room for pointer and keyboard recovery at 320x640 and ${size}% text`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.goto("/trading/UnitVQ?view=simple");
+    await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+    await page.getByRole("main").getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    const warning = page.getByRole("alert").filter({ hasText: "No connection" });
+    const notice = page.locator('[data-sonner-toast][data-front="true"]').first();
+    const close = notice.locator("[data-close-button]");
+    const connect = page.getByRole("banner").getByRole("button", { name: TERMS.connectWallet });
+    const bar = page.getByRole("navigation", { name: "Main pages" });
+    await expect(warning).toBeVisible();
+    await expect(close).toBeVisible();
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      window.scrollTo(0, 0);
+    });
+    // A slide through the warning also covers it during entry or dismissal.
+    expect.soft(await notice.evaluate(node => getComputedStyle(node).transitionProperty)).not.toMatch(/transform|all/);
+    const clear = async () => {
+      const box = (await notice.boundingBox())!;
+      const band = (await warning.boundingBox())!;
+      const top = (await connect.boundingBox())!;
+      const bottom = (await bar.boundingBox())!;
+      return box.y >= Math.max(0, band.y + band.height, top.y + top.height)
+        && box.y + box.height <= Math.min(640, bottom.y);
+    };
+    await expect.soft.poll(clear, { timeout: 800 }).toBe(true);
+    if (size === 200) {
+      // A long warning must remain readable to the last line.
+      await warning.focus();
+      await expect.soft(warning).toBeFocused({ timeout: 300 });
+      await page.keyboard.press("End");
+      await expect.soft.poll(() => warning.evaluate(node =>
+        node.scrollTop > 0 && node.scrollTop + node.clientHeight >= node.scrollHeight - 1
+      ), { timeout: 600 }).toBe(true);
+      await page.keyboard.press("Home");
+    }
+    await bar.getByRole("link", { name: "Trade" }).focus();
+    await page.keyboard.press("Tab");
+    await expect(bar.getByRole("link", { name: "Funds" })).toBeFocused();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect.soft.poll(clear, { timeout: 600 }).toBe(true);
+    await connect.focus();
+    await expect.soft.poll(clear, { timeout: 600 }).toBe(true);
+    const target = (await close.boundingBox())!;
+    expect.soft(Math.min(target.height, target.width)).toBeGreaterThanOrEqual(44);
+    await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2);
+    await page.mouse.down();
+    expect.soft((await close.boundingBox())!.y).toBeCloseTo(target.y, 0);
+    await page.mouse.up();
+    await expect(notice).toHaveCount(0, { timeout: 900 });
+    await expect(warning).toBeVisible();
+    await connect.click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+  });
+}
+
 for (const side of ["Buy", "Sell"] as const) {
   test(`a ${side} draft survives a fresh wallet browser with the same market and units`, async ({ page, browser }) => {
     const exactAmount = "9007199254740993.000001";

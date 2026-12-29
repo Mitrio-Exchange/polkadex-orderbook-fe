@@ -89,6 +89,12 @@ it("keeps the notice clear of the visible outage and releases its space on recov
     const band = observed[0];
     expect(band).toBeDefined();
     const bounds = vi.spyOn(band, "getBoundingClientRect");
+    window.dispatchEvent(new Event("scroll"));
+    expect.soft(bounds).not.toHaveBeenCalled();
+    const notice = document.createElement("li");
+    notice.dataset.sonnerToast = "";
+    notice.dataset.front = "true";
+    host.append(notice);
     bounds.mockReturnValue(new DOMRect(0, 0, 320, 113));
     resize();
     const top = () => host.style.getPropertyValue("--notice-top");
@@ -100,6 +106,12 @@ it("keeps the notice clear of the visible outage and releases its space on recov
     bounds.mockReturnValue(new DOMRect(0, 0, 320, 0));
     resize();
     expect(top()).toBe("");
+    expect(host.firstChild).toBe(notice);
+    host.removeChild(notice);
+    bounds.mockClear();
+    window.dispatchEvent(new Event("scroll"));
+    expect.soft(bounds).not.toHaveBeenCalled();
+    host.append(notice);
     bounds.mockReturnValue(new DOMRect(0, 0, 320, 229));
     resize();
     expect(parseFloat(top())).toBeGreaterThan(229);
