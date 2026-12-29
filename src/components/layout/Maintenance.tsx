@@ -7,6 +7,16 @@ import { RiToolsLine } from "@remixicon/react";
 import { LegalLinks } from "@/components/common/LegalLinks";
 import { Logo } from "./Logo";
 
+// Settings lives in the unavailable shell. Read only the display preference.
+function maintenanceTheme() {
+  try {
+    return localStorage.getItem("nova-theme") === "light" ? "light" : "dark";
+  } catch {
+    // A blocked preference must never hide the independent exit.
+    return "dark";
+  }
+}
+
 /**
  * What the whole app renders while the exchange is deliberately closed.
  *
@@ -23,7 +33,7 @@ import { Logo } from "./Logo";
  */
 export function Maintenance({ message }: { message: string }) {
   return (
-    <main className="min-h-dvh flex flex-col items-center justify-center gap-5 px-6 text-center">
+    <main data-theme={maintenanceTheme()} className="bg-bg text-text min-h-dvh flex flex-col items-center justify-center gap-5 px-6 text-center">
       <Logo />
       <RiToolsLine className="w-8 h-8 text-muted" aria-hidden="true" />
       <h1 className="text-lg font-bold">{SHELL.unavailable}</h1>
@@ -35,7 +45,7 @@ export function Maintenance({ message }: { message: string }) {
       <p role="status" className="text-sm text-muted max-w-md leading-relaxed">
         {message}
       </p>
-      <a className="text-accent-2 underline" href={routeHref(EXIT_PATH)}>{EXIT_RECOVERY.title}</a>
+      <a className="text-text underline" href={routeHref(EXIT_PATH)}>{EXIT_RECOVERY.title}</a>
       <LegalLinks />
     </main>
   );
