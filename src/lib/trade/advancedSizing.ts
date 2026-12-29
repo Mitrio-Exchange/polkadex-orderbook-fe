@@ -1,5 +1,5 @@
 import BigNumber from "bignumber.js";
-import { perLotPrice, priceText, textUnits, unitsText } from "@orderbook/core/utils/orderbookService/venue/units";
+import { perLotPrice, pow10, priceText, ratioText, textUnits, unitsText } from "@orderbook/core/utils/orderbookService/venue/units";
 import type { PriceDraftMarket } from "./priceDraft";
 import type { AdvancedDraft } from "./draft";
 
@@ -47,11 +47,19 @@ export function groupLevels(market: Market, rows: string[][], side: "Bid" | "Ask
   // total after the priced bids, without providing a price to select.
   const low = buckets.get(0n);
   buckets.delete(0n);
-  const levels: DisplayLevel[] = bestLevels(Array.from(buckets, ([price, size]) =>
-    [priceText(price, terms), unitsText(size, terms.baseDecimals)]), side);
+  const priced: string[][] = [];
+  for (const [price, size] of buckets) {
+    // Only offer prices that fit the order form's 38 decimal places exactly.
+    const text = priceText(price, terms);
+    if (perLotPrice(text, terms) !== price) return null;
+    priced.push([text, unitsText(size, terms.baseDecimals)]);
+  }
+  const levels: DisplayLevel[] = bestLevels(priced, side);
   if (low !== undefined) {
-    const below = priceText(step, terms);
-    // priceText can truncate a repeating fraction. Never state a false bound.
+    // The label is never an order price. Allow enough places for all
+    // factors of 2 or 5 in a u128 lot, then reject repeating fractions.
+    const below = ratioText(step * pow10(terms.baseDecimals),
+      terms.lot * pow10(terms.quoteDecimals), 128 + terms.quoteDecimals);
     if (perLotPrice(below, terms) !== step) return null;
     levels.push({ below, amount: unitsText(low, terms.baseDecimals) });
   }

@@ -673,14 +673,26 @@ function GroupedBook({ market, multiple, pick, selector }: {
       ) : !asks.length && !bids.length ? (
         <p className="px-3 py-3 text-sm text-muted" role="status">{TERMINAL.deepEmpty}</p>
       ) : (
-        <BookRows market={market} asks={asks.slice(0, 12).reverse()} bids={bids.slice(0, 12)} pick={pick} />
+        <BookRows grouped market={market} asks={asks.slice(0, 12).reverse()} bids={bids.slice(0, 12)} pick={pick} />
       )}
     </div>
   );
 }
 
-function BookRows({ market, asks, bids, pick }: { market: Market & { last?: string | number | null }; asks: DisplayLevel[]; bids: DisplayLevel[]; pick: (row: BookRow) => void }) {
-  const props = { onPick: pick, quoteTicker: market.quoteAsset.ticker, pricePlaces: market.quotePrecision, sizePlaces: market.basePrecision };
+function BookRows({ market, asks, bids, pick, grouped }: {
+  market: Market & { last?: string | number | null };
+  asks: DisplayLevel[];
+  bids: DisplayLevel[];
+  pick: (row: BookRow) => void;
+  grouped?: boolean;
+}) {
+  // A single tick may be too fine for the market's display precision
+  // even when the grouped prices can be shown and selected exactly.
+  const places = (row: DisplayLevel) => Array.isArray(row) ? row[0].split(".")[1]?.length ?? 0 : 0;
+  const pricePlaces = grouped
+    ? Math.max(market.quotePrecision ?? 0, ...asks.map(places), ...bids.map(places))
+    : market.quotePrecision;
+  const props = { onPick: pick, quoteTicker: market.quoteAsset.ticker, pricePlaces, sizePlaces: market.basePrecision };
   return <>
     <OrderbookSide rows={asks} tone="down" {...props} />
     <div className="px-3 py-2 text-center font-bold mono border-y border-border [overflow-wrap:anywhere]">{tickerNumber(market.last)}</div>
