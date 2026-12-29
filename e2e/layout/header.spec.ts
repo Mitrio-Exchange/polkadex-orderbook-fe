@@ -285,6 +285,7 @@ test.describe("grouped notices", () => {
           const current = rows.filter({ hasText: "Order filled" });
           const read = rows.filter({ hasText: "Older notice" });
           const title = current.getByText("Order filled", { exact: true });
+          await page.evaluate(() => document.fonts.ready);
           const lineCount = await title.evaluate(el => {
             const range = document.createRange();
             range.selectNodeContents(el);
@@ -298,7 +299,6 @@ test.describe("grouped notices", () => {
           await expect(view).toHaveAttribute("href", "/wallet/activity");
           const mark = current.getByRole("button", { name: SHELL.readNotice });
           const clear = panel.getByRole("button", { name: SHELL.clearNotices });
-          await page.evaluate(() => document.fonts.ready);
           for (const part of [bell.getByText("1"), current.getByText("x2"), current.getByText(SHELL.noticeJustNow),
             current.getByText(/0\.5 PDEX/), view, mark, clear]) {
             const metrics = await part.evaluate(el => ({

@@ -95,7 +95,10 @@ for (const theme of ["light", "dark"]) {
       const heading = main.locator("[data-book-heading] + div");
       const price = heading.getByText(HISTORY.tradePrice, { exact: true });
       const size = heading.getByText(TERMINAL.size, { exact: true });
-      const warnings = main.getByRole("group", { name: TERMINAL.buyForm, exact: true }).or(main.getByRole("group", { name: TERMINAL.sellForm, exact: true })).getByRole("alert").filter({ hasText: "Check this device" });
+      const warnings = main.getByRole("group", { name: TERMINAL.buyForm, exact: true })
+        .or(main.getByRole("group", { name: TERMINAL.sellForm, exact: true }))
+        .getByRole("alert").filter({ hasText: "Check this device" });
+      await expect(warnings).toHaveCount(width === 1280 ? 2 : 1);
       await expect(warnings.first()).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       for (const label of [price, size, ...await warnings.all()]) {
