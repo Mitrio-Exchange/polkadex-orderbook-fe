@@ -83,3 +83,53 @@ it("keeps connection available if the browser cannot save guide dismissal", asyn
     save.mockRestore();
   }
 });
+
+it("can reopen the guide without opening a wallet or discarding saved progress", async () => {
+  localStorage.setItem(TOUR_STORAGE_KEY, JSON.stringify({ dismissed: true, acknowledged: ["connect"] }));
+  const view = render(page());
+  expect(screen.queryByText(TOUR.connectTitle)).toBeNull();
+  expect(connect()).not.toHaveFocus();
+  const show = screen.getByRole("button", { name: /show guide/i });
+  show.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(screen.getByRole("heading", { name: TOUR.connectTitle })).toBeVisible();
+  expect(connect()).toHaveFocus();
+  expect(screen.queryByText(SHELL.connectPrompt)).toBeNull();
+  expect(state.open).not.toHaveBeenCalled();
+  expect(loadPreferences()).toEqual({ dismissed: false, acknowledged: ["connect"] });
+  view.unmount();
+  render(page());
+  expect(screen.getByRole("heading", { name: TOUR.connectTitle })).toBeVisible();
+  expect(connect()).not.toHaveFocus();
+});
+
+it("keeps the reopened guide in this tab if storage rejects the change", async () => {
+  localStorage.setItem(TOUR_STORAGE_KEY, JSON.stringify({ dismissed: true }));
+  render(page());
+  const save = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("Storage unavailable"); });
+  try {
+    await userEvent.click(screen.getByRole("button", { name: /show guide/i }));
+    expect(connect()).toHaveFocus();
+    expect(screen.getByText(TOUR.connectTitle)).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent(/could not save your choice/i);
+    expect(loadPreferences().dismissed).toBe(true);
+    expect(state.open).not.toHaveBeenCalled();
+  } finally {
+    save.mockRestore();
+  }
+});
+
+it("does not promise live prices in the wallet prompt when there are no markets", () => {
+  localStorage.setItem(TOUR_STORAGE_KEY, JSON.stringify({ dismissed: true }));
+  render(page());
+  expect(screen.getByText(SHELL.connectPrompt)).not.toHaveTextContent(/prices.*live/i);
+});
+
+it("leaves the guide and prompt out of the connected page even before setup", () => {
+  state.account = "connected";
+  render(page());
+  expect(screen.queryByText(TOUR.connectTitle)).toBeNull();
+  expect(screen.queryByText(SHELL.connectPrompt)).toBeNull();
+  expect(screen.queryByRole("button", { name: TERMS.connectWallet })).toBeNull();
+  expect(state.open).not.toHaveBeenCalled();
+});

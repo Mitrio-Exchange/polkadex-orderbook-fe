@@ -951,7 +951,7 @@ test("Advanced value labels fit with a long total at 320px and large text", asyn
   }
 });
 
-for (const [width, size] of [[320, 100], [320, 200], [1280, 100]] as const) {
+for (const [width, size] of [[320, 100], [320, 200], [1280, 100], [1280, 200]] as const) {
   for (const theme of ["light", "dark"]) {
     test(`Markets first visit keeps one primary wallet action at ${width}px in ${theme} at ${size}% text`, async ({ page }) => {
       await page.setViewportSize({ width, height: 720 });
@@ -997,6 +997,17 @@ for (const [width, size] of [[320, 100], [320, 200], [1280, 100]] as const) {
       await retry.click();
       await expect(dialog.getByText(CONNECT_WALLET.notFound)).toBeVisible();
       await expect(retry).toBeEnabled();
+      await retry.evaluate(button => button.addEventListener("click", () => {
+        Object.assign(window, { injectedWeb3: { talisman: { enable: async () => {
+          document.documentElement.dataset.unexpectedWalletRequest = "true";
+          throw new Error("Discovery must not request accounts");
+        } } } });
+      }, { once: true, capture: true }));
+      await retry.click();
+      const found = dialog.locator('[data-extension="talisman"]');
+      await expect(found).toBeEnabled();
+      await expect(found).toBeFocused();
+      await expect(page.locator("html")).not.toHaveAttribute("data-unexpected-wallet-request", "true");
       await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);
       await expect(body).toBeFocused();
@@ -1017,6 +1028,15 @@ for (const [width, size] of [[320, 100], [320, 200], [1280, 100]] as const) {
       await page.reload();
       await expect(body).toBeVisible();
       await expect(guide).toHaveCount(0);
+      const show = main.getByRole("button", { name: /show guide/i });
+      await expect(show).toBeVisible({ timeout: 800 });
+      await show.press("Enter");
+      await expect(guide).toBeVisible();
+      await expect(body).toBeFocused();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await close.click();
+      await expect(show).toBeVisible();
+      await expect(body).toBeFocused();
       await expect(page.getByRole("dialog")).toHaveCount(0);
     });
   }
