@@ -16,6 +16,11 @@ export const cn = cx;
 /* ---------------- Button ---------------- */
 type BtnVariant = "primary" | "secondary" | "ghost" | "danger" | "buy" | "sell";
 type BtnSize = "sm" | "md" | "lg";
+const sideClasses = {
+  buy: "primary-action text-on-action bg-up",
+  sell: "primary-action text-on-action bg-down",
+};
+
 export function Button({
   variant = "primary",
   size = "md",
@@ -40,8 +45,7 @@ export function Button({
     secondary: "bg-surface-2 text-text border border-border hover:border-accent",
     ghost: "bg-transparent text-muted border border-border hover:text-text",
     danger: "primary-action text-on-action bg-failure",
-    buy: "primary-action text-on-action bg-up",
-    sell: "primary-action text-on-action bg-down",
+    ...sideClasses,
   };
   return (
     <button
@@ -219,7 +223,7 @@ export function Segmented({
 }: {
   value: string;
   onChange: (v: string) => void;
-  items: { value: string; label: ReactNode }[];
+  items: { value: string; label: ReactNode; side?: keyof typeof sideClasses }[];
   className?: string;
 }) {
   return (
@@ -236,8 +240,12 @@ export function Segmented({
           aria-pressed={value === it.value}
           className={cn(
             // Side padding, so the words of two segments never touch when the control is only as wide as its words.
-            "flex-1 px-3 py-2.5 text-[13px] font-semibold transition",
-            value === it.value ? "bg-accent text-on-accent" : "text-muted hover:text-text"
+            "flex-1 px-3 py-2.5 text-[13px] font-semibold",
+            // Change the label and fill together to preserve contrast during selection.
+            "motion-safe:transition-shadow",
+            it.side && "focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text",
+            value !== it.value ? "text-muted hover:text-text"
+              : it.side ? sideClasses[it.side] : "bg-accent text-on-accent"
           )}
         >
           {it.label}

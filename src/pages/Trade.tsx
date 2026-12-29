@@ -721,8 +721,8 @@ function PlaceOrder({
         value={side}
         onChange={v => selectSide(v as Side)}
         items={[
-          { value: "Bid", label: SIMPLE_TRADE.buy },
-          { value: "Ask", label: SIMPLE_TRADE.sell },
+          { value: "Bid", label: SIMPLE_TRADE.buy, side: "buy" },
+          { value: "Ask", label: SIMPLE_TRADE.sell, side: "sell" },
         ]}
       />}
       <Tabs
