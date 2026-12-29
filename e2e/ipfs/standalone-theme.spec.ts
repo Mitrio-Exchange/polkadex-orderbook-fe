@@ -107,6 +107,32 @@ for (const width of [320, 1280]) {
           await expect.soft(home).toHaveCSS("outline-width", "2px", { timeout: 500 });
           await expect.soft(home).toHaveCSS("outline-color", colour, { timeout: 500 });
           await expect(home).toBeInViewport({ ratio: 0.99 });
+          if (reload && !recovery) {
+            const search = page.getByRole("searchbox", { name: HELP.search });
+            await page.keyboard.press("Tab");
+            await expect(search).toBeFocused();
+            await expect.soft(search).toHaveCSS("border-color",
+              theme === "light" ? "rgb(87, 90, 96)" : "rgb(168, 173, 183)", { timeout: 500 });
+            await search.fill("zzzxyz");
+            await expect(page.getByText(HELP.noMatch)).toBeVisible();
+            await page.keyboard.press("Tab");
+            await expect(page.getByRole("button", { name: HELP.all })).toBeFocused();
+            await page.keyboard.press("Enter");
+            await expect.soft(search).toBeFocused({ timeout: 500 });
+            await expect(search).toHaveValue("");
+            await page.getByRole("button", { name: HELP.review }).click();
+            const preview = page.getByLabel(HELP.preview);
+            const details = await preview.textContent();
+            await page.addStyleTag({ content: "html { font-size: 200% !important }" });
+            await page.evaluate(() => document.fonts.ready);
+            await expect(preview).toHaveText(details!);
+            expect.soft(await preview.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+            expect.soft(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+            const externalLink = page.locator('main a[href^="https://"]').first();
+            await externalLink.scrollIntoViewIfNeeded();
+            expect.soft(await externalLink.evaluate(link => link.scrollWidth <= link.clientWidth)).toBe(true);
+            await expect.soft(externalLink).toBeInViewport({ ratio: 0.99, timeout: 800 });
+          }
         }
         expect(external).toEqual([]);
       });

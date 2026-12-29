@@ -212,3 +212,21 @@ it.each(["unavailable", "open", "elsewhere"])("keeps a keyboard retry in context
   expect(api.prepareExit).not.toHaveBeenCalled();
   expect(api.submitExit).not.toHaveBeenCalled();
 });
+
+it.each(["failed", "unknown"])("focuses the next read after a %s receipt without resubmitting", async state => {
+  api.submitExit.mockResolvedValue({ state, hash: "0x123" });
+  mount();
+  await review();
+  fireEvent.click(screen.getByRole("button", { name: T.sign }));
+  expect(await screen.findByText(state === "failed" ? T.failed : T.unknown)).toBeVisible();
+  api.readExitGate.mockResolvedValueOnce({ state: "unavailable", reason: EXIT_STATUS.unreadable });
+  const again = screen.getByRole("button", { name: T.again });
+  again.focus();
+  fireEvent.click(again);
+  expect(screen.getByText(T.checking)).toHaveFocus();
+  expect(await screen.findByText(EXIT_STATUS.unreadable)).toHaveFocus();
+  expect(api.submitExit).toHaveBeenCalledTimes(1);
+  expect(api.readExitGate).toHaveBeenCalledTimes(2);
+  expect(api.quoteExit).toHaveBeenCalledTimes(1);
+  expect(api.prepareExit).toHaveBeenCalledTimes(1);
+});
