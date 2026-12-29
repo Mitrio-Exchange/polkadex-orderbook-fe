@@ -130,6 +130,24 @@ it("preserves a small last price on the way to the trading screen", () => {
 });
 
 describe("searching the public market list", () => {
+  it("keeps a visible name and symbol instruction attached while typing and clearing", async () => {
+    data.list = [market("a", "Unit/VQ", {})];
+    open();
+    const search = screen.getByRole("textbox", { name: MARKET_SWITCH.search });
+    const instruction = screen.getByText(MARKET_SWITCH.search, { exact: true });
+    expect(instruction).toBeVisible();
+    expect((search as HTMLInputElement).labels?.[0]).toContainElement(instruction);
+    expect(search).not.toHaveAttribute("placeholder");
+    await userEvent.click(instruction);
+    expect(search).toHaveFocus();
+    await userEvent.type(search, "Unit");
+    expect(search).toHaveAccessibleName(MARKET_SWITCH.search);
+    expect(instruction).toBeVisible();
+    await userEvent.clear(search);
+    expect(instruction).toBeVisible();
+    expect(search).toHaveFocus();
+  });
+
   it("offers the same named search as the trading bar and matches names and symbols", async () => {
     data.list = [
       market("a", "Unit/VQ", {

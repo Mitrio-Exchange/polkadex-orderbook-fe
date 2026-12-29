@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { MARKET_SWITCH } from "../../src/copy/marketSwitch";
 
 test("loads the demo and all seven font faces from a nested release directory with external services blocked", async ({ page, baseURL }) => {
   const base = new URL(baseURL!);
@@ -334,4 +335,27 @@ for (const theme of ["dark", "light"] as const) {
       await expect(wallet).toHaveCSS("box-shadow", "none");
     });
   }
+}
+
+for (const [width, theme] of [[320, "light"], [1280, "dark"]] as const) {
+  test(`Markets search instruction survives a failed read at ${width}px with double text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+    await page.goto("./#/markets");
+    await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    const main = page.getByRole("main");
+    const search = main.getByRole("textbox", { name: MARKET_SWITCH.search });
+    await search.fill("missing");
+    const problem = main.getByRole("alert").filter({ hasText: /check your connection and try again/i });
+    await expect(problem).toBeVisible({ timeout: 20000 });
+    await expect(main.getByText(MARKET_SWITCH.noMatch)).toHaveCount(0);
+    await expect.soft(main.getByText(MARKET_SWITCH.search, { exact: true })).toBeVisible({ timeout: 700 });
+    await search.clear();
+    await expect(search).toBeFocused();
+    await expect(problem).toBeVisible();
+    await expect(search).toHaveAccessibleName(MARKET_SWITCH.search);
+    expect(await main.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
 }
