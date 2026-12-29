@@ -19,6 +19,8 @@ export const MARKET_SWITCH = {
   noMatch: "No markets match.",
   loading: "Finding more markets...",
   failed: `We could not load the list of ${inSentence(TERMS.markets)}.`,
+  retry: "Retry market list",
+  retryHint: "Check your connection and retry the list.",
   browse: `Browse ${inSentence(TERMS.markets)}`,
   lookupFailed: "We could not check this market. Check your connection and try again.",
   unavailable: (id: string) =>

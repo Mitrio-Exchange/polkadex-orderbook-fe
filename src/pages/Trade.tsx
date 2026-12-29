@@ -70,7 +70,7 @@ const WalletOverview = lazy(() => import("@/pages/Wallet").then(m => ({ default:
 export function Trade() {
   const { id = defaultConfig.landingPageMarket } = useParams();
   const { search } = useLocation();
-  const { list, loading: marketsLoading, isError: marketsFailed, tickersRead } = useMarkets();
+  const { list, loading: marketsLoading, isError: marketsFailed, retryMarkets, tickersRead } = useMarkets();
   const market = useMemo(() => getCurrentMarket(list, id), [list, id]);
   const { selectedAddresses: { mainAddress, tradeAddress } } = useProfile();
   // A buy entry starts a blank Simple form. This is only a mount-time hint:
@@ -111,18 +111,19 @@ export function Trade() {
 
   // Reset drafts, reviews and held actions as one unit when their context changes.
   // Only the preferred view survives, so a storage failure cannot reset it mid-visit.
-  return <TradeWorkspace key={current.version} selector={selector} chooseMarket={chooseMarket}
+  return <TradeWorkspace key={current.version} retryMarkets={marketsFailed ? retryMarkets : undefined} selector={selector} chooseMarket={chooseMarket}
     market={market} id={id} marketsLoading={marketsLoading} marketsFailed={!!marketsFailed} mode={preference.view}
     switcher={marketOptions({ list, current: market, id, loading: marketsLoading, failed: !!marketsFailed })}
     setMode={setMode} preferenceFailed={preference.failed} day={dayFiguresState({ markets: list, tickersRead: tickersRead ?? 0 })} />;
 }
 
 type MarketChoice = {
+  retryMarkets?: () => Promise<void>;
   selector: React.RefObject<HTMLSelectElement>;
   chooseMarket: (next: string) => void;
 };
 
-function TradeWorkspace({ selector, chooseMarket, market, id, marketsLoading, marketsFailed, mode, setMode, preferenceFailed, switcher, day }: MarketChoice & {
+function TradeWorkspace({ retryMarkets, selector, chooseMarket, market, id, marketsLoading, marketsFailed, mode, setMode, preferenceFailed, switcher, day }: MarketChoice & {
   market: ReturnType<typeof getCurrentMarket>; id: string; marketsLoading: boolean; marketsFailed: boolean; switcher: MarketOptions; day: DayFiguresState;
   mode: TradeView; setMode: (view: TradeView) => void; preferenceFailed: boolean;
 }) {
@@ -157,7 +158,7 @@ function TradeWorkspace({ selector, chooseMarket, market, id, marketsLoading, ma
     <div className="flex-1 flex flex-col min-w-0 [overflow-wrap:anywhere]">
       {/* The market selector is the visible title. Only the name of a market that was found is said. */}
       <h1 className="sr-only">{MARKET_SWITCH.heading(unknown ? undefined : market?.name)}</h1>
-      <MarketBar selector={selector} chooseMarket={chooseMarket} market={market} day={day} switcher={switcher} mode={mode} setMode={switchView} busy={busy} />
+      <MarketBar retryMarkets={retryMarkets} loading={marketsLoading} selector={selector} chooseMarket={chooseMarket} market={market} day={day} switcher={switcher} mode={mode} setMode={switchView} busy={busy} />
       <div className="trade-actions px-[16px] py-2 text-xs text-muted">
         <p ref={guidance} tabIndex={-1}>{busy ? TRADE_VIEW.busy : TRADE_VIEW.drafts}</p>
         {preferenceFailed && <p role="status">{TRADE_VIEW.failed}</p>}
@@ -397,6 +398,8 @@ function ProTerminal({ market, id, drafts, side, editDraft, chooseSide, onBusyCh
 }
 
 function MarketBar({
+  retryMarkets,
+  loading,
   selector,
   chooseMarket,
   market,
@@ -406,6 +409,7 @@ function MarketBar({
   setMode,
   busy,
 }: MarketChoice & {
+  loading: boolean;
   market: any;
   /** The 24-hour cells when shown, one sentence when the venue has none, nothing while unknown (#52). */
   day: DayFiguresState;
@@ -416,6 +420,15 @@ function MarketBar({
 }) {
   const { onUserFavoriteMarketPush } = useProfile();
   const change = tickerChange(market?.price_change_percent_num);
+  const retry = useRef<HTMLButtonElement>(null);
+  const [requested, setRequested] = useState(false);
+  // Keep the same focused button through loading and another failure. On
+  // success, hand focus to the list only if the user stayed on that button.
+  useLayoutEffect(() => {
+    if (!requested || retryMarkets || loading) return;
+    if (retry.current === document.activeElement) selector.current?.focus();
+    setRequested(false);
+  }, [requested, retryMarkets, loading, selector]);
   return (
     // Wraps on a narrow screen or at large text: a strip that scrolled sideways without a scrollbar
     // put the view toggle out of reach on a phone. At desktop width it stays one 64px row.
@@ -442,6 +455,17 @@ function MarketBar({
         {!busy && market && <MarketFinder switcher={switcher} choose={chooseMarket} toggle={onUserFavoriteMarketPush} />}
         </div>
         {switcher.note && <span role="status" className="text-[0.6875rem] text-muted">{switcher.note}</span>}
+        {(retryMarkets || requested) && (
+          <button type="button" ref={retry} aria-disabled={!retryMarkets || loading}
+            className="min-h-[44px] self-start text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-current"
+            onClick={() => {
+              if (!retryMarkets || loading) return;
+              setRequested(true);
+              void retryMarkets();
+            }}>
+            {MARKET_SWITCH.retry}
+          </button>
+        )}
       </div>
       <div className={day === "none" ? "flex min-w-0 items-center gap-x-3 sm:gap-x-6" : "contents"}>
         <Stat label={DAY_FIGURES.last} value={tickerNumber(market?.last)} />
