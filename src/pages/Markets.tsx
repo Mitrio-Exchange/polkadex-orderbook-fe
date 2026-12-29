@@ -158,7 +158,7 @@ export function Markets() {
                 <div
                   key={m.id}
                   role="row"
-                  className={`markets-row grid ${columns} gap-2 px-4 py-3.5 w-full items-center hover:bg-surface-2 transition border-b border-border/60 text-sm`}
+                  className={`markets-row grid ${columns} gap-2 px-4 py-3.5 w-full items-center hover:bg-price-highlight transition border-b border-border/60 text-sm`}
                 >
                   <span role="cell" className="flex items-center gap-2 font-semibold min-w-0">
                     <button

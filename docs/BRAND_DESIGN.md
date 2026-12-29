@@ -48,9 +48,11 @@ What follows from it:
 | `--info` | #148FE8 | #148FE8 | Help, timing, the practice label |
 | `--failure` | #FF4D4D | #A41313 | Failed, blocked, invalid |
 | `--up`, `--down` | #00E676, #FF4D4D | #087F4C, #A41313 | Prices, sides and changes only. "Red means up" still swaps them |
+| `--up-fill`, `--down-fill` | #0CA564, #FF4D4D | #087F4C, #A41313 | Buy and Sell fills follow the price setting |
+| `--price-highlight` | #1F2229 | #F4F5F7 | Market rows on hover and order book rows on hover or focus |
 | `--accent-2` | goes away | goes away | Links and hover use the text colour |
 
-The buy button is filled with #0CA564 on the dark theme, not with the brighter green of the figures. Disabled controls keep their opacity, because #77777D as a word fails.
+The dark theme uses #0CA564 for the green button and #00E676 for green figures. On the light theme, #087F4C gives 4.36:1 on the general raised surface. Highlighted price rows use the page shade instead, giving 4.64:1. Default and reversed prices keep the same contrast. Disabled controls keep their opacity, because #77777D as a word fails.
 
 Washes are 0.12 of the hue on both themes. Lines are 0.45. Neither reaches 3 to 1 against the surface, so an edge, a wash or a dot never carries the meaning alone: a word or an icon says it. The spinner keeps a track in the text colour on the light theme. The hover of a filled button is the same fill with the focus glow, not a new pink.
 
