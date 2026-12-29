@@ -241,10 +241,9 @@ export function Segmented({
           className={cn(
             // Side padding, so the words of two segments never touch when the control is only as wide as its words.
             "flex-1 px-3 py-2.5 text-[13px] font-semibold",
-            // Keep the side label and fill in sync, including when prices are reversed.
-            it.side
-              ? "motion-safe:transition-shadow focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
-              : "transition",
+            // Change the label and fill together to preserve contrast during selection.
+            "motion-safe:transition-shadow",
+            it.side && "focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text",
             value !== it.value ? "text-muted hover:text-text"
               : it.side ? sideClasses[it.side] : "bg-accent text-on-accent"
           )}

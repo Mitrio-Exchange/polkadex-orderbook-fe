@@ -104,7 +104,7 @@ The colour literals in `src/` are in two files. Neutral values are left out.
 | `src/components/layout/AppShell.tsx` | 49 | Shade behind a dialog: black at 0.6 | The guidelines name no neutral colours: unclear |
 | `src/ui/Sheet.tsx` | 32 | Shade behind a dialog: black at 0.6 | The guidelines name no neutral colours: unclear |
 | `src/ui/index.tsx` | 105 | Shade behind a dialog: black at 0.6 | The guidelines name no neutral colours: unclear |
-| `src/ui/index.tsx` | 249 | Selected segment beside a primary action in Transfer and Bridge still uses `--accent` | Use a raised surface with a text-coloured label beside the primary action |
+| `src/ui/index.tsx` | 248 | Selected segment beside a primary action in Transfer and Bridge still uses `--accent` | Use a raised surface with a text-coloured label beside the primary action |
 
 ### Simple trade
 
