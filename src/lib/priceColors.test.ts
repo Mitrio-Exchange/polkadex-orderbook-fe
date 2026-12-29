@@ -69,7 +69,7 @@ const PRICES: Record<string, number> = {
 };
 
 /** A Tailwind color class, or the variable itself. */
-const READS = /\b(?:text|bg|border|ring|outline|divide|decoration|accent|caret|shadow|fill|stroke|from|via|to)(?:-[trblxy])?-(?:up|down)(?![\w-])|["'(]--(?:up|down)["')]/g;
+const READS = /\b(?:text|bg|border|ring|outline|divide|decoration|accent|caret|shadow|fill|stroke|from|via|to)(?:-[trblxy])?-(?:up|down)(?![\w-])|["'(]--(?:up|down)(?:-fill)?["')]/g;
 
 describe("who reads a price color", () => {
   it("is a price, a side or a change, never a failure or a success", () => {
@@ -88,6 +88,6 @@ describe("who reads a price color", () => {
   });
 
   it("is never a rule in the stylesheet, which only defines them", () => {
-    expect(css.match(/var\(--(?:up|down)\)|@apply[^;]*-(?:up|down)\b/g)).toBeNull();
+    expect(css.match(/var\(--(?:up|down)(?:-fill)?\)|@apply[^;]*-(?:up|down)\b/g)).toBeNull();
   });
 });

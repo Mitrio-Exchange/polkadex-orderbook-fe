@@ -94,6 +94,8 @@ The colour literals in `src/` are in two files. Neutral values are left out.
 
 | File | Line | Value and use | What the guidelines say |
 |---|---|---|---|
+| `src/index.css` | 120 | #EA268E, `--accent-2` (dark), hover and link text | Not a palette value |
+| `src/index.css` | 152 | #9F005F, `--accent-2` (light), hover and link text | Not a palette value |
 
 ### Shared tokens and components
 
