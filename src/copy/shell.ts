@@ -93,5 +93,5 @@ export const SHELL = {
   closeMenu: "Close menu",
   connectTitle: "Connect your wallet to go on",
   connectDetail: "Your funds and history show here once you connect.",
-  connectPrompt: "Connect your wallet to see your funds and trade. Prices below are live either way.",
+  connectPrompt: "Connect your wallet to see your funds and trade.",
 } as const;

@@ -138,7 +138,7 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
             )}
           </div>
         ) : (
-          <Button size="sm" className="max-w-full px-[12px] [overflow-wrap:anywhere]" onClick={() => onToogleConnectExtension(true)}>
+          <Button size="sm" className="min-h-[44px] max-w-full px-[12px] [overflow-wrap:anywhere]" onClick={() => onToogleConnectExtension(true)}>
             {SHELL.connect}
           </Button>
         )}

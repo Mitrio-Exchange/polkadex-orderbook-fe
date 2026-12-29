@@ -170,9 +170,11 @@ export const TOUR_COPY: Record<TourStep, TourCopy> = {
   },
 };
 
-/** A step's copy for this runtime: the connect step says how many signatures it takes. */
-export const tourCopy = (step: TourStep, batched: boolean): TourCopy =>
-  step === "connect" ? { ...TOUR_COPY.connect, body: connectBody(batched) } : TOUR_COPY[step];
+/** Until we know the account's setup path, the runtime alone cannot tell us how many approvals to expect. */
+export const tourCopy = (step: TourStep, batched: boolean | null): TourCopy =>
+  step === "connect"
+    ? { ...TOUR_COPY.connect, body: batched === null ? TOUR.beforeSetup : connectBody(batched) }
+    : TOUR_COPY[step];
 
 /**
  * Progress for a "step 2 of 3" indicator.

@@ -172,6 +172,7 @@ describe("Header", () => {
     state.address = "";
     open();
     expect(screen.getByRole("button", { name: TERMS.connectWallet })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: TERMS.connectWallet })).toHaveClass("primary-action", "min-h-[44px]");
     expect(screen.queryByRole("button", { name: "Connect Wallet" })).toBeNull();
   });
 });

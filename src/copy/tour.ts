@@ -11,7 +11,10 @@ export const TOUR = {
   cannotSave: "This browser could not save your choice. The guide may show again next time.",
   step: (step: number | string, total: number | string) => `Step ${step} of ${total}`,
   close: "Close this guide",
+  show: "Show guide",
+  cannotSaveReopen: "This browser could not save your choice. You can open the guide again next time.",
   connectTitle: "Connect your wallet to start",
+  beforeSetup: "Choose a wallet to set up this device. Check each request in your wallet before you agree.",
   /** The runtime batches the two setup steps: one confirmation. */
   once: "Confirm once in your wallet to set up this device.",
   /** The runtime does not batch them: two confirmations the first time. */
