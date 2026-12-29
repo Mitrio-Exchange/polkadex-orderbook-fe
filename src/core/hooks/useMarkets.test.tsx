@@ -1,6 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+const reload = vi.hoisted(() => vi.fn());
 const MARKETS = [
   { id: "native-local:7", name: "Unit/VQ", baseAsset: { id: "native" }, quoteAsset: { id: "local:7" } },
   { id: "native-local:9", name: "Unit/NEW", baseAsset: { id: "native" }, quoteAsset: { id: "local:9" } },
@@ -8,7 +9,7 @@ const MARKETS = [
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@orderbook/core/providers/user/profile", () => ({ useProfile: () => ({ favoriteMarkets: [], onUserFavoriteMarketPush: vi.fn() }) }));
 vi.mock("../providers/public/orderbookServiceProvider/useOrderbookService", () => ({
-  useOrderbookService: () => ({ markets: MARKETS, isReady: true, isError: false }),
+  useOrderbookService: () => ({ markets: MARKETS, isReady: true, isError: false, enable: reload }),
 }));
 vi.mock("./useTickers", () => ({
   useTickers: () => ({ tickerLoading: false, tickers: [{ market: "native-local:7", close: 1.024, closeText: "1.0240000000000000001", quoteVolume: null, priceChangePercent24Hr: null }] }),
@@ -17,6 +18,13 @@ vi.mock("./useTickers", () => ({
 import { useMarkets } from "./useMarkets";
 
 describe("the markets every screen lists", () => {
+  it("exposes only the provider's market read to the retry action", async () => {
+    const { result } = renderHook(() => useMarkets());
+    expect(reload).not.toHaveBeenCalled();
+    await act(async () => { await result.current.retryMarkets(); });
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
   it("carry their last price, and an unpriced market's stays unknown rather than 0", () => {
     const { result } = renderHook(() => useMarkets());
     expect(result.current.list.map((m) => [m.id, m.last])).toEqual([["native-local:7", "1.0240000000000000001"], ["native-local:9", null]]);

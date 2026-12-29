@@ -23,7 +23,7 @@ vi.mock("@orderbook/core/hooks/useWaitingTrades", () => ({ useWaitingTrades: () 
   state: "empty", refresh: vi.fn(), query: { isFetching: false, data: { checkedAt: Date.now(), complete: true, rows: [] } },
 }) }));
 
-const state = vi.hoisted(() => ({ main: "wallet-a", key: "key-a", loading: false, deferUnlock: false, repeatResume: false,
+const state = vi.hoisted(() => ({ main: "wallet-a", key: "key-a", loading: false, failedList: false, readMarkets: vi.fn(), deferUnlock: false, repeatResume: false,
   ask: "0.8", bookReady: true, balanceState: "ready", freeQuote: "120", simple: vi.fn(), place: vi.fn(), unlock: vi.fn() }));
 vi.mock("@orderbook/core/hooks/venueQueries", () => ({ useTrader: () => ({ mainAddress: state.main, tradeAddress: state.key, pair: () => undefined }) }));
 const market = { id: "native-local:7", name: "PDEX/USDT", baseAsset: { id: "native", ticker: "PDEX", decimal: 12 },
@@ -41,7 +41,10 @@ vi.mock("@orderbook/core/hooks/useOrderReadiness", () => ({ useOrderReadiness: (
   state: "open", ready: true, checking: false, canSubmit: () => true, refresh: vi.fn(),
 }) }));
 vi.mock("@orderbook/core/hooks", () => ({
-  useMarkets: () => ({ list: state.loading ? [] : [market, other], loading: state.loading }),
+  useMarkets: () => ({
+    list: state.loading ? [] : state.failedList ? [market] : [market, other], loading: state.loading,
+    isError: state.failedList, retryMarkets: state.readMarkets,
+  }),
   useFunds: () => ({ balances: [{ asset: market.quoteAsset, free: 120, freeText: state.freeQuote }, { asset: market.baseAsset, free: 50, freeText: "50" }],
     tradingBalanceState: state.balanceState, refreshTradingBalance: vi.fn() }),
   useBookLevels: () => ({ asks: [[state.ask, "1000"]], bids: [["0.79", "1000"]],
@@ -97,11 +100,46 @@ const startPrice = async () => {
   return within(screen.getByRole("dialog", { name: P.title }));
 };
 beforeEach(() => {
+  state.failedList = false;
   vi.resetAllMocks(); state.repeatResume = false; state.bookReady = true; state.ask = "0.8"; state.balanceState = "ready"; state.freeQuote = "120"; state.main = "wallet-a"; state.key = "key-a"; state.loading = false; state.deferUnlock = false;
   state.simple.mockResolvedValue({ orderId: 9, base: "37.1", quote: "29.68", fee: "0.0742", feeIn: "base", outcome: "all" });
 });
 
 describe("trade drafts across views", () => {
+  it.each(["keyboard", "pointer"])("recovers a failed market list by %s without placing or losing either draft", async method => {
+    const view = open("?view=simple");
+    await userEvent.type(screen.getByRole("textbox"), "30");
+    await toPro();
+    await enterPro();
+    state.failedList = true;
+    view.redraw();
+    expect.soft(screen.queryByText(MARKET_SWITCH.none)).toBeNull();
+    expect.soft(screen.queryByText(MARKET_SWITCH.failed)).not.toBeNull();
+    const retry = screen.getByRole("button", { name: "Retry market list" });
+    retry.focus();
+    if (method === "keyboard") await userEvent.keyboard("{Enter}");
+    else await userEvent.click(retry);
+    expect(state.readMarkets).toHaveBeenCalledTimes(1);
+    state.failedList = false;
+    state.loading = true;
+    view.redraw();
+    expect(screen.getByText(MARKET_SWITCH.loading)).toBeVisible();
+    expect(screen.queryByText(MARKET_SWITCH.none)).toBeNull();
+    state.loading = false;
+    view.redraw();
+    const selector = screen.getByRole("combobox", { name: MARKET_SWITCH.label });
+    expect(selector).toHaveValue(market.id);
+    expect(within(selector).getByRole("option", { name: other.name })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry market list" })).toBeNull();
+    expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue("12.3");
+    expect(screen.getByRole("textbox", { name: /Price/ })).toHaveValue("0.8");
+    await toSimple();
+    expect(screen.getByRole("textbox")).toHaveValue("30");
+    expect(state.simple).not.toHaveBeenCalled();
+    expect(state.place).not.toHaveBeenCalled();
+    expect(state.unlock).not.toHaveBeenCalled();
+  });
+
   it("names the views Simple and Advanced, never Pro (docs/UX.md 2)", () => {
     open();
     const toggle = screen.getByRole("group", { name: V.title });

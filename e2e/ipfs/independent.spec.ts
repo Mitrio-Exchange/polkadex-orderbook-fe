@@ -359,3 +359,31 @@ for (const [width, theme] of [[320, "light"], [1280, "dark"]] as const) {
     expect(await main.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }
+
+for (const width of [320, 1280]) {
+  test(`trading retries only the market list after an offline read at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.goto("./#/trading/UnitVQ?view=simple");
+    const main = page.getByRole("main");
+    const selector = main.getByRole("combobox", { name: MARKET_SWITCH.label });
+    await expect(main.getByText(MARKET_SWITCH.failed)).toBeVisible({ timeout: 20000 });
+    await expect(main.getByText(MARKET_SWITCH.none)).toHaveCount(0);
+    await expect(selector).toHaveValue("UnitVQ");
+    await main.getByRole("button", { name: "Advanced", exact: true }).click();
+    await expect(main.getByText(MARKET_SWITCH.lookupFailed)).toBeVisible();
+    await expect(page.getByText(/GET \/v1\/markets|Failed to fetch/i)).toHaveCount(0);
+    const retry = main.getByRole("button", { name: "Retry market list", exact: true });
+    await expect(retry).toBeVisible({ timeout: 900 });
+    await retry.scrollIntoViewIfNeeded();
+    await expect(retry).toBeInViewport({ ratio: 0.99 });
+    if (width === 320) await retry.click();
+    else await retry.press("Enter");
+    await expect(main.getByText(MARKET_SWITCH.failed)).toBeVisible({ timeout: 20000 });
+    await expect(retry).toBeFocused();
+    await expect(selector).toHaveValue("UnitVQ");
+    await expect(page.getByText(/GET \/v1\/markets|Failed to fetch/i)).toHaveCount(0);
+    expect(await main.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}

@@ -14,6 +14,16 @@ describe("the market switcher", () => {
     expect(r.note).toBeNull();
   });
 
+  it.each([
+    { failed: true, loading: false, note: MARKET_SWITCH.failed },
+    { failed: false, loading: true, note: MARKET_SWITCH.loading },
+  ])("does not claim that a retained market is the only one during $note", ({ failed, loading, note }) => {
+    const result = marketOptions({ list: [A], current: A, id: A.id, loading, failed });
+    expect(result.note).toBe(note);
+    expect(result.value).toBe(A.id);
+    expect(result.options.map(o => o.value)).toEqual([A.id]);
+  });
+
   it("keeps the current market and says so when the list failed", () => {
     const r = marketOptions({ list: [], current: A, id: "PDEXUSDT", loading: false, failed: true });
     expect(r.options).toMatchObject([{ value: A.id, label: A.name }]);
