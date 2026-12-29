@@ -146,7 +146,7 @@ function isPublished(item: T.Notification, key: string) {
 export function updateNotificationSelection(
   { account, members }: T.NotificationSelection,
   action: "read" | "dismiss"
-): T.Notification[] {
+): void {
   const pending = members.map(eventKey);
   const dismissed: string[] = [];
   const next: T.Notification[] = [];
@@ -164,7 +164,6 @@ export function updateNotificationSelection(
   // A published announcement would otherwise come back on the next read.
   dismissAnnouncements(dismissed);
   setNotifications(next, account);
-  return next;
 }
 
 /**
