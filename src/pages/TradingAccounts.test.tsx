@@ -1230,6 +1230,11 @@ it("keeps the chosen key label legible beside the local device name", async () =
   open();
   const selected = await screen.findByText(T.selected);
   expect(selected).toBeVisible();
-  expect(selected).toHaveClass("text-xs");
+  expect.soft(selected).toHaveClass("text-xs");
+  // A long device name and the chosen marker must be able to break before Back up.
+  const backup = screen.getByRole("button", { name: R.backUp });
+  expect.soft(selected.parentElement).toHaveClass("flex-wrap", "[overflow-wrap:anywhere]");
+  expect.soft(backup).toHaveClass("col-start-2", "sm:col-start-auto");
+  expect.soft(backup.parentElement).toHaveClass("grid", "grid-cols-[20px_minmax(0,1fr)]");
   expect(state.remove).not.toHaveBeenCalled();
 });

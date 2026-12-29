@@ -888,3 +888,22 @@ describe("a damaged list of saved sends", () => {
     expect(document.body).not.toHaveTextContent("private detail");
   });
 });
+
+it.each(["/wallet/send", "/wallet/transfer?direction=to-trading"])("allows Max to wrap before squeezing the amount at %s", async path => {
+  render(path);
+  const input = screen.getByPlaceholderText("0.00");
+  const max = screen.getByRole("button", { name: M.max });
+  await typeAmount("1..2");
+  expect(input).toHaveFocus();
+  expect(input).toHaveValue("1..2");
+  expect(input).toHaveAccessibleDescription(expect.stringContaining(screen.getByRole("alert").textContent!));
+  expect.soft(max.parentElement).toBe(input.parentElement);
+  expect.soft(input.parentElement).toHaveClass("flex-wrap");
+  expect.soft(input).toHaveClass("flex-[1_1_10rem]", "min-w-0");
+  await userEvent.tab();
+  expect(max).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  expect(input).not.toHaveAttribute("aria-invalid", "true");
+  expect(withdrawMutate).not.toHaveBeenCalled();
+  expect(depositMutate).not.toHaveBeenCalled();
+});
