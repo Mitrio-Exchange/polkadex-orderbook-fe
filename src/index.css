@@ -184,10 +184,12 @@
 /* Keep filled actions stable on hover so their labels retain at least 4.5:1 contrast. */
 .primary-action:enabled:not([aria-disabled="true"]):hover,
 .primary-action:focus-visible,
+.simple-amount:focus-visible,
 .markets-row button:focus-visible {
   box-shadow: 0 0 0 4px var(--focus);
 }
 .primary-action:focus-visible,
+.simple-amount:focus-visible,
 .markets-row button:focus-visible {
   outline: 2px solid var(--text);
   outline-offset: 2px;

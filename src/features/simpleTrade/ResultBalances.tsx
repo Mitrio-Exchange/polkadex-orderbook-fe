@@ -26,7 +26,7 @@ export function ResultBalances({ target }: { target: ResultBalanceTarget }) {
               </div>)}
             </dl>)}
           </>}
-        {!checking && <button type="button" className="mt-3 text-accent-2 underline" onClick={() => {
+        {!checking && <button type="button" className="mt-3 text-text underline" onClick={() => {
           if (query.isError && reason === "locked") void gate.run(refresh);
           else void refresh();
         }}>{query.isError && reason === "locked" ? T.unlock : T.retry}</button>}

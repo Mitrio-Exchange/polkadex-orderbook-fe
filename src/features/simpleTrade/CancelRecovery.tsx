@@ -155,7 +155,7 @@ export function CancelRecovery({ disabled = false, onEmpty }: Props) {
           }}>{settling ? T.settling : way?.name}</Button>}
       </div>;
     })}
-    {gate.issue && <Link id={deviceId} className="inline-flex items-center min-h-[44px] underline text-accent-2" to={WALLET.accounts}>{W.device}</Link>}
+    {gate.issue && <Link id={deviceId} className="inline-flex items-center min-h-[44px] underline text-text" to={WALLET.accounts}>{W.device}</Link>}
     {gate.blocked && <p role="alert">{gate.blocked}</p>}
     <p id={scopeId}>{T.noRetry}</p><p id={limitsId}>{T.bounded}</p><p id={sourceId} className="text-xs text-muted">{T.source}</p>
     <UnlockModal open={!!gate.unlockFor && !disabled} account={gate.pair} purpose={T.unlock} onClose={dismiss} onUnlocked={gate.onUnlocked} />

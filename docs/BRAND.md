@@ -101,24 +101,6 @@ The colour literals in `src/` are in two files. Neutral values are left out.
 
 The remaining shared colour work is the two `--accent-2` values above and their uses below. The approved design keeps the 60% black shade behind dialogs and the pink selection on standalone switches. Transfer and Bridge use a raised selection with a text-coloured label and underline when the form has a pink primary action. Bridge preview keeps the standalone selection.
 
-### Simple trade
-
-| File | Line | Current colour and use | What the guidelines say |
-|---|---|---|---|
-| `src/features/simpleTrade/CancelRecovery.tsx` | 135 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
-| `src/features/simpleTrade/DeviceTradeHelp.tsx` | 7 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
-| `src/features/simpleTrade/FollowedOrderPanel.tsx` | 68 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
-| `src/features/simpleTrade/OrderReferenceFile.tsx` | 88 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
-| `src/features/simpleTrade/ResultBalances.tsx` | 29 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
-| `src/features/simpleTrade/SetPriceTrade.tsx` | 92, 151 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
-| `src/features/simpleTrade/SimpleTrade.tsx` | 507 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
-| `src/features/simpleTrade/WaitingTrades.tsx` | 34, 57, 59, 114, 116, 122, 125, 134, 137, 138 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
-| `src/features/simpleTrade/WalletDraftFile.tsx` | 59 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
-| `src/features/simpleTrade/SimpleTrade.tsx` | 316 | Focus or active ring: `--accent-2` | The focus ring is rgba(230, 0, 122, 0.2) |
-| `src/features/simpleTrade/SimpleTrade.tsx` | 350 | Reason the trade cannot go on: `--failure` text | Invalid input is red; below a limit is amber: unclear |
-| `src/features/simpleTrade/SimpleTrade.tsx` | 530 | Result mark, needs attention: pink tint | Attention is amber |
-| `src/features/simpleTrade/SimpleTrade.tsx` | 530 | Result mark, good and bad: `--success` and `--failure` tints at 0.15 | Role is right. The tint strength differs (0.12) |
-
 ### Markets and Advanced
 
 | File | Line | Current colour and use | What the guidelines say |

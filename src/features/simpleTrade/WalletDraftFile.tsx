@@ -56,7 +56,7 @@ export function WalletDraftFile({ venue, market, draft, onApply }: {
   }
 
   return <details className="mt-2 text-sm">
-    <summary className="cursor-pointer min-h-[44px] py-3 text-accent-2 font-semibold">{T.title}</summary>
+    <summary className="cursor-pointer min-h-[44px] py-3 text-text underline font-semibold">{T.title}</summary>
     <div className="mt-2 flex flex-col items-start gap-2">
       <p>{T.help}</p>
       <p id={privacyId}>{T.privacy}</p>

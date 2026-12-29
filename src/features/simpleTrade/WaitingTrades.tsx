@@ -31,7 +31,7 @@ export function WaitingTrades({ disabled = false, onBusyChange, ...props }: Prop
     <h2 id={`${id}-title`} className="font-semibold">{T.title}</h2>
     <p className="text-xs text-muted mt-1">{T.intro}</p>
     <button ref={toggle} type="button" aria-expanded={open} aria-controls={`${id}-body`} disabled={disabled || managing}
-      className="waiting-trade-action text-accent-2 underline py-2 disabled:opacity-50" onClick={() => setOpen(value => !value)}>{open ? T.hide : T.show}</button>
+      className="waiting-trade-action text-text underline py-2 disabled:opacity-50" onClick={() => setOpen(value => !value)}>{open ? T.hide : T.show}</button>
     <div id={`${id}-body`}>
       {open && (disabled ? <p>{T.finish}</p> :
         <FollowedOrderPanel market={venueMarketId(props.marketId)} visible={!managing} onForget={() => toggle.current?.focus()}>{onFollow =>
@@ -54,9 +54,9 @@ function WaitingTradesGate(props: ListProps) {
   if (gate.issue) return <div className="space-y-2">
     <p id={help}>{gate.issue === "connect" ? T.connectHelp : T.keyHelp}</p>
     {gate.issue === "connect" ? <button type="button" aria-describedby={help}
-      className="waiting-trade-action text-accent-2 underline" onClick={() => onToogleConnectExtension(true)}>{T.connect}</button>
+      className="waiting-trade-action text-text underline" onClick={() => onToogleConnectExtension(true)}>{T.connect}</button>
       : <>
-        <Link aria-describedby={`${help} ${draft}`} className="waiting-trade-action inline-flex items-center text-accent-2 underline" to={WALLET.accounts}>{T.device}</Link>
+        <Link aria-describedby={`${help} ${draft}`} className="waiting-trade-action inline-flex items-center text-text underline" to={WALLET.accounts}>{T.device}</Link>
         <p id={draft} className="text-xs text-muted">{T.draft}</p>
       </>}
   </div>;
@@ -111,18 +111,18 @@ function WaitingTradesList({ marketId, base, quote, gate, onFollow, onBusyChange
             <div className="flex justify-between gap-2"><dt>{T.held}</dt><dd className="mono text-right">{amountText(row.held, 38)} {row.side === "buy" ? quote : base}</dd></div>
           </dl>
           {!row.progress && <p className="text-xs text-muted">{T.progressUnavailable}</p>}
-          {onFollow && <button type="button" className="waiting-trade-action mr-3 text-accent-2 underline py-2 disabled:opacity-50"
+          {onFollow && <button type="button" className="waiting-trade-action mr-3 text-text underline py-2 disabled:opacity-50"
             disabled={managing || !waitingTradeCurrent(row.id, query.data)} onClick={() => onFollow(row.id)}>{T.follow}</button>}
-          <button type="button" className="waiting-trade-action text-accent-2 underline py-2 disabled:opacity-50"
+          <button type="button" className="waiting-trade-action text-text underline py-2 disabled:opacity-50"
             disabled={managing || query.isFetching || !!gate.unlockFor || recovery.loading || recovery.failed ||
               recovery.attempts.some(a => a.orderId === row.id && ["pending", "stopped"].includes(a.state)) || !waitingTradeCurrent(row.id, query.data)}
             onClick={event => { trigger.current = event.currentTarget; setSelection({ identity, row }); }}>{STOP_TRADE.stop}</button>
         </section>)}
       </div>
-      {query.data.rows.length > shown && <button type="button" className="waiting-trade-action text-accent-2 underline py-1"
+      {query.data.rows.length > shown && <button type="button" className="waiting-trade-action text-text underline py-1"
         onClick={() => setShown(n => n + pageSize)}>{T.more}</button>}
     </>}
-    <button type="button" aria-describedby={notice ? status : undefined} className="waiting-trade-action text-accent-2 underline py-1 disabled:opacity-50 aria-disabled:opacity-50"
+    <button type="button" aria-describedby={notice ? status : undefined} className="waiting-trade-action text-text underline py-1 disabled:opacity-50 aria-disabled:opacity-50"
       disabled={!!gate.unlockFor || managing} aria-disabled={query.isFetching || undefined}
       onClick={() => {
         if (query.isFetching) return;
@@ -131,11 +131,11 @@ function WaitingTradesList({ marketId, base, quote, gate, onFollow, onBusyChange
       }}>
       {query.isFetching ? T.checking : state === "locked" ? T.unlock : T.refresh}
     </button>
-    {state === "access" && <Link aria-describedby={`${status} ${draft}`} className="waiting-trade-action flex items-center text-accent-2 underline" to={WALLET.accounts}>{T.device}</Link>}
+    {state === "access" && <Link aria-describedby={`${status} ${draft}`} className="waiting-trade-action flex items-center text-text underline" to={WALLET.accounts}>{T.device}</Link>}
     <p className="text-xs text-muted">{T.source}</p><p className="text-xs text-muted">{T.missing}</p>
     <div className="flex flex-wrap gap-3 text-xs">
-      <Link aria-describedby={draft} className="waiting-trade-action flex items-center text-accent-2 underline" to={historyLink(HISTORY_TAB.open)}>{T.manage}</Link>
-      {indexerSetting.state === "ready" && <Link aria-describedby={draft} className="waiting-trade-action flex items-center text-accent-2 underline" to={historyLink(HISTORY_TAB.orders)}>{T.history}</Link>}
+      <Link aria-describedby={draft} className="waiting-trade-action flex items-center text-text underline" to={historyLink(HISTORY_TAB.open)}>{T.manage}</Link>
+      {indexerSetting.state === "ready" && <Link aria-describedby={draft} className="waiting-trade-action flex items-center text-text underline" to={historyLink(HISTORY_TAB.orders)}>{T.history}</Link>}
     </div>
     <p id={draft} className="text-xs text-muted">{T.draft}</p>
     <UnlockModal open={!!gate.unlockFor} account={gate.pair} purpose={T.purpose} onClose={gate.onDismiss} onUnlocked={gate.onUnlocked} />

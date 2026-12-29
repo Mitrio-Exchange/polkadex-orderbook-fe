@@ -85,7 +85,7 @@ export function OrderReferenceFile({ scope, followed, onFollow }: {
 
   return <details onToggle={event => { if (!event.currentTarget.open) clear(); }}
     className="saved-order-actions min-w-0 [overflow-wrap:anywhere]">
-    <summary ref={summary} className="min-h-[44px] py-3 cursor-pointer text-accent-2 font-semibold">{T.title}</summary>
+    <summary ref={summary} className="min-h-[44px] py-3 cursor-pointer text-text underline font-semibold">{T.title}</summary>
     <div className="flex flex-col items-start gap-2">
       <p>{T.help}</p>
       <p id={privacyId}>{T.privacy}</p>
