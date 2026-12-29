@@ -1,5 +1,5 @@
 import { HelpLink } from "@/components/common/HelpLink";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { Link } from "react-router-dom";
 import { exitLedgerPath } from "@/venue/exit";
 import { exitNetwork } from "@/config/exit";
@@ -75,6 +75,22 @@ export function ExitRecovery() {
     return () => active.current?.abort();
   }, []);
 
+  // The retry button disappears during the read. Follow its result only while
+  // the visitor has not moved on to a different control.
+  const gateMessage = useRef<HTMLParagraphElement>(null);
+  const followRetry = useRef(false);
+
+  function checkAgain(event: MouseEvent<HTMLButtonElement>) {
+    followRetry.current = document.activeElement === event.currentTarget;
+    refresh();
+  }
+
+  useLayoutEffect(() => {
+    if (!followRetry.current) return;
+    if (document.activeElement === document.body) gateMessage.current?.focus();
+    if (gate) followRetry.current = false;
+  }, [gate]);
+
   function findCoins() {
     setPlans(undefined);
     void run(signal => prepareExit(exitNetwork, account, file && (async () => new Uint8Array(await file.arrayBuffer())), signal),
@@ -103,24 +119,24 @@ export function ExitRecovery() {
     });
   }
   const field = "block w-full mt-1 rounded-lg border border-border bg-bg p-3 text-text";
-  return <main className="min-h-dvh bg-bg text-text px-4 py-10">
+  return <main className="standalone-page min-h-dvh bg-bg text-text px-4 py-10">
     <div className="mx-auto max-w-xl space-y-6">
       <header className="space-y-2">
         <h1 className="text-2xl font-bold">{T.title}</h1>
         <p className="text-muted">{T.intro}</p>
       </header>
       <Card className="space-y-4 p-5">
-        {!gate && <p role="status">{T.checking}</p>}
+        {!gate && <p ref={gateMessage} tabIndex={-1} role="status">{T.checking}</p>}
         {gate && gate.state !== "open" && <>
           <div role="status" className="space-y-2">
-            <p>{gate.reason}</p>
+            <p ref={gateMessage} tabIndex={-1}>{gate.reason}</p>
             {gate.state === "closed" && gate.opensAt != null && gate.opensInMs !== undefined && <p>{T.waitTime(aboutTime(gate.opensInMs))}</p>}
           </div>
           {gate.state === "closed" && gate.opensAt != null && <p className="text-sm text-muted">{T.wait(String(gate.opensAt))}</p>}
-          <Button onClick={refresh}>{T.again}</Button>
+          <Button onClick={checkAgain}>{T.again}</Button>
         </>}
         {gate?.state === "open" && <section className="space-y-4" hidden={!!quote || !!result}>
-          <p>{EXIT_STATUS.open}</p>
+          <p ref={gateMessage} tabIndex={-1}>{EXIT_STATUS.open}</p>
           <form className="space-y-4" onSubmit={e => {e.preventDefault(); findCoins();}}>
             <label className="block">{T.address}
               <input className={field} value={account} spellCheck={false} autoComplete="off"
@@ -140,7 +156,7 @@ export function ExitRecovery() {
               onClick={() => review(plan)}>{T.review(plan.coin ? T.named(plan.coin.symbol, plan.args.asset) : plan.args.asset)}</Button>)}
           </section>)}
           {plans && <p className="text-sm text-muted"><span>{T.sends}</span>{" "}
-            <Link className="text-accent-2 underline" target="_blank" rel="noopener" to={historyLink(HISTORY_TAB.withdrawals)}>{T.sendsLink}</Link>{" "}{T.sendsNote}</p>}
+            <Link className="text-text underline" target="_blank" rel="noopener" to={historyLink(HISTORY_TAB.withdrawals)}>{T.sendsLink}</Link>{" "}{T.sendsNote}</p>}
         </section>}
         {quote && <>
           <h2 className="text-lg font-semibold">{T.reviewTitle}</h2>
@@ -177,12 +193,12 @@ export function ExitRecovery() {
             <dt className="text-muted">{T.request}</dt><dd>{result.hash}</dd>
             {result.state === "paid" && <><dt className="text-muted">{T.block}</dt><dd>{result.block}</dd></>}
           </dl>
-          <Button variant="secondary" onClick={refresh}>{T.again}</Button>
+          <Button variant="secondary" onClick={checkAgain}>{T.again}</Button>
         </>}
       </Card>
       <nav className="flex flex-wrap gap-3">
         <HelpLink topic="recovery" />
-        <Link to="/" className="text-sm text-accent-2 underline">{T.home}</Link>
+        <Link to="/" className="text-sm text-text underline">{T.home}</Link>
       </nav>
     </div>
   </main>;

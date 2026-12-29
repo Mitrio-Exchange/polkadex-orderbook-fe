@@ -259,6 +259,17 @@ button.history-csv {
   font-size: 0.8125rem;
 }
 
+/* Help and direct recovery share keyboard and touch targets outside the app shell.
+   Keep links in a sentence inline. */
+.standalone-page :where(a[href]:not(p a), button, input, select) {
+  min-height: 44px;
+  min-width: 44px;
+}
+.standalone-page :where(a[href], button, input, select, [tabindex="-1"]):focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
 /* A link that stands on its own is a control, so it gets a height of its own. A link inside a
    sentence (a <p>) stays in its line, and a link around a card keeps the width of the card.
    :where() adds no weight: any class on the element still wins. */

@@ -1,5 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { HELP } from "@/copy/help";
 import { BRAND } from "@/config/brand";
 import { AppRouter } from "@/providers/AppRouter";
 
@@ -115,4 +117,35 @@ it("gives former ocex users the approved public destination without forwarding t
   expect(link.getAttribute("rel")).toContain("noreferrer");
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "ocex" } });
   expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(1);
+});
+
+it("uses underlined theme text for every help link and support action", () => {
+  openHelp();
+  const actions = [...screen.getAllByRole("link"), screen.getByRole("button", { name: HELP.review })];
+  fireEvent.click(screen.getByRole("button", { name: HELP.review }));
+  actions.push(screen.getByRole("button", { name: HELP.copy }));
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "no match" } });
+  actions.push(screen.getByRole("button", { name: HELP.all }));
+  for (const action of actions) expect(action).toHaveClass("underline", "text-text");
+});
+
+it("returns keyboard focus to search after clearing an empty Help result", async () => {
+  openHelp();
+  const search = screen.getByRole("searchbox", { name: HELP.search });
+  await userEvent.type(search, "zzzxyz");
+  expect(screen.getByText(HELP.noMatch)).toBeVisible();
+  await userEvent.tab();
+  expect(screen.getByRole("button", { name: HELP.all })).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  expect(search).toHaveFocus();
+  expect(search).toHaveValue("");
+  expect(screen.queryByText(HELP.noMatch)).toBeNull();
+  expect(screen.getByRole("link", { name: HELP.restore })).toBeVisible();
+});
+
+it("does not open the keyboard when Show all topics is clicked with a pointer", async () => {
+  openHelp("?topic=setup");
+  await userEvent.click(screen.getByRole("button", { name: HELP.all }));
+  expect(screen.getByRole("link", { name: HELP.restore })).toBeVisible();
+  expect(screen.getByRole("searchbox", { name: HELP.search })).not.toHaveFocus();
 });
