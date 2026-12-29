@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { DEMO } from "../../src/copy/demo";
 import { DAY_FIGURES } from "../../src/copy/dayFigures";
 import { TERMS } from "../../src/copy/terms";
 import { SHELL } from "../../src/copy/shell";
@@ -440,8 +441,8 @@ for (const width of [320, 1280]) {
   });
 }
 
-for (const [width, theme] of [[320, "light"], [1280, "dark"]] as const) {
-  test(`Markets page retries only the list after stalls at ${width}px in ${theme}`, async ({ page }) => {
+for (const [width, theme, text] of [[320, "light", 100], [320, "dark", 200], [1280, "dark", 100], [1280, "light", 200]] as const) {
+  test(`Markets page retries only the list after stalls at ${width}px in ${theme} with ${text}% text`, async ({ page }) => {
     await page.setViewportSize({ width, height: 720 });
     await page.clock.install();
     await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
@@ -457,13 +458,30 @@ for (const [width, theme] of [[320, "light"], [1280, "dark"]] as const) {
     });
     await page.routeWebSocket("wss://**/*", () => {});
     await page.goto("./#/markets");
+    await page.addStyleTag({ content: `html { font-size: ${text}% !important; }` });
     const main = page.getByRole("main");
     const search = main.getByRole("textbox", { name: MARKET_SWITCH.search });
     const retry = main.getByRole("button", { name: MARKET_SWITCH.retry });
+    const checkFocus = async () => {
+      await expect(retry).toBeFocused();
+      // Being in the viewport does not mean the sticky phone nav leaves the button usable.
+      const visible = await retry.evaluate(button => {
+        const { top, bottom, left, width } = button.getBoundingClientRect();
+        return [top + 2, bottom - 2].map(y => document.elementFromPoint(left + width / 2, y) === button);
+      });
+      expect.soft(visible, "both edges of the focused retry are unobstructed").toEqual([true, true]);
+    };
     await search.fill("dot");
     await expect.poll(() => methods).toEqual(["GET"]);
     for (const attempt of [1, 2]) {
-      await expect(main.getByRole("status", { name: SHELL.loading })).toBeVisible();
+      const spinner = main.getByRole("status", { name: SHELL.loading });
+      await expect(spinner).toBeVisible();
+      const offset = await spinner.evaluate(el => {
+        const box = el.getBoundingClientRect();
+        const parent = el.parentElement!.getBoundingClientRect();
+        return Math.abs((box.left + box.right - parent.left - parent.right) / 2);
+      });
+      expect.soft(offset, "the list indicator stays centred during both reads").toBeLessThanOrEqual(1);
       await page.clock.fastForward(15_001);
       await expect(main.getByRole("alert").filter({ hasText: LIST_STATE.failed })).toBeVisible();
       await expect(main.getByText(MARKET_SWITCH.noMatch)).toHaveCount(0);
@@ -471,16 +489,22 @@ for (const [width, theme] of [[320, "light"], [1280, "dark"]] as const) {
       await expect(retry).toBeVisible({ timeout: 1000 });
       await expect(retry).toBeEnabled();
       if (attempt === 1) {
+        await expect(search).toBeFocused();
+        await page.keyboard.press("Tab");
+        await expect(main.getByRole("link", { name: DEMO.enter })).toBeFocused();
+        await page.keyboard.press("Tab");
+        await checkFocus();
         await retry.scrollIntoViewIfNeeded();
         await expect(retry).toBeInViewport({ ratio: 0.99 });
-        if (width === 320) await retry.click();
+        if (width === 320 && text === 100) await retry.click();
         else await retry.press("Enter");
         await expect.poll(() => methods).toEqual(["GET", "GET"]);
         await expect(retry).toBeDisabled();
+        await checkFocus();
         await page.keyboard.press("Space");
       }
     }
-    await expect(retry).toBeFocused();
+    await checkFocus();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     expect(methods).toEqual(["GET", "GET"]);
     expect(await main.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

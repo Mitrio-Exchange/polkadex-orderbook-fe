@@ -138,6 +138,8 @@ for (const theme of ["light", "dark"]) {
       if (width === 320) await retry.click();
       else await page.keyboard.press("Enter");
       await expect(main.getByRole("status", { name: SHELL.loading })).toBeVisible();
+      await expect(main.getByRole("status", { name: SHELL.loading })).toHaveCSS("opacity", "1");
+      await expect(retry).toHaveCSS("text-decoration-line", "none");
       await expect(retry).toBeDisabled();
       await expect(retry).toBeFocused();
       await page.keyboard.press("Space");
