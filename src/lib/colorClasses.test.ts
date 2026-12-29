@@ -60,7 +60,7 @@ const contrast = (a: number[], b: number[]) => {
 describe.each([":root", '[data-theme="light"]'])("words on a tint in %s", theme => {
   // What stands behind the tint, and what WCAG AA asks: 4.5 for words, 3 for a large mark.
   it.each([
-    ["../components/common/ConnectionBanner.tsx", "bg-failure/15", "bg", 4.5],
+    ["../components/common/ConnectionBanner.tsx", "bg-failure/12", "bg", 4.5],
     ["../pages/Demo.tsx", "bg-accent/15", "surface", 4.5],
     ["../features/simpleTrade/SimpleTrade.tsx", "bg-success/15", "surface", 3],
     ["../features/simpleTrade/SimpleTrade.tsx", "bg-accent/15", "surface", 3],

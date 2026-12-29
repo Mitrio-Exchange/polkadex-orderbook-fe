@@ -19,6 +19,12 @@ it("gives the mobile bar the four primary desktop links and marks the current pa
   expect(bar.getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
 });
 
+it("raises the phone bar above the wrapped header only while navigating it", () => {
+  render(<MemoryRouter><AppShell /></MemoryRouter>);
+  const bar = screen.getByRole("navigation", { name: "Main pages" });
+  expect(bar).toHaveClass("z-20", "focus-within:z-[31]");
+});
+
 it("marks the current mobile destination with a pink bar and readable text", () => {
   render(<MemoryRouter initialEntries={["/wallet/deposit"]}><AppShell /></MemoryRouter>);
   const nav = within(screen.getByRole("navigation", { name: "Main pages" }));
