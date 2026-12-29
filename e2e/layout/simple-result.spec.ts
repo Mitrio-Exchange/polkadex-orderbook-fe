@@ -128,6 +128,21 @@ for (const theme of ["dark", "light"]) {
         await expect(dialog).toHaveCSS("opacity", "1");
         await page.evaluate(() => document.fonts.ready);
         await expect(done).toBeFocused();
+        // A bounding box in the viewport can still sit behind the sticky action.
+        // Read the actual outcome, including the negation on an uncertain reply.
+        const headline = reason === "traded" ? SIMPLE_TRADE.bought("1.9", "Unit", "4", "VQ")
+          : reason === "lost" ? SIMPLE_TRADE.unknownResult : SIMPLE_TRADE.failedBuy;
+        const cue = reason === "traded" ? headline.split("1.9")[0].trim() : headline.split(". ")[0] + ".";
+        const words = await dialog.getByText(headline, { exact: true }).evaluate((el, length) => {
+          const range = document.createRange();
+          range.setStart(el.firstChild!, 0);
+          range.setEnd(el.firstChild!, length);
+          const box = range.getBoundingClientRect();
+          return { top: box.top, bottom: box.bottom };
+        }, cue.length);
+        const footer = await done.evaluate(el => el.parentElement!.getBoundingClientRect().top);
+        expect.soft(words.top, reason).toBeGreaterThanOrEqual(0);
+        expect.soft(words.bottom, reason).toBeLessThanOrEqual(footer);
         const mark = dialog.getByText(icon, { exact: true });
         await expect(mark).toHaveAttribute("aria-hidden", "true");
         const shape = await mark.evaluate(el => {
@@ -163,6 +178,11 @@ for (const theme of ["dark", "light"]) {
           const action = dialog.getByRole(name === SIMPLE_TRADE.tryAgain ? "button" : "link", { name, exact: true });
           await expect.soft(action, reason).toBeFocused({ timeout: 500 });
           await expect.soft(action, reason).toBeInViewport({ ratio: 0.99, timeout: 500 });
+          expect.soft(await action.evaluate(el => {
+            const box = el.getBoundingClientRect();
+            return [box.top + 2, box.bottom - 2].every(y =>
+              el.contains(document.elementFromPoint(box.left + box.width / 2, y)));
+          }), name).toBe(true);
           await action.tap({ trial: true, timeout: 2000 });
         }
         await page.keyboard.press("Tab");
