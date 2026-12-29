@@ -14,6 +14,7 @@ part you are working on.
 | [RELEASE-BACKLOG.md](RELEASE-BACKLOG.md) | Frozen 2026-11-28: the epics and stories as they stood that day, with acceptance criteria. Status lives in the project |
 | [AI-ASSISTANT-PROMPT.md](AI-ASSISTANT-PROMPT.md) | The prompt to give an AI coding assistant working here |
 | [PRODUCT.md](PRODUCT.md) | What we are building and for whom: the three objectives, the principles every screen is tested against, the Binance parity matrix, decisions for the CEO |
+| [UX-RULES.md](UX-RULES.md) | The UX rules shared by every Polkadex product, with a checklist before review. PRODUCT, UX and BRAND here win where they differ |
 | [UX.md](UX.md) | How it looks, moves and talks: navigation, the Simple and Advanced views, every flow and state, motion, components, the plain-language word list |
 | [UX-IMPLEMENTATION-03.md](UX-IMPLEMENTATION-03.md) | The next frontend increment after PR2: reviewed device permissions, uncertain results, compatibility, validation and remaining work |
 | [UX-IMPLEMENTATION-04.md](UX-IMPLEMENTATION-04.md) | Durable trade recovery, shared tab locks, bounded history matching, and remaining receipt and IPFS work |

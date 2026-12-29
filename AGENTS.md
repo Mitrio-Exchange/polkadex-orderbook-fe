@@ -71,6 +71,9 @@ yarn build
 Other hard rules (details in `CLAUDE.md` and `docs/ENGINEERING-RULES.md`):
 
 - Every sentence a user sees lives in `src/copy/`.
+- Before changing anything a user sees, read `docs/UX-RULES.md`, the rules shared by
+  every Polkadex product. `docs/PRODUCT.md`, `docs/UX.md` and `docs/BRAND.md` win
+  where they differ.
 - No em dashes or en dashes anywhere, code and docs included. Plain hyphens.
 - Never render an unknown as a value: no `0` for a missing number, no "No
   results" after a failed read, no endless spinner.

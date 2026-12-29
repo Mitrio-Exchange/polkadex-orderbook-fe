@@ -58,6 +58,10 @@ unsure, go one level up.
 
 Full rules: `docs/HANDOVER.md` section 7.
 
+Before changing anything a user sees, read `docs/UX-RULES.md`, the rules shared by
+every Polkadex product. `docs/PRODUCT.md`, `docs/UX.md` and `docs/BRAND.md` win
+where they differ.
+
 Before saying anything is done, run and report the counts:
 
 ```

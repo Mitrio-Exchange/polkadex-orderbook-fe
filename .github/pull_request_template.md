@@ -28,7 +28,8 @@ Level: <!-- MONEY, NORMAL or LIGHT, then " - " and one line that says why -->
 
 <!-- Both typechecks, local unit and tooling tests, guards, build and targeted browser checks.
      Before merge, verify the full hosted Layout workflow and all other required checks on this head.
-     LIGHT: also the screens you looked at, at desktop and phone width. -->
+     LIGHT: also the screens you looked at, at desktop and phone width.
+     Any screen or text a user sees: checked against section 9 of docs/UX-RULES.md. -->
 
 ## Mutation probes
 
