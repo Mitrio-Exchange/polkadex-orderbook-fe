@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { desktopNav } from "@/lib/routes/nav";
 import { AppShell } from "./AppShell";
@@ -169,6 +169,48 @@ it("puts a disconnected notice clear of the visible order headings and draft rem
     expect(top).toBeGreaterThanOrEqual(256);
     expect(top + 78).toBeLessThanOrEqual(window.innerHeight);
     unmount();
+  } finally {
+    host.remove();
+  }
+});
+
+it.each(["release", "cancel", "blur"])("holds Close across reconnection until %s", async action => {
+  const host = document.createElement("div");
+  host.dataset.noticeHost = "";
+  const notice = document.createElement("li");
+  notice.dataset.sonnerToast = "";
+  notice.dataset.front = "true";
+  const close = document.createElement("button");
+  close.dataset.closeButton = "";
+  notice.append(close);
+  host.append(notice);
+  document.body.append(host);
+  try {
+    render(<MemoryRouter><AppShell /></MemoryRouter>);
+    const main = screen.getByRole("main");
+    const side = document.createElement("fieldset");
+    side.dataset.side = "Ask";
+    main.append(side);
+    const bounds = vi.spyOn(main.parentElement!.firstElementChild!, "getBoundingClientRect");
+    bounds.mockReturnValue(new DOMRect(0, 0, 1280, 49));
+    window.dispatchEvent(new Event("scroll"));
+    const top = () => host.style.getPropertyValue("--notice-top");
+    const initial = top();
+    expect(initial).not.toBe("");
+    const pointer = (type: string, id: number) =>
+      fireEvent(close, Object.assign(new Event(type, { bubbles: true }), { pointerId: id }));
+    pointer("pointerdown", 3);
+    bounds.mockReturnValue(new DOMRect(0, 0, 1280, 0));
+    window.dispatchEvent(new Event("resize"));
+    expect.soft(top()).toBe(initial);
+    expect.soft(host.hasAttribute("data-advanced")).toBe(true);
+    pointer("pointerup", 4);
+    window.dispatchEvent(new Event("scroll"));
+    expect.soft(top()).toBe(initial);
+    if (action === "blur") window.dispatchEvent(new Event("blur"));
+    else pointer(action === "release" ? "pointerup" : "pointercancel", 3);
+    await waitFor(() => expect(top()).toBe(""));
+    expect(host.hasAttribute("data-advanced")).toBe(false);
   } finally {
     host.remove();
   }

@@ -222,6 +222,31 @@ for (const theme of ["light", "dark"]) {
   }
 }
 
+test("Advanced notices keep order context when the warning clears during dismissal", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.route("https://**/*", route => route.abort());
+  await page.routeWebSocket("wss://**/*", socket => socket.close());
+  await page.goto("/trading/UnitVQ?view=simple");
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+  const warning = page.getByRole("alert").filter({ hasText: "No connection" });
+  const notice = page.locator('[data-sonner-toast][data-front="true"]').first();
+  const close = notice.locator("[data-close-button]");
+  await expect(warning).toBeVisible();
+  await close.hover();
+  const before = (await close.boundingBox())!;
+  await page.mouse.down();
+  // Simulate the banner disappearing without contacting a venue.
+  await warning.evaluate(async node => {
+    node.hidden = true;
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  });
+  await expect(warning).toBeHidden();
+  expect.soft(await close.boundingBox()).toEqual(before);
+  await page.mouse.up();
+  await expect(notice).toHaveCount(0, { timeout: 900 });
+});
+
 test("market list notices give a plain recovery step on Advanced", async ({ page }) => {
   await page.route("https://**/*", route => route.abort());
   await page.routeWebSocket("wss://**/*", socket => socket.close());
