@@ -1,13 +1,13 @@
 // The UX check stops clear breaks of docs/UX-RULES.md in new lines, and nothing else.
+// Like the script, this file is the same in every Polkadex product repository.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { RULES, addedLines, checkText, verdict } from "./ux-check.mjs";
-import settings from "./ux-check.config.mjs";
 
 const base = { files: /./, skip: /^$/, tokens: ["tokens.css"], gradients: "none", rootPx: 16 };
 const found = (path, text, more) => checkText(path, text, { ...base, ...more }).map(({ line, rule }) => `${line} ${rule}`);
@@ -316,14 +316,4 @@ test("command: a merge queue is checked too", (t) => {
   const r = repo(t);
   r.write("src/new.css", ".n { z-index: 9999; }\n"); r.git("add", "-A"); r.git("commit", "-qm", "break");
   assert.equal(r.check({ GITHUB_EVENT_NAME: "merge_group" }).code, 1);
-});
-
-test("this app's settings: its screens are read, its token file is where colours live, no gradients", () => {
-  const { files, skip, tokens, gradients } = settings;
-  for (const path of ["src/index.css", "src/pages/Trade.tsx", "src/copy/keyLock.ts", "index.html"]) assert.ok(files.test(path) && !skip.test(path), path);
-  for (const path of ["src/pages/Trade.test.tsx", "src/copy/check.ts", "docs/UX.md", "design/a.html"]) assert.ok(!files.test(path) || skip.test(path), path);
-  assert.deepEqual(tokens, ["src/index.css", "src/lib/chart/theme.ts"]);
-  assert.equal(gradients, "none");
-  const root = join(here, "..");
-  assert.equal(checkText("src/index.css", readFileSync(join(root, "src/index.css"), "utf8"), settings).length, 0);
 });
