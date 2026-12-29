@@ -91,6 +91,22 @@ for (const [width, size] of [[320, 100], [320, 200], [768, 100], [1280, 100]]) {
       await page.keyboard.press("Tab");
       const item = page.getByRole("button", { name, exact: true });
       await expect(item).toBeFocused();
+      const focus = await item.evaluate(button => {
+        const style = getComputedStyle(button);
+        const rect = button.getBoundingClientRect();
+        const icon = button.querySelector("svg")!.getBoundingClientRect();
+        return {
+          width: parseFloat(style.outlineWidth),
+          offset: parseFloat(style.outlineOffset),
+          color: style.outlineColor,
+          text: style.color,
+          alignment: Math.abs(icon.y + icon.height / 2 - rect.y - rect.height / 2),
+        };
+      });
+      expect.soft(focus.width).toBeGreaterThanOrEqual(2);
+      expect.soft(focus.offset).toBeLessThanOrEqual(-focus.width);
+      expect.soft(focus.color).toBe(focus.text);
+      expect.soft(focus.alignment).toBeLessThanOrEqual(1);
       await expect.soft(item).toBeInViewport({ ratio: 1, timeout: 600 });
     }
     await page.keyboard.press("Escape");
