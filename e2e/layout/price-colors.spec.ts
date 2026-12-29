@@ -19,7 +19,7 @@ const inBoth = async (page: Page, read: () => Promise<string>) => {
 };
 
 const GOOD = { dark: "rgb(12, 165, 100)", light: "rgb(8, 127, 76)" };
-const BAD = { dark: "rgb(235, 87, 87)", light: "rgb(164, 19, 19)" };
+const BAD = { dark: "rgb(255, 77, 77)", light: "rgb(164, 19, 19)" };
 
 for (const theme of ["dark", "light"] as const) {
   const open = async (page: Page, query: string) => {

@@ -28,6 +28,15 @@ describe("the setting swaps price colors only", () => {
       expect(block(swapped)).toEqual({ "--up": usual["--down"], "--down": usual["--up"] });
     });
 
+  it.each([
+    [":root", '[data-updown="redup"]', "#ff4d4d"],
+    ['[data-theme="light"]', '[data-theme="light"][data-updown="redup"]', "#a41313"],
+  ])("keeps the approved red for failures and the red price side in %s", (theme, reversed, red) => {
+    expect(block(theme)["--failure"]).toBe(red);
+    expect(block(theme)["--down"]).toBe(red);
+    expect(block(reversed)["--up"]).toBe(red);
+  });
+
   it("gives each its own class color", () => {
     expect(tailwind.theme.extend.colors).toMatchObject({
       up: "var(--up)", down: "var(--down)", success: "var(--success)", failure: "var(--failure)",
