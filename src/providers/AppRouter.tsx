@@ -1,5 +1,5 @@
-import { lazy, Suspense, useState, type ReactNode } from "react";
-import { BrowserRouter, HashRouter, Link, Outlet, Route, Routes } from "react-router-dom";
+import { lazy, Suspense, useLayoutEffect, useState, type ReactNode } from "react";
+import { BrowserRouter, HashRouter, Link, Outlet, Route, Routes, useMatch } from "react-router-dom";
 import { isIpfsMode, isSharedGatewayPath } from "@/config/hosting";
 import { EXIT_RECOVERY } from "@/copy/exitRecovery";
 import { DEMO_PATH, EXIT_PATH, HELP_PATH } from "@/lib/routes/appPaths";
@@ -30,6 +30,25 @@ function MainnetAccess({ answer, onAnswer }: { answer: Answer; onAnswer: (answer
   </main>;
 }
 
+// These routes can load without SettingsPanel. Apply only the display preference
+// before painting, including the lazy loading and mainnet eligibility states.
+function StandaloneTheme() {
+  const help = useMatch(HELP_PATH);
+  const exit = useMatch(EXIT_PATH);
+  const standalone = Boolean(help || exit);
+  useLayoutEffect(() => {
+    if (!standalone) return;
+    let theme = "dark";
+    try {
+      if (localStorage.getItem("nova-theme") === "light") theme = "light";
+    } catch {
+      // Storage may be blocked even when the page itself is available.
+    }
+    document.documentElement.dataset.theme = theme;
+  }, [standalone]);
+  return null;
+}
+
 export function AppRouter({ children, mode = import.meta.env.MODE }: { children: ReactNode; mode?: string }) {
   const [answer, setAnswer] = useState<Answer>("pending");
   const Router = isIpfsMode(mode) ? HashRouter : BrowserRouter;
@@ -37,7 +56,7 @@ export function AppRouter({ children, mode = import.meta.env.MODE }: { children:
   const access = mainnet && answer !== "confirmed"
     ? <MainnetAccess answer={answer} onAnswer={setAnswer} />
     : <Outlet />;
-  return <Router><Suspense fallback={<p role="status">{LEGAL_COPY.loading}</p>}><Routes>
+  return <Router><StandaloneTheme /><Suspense fallback={<p role="status">{LEGAL_COPY.loading}</p>}><Routes>
     <Route path={HELP_PATH} element={<Help ipfs={isIpfsMode(mode)} />} />
     <Route path={DEMO_PATH} element={<Demo />} />
     {(mainnet || isIpfsMode(mode)) && legalRoutes()}

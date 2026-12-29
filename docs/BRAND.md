@@ -150,7 +150,6 @@ The remaining shared colour work is the two `--accent-2` values above and their 
 | `src/components/wallet/TransferResult.tsx` | 92, 95 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
 | `src/pages/Bridge.tsx` | 322 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
 | `src/pages/Deposit.tsx` | 98 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
-| `src/pages/ExitRecovery.tsx` | 166 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
 | `src/pages/Faucet.tsx` | 376, 387, 392 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
 | `src/pages/NetworkRecord.tsx` | 69 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
 | `src/pages/Wallet.tsx` | 30, 35, 119, 127 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
@@ -177,7 +176,6 @@ The remaining shared colour work is the two `--accent-2` values above and their 
 
 | File | Line | Current colour and use | What the guidelines say |
 |---|---|---|---|
-| `src/pages/Help.tsx` | 59, 66, 74, 84, 88 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
 | `src/pages/History.tsx` | 178 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
 | `src/pages/Home.tsx` | 21 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
 | `src/pages/Legal.tsx` | 93, 99, 103 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |

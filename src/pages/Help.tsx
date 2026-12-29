@@ -55,15 +55,15 @@ export function Help({ ipfs }: { ipfs: boolean }) {
     }
   }
 
-  return <main className="mx-auto w-full max-w-3xl space-y-6 px-4 py-8 text-text">
-    <Link className="text-sm text-accent-2 underline" to="/">{HELP.home}</Link>
+  return <main className="standalone-page mx-auto w-full max-w-3xl space-y-6 px-4 py-8 text-text">
+    <Link className="text-sm text-text underline" to="/">{HELP.home}</Link>
     <h1 className="text-2xl font-bold">{HELP.title}</h1>
     <label className="block space-y-2">
       <span className="text-sm font-semibold">{HELP.search}</span>
       <input type="search" value={search} onChange={event => setSearch(event.target.value)}
         className="block w-full rounded-lg border border-border bg-surface px-3 py-2" />
     </label>
-    {(topic || search) && <button type="button" onClick={showAll} className="text-accent-2 underline">{HELP.all}</button>}
+    {(topic || search) && <button type="button" onClick={showAll} className="text-text underline">{HELP.all}</button>}
     {!matching.length && <p role="status">{HELP.noMatch}</p>}
     <div className="space-y-3">
       {matching.map(key => {
@@ -71,21 +71,21 @@ export function Help({ ipfs }: { ipfs: boolean }) {
         return <section key={key} className="space-y-2 rounded-xl border border-border bg-surface p-4">
           <h2 className="font-semibold">{answer.title}</h2>
           <p className="text-sm leading-relaxed">{answer.body}</p>
-          <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-accent-2">
-            {key === "recovery" && <Link to={WALLET.accounts} className="underline">{HELP.restore}</Link>}
+          <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+            {key === "recovery" && <Link to={WALLET.accounts} className="text-text underline">{HELP.restore}</Link>}
             {key === "legacy"
-              ? <a href={destinations[key]} target="_blank" rel="noopener noreferrer" className="underline">{answer.action} ({BRAND.domain})</a>
-              : <Link to={destinations[key]} className="underline">{answer.action}</Link>}
+              ? <a href={destinations[key]} target="_blank" rel="noopener noreferrer" className="text-text underline">{answer.action} ({BRAND.domain})</a>
+              : <Link to={destinations[key]} className="text-text underline">{answer.action}</Link>}
           </div>
         </section>;
       })}
     </div>
     <section className="space-y-3 border-t border-border pt-4">
-      <button type="button" onClick={review} className="font-semibold text-accent-2 underline">{HELP.review}</button>
+      <button type="button" onClick={review} className="font-semibold text-text underline">{HELP.review}</button>
       {report && <>
         <p className="text-sm">{HELP.privacy}</p>
         <pre aria-label={HELP.preview} className="overflow-x-auto rounded-lg bg-surface p-3 text-sm">{report}</pre>
-        <button type="button" onClick={copy} className="text-accent-2 underline">{HELP.copy}</button>
+        <button type="button" onClick={copy} className="text-text underline">{HELP.copy}</button>
         {feedback && <p role="status">{feedback}</p>}
       </>}
     </section>
