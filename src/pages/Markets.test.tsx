@@ -204,6 +204,7 @@ it.each([false, true])("links the available columns with their pair when daily d
   expect(table.getAllByRole("columnheader").map(el => el.textContent)).toEqual(headers);
   const rows = table.getAllByRole("row");
   expect(rows).toHaveLength(2);
+  expect(rows[1]).toHaveClass("hover:bg-price-highlight");
   const cells = within(rows[1]).getAllByRole("cell");
   expect(cells.map(el => el.textContent)).toEqual(daily ? ["Unit/VQ", "0.5", "+2.00%", "123"] : ["Unit/VQ", "0.5"]);
 });

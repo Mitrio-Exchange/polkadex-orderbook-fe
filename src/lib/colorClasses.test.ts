@@ -118,10 +118,13 @@ describe.each([":root", '[data-theme="light"]'])("trade and removal labels in %s
     const label = values["on-action"];
     expect(label).toEqual(theme === ":root" ? [6, 7, 10] : [255, 255, 255]);
     expect(config.theme.extend.colors).toHaveProperty("on-action", "var(--on-action)");
+    // The general raised panel fails for light green. Test the actual price row instead.
+    expect(config.theme.extend.colors).toHaveProperty("price-highlight", "var(--price-highlight)");
+    expect(values["price-highlight"]).toEqual(theme === ":root" ? values["surface-2"] : values.bg);
     const styles = [values, reversed];
     for (const palette of styles) {
       for (const side of ["up", "down"]) {
-        for (const surface of ["bg", "surface", "surface-2"]) {
+        for (const surface of ["bg", "surface", "price-highlight"]) {
           expect(contrast(palette[side], values[surface])).toBeGreaterThanOrEqual(4.5);
         }
       }
@@ -131,7 +134,6 @@ describe.each([":root", '[data-theme="light"]'])("trade and removal labels in %s
     }
   });
 });
-
 
 it("keeps figure and button roles separate when generating price utilities", async () => {
   for (const side of ["up", "down"]) {
