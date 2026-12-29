@@ -1,0 +1,72 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { HELP } from "@/copy/help";
+import { EXIT_RECOVERY } from "@/copy/exitRecovery";
+import { EXIT_STATUS } from "@/copy/exitStatus";
+import { AppRouter } from "./AppRouter";
+
+const read = vi.hoisted(() => vi.fn());
+vi.mock("@/core/utils/orderbookService/venue/exitRecovery", () => ({ readExitGate: read }));
+
+const unavailable = { state: "unavailable", reason: EXIT_STATUS.unreadable };
+const theme = "nova-theme";
+
+afterEach(() => {
+  history.replaceState(null, "", "/");
+  document.documentElement.removeAttribute("data-theme");
+  read.mockReset();
+});
+
+for (const [mode, prefix] of [["production", ""], ["ipfs", "/nested/#"]] as const) {
+  for (const route of ["/help?topic=waits", "/exit"]) {
+    it.each(["light", "dark", "other", null, "blocked"])(
+      `reads the theme before opening ${prefix}${route} without the live exchange, preference %s`,
+      async saved => {
+        history.replaceState(null, "", prefix + route);
+        const expected = saved === "light" ? "light" : "dark";
+        document.documentElement.dataset.theme = "dark";
+        const get = Storage.prototype.getItem;
+        const reads = vi.spyOn(Storage.prototype, "getItem").mockImplementation(function (this: Storage, key) {
+          if (key !== theme) return get.call(this, key);
+          if (saved === "blocked") throw new DOMException("Denied", "SecurityError");
+          return saved;
+        });
+        const writes = vi.spyOn(Storage.prototype, "setItem");
+        const Live = vi.fn(() => null);
+        read.mockResolvedValue(unavailable);
+        const open = () => render(<AppRouter mode={mode}><Live /></AppRouter>);
+        const check = () => {
+          expect(document.documentElement).toHaveAttribute("data-theme", expected);
+          expect(Live).not.toHaveBeenCalled();
+          expect(writes.mock.calls.some(([key]) => key === theme)).toBe(false);
+        };
+        const view = open();
+        const recovery = route === "/exit";
+        const title = recovery ? EXIT_RECOVERY.title : HELP.title;
+        if (recovery) expect(screen.getByText(EXIT_RECOVERY.checking)).toBeVisible();
+        check();
+        expect(await screen.findByRole("heading", { name: title, level: 1 }, { timeout: 5000 })).toBeVisible();
+        if (recovery) {
+          expect(await screen.findByText(EXIT_STATUS.unreadable)).toBeVisible();
+          check();
+          fireEvent.click(screen.getByRole("button", { name: EXIT_RECOVERY.again }));
+          expect(screen.getByText(EXIT_RECOVERY.checking)).toBeVisible();
+          check();
+          expect(await screen.findByText(EXIT_STATUS.unreadable)).toBeVisible();
+          expect(read).toHaveBeenCalledTimes(2);
+        } else {
+          expect(screen.getByRole("searchbox", { name: HELP.search })).toBeVisible();
+          expect(read).not.toHaveBeenCalled();
+        }
+        expect(reads).toHaveBeenCalledWith(theme);
+        check();
+        view.unmount();
+        document.documentElement.dataset.theme = "dark";
+        open();
+        expect(await screen.findByRole("heading", { name: title, level: 1 })).toBeVisible();
+        if (recovery) expect(await screen.findByText(EXIT_STATUS.unreadable)).toBeVisible();
+        check();
+      },
+    );
+  }
+}
