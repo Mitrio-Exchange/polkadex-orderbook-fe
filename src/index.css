@@ -321,7 +321,7 @@ button.history-csv {
   white-space: normal;
   font-size: 0.8125rem;
 }
-.advanced-entry {
+.advanced-entry, .advanced-sizing-control {
   scroll-margin-block: 5px;
 }
 .advanced-entry:enabled {
@@ -337,15 +337,26 @@ button.history-csv {
 }
 @media (max-width: 767px) {
   /* Leave space for the sticky navigation and the keyboard focus outline. */
-  .advanced-entry {
+  .advanced-entry, .advanced-sizing-control {
     scroll-margin-bottom: calc(40dvh + 5px);
   }
 }
 @media (min-width: 768px) {
   /* The sticky desktop header can wrap to two rows at enlarged text sizes. */
-  .advanced-entry {
+  .advanced-entry, .advanced-sizing-control {
     scroll-margin-top: min(40dvh, calc(6rem + 5px));
   }
+}
+/* Leave enough room per preset for the longest percentage. Use the width of
+   this form, since Buy and Sell can be side by side on a wide screen. */
+.advanced-shares {
+  container-type: inline-size;
+}
+@container (max-width: max(188px, 11rem)) {
+  .advanced-shares > button { grid-column: span 2; }
+}
+@container (max-width: max(92px, 5.5rem)) {
+  .advanced-shares > button { grid-column: span 4; }
 }
 .waiting-table {
   container-type: inline-size;

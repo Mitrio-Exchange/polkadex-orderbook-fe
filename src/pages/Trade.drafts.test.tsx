@@ -805,6 +805,38 @@ describe("Advanced order form essentials", () => {
     expect(state.place).not.toHaveBeenCalled();
   });
 
+  it("keeps a typed quantity through unknown, zero and funded states and leaves a visible keyboard path", async () => {
+    state.balanceState = "loading";
+    const view = openQuick(); await toPro();
+    const price = screen.getByRole("textbox", { name: /Price/ });
+    const amount = screen.getByRole("textbox", { name: /Amount/ });
+    await userEvent.type(price, "2");
+    await userEvent.type(amount, "3.1");
+    const row = () => screen.getByText(O.available).parentElement;
+    const group = screen.getByRole("group", { name: O.share });
+    const controls = [...within(group).getAllByRole("button"), screen.getByRole("slider", { name: O.share })];
+    expect(row()).toHaveTextContent(O.unknown);
+    for (const control of controls) expect(control).toBeDisabled();
+    state.balanceState = "ready";
+    state.freeQuote = "0";
+    view.redraw();
+    expect(row()).toHaveTextContent("0 USDT");
+    expect(row()).not.toHaveTextContent(O.unknown);
+    for (const control of controls) expect(control).toBeDisabled();
+    expect(amount).toHaveValue("3.1");
+    state.freeQuote = "120";
+    view.redraw();
+    expect(row()).toHaveTextContent("120 USDT");
+    expect(amount).toHaveFocus();
+    for (const control of controls) {
+      await userEvent.tab();
+      expect(control).toHaveFocus();
+      expect(control).toHaveClass("focus-visible:outline-2", "focus-visible:outline-text");
+    }
+    expect(amount).toHaveValue("3.1");
+    expect(state.place).not.toHaveBeenCalled();
+  });
+
   it("keeps the share slider visible to keyboard users after the last preset", async () => {
     openQuick(); await toPro();
     await userEvent.type(screen.getByRole("textbox", { name: /Price/ }), "2");

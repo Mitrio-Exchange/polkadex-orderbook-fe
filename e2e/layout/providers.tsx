@@ -3,15 +3,17 @@ import { useState } from "react";
 // Only the Markets list fixture supplies daily figures.
 const marketsList = new URLSearchParams(location.search).has("marketsList");
 const recoverDepth = new URLSearchParams(location.search).has("recoverDepth");
+const sizingBalance = new URLSearchParams(location.search).get("sizingBalance");
+const scale = sizingBalance ? { decimal: 18 } : recoverDepth ? { decimal: 0 } : {};
 const market = {
-  ...(recoverDepth && { orderTerms: { lot: "1", tick: "1", minNotional: "1" } }),
+  ...((recoverDepth || sizingBalance) && { orderTerms: { lot: "1", tick: "1", minNotional: "1" } }),
   id: "native-local:7",
   name: marketsList ? "LONGASSETNAME/LONGQUOTENAME" : "Unit/VQ",
   last: new URLSearchParams(location.search).has("preciseLast") ? "9007199254740993.000001" : "0.5",
   volume: marketsList ? 1234567 : null,
   price_change_percent_num: marketsList ? 2.5 : Number.NaN,
-  baseAsset: { ...(recoverDepth && { decimal: 0 }), id: "native", ticker: new URLSearchParams(location.search).has("longTradeUnits") ? "WWWWWWWWWWWW" : "Unit" },
-  quoteAsset: { ...(recoverDepth && { decimal: 0 }), id: "local:7", ticker: "VQ" },
+  baseAsset: { ...scale, id: "native", ticker: new URLSearchParams(location.search).has("longTradeUnits") ? "WWWWWWWWWWWW" : "Unit" },
+  quoteAsset: { ...scale, id: "local:7", ticker: "VQ" },
 };
 
 export function useMarkets() {
@@ -60,10 +62,12 @@ export function useDepthBook() {
     },
   };
 }
-export const useFunds = () => new URLSearchParams(location.search).has("funds") ? {
+export const useFunds = () => (new URLSearchParams(location.search).has("funds") ||
+  sizingBalance === "long" || sizingBalance === "zero") ? {
   assetsState: "ready", walletBalanceState: "ready", tradingBalanceState: "ready",
   balances: ["native", "local:7"].map(id => ({ asset: { id, ticker: "UNIT", name: "Unit", decimal: 18 },
-    freeText: "9007199254740993.000000000000000001", reservedText: "0.000000000000000009", onChainBalance: "3", walletTotalText: id === "native" ? "9007199254740993.000000000000000019" : "3" })),
+    freeText: sizingBalance === "zero" ? "0" : "9007199254740993.000000000000000001",
+    reservedText: "0.000000000000000009", onChainBalance: "3", walletTotalText: id === "native" ? "9007199254740993.000000000000000019" : "3" })),
 } : { balances: [], tradingBalanceState: "loading" };
 export const useRecentTrades = () => ({
   list: new URLSearchParams(location.search).has("advancedRecent")
