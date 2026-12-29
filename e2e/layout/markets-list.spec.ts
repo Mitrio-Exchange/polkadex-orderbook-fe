@@ -67,6 +67,22 @@ for (const theme of ["light", "dark"]) {
       await page.keyboard.press("Tab");
       await page.keyboard.press("Shift+Tab");
       await expect(search).toBeFocused();
+      const focus = await search.evaluate(input => {
+        const style = getComputedStyle(input);
+        const rect = input.getBoundingClientRect();
+        const centre = rect.left + rect.width / 2;
+        return {
+          outline: style.outlineStyle,
+          thickness: style.outlineWidth,
+          colour: style.outlineColor,
+          visible: [rect.top + 1, rect.bottom - 1].every(y => document.elementFromPoint(centre, y) === input),
+        };
+      });
+      expect.soft(focus).toEqual({
+        outline: "solid", thickness: "2px",
+        colour: theme === "light" ? "rgb(13, 13, 16)" : "rgb(255, 255, 255)",
+        visible: true,
+      });
       const pair = main.getByRole("button", { name: "LONGASSETNAME/LONGQUOTENAME", exact: true });
       for (const query of ["longasset", "VQ", "missing", ""]) {
         await search.fill(query);
