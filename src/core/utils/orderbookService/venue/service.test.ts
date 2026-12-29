@@ -839,6 +839,15 @@ describe("market reads (api.md §8)", () => {
     expect(await venue.ticker("native-local:7")).toMatchObject({ market: "native-local:7", close: 1.5, open: null });
   });
 
+  it("also rejects a misdirected 20-level read before it can supply an estimate", async () => {
+    const venue = service();
+    await venue.markets();
+    fakeFetch.mockResolvedValueOnce(new Response(JSON.stringify({
+      market: "local:1_local:7", seq: 2, asks: [{ price: "1500", lots: "1" }], bids: [],
+    })));
+    await expect(venue.book("native-local:7")).rejects.toMatchObject({ kind: "malformed" });
+  });
+
   it.each([false, true])("rejects a grouped snapshot for a different market, including empty replies (empty %s)", async empty => {
     const venue = service();
     await venue.markets();

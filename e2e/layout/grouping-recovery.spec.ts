@@ -48,9 +48,19 @@ for (const [width, theme, text] of [[320, "dark", 100], [320, "light", 200], [12
     await expect(retry).toBeFocused();
     await page.keyboard.press("Space");
     if (text === 200) await amount.focus();
+    // A successful retry must not briefly reinsert the failure alert.
+    await main.evaluate(root => {
+      new MutationObserver(records => {
+        for (const record of records) {
+          if (record.oldValue === "alert" || [...record.addedNodes, ...record.removedNodes].some(node =>
+            node instanceof Element && node.getAttribute("role") === "alert")) root.dataset.repeatedAlert = "yes";
+        }
+      }).observe(root, { childList: true, subtree: true, attributeFilter: ["role"], attributeOldValue: true });
+    });
     finish();
     await expect(main.getByRole("button", { name: TERMINAL.useAsk("300", "VQ") })).toBeVisible();
     await expect(retry).toHaveCount(0);
+    expect.soft(await main.getAttribute("data-repeated-alert")).toBeNull();
     await expect(text === 200 ? amount : group).toBeFocused();
     await expect(amount).toHaveValue("2");
     await expect(group).toHaveValue("100");
@@ -77,4 +87,30 @@ test("Grouped price recovery keeps missing market terms retryable without a page
   await group.selectOption("1");
   await expect(main.getByText(TERMINAL.deepError)).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test("Grouped price recovery keeps an unavailable 10x book distinct from a confirmed empty book", async ({ page }) => {
+  let attempts = 0;
+  await page.route("**/layout-depth", async route => {
+    const status = ++attempts === 1 ? 503 : 200;
+    await route.fulfill({ status, json: { asks: [], bids: [] } });
+  });
+  await page.goto("/e2e/layout/index.html?connected&recoverDepth");
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+  const group = main.getByRole("combobox", { name: TERMINAL.grouping });
+  await group.selectOption("10");
+  const retry = main.getByRole("button", { name: SHELL.tryAgain });
+  const reply = page.waitForResponse("**/layout-depth");
+  await retry.click();
+  expect((await reply).status()).toBe(503);
+  await expect(retry).toBeEnabled({ timeout: 1500 });
+  await expect(main.getByText(TERMINAL.deepError)).toBeVisible();
+  await expect(main.getByText(TERMINAL.deepEmpty)).toHaveCount(0);
+  await retry.press("Enter");
+  await expect(main.getByText(TERMINAL.deepEmpty)).toBeVisible();
+  await expect(group).toBeFocused();
+  await expect(main.getByText(TERMINAL.deepError)).toHaveCount(0);
+  await expect(retry).toHaveCount(0);
+  expect(attempts).toBe(2);
 });
