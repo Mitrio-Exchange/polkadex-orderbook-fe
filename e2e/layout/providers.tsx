@@ -2,6 +2,7 @@ import { useState } from "react";
 
 // Only the Markets list fixture supplies daily figures.
 const marketsList = new URLSearchParams(location.search).has("marketsList");
+const dailyFigures = marketsList && !new URLSearchParams(location.search).has("noDaily");
 const recoverDepth = new URLSearchParams(location.search).has("recoverDepth");
 const sizingBalance = new URLSearchParams(location.search).get("sizingBalance");
 const scale = sizingBalance ? { decimal: 18 } : recoverDepth ? { decimal: 0 } : {};
@@ -10,8 +11,8 @@ const market = {
   id: "native-local:7",
   name: marketsList ? "LONGASSETNAME/LONGQUOTENAME" : "Unit/VQ",
   last: new URLSearchParams(location.search).has("preciseLast") ? "9007199254740993.000001" : "0.5",
-  volume: marketsList ? 1234567 : null,
-  price_change_percent_num: marketsList ? 2.5 : Number.NaN,
+  volume: dailyFigures ? 1234567 : null,
+  price_change_percent_num: dailyFigures ? 2.5 : Number.NaN,
   baseAsset: { ...scale, id: "native", ticker: new URLSearchParams(location.search).has("longTradeUnits") ? "WWWWWWWWWWWW" : "Unit" },
   quoteAsset: { ...scale, id: "local:7", ticker: "VQ" },
 };
