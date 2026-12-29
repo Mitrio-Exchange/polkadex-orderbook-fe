@@ -13,7 +13,7 @@ import { useMarkets } from "@orderbook/core/hooks";
 import { RiSearchLine, RiStarFill, RiStarLine } from "@remixicon/react";
 
 import { Page, PageTitle } from "./_shared";
-import { Card, Input } from "@/ui";
+import { Card, Field, Input } from "@/ui";
 import { ListState } from "@/components/common/ListState";
 import { dayFiguresState, tickerChange, tickerNumber } from "@/lib/trading/tickerDisplay";
 import { DAY_FIGURES } from "@/copy/dayFigures";
@@ -99,15 +99,13 @@ export function Markets() {
         title={TERMS.markets}
         subtitle={SHELL.marketsIntro(BRAND.name, CHAIN.name)}
         right={
-          <div className="relative min-w-0 max-w-full">
-            <RiSearchLine className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
-            <Input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              aria-label={MARKET_SWITCH.search}
-              placeholder={MARKET_SWITCH.search}
-              className="pl-9 w-56 max-w-full"
-            />
+          <div className="w-72 min-w-0 max-w-full">
+            <Field label={MARKET_SWITCH.search}>
+              <span className="relative block">
+                <RiSearchLine aria-hidden="true" className="pointer-events-none w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
+                <Input value={q} onChange={(e) => setQ(e.target.value)} className="pl-9" />
+              </span>
+            </Field>
           </div>
         }
       />
