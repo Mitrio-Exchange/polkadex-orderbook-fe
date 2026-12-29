@@ -59,6 +59,22 @@ describe("Header", () => {
     expect(screen.queryByRole("button", { name: "Wallet" })).toBeNull();
   });
 
+  it("keeps the wallet marker muted beside the account name", () => {
+    open();
+    const wallet = screen.getByRole("button", { name: SHELL.wallet(trunc(state.address)) });
+    expect(wallet.querySelector(".rounded-full")).toHaveClass("bg-muted");
+  });
+
+  it("shows Disconnect as a regular action when opening the wallet by keyboard", async () => {
+    open();
+    const wallet = screen.getByRole("button", { name: SHELL.wallet(trunc(state.address)) });
+    wallet.focus();
+    await userEvent.keyboard("{Enter}");
+    const disconnect = screen.getByRole("button", { name: SHELL.disconnect });
+    expect(disconnect).toHaveClass("text-text");
+    expect(disconnect).not.toHaveClass("text-failure");
+  });
+
   it("fits a phone when connected: the wallet button is named by its address, and Add funds waits for desktop width", () => {
     // Review of #42: at 390px the connected header was wider than the screen. The address text
     // is hidden on a phone, so the button's name carries it, and the drawer's Funds leads to Add funds.
