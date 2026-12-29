@@ -5,6 +5,32 @@ import { PRICE_DRAFT } from "../../src/copy/priceDraft";
 import { PRICED_ORDER } from "../../src/copy/pricedOrder";
 import { ORDER_OPTIONS, SIMPLE_TRADE, TERMS } from "../lib/words";
 
+for (const [width, size, theme] of [[1280, 100, "dark"], [320, 100, "light"], [320, 200, "dark"]] as const) {
+  test(`market notices leave the connection warning readable at ${width}px and ${size}% text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+    await page.goto("/trading/UnitVQ?view=simple");
+    await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    const warning = page.getByRole("alert").filter({ hasText: "No connection" });
+    const notice = page.locator('[data-sonner-toast][data-front="true"]').first();
+    await expect(warning).toBeVisible();
+    await expect(notice).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const band = (await warning.boundingBox())!;
+    const message = (await notice.boundingBox())!;
+    expect.soft(message.y).toBeGreaterThanOrEqual(band.y + band.height);
+    expect.soft(message.x).toBeGreaterThanOrEqual(0);
+    expect.soft(message.x + message.width).toBeLessThanOrEqual(width);
+    expect.soft(message.y + message.height).toBeLessThanOrEqual(720);
+    await expect(warning).toContainText(/waiting trades.*History/i);
+  });
+}
+
 for (const side of ["Buy", "Sell"] as const) {
   test(`a ${side} draft survives a fresh wallet browser with the same market and units`, async ({ page, browser }) => {
     const exactAmount = "9007199254740993.000001";
