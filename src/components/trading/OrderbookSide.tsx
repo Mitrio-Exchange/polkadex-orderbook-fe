@@ -33,6 +33,7 @@ export function OrderbookSide({
   pricePlaces?: number;
   sizePlaces?: number;
 }) {
+  const priceClass = cn("mono", tone === "up" ? "text-up" : "text-down");
   // Keep the best prices next to the midpoint. Only the scroll origin changes
   // for asks, so the keyboard and visual order still match.
   return (
@@ -46,7 +47,7 @@ export function OrderbookSide({
             const places = Math.max(sizePlaces ?? 0, r.amount.split(".")[1]?.length ?? 0);
             return (
               <div key={i} role="group" aria-label={TERMINAL.bidsBelow(r.below, quoteTicker)} tabIndex={-1} className={grid}>
-                <span aria-hidden="true" className="mono text-up">{TERMINAL.belowPrice(r.below, quoteTicker)}</span>
+                <span aria-hidden="true" className={priceClass}>{TERMINAL.belowPrice(r.below, quoteTicker)}</span>
                 <span className="text-right mono text-muted">{stepped(r.amount, places)}</span>
               </div>
             );
@@ -60,7 +61,7 @@ export function OrderbookSide({
           */
           const cells = (
             <>
-              <span className={cn("mono", tone === "up" ? "text-up" : "text-down")}>
+              <span className={priceClass}>
                 {stepped(price, pricePlaces)}
               </span>
               <span className="text-right mono text-muted">{stepped(size, sizePlaces)}</span>
