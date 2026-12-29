@@ -358,7 +358,7 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
           {readBack && <span className="text-muted">{readBack}</span>}
           {line && (
             <span role={line.blocks ? "alert" : undefined} className={belowMinimum
-              ? "border-l-2 border-attention pl-2 text-text"
+              ? "border-l-2 border-attention/45 pl-2 text-text"
               : line.blocks ? "text-failure" : "text-muted"}>
               {line.text}
             </span>
