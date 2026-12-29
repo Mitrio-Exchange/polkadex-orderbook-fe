@@ -316,6 +316,16 @@ for (const theme of ["dark", "light"] as const) {
       await expect(dialog).toBeHidden();
       await expect(wallet).toBeFocused();
 
+      // A temporarily unavailable action can remain in the keyboard order.
+      await wallet.evaluate(button => button.setAttribute("aria-disabled", "true"));
+      await page.keyboard.press("Shift+Tab");
+      await wallet.hover();
+      await expect(wallet).toHaveCSS("box-shadow", "none");
+      await page.keyboard.press("Tab");
+      await expect(wallet).toBeFocused();
+      await expect(wallet).toHaveCSS("outline-width", "2px");
+      await wallet.evaluate(button => button.removeAttribute("aria-disabled"));
+
       // Exercise the same rendered button in its native disabled state without a wallet request.
       await wallet.evaluate(button => button.setAttribute("disabled", ""));
       await wallet.hover();
