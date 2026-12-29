@@ -773,6 +773,17 @@ for (const [width, size] of [[320, 100], [320, 200], [1280, 100], [1280, 200]] a
         expect.soft(clear, key + " reaches the whole " + field + " field").toBe(true);
       }
     }
+    // A trader can scroll the price up under the sticky header while reading the duration.
+    await duration.focus();
+    await price.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 2));
+    await page.keyboard.press("Shift+Tab");
+    await expect(price).toBeFocused();
+    await expect.poll(() => price.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      const header = document.querySelector("header")!.getBoundingClientRect();
+      return box.top >= Math.max(0, header.bottom) + 4 &&
+        document.elementFromPoint(box.left + box.width / 2, box.top + 1) === el;
+    }), { timeout: 800 }).toBe(true);
     await expect(price).toHaveValue("0.80");
     await expect(amount).toHaveValue("");
     await expect(page.getByRole("dialog")).toHaveCount(0);
