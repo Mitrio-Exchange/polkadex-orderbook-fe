@@ -315,6 +315,13 @@ for (const theme of ["dark", "light"] as const) {
       await page.keyboard.press("Escape");
       await expect(dialog).toBeHidden();
       await expect(wallet).toBeFocused();
+
+      // Exercise the same rendered button in its native disabled state without a wallet request.
+      await wallet.evaluate(button => button.setAttribute("disabled", ""));
+      await wallet.hover();
+      await expect(wallet).toHaveCSS("opacity", "0.5");
+      await expect.soft(wallet).toHaveCSS("background-color", pink, { timeout: 500 });
+      await expect(wallet).toHaveCSS("box-shadow", "none");
     });
   }
 }
