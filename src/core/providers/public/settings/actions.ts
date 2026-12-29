@@ -59,11 +59,11 @@ export interface NotificationDeleteAll {
 
 export interface NotificationDeleteById {
   type: typeof C.NOTIFICATION_DELETE_BY_ID;
-  payload: number | string;
+  payload: T.NotificationSelection;
 }
 export interface NotificationMarkAsRead {
   type: typeof C.NOTIFICATION_MARK_AS_READ;
-  payload: number | string;
+  payload: T.NotificationSelection;
 }
 export interface AllNotificationMarkAsRead {
   type: typeof C.ALL_NOTIFICATION_MARK_AS_READ;

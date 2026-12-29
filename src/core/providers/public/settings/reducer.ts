@@ -7,7 +7,7 @@ import { newNotificationId, withPushed } from "./notificationStore";
 import {
   getNotifications,
   removeAllNotifications,
-  removeNotificationById,
+  updateNotificationSelection,
   setNotifications,
   setRemoteAnnouncements,
 } from "./helpers";
@@ -160,36 +160,11 @@ export const settingReducer = (
         connectTrading: action.payload || !state.connectTrading,
       };
 
-    case C.NOTIFICATION_DELETE_BY_ID: {
-      // removeNotificationById, not a filter + setNotifications: a static
-      // announcement also has to be recorded as dismissed, or it is re-injected
-      // on the next read and the delete appears to do nothing.
-      const newObj = removeNotificationById(action.payload, account);
-
-      return {
-        ...state,
-        notifications: newObj,
-      };
-    }
-
+    case C.NOTIFICATION_DELETE_BY_ID:
     case C.NOTIFICATION_MARK_AS_READ: {
-      const prevObj: T.Notification[] = getNotifications(account);
-
-      const newObj = prevObj?.map((item) => {
-        if (item.id === action.payload)
-          return {
-            ...item,
-            active: false,
-          };
-
-        return item;
-      });
-      setNotifications(newObj, account);
-
-      return {
-        ...state,
-        notifications: newObj,
-      };
+      if (action.payload.account !== account) return state;
+      const operation = action.type === C.NOTIFICATION_DELETE_BY_ID ? "dismiss" : "read";
+      return { ...state, notifications: updateNotificationSelection(action.payload, operation) };
     }
 
     case C.ALL_NOTIFICATION_MARK_AS_READ: {

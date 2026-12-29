@@ -67,14 +67,21 @@ export const SettingProvider: T.SettingComponent = ({
     [state.notificationAccount]
   );
 
+  // Resolve the selection here, before another event can reorder the store.
+  const selection = useCallback((target: T.NotificationTarget): T.NotificationSelection => ({
+    account: state.notificationAccount,
+    members: state.notifications.filter((item, index) =>
+      typeof target === "string" ? item.id === target : target.includes(index)),
+  }), [state.notificationAccount, state.notifications]);
+
   const onRemoveNotification = useCallback(
-    (value: T.Notification["id"]) => dispatch(A.notificationDeleteById(value)),
-    []
+    (target: T.NotificationTarget) => dispatch(A.notificationDeleteById(selection(target))),
+    [selection]
   );
 
   const onReadNotification = useCallback(
-    (value: T.Notification["id"]) => dispatch(A.notificationMarkAsRead(value)),
-    []
+    (target: T.NotificationTarget) => dispatch(A.notificationMarkAsRead(selection(target))),
+    [selection]
   );
   const onReadAllNotifications = useCallback(
     () => dispatch(A.allNotificationMarkAsRead()),

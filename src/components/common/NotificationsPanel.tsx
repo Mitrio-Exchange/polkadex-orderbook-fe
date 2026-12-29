@@ -18,6 +18,7 @@ import {
   relativeTime,
   EMPTY_LOG_MESSAGE,
   type LogEntry,
+  type LogGroup,
   type LogTone,
 } from "@/lib/notify/notificationLog";
 
@@ -53,6 +54,11 @@ export function NotificationsPanel() {
   const [open, setOpen] = useState(false);
 
   const entries = useMemo(() => buildLog(notifications), [notifications]);
+  // Keep the single-ID action for unambiguous rows. A grouped row or a
+  // reused legacy ID needs its exact members from this render.
+  const target = ({ id, sourceIndexes }: LogGroup) =>
+    id && sourceIndexes.length === 1 && notifications.filter(n => n?.id === id).length === 1
+      ? id : sourceIndexes;
   const unread = unreadCount(entries);
   const badge = badgeLabel(unread);
 
@@ -136,8 +142,8 @@ export function NotificationsPanel() {
                     <Row
                       key={entryKey(entry, i)}
                       entry={entry}
-                      onRead={() => entry.id && onReadNotification(entry.id)}
-                      onRemove={() => entry.id && onRemoveNotification(entry.id)}
+                      onRead={() => onReadNotification(target(entry))}
+                      onRemove={() => onRemoveNotification(target(entry))}
                       onNavigate={() => setOpen(false)}
                     />
                   ))}

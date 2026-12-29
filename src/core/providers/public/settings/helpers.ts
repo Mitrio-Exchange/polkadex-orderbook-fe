@@ -129,24 +129,37 @@ export const setNotifications = (notifications: T.Notification[], account = "") 
   );
 };
 
-/**
- * Remove one notification, permanently.
- *
- * Filtering storage is not enough for an announcement - it is injected from
- * code, so it has to be recorded as dismissed too or it returns on next read.
- */
-export const removeNotificationById = (
-  // `number | string` because that is what the NOTIFICATION_DELETE_BY_ID action
-  // declares, even though Notification.id is a string. Normalised once here so
-  // the comparison below cannot silently miss on a type mismatch.
-  rawId: number | string, account = ""
-): T.Notification[] => {
-  const id = String(rawId);
-  if (isAnnouncementId(id)) dismissAnnouncements([id]);
-  const remaining = getNotifications(account).filter((e) => String(e.id) !== id);
-  setNotifications(remaining, account);
-  return remaining;
-};
+// Match the displayed snapshot against a fresh read. An ID can occur on
+// unrelated legacy rows. The read flag can change in another tab and does
+// not change which event this is.
+function sameEvent(a: T.Notification, b: T.Notification) {
+  return a.id === b.id && a.date === b.date && a.type === b.type &&
+    a.message === b.message && a.description === b.description &&
+    a.category === b.category && a.href === b.href;
+}
+
+export function updateNotificationSelection(
+  { account, members }: T.NotificationSelection,
+  action: "read" | "dismiss"
+): T.Notification[] {
+  const pending = [...members];
+  const dismissed: string[] = [];
+  const next: T.Notification[] = [];
+  for (const item of getNotifications(account)) {
+    const match = pending.findIndex(member => sameEvent(item, member));
+    if (match < 0) {
+      next.push(item);
+      continue;
+    }
+    pending.splice(match, 1);
+    if (action === "read") next.push({ ...item, active: false });
+    else if (item.category === "Announcements" && isAnnouncementId(item.id)) dismissed.push(item.id);
+  }
+  // A published announcement would otherwise come back on the next read.
+  dismissAnnouncements(dismissed);
+  setNotifications(next, account);
+  return next;
+}
 
 /**
  * "Clear all" - and it now genuinely clears all.
