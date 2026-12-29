@@ -281,7 +281,7 @@ for that; a single source is.
 ## Rule 15. Commit a failing test before implementing a behaviour change
 
 Use test-first development for all behaviour changes, including UI and tooling.
-Review depth depends on risk. See [HANDOVER section 7](HANDOVER.md#7-testing-and-review-match-risk)
+Review depth depends on the assigned MONEY, NORMAL or LIGHT level. See [HANDOVER section 7](HANDOVER.md#7-testing-and-review-match-risk)
 and the [targeted browser checks](../e2e/README.md).
 
 **What happened.** When `scripts/check-tdd.sh` was written (2026-11-25), it was
