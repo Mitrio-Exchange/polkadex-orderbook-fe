@@ -41,3 +41,47 @@ for (const [width, text] of [[320, 100], [320, 200], [640, 100], [1280, 100]]) {
     expect.soft(await main.evaluate(el => el.scrollWidth <= innerWidth)).toBe(true);
   });
 }
+
+for (const theme of ["light", "dark"]) {
+  for (const [width, text] of [[320, 100], [320, 200], [1280, 100], [1280, 200]]) {
+    test(`Markets search instruction stays readable in ${theme} at ${width}px and ${text}% text`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      await page.goto(`/e2e/layout/index.html?marketsList&connected&text=${text}`);
+      await page.evaluate(value => document.documentElement.setAttribute("data-theme", value), theme);
+      const main = page.getByRole("main");
+      const search = main.getByRole("textbox", { name: MARKET_SWITCH.search });
+      const label = main.getByText(MARKET_SWITCH.search, { exact: true });
+      await expect(search).toBeVisible();
+      const clipped = await search.evaluate(async (input: HTMLInputElement) => {
+        await document.fonts.ready;
+        const style = getComputedStyle(input);
+        const context = document.createElement("canvas").getContext("2d")!;
+        context.font = getComputedStyle(input, "::placeholder").font;
+        const room = input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        return Math.max(0, Math.ceil(context.measureText(input.placeholder).width - room));
+      });
+      expect.soft(clipped, "instruction pixels outside the input").toBe(0);
+      await expect(label).toBeVisible({ timeout: 900 });
+      await label.click();
+      await expect(search).toBeFocused();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Shift+Tab");
+      await expect(search).toBeFocused();
+      const pair = main.getByRole("button", { name: "LONGASSETNAME/LONGQUOTENAME", exact: true });
+      for (const query of ["longasset", "VQ", "missing", ""]) {
+        await search.fill(query);
+        await expect(search).toHaveAccessibleName(MARKET_SWITCH.search);
+        await expect(label).toBeVisible();
+        const fit = await label.evaluate(node => {
+          const rect = node.getBoundingClientRect();
+          return rect.left >= 0 && rect.right <= innerWidth
+            && node.scrollWidth <= node.clientWidth + 1 && node.scrollHeight <= node.clientHeight + 1
+            && document.documentElement.scrollWidth <= innerWidth;
+        });
+        expect.soft(fit).toBe(true);
+        if (query === "missing") await expect(main.getByText(MARKET_SWITCH.noMatch)).toBeVisible();
+        else await expect(pair).toBeVisible();
+      }
+    });
+  }
+}
