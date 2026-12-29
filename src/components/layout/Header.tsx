@@ -117,7 +117,7 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
                   id={actionsId}
                   role="group"
                   aria-labelledby={walletId}
-                  className="absolute right-[16px] md:right-0 mt-[8px] w-56 max-w-[calc(100vw-32px)] max-h-[45dvh] z-20 bg-surface border border-border rounded-xl shadow-2xl overflow-y-auto"
+                  className="absolute right-[16px] md:right-0 mt-[8px] w-56 max-w-[calc(100vw-32px)] max-h-[45dvh] md:max-h-[40dvh] z-20 bg-surface border border-border rounded-xl shadow-2xl overflow-y-auto"
                 >
                   {/*
                     docs/UX.md 1 names the account menu's items: Settings,

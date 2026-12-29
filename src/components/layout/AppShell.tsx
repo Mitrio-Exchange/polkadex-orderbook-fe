@@ -9,6 +9,7 @@ import { ConnectionBanner } from "@/components/common/ConnectionBanner";
 import { SettingsPanel } from "./SettingsPanel";
 import { ConnectWallet } from "@/features/connect/ConnectWallet";
 import { cn } from "@/ui";
+import { DialogPanel } from "@/ui/DialogPanel";
 import { mobileNav, PRIMARY_NAV } from "@/lib/routes/nav";
 import { LegalLinks } from "@/components/common/LegalLinks";
 import { CHART_COPY } from "@/copy/chart";
@@ -219,12 +220,11 @@ export function AppShell() {
       {drawerOpen && (
         <div className="fixed inset-0 z-50 md:hidden" onClick={() => setDrawerOpen(false)}>
           <div className="absolute inset-0 bg-black/60" />
-          <div
+          <DialogPanel label={HOME.mainPages} onClose={() => setDrawerOpen(false)}
             className="absolute right-0 top-0 h-full w-72 max-w-full overflow-y-auto [overflow-wrap:anywhere] bg-surface border-l border-border p-[16px] flex flex-col gap-[4px]"
-            onClick={(e) => e.stopPropagation()}
           >
             <div className="flex justify-end">
-              <button onClick={() => setDrawerOpen(false)} className="min-w-[44px] min-h-[44px] grid place-items-center text-muted" aria-label={SHELL.closeMenu}>
+              <button autoFocus onClick={() => setDrawerOpen(false)} className="min-w-[44px] min-h-[44px] grid place-items-center text-muted" aria-label={SHELL.closeMenu}>
                 <RiCloseLine className="w-[20px] h-[20px]" />
               </button>
             </div>
@@ -247,7 +247,7 @@ export function AppShell() {
                 with the navigation above it. See LegalLinks for why these are
                 in the overlays rather than a footer. */}
             <LegalLinks className="mt-auto px-3 pt-4 border-t border-border" />
-          </div>
+          </DialogPanel>
         </div>
       )}
     </div>
