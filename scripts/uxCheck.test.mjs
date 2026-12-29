@@ -285,6 +285,14 @@ test("command: on GitHub it compares a pull request with its base and skips a pu
   assert.equal(r.check({ ...pull, GITHUB_EVENT_NAME: "push" }).code, 0);
   assert.match(r.check({ ...pull, GITHUB_EVENT_NAME: "push" }).out, /skipped/i);
 });
+test("command: a clone whose main repository has another name says so in its settings", (t) => {
+  const r = repo(t);
+  r.write("src/new.css", ".n { z-index: 9999; }\n"); r.git("add", "-A"); r.git("commit", "-qm", "break");
+  r.git("update-ref", "refs/remotes/upstream/main", "HEAD");
+  assert.equal(r.check().code, 1);
+  r.write("scripts/ux-check.config.mjs", "export default { files: /^src\\//, skip: /\\.test\\./, tokens: [], gradients: 'none', rootPx: 16, bases: ['upstream/main', 'main'] };\n");
+  assert.equal(r.check().code, 0, r.check().out);
+});
 test("command: a base it cannot find is a failure, never a pass", (t) => {
   const r = repo(t);
   assert.equal(r.check({ GITHUB_EVENT_NAME: "pull_request", GITHUB_BASE_REF: "nowhere" }).code, 1);

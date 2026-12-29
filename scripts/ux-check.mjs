@@ -232,9 +232,9 @@ export function verdict(hits, { blockFrom } = {}, now = new Date(), github = fal
 }
 
 /** The commit to compare with. On GitHub it comes from the event; a base that is not there is an error. */
-function baseOf(git, env) {
+function baseOf(git, env, bases = ["origin/HEAD", "origin/main", "main"]) {
   const known = (ref) => { try { return git("merge-base", ref, "HEAD").trim(); } catch { return null; } };
-  const wanted = env.UX_BASE ? [env.UX_BASE] : env.GITHUB_EVENT_NAME === "pull_request" ? [`origin/${env.GITHUB_BASE_REF}`] : ["origin/HEAD", "origin/main", "main"];
+  const wanted = env.UX_BASE ? [env.UX_BASE] : env.GITHUB_EVENT_NAME === "pull_request" ? [`origin/${env.GITHUB_BASE_REF}`] : bases;
   for (const ref of wanted) { const at = known(ref); if (at) return at; }
   throw new Error(`cannot find the base to compare with (${wanted.join(", ")}). Fetch it, or set UX_BASE.`);
 }
@@ -261,7 +261,7 @@ export async function run(args, { env, now, print }) {
     print("ux-check: skipped - not a pull request; what is on the main branch was checked as one");
     return 0;
   }
-  const added = addedLines(git("diff", "-U0", "--text", "-M", "--no-color", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", baseOf(git, env)));
+  const added = addedLines(git("diff", "-U0", "--text", "-M", "--no-color", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", baseOf(git, env, settings.bases)));
   for (const path of names("ls-files", "--others", "--exclude-standard")) added.set(path, null);
   const hits = [...added].filter(([path]) => read(path) && file(path)).flatMap(([path, lines]) => breaks(path, lines));
   const { code, lines } = verdict(hits, settings, now, Boolean(env.GITHUB_ACTIONS));
