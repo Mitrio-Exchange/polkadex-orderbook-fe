@@ -231,6 +231,7 @@ test.describe("direct recovery targets", () => {
       const b = (await home.boundingBox())!;
       for (const box of [a, b]) {
         expect.soft(box.height).toBeGreaterThanOrEqual(44);
+        expect.soft(box.width).toBeGreaterThanOrEqual(44);
         expect.soft(box.x).toBeGreaterThanOrEqual(0);
         expect.soft(box.x + box.width).toBeLessThanOrEqual(width);
       }
