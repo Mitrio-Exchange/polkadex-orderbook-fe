@@ -38,6 +38,19 @@ describe("requests (api.md §3)", () => {
     expect(sent(fetch)).toEqual({ url: `${BASE}/v1/markets/native_local:7/book?depth=5`, method: "GET", headers: {}, body: undefined });
   });
 
+  it("can cancel a fresh public depth read without credentials or a second request", async () => {
+    const { fetch, rest } = client(answer(200, { ...BOOK, depth: 200 }));
+    const stop = new AbortController();
+    const read: (pair: string, depth: number, signal: AbortSignal) => Promise<unknown> = rest.book;
+    await read("native_local:7", 200, stop.signal);
+    expect(sent(fetch)).toEqual({ url: `${BASE}/v1/markets/native_local:7/book?depth=200`, method: "GET", headers: {}, body: undefined });
+    expect(fetch.mock.calls[0][1]?.signal).toBe(stop.signal);
+    expect(fetch.mock.calls[0][1]?.cache).toBe("no-store");
+    stop.abort();
+    await expect(read("native_local:7", 200, stop.signal)).rejects.toBe(stop.signal.reason);
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
   it("forwards cancellation to the public market read without credentials", async () => {
     const { fetch, rest } = client(answer(200, { seq: 1, markets: [] }));
     const stop = new AbortController();

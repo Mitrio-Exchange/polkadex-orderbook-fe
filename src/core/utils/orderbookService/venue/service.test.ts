@@ -839,6 +839,67 @@ describe("market reads (api.md §8)", () => {
     expect(await venue.ticker("native-local:7")).toMatchObject({ market: "native-local:7", close: 1.5, open: null });
   });
 
+  it("bounds repeated stalled display books and accepts a slow recovery without asking for a signature", async () => {
+    const venue = service();
+    await venue.markets();
+    const sign = vi.spyOn(proxy, "sign");
+    const late: ((response: Response) => void)[] = [];
+    const held = () => new Promise<Response>(resolve => { late.push(resolve); });
+    fakeFetch.mockClear().mockImplementationOnce(held).mockImplementationOnce(held);
+    vi.useFakeTimers();
+    try {
+      for (const i of [0, 1]) {
+        const failed = vi.fn();
+        void venue.book("native-local:7", 200).catch(failed);
+        await vi.advanceTimersByTimeAsync(14_999);
+        expect(failed).not.toHaveBeenCalled();
+        expect(fakeFetch).toHaveBeenCalledTimes(i + 1);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(failed).toHaveBeenCalledWith(expect.objectContaining({ kind: "network" }));
+        expect(fakeFetch.mock.calls[i][1]?.signal?.aborted).toBe(true);
+        expect(vi.getTimerCount()).toBe(0);
+      }
+      let finish!: () => void;
+      const slow = new Promise<void>(resolve => { finish = resolve; });
+      fakeFetch.mockImplementationOnce(async (...args) => { await slow; return answerFetch(...args); });
+      const ready = venue.book("native-local:7", 200);
+      await vi.advanceTimersByTimeAsync(14_000);
+      finish();
+      expect((await ready).bids).toEqual([["0.9", "0.005"]]);
+      expect(vi.getTimerCount()).toBe(0);
+      for (const resume of late.reverse()) resume(new Response("late invalid reply"));
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(fakeFetch.mock.calls[2][1]?.signal?.aborted).toBe(false);
+      expect(fakeFetch.mock.calls.map(([, init]) => init?.method)).toEqual(["GET", "GET", "GET"]);
+      expect(sign).not.toHaveBeenCalled();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("abandons a grouped read when the view changes even if the gateway ignores cancellation", async () => {
+    const venue = service();
+    await venue.markets();
+    const read: (market: string, depth: 200, signal: AbortSignal) => Promise<unknown> = venue.book;
+    const stop = new AbortController();
+    fakeFetch.mockClear().mockImplementationOnce(() => new Promise<Response>(() => {}));
+    vi.useFakeTimers();
+    try {
+      const failed = vi.fn();
+      void read("native-local:7", 200, stop.signal).catch(failed);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fakeFetch).toHaveBeenCalledOnce();
+      stop.abort(new Error("left grouped view"));
+      await vi.advanceTimersByTimeAsync(1);
+      expect(failed).toHaveBeenCalledWith(stop.signal.reason);
+      expect(fakeFetch.mock.calls[0][1]?.signal?.aborted).toBe(true);
+      expect(vi.getTimerCount()).toBe(0);
+      await expect(read("native-local:7", 200, stop.signal)).rejects.toBe(stop.signal.reason);
+      expect(fakeFetch).toHaveBeenCalledOnce();
+      expect((await venue.book("native-local:7")).asks).toEqual([["1.5", "0.001"]]);
+      expect(called("GET", "/markets/native_local:7/book").at(-1)?.query.get("depth")).toBe("20");
+    } finally { vi.useRealTimers(); }
+  });
+
   it("requests 200 levels for the grouped display and keeps the stream depth separate", async () => {
     const venue = service();
     await venue.book("native-local:7", 200);

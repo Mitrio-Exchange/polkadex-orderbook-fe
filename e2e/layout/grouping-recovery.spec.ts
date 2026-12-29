@@ -1,0 +1,60 @@
+import { expect, test } from "@playwright/test";
+import { HISTORY } from "../../src/copy/history";
+import { MARKET_SWITCH } from "../../src/copy/marketSwitch";
+import { SHELL } from "../../src/copy/shell";
+import { SIMPLE_TRADE } from "../../src/copy/simpleTrade";
+import { TERMINAL } from "../../src/copy/terminal";
+import { TERMS } from "../../src/copy/terms";
+
+for (const [width, theme, text] of [[320, "dark", 100], [320, "light", 200], [1280, "light", 100], [1280, "dark", 200]] as const) {
+  test(`Grouped price recovery keeps the draft at ${width}px in ${theme} with ${text}% text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    const attempts: string[] = [];
+    let finish!: () => void;
+    const slow = new Promise<void>(resolve => { finish = resolve; });
+    await page.route("**/layout-depth", async route => {
+      attempts.push(route.request().method());
+      await slow;
+      await route.fulfill({ json: { asks: [["1", "3"], ["2", "1"]], bids: [["21", "2"]] } });
+    });
+    await page.goto(`/e2e/layout/index.html?connected&recoverDepth&text=${text}`);
+    await page.evaluate(value => document.documentElement.setAttribute("data-theme", value), theme);
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    if (width === 320) await main.getByRole("button", { name: SIMPLE_TRADE.sell, exact: true }).click();
+    const sell = main.getByRole("group", { name: TERMINAL.sellForm, exact: true });
+    const amount = sell.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+    await amount.fill("2");
+    const group = main.getByRole("combobox", { name: TERMINAL.grouping });
+    await group.selectOption("100");
+    await expect(main.getByText(TERMINAL.deepError)).toBeVisible();
+    const retry = main.getByRole("button", { name: SHELL.tryAgain, exact: true });
+    await expect(retry).toBeVisible({ timeout: 1000 });
+    await group.focus();
+    await page.keyboard.press("Tab");
+    await expect(retry).toBeFocused();
+    await expect(retry).toBeInViewport({ ratio: 0.99 });
+    expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(retry).toHaveCSS("text-decoration-line", "underline");
+    if (width === 320) await retry.click();
+    else await page.keyboard.press("Enter");
+    await expect(main.getByText(TERMINAL.deepLoading)).toBeVisible();
+    await expect(retry).toBeDisabled();
+    await expect(retry).toBeFocused();
+    await page.keyboard.press("Space");
+    if (text === 200) await amount.focus();
+    finish();
+    await expect(main.getByRole("button", { name: TERMINAL.useAsk("100", "VQ") })).toBeVisible();
+    await expect(retry).toHaveCount(0);
+    await expect(text === 200 ? amount : group).toBeFocused();
+    await expect(amount).toHaveValue("2");
+    await expect(group).toHaveValue("100");
+    await expect(main.getByRole("combobox", { name: MARKET_SWITCH.label })).toHaveValue("native-local:7");
+    await group.selectOption("1");
+    await expect(main.getByRole("button", { name: TERMINAL.useAsk("100", "VQ") })).toHaveCount(0);
+    await expect(amount).toHaveValue("2");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(attempts).toEqual(["GET"]);
+    expect(await main.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}
