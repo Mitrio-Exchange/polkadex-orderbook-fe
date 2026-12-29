@@ -73,19 +73,31 @@ function useWarningSpace() {
       // At double text the strip between Try again and the phone navigation
       // can fit the notice with 8px on each side, including the focus outline.
       const gap = inBook ? 8 : 16;
-      const notice = front.getBoundingClientRect();
+      const face = front.getBoundingClientRect();
       const bottom = window.innerHeight - (bar?.getBoundingClientRect().height ?? 0);
-      const limit = bottom - notice.height - gap;
-      // On short screens keep the entire warning reachable by keyboard and
-      // touch without pushing the current notice below the phone navigation.
-      const available = limit - (header?.getBoundingClientRect().height ?? 0) - gap;
+      // Keep the warning reservation independent of scroll and hover. Otherwise
+      // the book entering the viewport can resize the banner and shift the book.
+      const inset = 16;
+      const available = bottom - face.height - (header?.getBoundingClientRect().height ?? 0) - 2 * inset;
       region.style.maxHeight = Math.max(48, Math.floor(available)) + "px";
       for (const panel of region.children) {
         if (panel.scrollHeight > panel.clientHeight) panel.setAttribute("tabindex", "0");
         else panel.removeAttribute("tabindex");
       }
-      const start = Math.max(0, region.getBoundingClientRect().bottom) + gap;
-      const preferred = (header?.getBoundingClientRect().bottom ?? 0) + gap;
+      const start = Math.max(0, region.getBoundingClientRect().bottom) + inset;
+      const preferred = (header?.getBoundingClientRect().bottom ?? 0) + inset;
+      // Sonner supplies each visible message's expanded offset and height.
+      // Reserve them before hover so expanding the stack cannot cover Retry
+      // or move Close out from under a pointer.
+      const notice = DOMRect.fromRect(face);
+      if (inBook) {
+        for (const item of host.querySelectorAll<HTMLElement>('[data-sonner-toast][data-visible="true"][data-removed="false"]')) {
+          const offset = parseFloat(item.style.getPropertyValue("--offset")) || 0;
+          const height = parseFloat(item.style.getPropertyValue("--initial-height")) || item.getBoundingClientRect().height;
+          notice.height = Math.max(notice.height, offset + height);
+        }
+      }
+      const limit = bottom - notice.height - gap;
       const market = main?.querySelector(".trade-actions");
       const focus = document.activeElement;
       const avoid = [
@@ -124,7 +136,7 @@ function useWarningSpace() {
       place();
     };
     const messages = new MutationObserver(update);
-    messages.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-front"] });
+    messages.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-front", "data-mounted", "data-visible", "data-removed"] });
     const onFocus = () => {
       if (!host.contains(document.activeElement)) place();
     };
