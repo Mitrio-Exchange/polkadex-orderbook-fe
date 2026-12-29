@@ -1,5 +1,6 @@
 import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
 import { WAITING_TRADES } from "@/copy/waitingTrades";
+import { ADVANCED_TERMS } from "@/copy/advancedTerms";
 import { HISTORY } from "@/copy/history";
 import { beforeEach, describe, it, expect, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
@@ -254,6 +255,12 @@ describe("the Pro terminal", () => {
     expect(screen.getByText(TERMINAL.deepError)).toBeVisible();
     expect(screen.queryByRole("button", { name: TERMINAL.useAsk("10", "VQ") })).toBeNull();
     const retry = screen.getByRole("button", { name: SHELL.tryAgain });
+    // These are the two regions the shell measures while an error notice is open.
+    const heading = grouping.closest("[data-book-heading]");
+    const recovery = retry.closest("[data-book-recovery]");
+    expect(heading).toContainElement(screen.getByText(ADVANCED_TERMS.book));
+    expect(recovery).toContainElement(screen.getByText(TERMINAL.deepError));
+    expect(recovery).toContainElement(screen.getByText(TERMINAL.deepHint));
     for (const attempt of [1, 2]) {
       if (method === "keyboard") {
         retry.focus();
@@ -263,6 +270,8 @@ describe("the Pro terminal", () => {
       expect(data.retryDepth).toHaveBeenLastCalledWith({ cancelRefetch: false });
       update(false, true);
       expect(screen.getByText(TERMINAL.deepLoading)).toBeVisible();
+      expect(recovery).toContainElement(screen.getByText(TERMINAL.deepLoading));
+      expect(recovery).toContainElement(retry);
       expect(retry).toHaveAttribute("aria-disabled", "true");
       expect(retry).toHaveFocus();
       await user.keyboard("{Enter} ");
@@ -286,6 +295,8 @@ describe("the Pro terminal", () => {
     expect(falseAlarm).toBe(false);
     expect(screen.getByRole("button", { name: TERMINAL.useAsk("10", "VQ") })).toBeVisible();
     expect(screen.queryByRole("button", { name: SHELL.tryAgain })).toBeNull();
+    expect(recovery).not.toBeInTheDocument();
+    expect(heading).toContainElement(grouping);
     expect(method === "keyboard" ? grouping : amount).toHaveFocus();
     expect(grouping).toHaveValue("10");
     expect(screen.getByRole("combobox", { name: MARKET_SWITCH.label })).toHaveValue(MARKET.id);

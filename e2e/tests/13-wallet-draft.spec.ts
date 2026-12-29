@@ -1,6 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { CHART_COPY } from "../../src/copy/chart";
+import { ADVANCED_TERMS } from "../../src/copy/advancedTerms";
+import { HISTORY } from "../../src/copy/history";
+import { MARKET_SWITCH } from "../../src/copy/marketSwitch";
+import { SHELL } from "../../src/copy/shell";
 import { TERMINAL } from "../../src/copy/terminal";
 import { TRADE_VIEW } from "../../src/copy/tradeView";
 import { PRICE_DRAFT } from "../../src/copy/priceDraft";
@@ -702,6 +706,210 @@ test("Advanced corrections stay with the right side and field across the 1280px 
   await page.setViewportSize({ width: 1280, height: 720 });
   await expect.soft(price).toHaveAccessibleDescription(/price.*digits/i, { timeout: 600 });
   await expect(amount).toHaveValue(".12");
+});
+
+for (const theme of ["light", "dark"]) {
+  test(`Advanced grouping stays tappable during a market notice after Tab in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+    await page.goto("/trading/UnitVQ?view=simple");
+    await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    const notice = page.locator('[data-sonner-toast][data-front="true"]').first();
+    await expect(page.getByRole("alert").filter({ hasText: SHELL.connectionLabels.unavailable })).toBeVisible();
+    await expect(notice).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const grouping = main.getByRole("combobox", { name: TERMINAL.grouping });
+    await grouping.selectOption("100");
+    await expect(main.getByText(TERMINAL.deepError)).toBeVisible();
+    await grouping.focus();
+    await page.keyboard.press("Tab");
+    const retry = main.locator(":focus");
+    await expect(retry).toHaveRole("button");
+    await expect(retry).toHaveAccessibleName(SHELL.tryAgain);
+    await expect(retry).toHaveAccessibleDescription(TERMINAL.deepHint);
+    await expect(grouping).toHaveValue("100");
+
+    // A locator click can scroll the target clear or wait out the notice.
+    // Check where an immediate tap would actually land while retry has focus.
+    const target = await grouping.evaluate(async select => {
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      const box = select.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return select.contains(hit) ? "selector" : hit?.closest("[data-sonner-toast]") ? "notice" : hit?.tagName;
+    });
+    await expect(notice).toBeVisible();
+    await expect(notice).not.toHaveAttribute("data-removed", "true");
+    expect(target, "a tap to restore 1x reaches the selector during the notice").toBe("selector");
+    await grouping.selectOption("1");
+    await expect(grouping).toHaveValue("1");
+    await expect(main.getByText(TERMINAL.deepError)).toHaveCount(0);
+  });
+}
+
+for (const theme of ["light", "dark"]) {
+  for (const [width, size] of [[320, 100], [320, 200], [1280, 100], [1280, 200]]) {
+    test(`Advanced grouping recovery during notices in ${theme} at ${width}px and ${size}% text`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+      await page.goto("/trading/UnitVQ?view=simple");
+      await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+      const warning = page.getByRole("alert").filter({ hasText: SHELL.connectionLabels.unavailable });
+      const notice = page.locator('[data-sonner-toast][data-front="true"]').first();
+      const close = notice.locator("[data-close-button]");
+      await expect(warning).toBeVisible();
+      await expect(close).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const sell = main.getByRole("button", { name: SIMPLE_TRADE.sell, exact: true });
+      if (width === 320) await sell.press("Enter");
+      const form = main.getByRole("group", { name: TERMINAL.sellForm, exact: true });
+      const price = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+      const amount = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+      await price.fill("3");
+      await amount.fill("8");
+      const grouping = main.getByRole("combobox", { name: TERMINAL.grouping });
+      const error = main.getByText(TERMINAL.deepError);
+      const hint = main.getByText(TERMINAL.deepHint);
+      await grouping.selectOption("100");
+      await expect(error).toBeVisible();
+      await grouping.press("Tab");
+      const retry = main.getByRole("button", { name: SHELL.tryAgain, exact: true });
+      await expect(retry).toBeFocused();
+      await expect(retry).toHaveAccessibleDescription(TERMINAL.deepHint);
+
+      const checkTargets = async () => {
+        await page.evaluate(async () => {
+          await new Promise(requestAnimationFrame);
+          await new Promise(requestAnimationFrame);
+        });
+        for (const control of [grouping, retry, close, error, hint]) {
+          const covered = await control.evaluate(el => {
+            const box = el.getBoundingClientRect();
+            const x = box.left + box.width / 2;
+            return [box.top + 1, box.bottom - 1, box.top + box.height / 2].some(y =>
+              !el.contains(document.elementFromPoint(x, y)));
+          });
+          expect.soft(covered, control.toString() + " stays reachable").toBe(false);
+        }
+        const box = (await notice.boundingBox())!;
+        const nav = await page.locator("nav.sticky").boundingBox();
+        expect.soft(box.y + box.height).toBeLessThanOrEqual(nav?.y ?? 720);
+        await expect(notice).not.toHaveAttribute("data-removed", "true");
+        await expect(retry).toBeFocused();
+        await expect(retry).toHaveCSS("outline-width", "2px");
+        await expect(grouping).toHaveValue("100");
+      };
+      await checkTargets();
+      await page.keyboard.press("Enter");
+      await expect(error).toBeVisible();
+      await expect(retry).toHaveAttribute("aria-disabled", "false");
+      await checkTargets();
+      // A notice's invisible hover area must not take the last few pixels
+      // of the button. Use screen coordinates so Playwright cannot scroll it.
+      const edge = (await retry.boundingBox())!;
+      await retry.evaluate(button => button.addEventListener("click", () => {
+        button.dataset.receivedClick = "true";
+      }, { once: true }));
+      await page.mouse.click(edge.x + edge.width / 2, edge.y + edge.height - 2);
+      await expect(retry).toHaveAttribute("data-received-click", "true", { timeout: 400 });
+      await expect(error).toBeVisible();
+      await expect(retry).toHaveAttribute("aria-disabled", "false");
+      await expect(notice).toBeVisible();
+      await page.keyboard.press("Shift+Tab");
+      await expect(grouping).toBeFocused();
+      await expect(grouping).toHaveCSS("outline-width", "2px");
+      for (const item of [grouping, main.getByText(ADVANCED_TERMS.book, { exact: true })]) {
+        expect.soft(await item.evaluate(el => {
+          const r = el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+        }), "Shift+Tab leaves the book title and selector clear").toBe(true);
+      }
+      await page.keyboard.press("Tab");
+      await expect(retry).toBeFocused();
+
+      // Reproduce the banner leaving on reconnection with the same notice
+      // still mounted. No external node, order or wallet is involved.
+      await warning.evaluate(node => node.setAttribute("hidden", ""));
+      await expect(warning).toBeHidden();
+      await checkTargets();
+      const rect = (await close.boundingBox())!;
+      await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
+      await page.mouse.down();
+      expect(await close.boundingBox()).toEqual(rect);
+      await page.mouse.up();
+      await expect(notice).toHaveCount(0, { timeout: 900 });
+      await grouping.selectOption("1");
+      await expect(grouping).toHaveValue("1");
+      await expect(error).toHaveCount(0);
+      await expect(price).toHaveValue("3");
+      await expect(amount).toHaveValue("8");
+      if (width === 320) await expect(sell).toHaveAttribute("aria-pressed", "true");
+      else await expect(form.getByText(TERMINAL.active)).toBeVisible();
+      await expect(main.getByRole("combobox", { name: MARKET_SWITCH.label })).toHaveValue("native-local:7");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    });
+  }
+}
+
+test("Advanced grouping keeps both actions reachable when a second notice expands", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("https://**/*", route => route.abort());
+  await page.routeWebSocket("wss://**/*", socket => socket.close());
+  await page.goto("/trading/UnitVQ?view=simple");
+  await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+  const warning = page.getByRole("alert").filter({ hasText: SHELL.connectionLabels.unavailable });
+  await expect(warning).toBeVisible();
+  const grouping = main.getByRole("combobox", { name: TERMINAL.grouping });
+  await grouping.selectOption("100");
+  await expect(main.getByText(TERMINAL.deepError)).toBeVisible();
+  await grouping.press("Tab");
+  const retry = main.getByRole("button", { name: SHELL.tryAgain, exact: true });
+  await expect(retry).toBeFocused();
+
+  // Keep the chart notice open while the catalogue finishes its automatic retries.
+  const stack = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+  const front = stack.first().locator("[data-close-button]");
+  await front.hover();
+  await expect(stack.filter({ hasText: MARKET_SWITCH.failed })).toBeVisible({ timeout: 15000 });
+  await expect(stack).toHaveCount(2);
+  await page.mouse.move(1, 1);
+  await expect(stack.first()).toHaveAttribute("data-expanded", "false");
+  const before = (await front.boundingBox())!;
+  await front.hover();
+  await expect(stack.last()).toHaveAttribute("data-expanded", "true");
+  await expect(page.getByText(MARKET_SWITCH.retryHint)).toBeVisible();
+  expect(await front.boundingBox()).toEqual(before);
+  const bar = (await page.locator("nav.sticky").boundingBox())!;
+  for (const control of [retry, grouping, ...await stack.locator("[data-close-button]").all()]) {
+    const clear = await control.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return [r.top + 1, r.bottom - 1].every(y => el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+    });
+    expect.soft(clear, control.toString() + " is clear of the full stack").toBe(true);
+    const box = (await control.boundingBox())!;
+    expect.soft(box.y + box.height).toBeLessThanOrEqual(bar.y);
+  }
+  await expect(retry).toBeFocused();
+  await front.click();
+  await expect(stack).toHaveCount(1);
+  await front.click();
+  await expect(stack).toHaveCount(0);
+  await expect(grouping).toHaveValue("100");
+  await expect(retry).toHaveAccessibleDescription(TERMINAL.deepHint);
+  await expect(main.getByText(TERMINAL.deepHint)).toBeInViewport({ ratio: 1 });
 });
 
 test("Advanced book grouping stays reachable at 320px and large text", async ({ page }) => {
