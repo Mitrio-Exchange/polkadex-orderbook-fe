@@ -53,7 +53,9 @@ async function checkField(field: Locator, name: string) {
   expect.soft(focus.fits, name + " ring in view").toBe(true);
   expect.soft(focus.style, name + " focus").toBe("solid");
   expect.soft(focus.width, name + " focus width").toBeGreaterThanOrEqual(2);
-  expect.soft(contrast(focus.colour, info.card), name + " focus contrast").toBeGreaterThanOrEqual(3);
+  // A transparent ring paints just the card. Report the failed ratio and continue checking the other fields.
+  const ring = focus.colour === "rgba(0, 0, 0, 0)" ? info.card : focus.colour;
+  expect.soft(contrast(ring, info.card), name + " focus contrast").toBeGreaterThanOrEqual(3);
 }
 
 for (const theme of ["dark", "light"]) {
@@ -80,6 +82,7 @@ for (const theme of ["dark", "light"]) {
             [amount, HISTORY.orderAmount, AMOUNT_INPUT.amount.format, quantity],
           ] as const) {
             await expect(field).toHaveValue("");
+            await expect(field).toHaveAttribute("placeholder", "0.00");
             await checkField(field, name);
             await field.click();
             await field.fill("1..2");
