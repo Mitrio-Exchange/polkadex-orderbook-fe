@@ -2,14 +2,16 @@ import { useState } from "react";
 
 // Only the Markets list fixture supplies daily figures.
 const marketsList = new URLSearchParams(location.search).has("marketsList");
+const recoverDepth = new URLSearchParams(location.search).has("recoverDepth");
 const market = {
+  ...(recoverDepth && { orderTerms: { lot: "1", tick: "1", minNotional: "1" } }),
   id: "native-local:7",
   name: marketsList ? "LONGASSETNAME/LONGQUOTENAME" : "Unit/VQ",
   last: new URLSearchParams(location.search).has("preciseLast") ? "9007199254740993.000001" : "0.5",
   volume: marketsList ? 1234567 : null,
   price_change_percent_num: marketsList ? 2.5 : Number.NaN,
-  baseAsset: { id: "native", ticker: new URLSearchParams(location.search).has("longTradeUnits") ? "WWWWWWWWWWWW" : "Unit" },
-  quoteAsset: { id: "local:7", ticker: "VQ" },
+  baseAsset: { ...(recoverDepth && { decimal: 0 }), id: "native", ticker: new URLSearchParams(location.search).has("longTradeUnits") ? "WWWWWWWWWWWW" : "Unit" },
+  quoteAsset: { ...(recoverDepth && { decimal: 0 }), id: "local:7", ticker: "VQ" },
 };
 
 export function useMarkets() {
@@ -43,7 +45,19 @@ export const useSettingsProvider = () => ({
 });
 export const useConnectWalletProvider = () => ({ localTradingAccounts: [], onLogout() {} });
 export const useBookLevels = () => ({ asks: [], bids: [], readCurrent: () => ({ asks: [], bids: [] }) });
-export const useDepthBook = () => ({ data: { asks: [], bids: [] }, isPending: false, isError: false });
+export function useDepthBook() {
+  const [data, setData] = useState<{ asks: string[][]; bids: string[][] }>();
+  const [loading, setLoading] = useState(false);
+  if (!recoverDepth) return { data: { asks: [], bids: [] }, isPending: false, isError: false };
+  return {
+    data, isPending: loading, isFetching: loading, isError: !loading && !data,
+    refetch: async () => {
+      setLoading(true);
+      try { setData(await (await fetch("/layout-depth")).json()); }
+      finally { setLoading(false); }
+    },
+  };
+}
 export const useFunds = () => new URLSearchParams(location.search).has("funds") ? {
   assetsState: "ready", walletBalanceState: "ready", tradingBalanceState: "ready",
   balances: ["native", "local:7"].map(id => ({ asset: { id, ticker: "UNIT", name: "Unit", decimal: 18 },

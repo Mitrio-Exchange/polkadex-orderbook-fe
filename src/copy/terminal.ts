@@ -31,6 +31,8 @@ export const TERMINAL = {
   checkingTrades: "Checking trades...",
   deepLoading: "Reading more prices now.",
   deepError: "Could not read more prices.",
+  deepHint: "Choose 1x to see prices without grouping.",
+  deepEmpty: "There are no orders in this book.",
   orderHistory: HISTORY.orderList,
   tradeHistory: HISTORY.tradeList,
   coverage: "Only the most recent orders and trades are shown.",

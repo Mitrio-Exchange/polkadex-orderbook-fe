@@ -3,6 +3,7 @@ import { WAITING_TRADES } from "@/copy/waitingTrades";
 import { balanceText } from "@/lib/wallet/exactCapacity";
 import { displayHistoryDecimal, historyPrice, remainingAmount, tradeSide } from "@/lib/trading/orderDetails";
 import { SIMPLE_TRADE } from "@/copy/simpleTrade";
+import { SHELL } from "@/copy/shell";
 import { TERMINAL } from "@/copy/terminal";
 import { AllMarketsCancel } from "@/components/trading/AllMarketsCancel";
 import { HISTORY } from "@/copy/history";
@@ -537,6 +538,7 @@ function OrderbookPanel({
   const tradesHeading = useId();
   const tradesWarning = useId();
   const tradesTitle = useRef<HTMLHeadingElement>(null);
+  const grouping = useRef<HTMLSelectElement>(null);
   const [multiple, setMultiple] = useState<1 | 10 | 100>(1);
   const asks = bestLevels(book?.asks ?? [], "Ask").slice(0, 12).reverse();
   const bids = bestLevels(book?.bids ?? [], "Bid").slice(0, 12);
@@ -551,6 +553,7 @@ function OrderbookPanel({
             "[color-scheme:dark] [[data-theme=light]_&]:[color-scheme:light]",
             "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
           )}
+          ref={grouping}
           aria-label={TERMINAL.grouping}
           value={multiple}
           onChange={event => setMultiple(Number(event.target.value) as 1 | 10 | 100)}
@@ -564,7 +567,7 @@ function OrderbookPanel({
         <span className="text-right">{TERMINAL.size}</span>
       </div>
       {multiple === 1 ? <BookRows market={market} asks={asks} bids={bids} pick={onPickPrice} /> :
-        <GroupedBook market={market} multiple={multiple} pick={onPickPrice} />}
+        <GroupedBook key={multiple} selector={grouping} market={market} multiple={multiple} pick={onPickPrice} />}
       <section aria-labelledby={tradesHeading} className="border-t border-border">
         <h2 id={tradesHeading} ref={tradesTitle} tabIndex={-1} className="px-3 py-2 text-xs font-semibold text-muted">{TERMINAL.recentTrades}</h2>
         {isPaused ? (
@@ -614,14 +617,51 @@ function OrderbookPanel({
   );
 }
 
-function GroupedBook({ market, multiple, pick }: { market: Market; multiple: 10 | 100; pick: (row: BookRow) => void }) {
-  const deep = useDepthBook(market.id);
-  if (deep.isError) return <p role="alert">{TERMINAL.deepError}</p>;
-  if (deep.isPending) return <p role="status">{TERMINAL.deepLoading}</p>;
+function GroupedBook({ market, multiple, pick, selector }: {
+  market: Market;
+  multiple: 10 | 100;
+  pick: (row: BookRow) => void;
+  selector: React.RefObject<HTMLSelectElement>;
+}) {
+  const deep = useDepthBook(market.id, multiple);
+  const retry = useRef<HTMLButtonElement>(null);
+  const hint = useId();
+  const [keepRetry, setKeepRetry] = useState(false);
   const asks = deep.data && groupLevels(market, deep.data.asks, "Ask", multiple);
   const bids = deep.data && groupLevels(market, deep.data.bids, "Bid", multiple);
-  return asks && bids ? <BookRows market={market} asks={asks.slice(0, 12).reverse()} bids={bids.slice(0, 12)} pick={pick} />
-    : <p role="alert">{TERMINAL.deepError}</p>;
+  const unavailable = deep.isError || !asks || !bids;
+  const loading = deep.isPending || (unavailable && deep.isFetching);
+
+  // Refreshes can also finish automatically. Keep the button mounted through
+  // loading and move focus only if it is still on the disappearing action.
+  useLayoutEffect(() => {
+    if (loading) return;
+    if (!unavailable && retry.current === document.activeElement) selector.current?.focus();
+    setKeepRetry(unavailable);
+  }, [loading, unavailable, selector]);
+
+  if (loading || unavailable || keepRetry) {
+    return (
+      <div className="px-3 py-3 text-sm [overflow-wrap:anywhere]">
+        {loading ? <p role="status">{TERMINAL.deepLoading}</p> : <p role="alert">{TERMINAL.deepError}</p>}
+        <p className="mt-1 text-muted" id={hint}>{TERMINAL.deepHint}</p>
+        {(!loading || keepRetry) && (
+          <button
+            ref={retry}
+            type="button"
+            aria-describedby={hint}
+            aria-disabled={loading}
+            className="mt-1 min-h-[44px] min-w-[44px] max-w-full scroll-mt-1 max-md:scroll-mb-[calc(40dvh+4px)] font-semibold underline underline-offset-4 aria-disabled:text-muted aria-disabled:no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-current"
+            onClick={() => { if (!loading) void deep.refetch({ cancelRefetch: false }); }}
+          >
+            {SHELL.tryAgain}
+          </button>
+        )}
+      </div>
+    );
+  }
+  if (!asks.length && !bids.length) return <p className="px-3 py-3 text-sm text-muted" role="status">{TERMINAL.deepEmpty}</p>;
+  return <BookRows market={market} asks={asks.slice(0, 12).reverse()} bids={bids.slice(0, 12)} pick={pick} />;
 }
 
 function BookRows({ market, asks, bids, pick }: { market: Market & { last?: string | number | null }; asks: string[][]; bids: string[][]; pick: (row: BookRow) => void }) {

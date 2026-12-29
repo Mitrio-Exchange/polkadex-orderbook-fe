@@ -237,25 +237,35 @@ export const createVenueService = (deps: {
     return { markets, assets: [...assets.values()], lookup };
   };
 
-  // Share one deadline across the gateway, allowlist and metadata. Only the
-  // winning result may populate the cache, even if a reader ignores abort.
-  const readCatalogue = async (): Promise<Catalogue> => {
+  // Bound the whole read even if a gateway or chain reader ignores abort.
+  // Cancelling one grouped view must never cancel the shared catalogue.
+  const publicRead = async <T>(
+    read: (signal: AbortSignal) => Promise<T>,
+    timeout: () => VenueError,
+    signal?: AbortSignal,
+  ): Promise<T> => {
+    signal?.throwIfAborted();
     const stop = new AbortController();
+    const leave = () => stop.abort(signal?.reason);
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const deadline = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new VenueError({
-        kind: "network", endpoint: "GET /v1/markets", message: MARKET_SWITCH.failed,
-      })), 15_000);
+    const cancelled = new Promise<never>((_, reject) => {
+      stop.signal.addEventListener("abort", () => reject(stop.signal.reason), { once: true });
+      timer = setTimeout(() => stop.abort(timeout()), 15_000);
     });
+    signal?.addEventListener("abort", leave, { once: true });
     try {
-      return await Promise.race([load(stop.signal), deadline]);
+      return await Promise.race([read(stop.signal), cancelled]);
     } catch (error) {
       stop.abort(error);
       throw error;
     } finally {
       clearTimeout(timer);
+      signal?.removeEventListener("abort", leave);
     }
   };
+  const readCatalogue = () => publicRead(load, () => new VenueError({
+    kind: "network", endpoint: "GET /v1/markets", message: MARKET_SWITCH.failed,
+  }));
 
   let catalogue: Promise<Catalogue> | null = null;
   let loaded: Catalogue | null = null;
@@ -973,10 +983,16 @@ export const createVenueService = (deps: {
       const { terms } = await entryOf(marketId);
       return toTicker(await rest.ticker(terms.venueId), terms);
     },
-    book: async (marketId: string, depth: 20 | 200 = BOOK_DEPTH): Promise<Book> => {
-      const { terms } = await entryOf(marketId);
-      const book = await rest.book(terms.venueId, depth);
-      return { bids: toLevels(book.bids, terms), asks: toLevels(book.asks, terms) };
+    book: (marketId: string, depth: 20 | 200 = BOOK_DEPTH, signal?: AbortSignal): Promise<Book> => {
+      const read = async (stop?: AbortSignal) => {
+        const { terms } = await entryOf(marketId);
+        stop?.throwIfAborted();
+        const book = await rest.book(terms.venueId, depth, stop);
+        return { bids: toLevels(book.bids, terms), asks: toLevels(book.asks, terms) };
+      };
+      return depth === 200
+        ? publicRead(read, () => new VenueError({ kind: "network", message: TERMINAL.deepError }), signal)
+        : read();
     },
     // api.md §8: a market's fills arrive oldest first; the app lists the newest first.
     recentTrades: async (marketId: string, limit: number): Promise<PublicTrade[]> => {

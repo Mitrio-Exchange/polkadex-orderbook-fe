@@ -98,8 +98,10 @@ export const createVenueRest = ({ baseUrl, fetch: send = browserFetch }: VenueRe
     throw new VenueError({ kind: "invalid", message: `${id} is not a market id <base>_<quote>` });
   };
 
-  const book = (market: string, depth?: number) =>
-    call("GET", `/markets/${at(market)}/book`, wire.parseBook, { query: { depth } });
+  const book = (market: string, depth?: number, signal?: AbortSignal) =>
+    call("GET", `/markets/${at(market)}/book`, wire.parseBook, {
+      query: { depth }, signal, cache: depth === 200 ? "no-store" : undefined,
+    });
   const trades = (market: string, limit?: number, signal?: AbortSignal) =>
     call("GET", `/markets/${at(market)}/trades`, wire.parseTrades, { query: { limit }, signal, cache: "no-store" });
 
