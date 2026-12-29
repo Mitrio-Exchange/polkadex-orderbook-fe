@@ -4,6 +4,25 @@ import { ORDER_OPTIONS as O } from "../../src/copy/orderOptions";
 import { TERMINAL } from "../../src/copy/terminal";
 import { TERMS } from "../../src/copy/terms";
 
+async function focusDuration(control: Locator) {
+  await control.focus();
+  await control.press("Shift+Tab");
+  await control.page().keyboard.press("Tab");
+  await expect(control).toBeFocused();
+  const focus = await control.evaluate(node => {
+    const surface = getComputedStyle(node).opacity === "0" ? node.parentElement! : node;
+    const style = getComputedStyle(surface);
+    const box = surface.getBoundingClientRect();
+    return {
+      ring: style.outlineStyle === "solid" && parseFloat(style.outlineWidth) >= 2 &&
+        style.outlineColor !== "rgba(0, 0, 0, 0)",
+      fits: box.top >= 4 && box.bottom <= innerHeight - 4 && box.left >= 4 && box.right <= innerWidth - 4,
+      clear: [box.top + 2, box.bottom - 2].every(y => document.elementFromPoint(box.x + box.width / 2, y) === node),
+    };
+  });
+  expect.soft(focus).toEqual({ ring: true, fits: true, clear: true });
+}
+
 async function checkDuration(control: Locator, duration: keyof typeof O.tifs) {
   await expect(control).toHaveValue(duration);
   await expect(control).toHaveAccessibleDescription(O.tifHelp[duration]);
@@ -11,6 +30,7 @@ async function checkDuration(control: Locator, duration: keyof typeof O.tifs) {
   const label = control.locator("xpath=ancestor::label").getByText(O.tifs[duration], { exact: true });
   const painted = label.and(control.page().locator("span"));
   if (!await painted.count()) {
+    await expect(control).not.toHaveCSS("opacity", "0");
     // A closed native menu needs room for the selected words, padding and arrow.
     const natural = await control.evaluate((select: HTMLSelectElement) => {
       const copy = select.cloneNode(true) as HTMLSelectElement;
@@ -64,6 +84,7 @@ for (const theme of ["dark", "light"]) {
       await amount(TERMINAL.buyForm).fill("1");
       await amount(TERMINAL.sellForm).fill("2");
       await buy.evaluate(control => control.scrollIntoView({ block: "center" }));
+      await focusDuration(buy);
       await checkDuration(buy, "gtc");
       for (const choice of ["fok", "ioc"] as const) {
         await buy.selectOption(choice);
@@ -86,6 +107,7 @@ for (const theme of ["dark", "light"]) {
       for (const choice of ["fok", "gtc", "ioc"] as const) {
         if (choice !== "fok") await sell.selectOption(choice);
         await sell.evaluate(control => control.scrollIntoView({ block: "center" }));
+        await focusDuration(sell);
         await checkDuration(sell, choice);
         await expect(amount(TERMINAL.sellForm)).toHaveValue("2");
       }
