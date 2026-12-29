@@ -52,6 +52,11 @@ function useWarningSpace() {
       const start = Math.max(0, region.getBoundingClientRect().bottom) + gap;
       const preferred = (header?.getBoundingClientRect().bottom ?? 0) + gap;
       let top = Math.max(start, Math.min(preferred, limit));
+      // Trade's first action row holds the market selector and view buttons.
+      // A notice must not make the first click wait for its timeout.
+      const market = region.parentElement?.querySelector("main .trade-actions");
+      const belowMarket = (market?.getBoundingClientRect().bottom ?? 0) + gap;
+      if (belowMarket <= limit) top = Math.max(top, belowMarket);
       const focus = document.activeElement;
       if (focus && focus !== document.body && !host.contains(focus)) {
         const control = focus.getBoundingClientRect();
