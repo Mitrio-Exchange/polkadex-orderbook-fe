@@ -110,3 +110,16 @@ describe.each([":root", '[data-theme="light"]'])("primary button in %s", theme =
     expect(css).toContain("--focus: rgba(230, 0, 122, 0.2)");
   });
 });
+
+describe.each([":root", '[data-theme="light"]'])("trade and removal labels in %s", theme => {
+  it("keeps at least 4.5:1 on both price settings and the fixed removal colour", () => {
+    const values = tokens(theme);
+    const reversed = tokens((theme === ":root" ? "" : theme) + '[data-updown="redup"]');
+    const label = values["on-action"];
+    expect(label).toEqual(theme === ":root" ? [6, 7, 10] : [255, 255, 255]);
+    expect(config.theme.extend.colors).toHaveProperty("on-action", "var(--on-action)");
+    for (const background of [values.up, values.down, reversed.up, reversed.down, values.failure]) {
+      expect(contrast(label, background)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
