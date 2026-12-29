@@ -363,7 +363,13 @@ for (const [width, theme] of [[320, "light"], [1280, "dark"]] as const) {
 for (const width of [320, 1280]) {
   test(`trading retries only the market list after an offline read at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 720 });
-    await page.route("https://**/*", route => route.abort());
+    const requests: string[] = [];
+    await page.route("https://**/*", route => {
+      const request = route.request();
+      if (new URL(request.url()).pathname.endsWith("/v1/markets") || request.method() !== "GET")
+        requests.push(request.method());
+      return route.abort();
+    });
     await page.routeWebSocket("wss://**/*", socket => socket.close());
     await page.goto("./#/trading/UnitVQ?view=simple");
     const main = page.getByRole("main");
@@ -378,9 +384,11 @@ for (const width of [320, 1280]) {
     await expect(retry).toBeVisible({ timeout: 900 });
     await retry.scrollIntoViewIfNeeded();
     await expect(retry).toBeInViewport({ ratio: 0.99 });
+    const before = requests.length;
     if (width === 320) await retry.click();
     else await retry.press("Enter");
     await expect(main.getByText(MARKET_SWITCH.failed)).toBeVisible({ timeout: 20000 });
+    await expect.poll(() => requests.slice(before), { timeout: 1500 }).toEqual(["GET"]);
     await expect(retry).toBeFocused();
     await expect(selector).toHaveValue("UnitVQ");
     await expect(page.getByText(/GET \/v1\/markets|Failed to fetch/i)).toHaveCount(0);
