@@ -140,6 +140,7 @@ export const settingReducer = (
     }
 
     case C.NOTIFICATION_DELETE_ALL: {
+      if (action.account !== account) return state;
       removeAllNotifications(account);
       const notifications = getNotifications(account);
       return {
@@ -168,6 +169,7 @@ export const settingReducer = (
     }
 
     case C.ALL_NOTIFICATION_MARK_AS_READ: {
+      if (action.account !== account) return state;
       const notifications = getNotifications(account).map((e) => ({
         ...e,
         active: false,

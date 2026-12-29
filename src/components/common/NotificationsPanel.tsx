@@ -57,7 +57,8 @@ export function NotificationsPanel() {
   // Keep the single-ID action for unambiguous rows. A grouped row or a
   // reused legacy ID needs its exact members from this render.
   const target = ({ id, sourceIndexes }: LogGroup) =>
-    id && sourceIndexes.length === 1 && notifications.filter(n => n?.id === id).length === 1
+    id && sourceIndexes.length === 1 && notifications[sourceIndexes[0]]?.id === id &&
+    notifications.filter(n => n?.id === id).length === 1
       ? id : sourceIndexes;
   const unread = unreadCount(entries);
   const badge = badgeLabel(unread);

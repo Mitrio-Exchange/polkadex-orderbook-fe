@@ -77,6 +77,11 @@ export type LogEntry = {
 
 const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 
+// Remember positions before dropping junk or sorting. Older lists can reuse
+// the same ID for different events, even at the same millisecond.
+type SourceEntry = LogEntry & { sourceIndex: number };
+export type LogGroup = LogEntry & { sourceIndexes: number[] };
+
 /**
  * Turn whatever is in storage into entries, dropping nothing usable.
  *
@@ -89,11 +94,6 @@ const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
  * An entry with no message is dropped, because a notification with nothing to
  * say is not one. Everything else is repaired rather than discarded.
  */
-// Remember positions before dropping junk or sorting. Older lists can reuse
-// the same ID for different events, even at the same millisecond.
-type SourceEntry = LogEntry & { sourceIndex: number };
-export type LogGroup = LogEntry & { sourceIndexes: number[] };
-
 export const normaliseLog = (raw: unknown): SourceEntry[] => {
   if (!Array.isArray(raw)) return [];
 

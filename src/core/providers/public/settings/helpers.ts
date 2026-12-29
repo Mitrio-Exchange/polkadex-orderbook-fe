@@ -73,9 +73,6 @@ const allAnnouncements = (): T.Notification[] => [
   ...remoteAnnouncements,
 ];
 
-const isAnnouncementId = (id: string) =>
-  allAnnouncements().some((n) => n.id === id);
-
 export const notificationKey = (account: string) => scopedKey(C.DEFAULTNOTIFICATIONNAME) + ":" + account;
 
 export const getNotifications = (account = ""): T.Notification[] => {
@@ -132,28 +129,37 @@ export const setNotifications = (notifications: T.Notification[], account = "") 
 // Match the displayed snapshot against a fresh read. An ID can occur on
 // unrelated legacy rows. The read flag can change in another tab and does
 // not change which event this is.
-function sameEvent(a: T.Notification, b: T.Notification) {
-  return a.id === b.id && a.date === b.date && a.type === b.type &&
-    a.message === b.message && a.description === b.description &&
-    a.category === b.category && a.href === b.href;
+// Compare the stored values even if a malformed field (such as a link)
+// was parsed into a new object on the second read.
+function eventKey({ id, date, type, message, description, category, href }: T.Notification) {
+  return JSON.stringify({ id, date, type, message, description, category, href });
+}
+
+// Announcements are dismissed by publication ID. The feed can also
+// contain General items, where a local event may reuse a published ID.
+function isPublished(item: T.Notification, key: string) {
+  return allAnnouncements().some(published => item.category === "Announcements"
+    ? published.id === item.id
+    : eventKey(published) === key);
 }
 
 export function updateNotificationSelection(
   { account, members }: T.NotificationSelection,
   action: "read" | "dismiss"
 ): T.Notification[] {
-  const pending = [...members];
+  const pending = members.map(eventKey);
   const dismissed: string[] = [];
   const next: T.Notification[] = [];
   for (const item of getNotifications(account)) {
-    const match = pending.findIndex(member => sameEvent(item, member));
+    const key = eventKey(item);
+    const match = pending.indexOf(key);
     if (match < 0) {
       next.push(item);
       continue;
     }
     pending.splice(match, 1);
     if (action === "read") next.push({ ...item, active: false });
-    else if (item.category === "Announcements" && isAnnouncementId(item.id)) dismissed.push(item.id);
+    else if (isPublished(item, key)) dismissed.push(item.id);
   }
   // A published announcement would otherwise come back on the next read.
   dismissAnnouncements(dismissed);

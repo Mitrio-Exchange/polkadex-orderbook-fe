@@ -84,13 +84,13 @@ export const SettingProvider: T.SettingComponent = ({
     [selection]
   );
   const onReadAllNotifications = useCallback(
-    () => dispatch(A.allNotificationMarkAsRead()),
-    []
+    () => dispatch(A.allNotificationMarkAsRead(state.notificationAccount)),
+    [state.notificationAccount]
   );
 
   const onClearNotifications = useCallback(
-    () => dispatch(A.notificationDeleteAll()),
-    []
+    () => dispatch(A.notificationDeleteAll(state.notificationAccount)),
+    [state.notificationAccount]
   );
 
   useEffect(() => {

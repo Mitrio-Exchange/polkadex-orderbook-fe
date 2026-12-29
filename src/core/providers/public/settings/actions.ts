@@ -54,6 +54,7 @@ export interface NotificationPush {
 }
 
 export interface NotificationDeleteAll {
+  account: string;
   type: typeof C.NOTIFICATION_DELETE_ALL;
 }
 
@@ -66,6 +67,7 @@ export interface NotificationMarkAsRead {
   payload: T.NotificationSelection;
 }
 export interface AllNotificationMarkAsRead {
+  account: string;
   type: typeof C.ALL_NOTIFICATION_MARK_AS_READ;
 }
 
@@ -171,8 +173,8 @@ export const notificationPush = (
   payload, account,
 });
 
-export const notificationDeleteAll = (): NotificationDeleteAll => ({
-  type: C.NOTIFICATION_DELETE_ALL,
+export const notificationDeleteAll = (account: string): NotificationDeleteAll => ({
+  type: C.NOTIFICATION_DELETE_ALL, account,
 });
 
 export const notificationDeleteById = (
@@ -189,8 +191,8 @@ export const notificationMarkAsRead = (
   payload,
 });
 
-export const allNotificationMarkAsRead = (): AllNotificationMarkAsRead => ({
-  type: C.ALL_NOTIFICATION_MARK_AS_READ,
+export const allNotificationMarkAsRead = (account: string): AllNotificationMarkAsRead => ({
+  type: C.ALL_NOTIFICATION_MARK_AS_READ, account,
 });
 
 export const checkHasExtension = (): CheckHasExtension => ({
