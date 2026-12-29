@@ -21,6 +21,18 @@ function bookSize(value: Figure, places?: number) {
   return amount.toFormat(Math.max(minimum, supplied));
 }
 
+// Keep separators with the preceding digits and give long fractions
+// break points in threes without adding any characters to the text.
+function sizeParts(size: string) {
+  const [integer, fraction] = size.split(".");
+  const parts = integer.split(",").map((part, i, all) => i < all.length - 1 ? part + "," : part);
+  if (fraction) {
+    parts[parts.length - 1] += ".";
+    parts.push(...(fraction.match(/.{1,3}/g) ?? []));
+  }
+  return parts;
+}
+
 /**
  * One side of the book, clickable.
  *
@@ -57,12 +69,10 @@ export function OrderbookSide({
           const grid = "grid grid-cols-2 gap-x-2 items-center px-3 py-0.5 text-xs w-full [overflow-wrap:anywhere]";
           const size = bookSize(Array.isArray(r) ? r[1] : r.amount ?? ("qty" in r ? r.qty : undefined), sizePlaces);
           const description = `${TERMINAL.size} ${size}`;
-          // Prefer a break after each comma. A long fraction can still wrap
-          // anywhere, and copying the cell picks up only the original text.
           const sizeCell = (
             <span className="text-right mono text-muted">
-              {size.split(",").map((part, index) => (
-                <Fragment key={index}>{index > 0 && <>,<wbr /></>}{part}</Fragment>
+              {sizeParts(size).map((part, index) => (
+                <Fragment key={index}>{index > 0 && <wbr />}{part}</Fragment>
               ))}
             </span>
           );
