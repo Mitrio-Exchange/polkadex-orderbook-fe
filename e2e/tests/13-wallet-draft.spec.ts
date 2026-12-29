@@ -1146,6 +1146,42 @@ for (const theme of ["light", "dark"]) {
   }
 }
 
+for (const theme of ["light", "dark"]) {
+  for (const size of [100, 200]) {
+    test(`Advanced keyboard return shows the Price label in ${theme} at 320px with ${size}% text`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 720 });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+      await page.goto("/trading/UnitVQ?view=simple");
+      await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+      await expect(page.getByRole("alert").filter({ hasText: SHELL.connectionLabels.unavailable })).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const form = main.getByRole("group", { name: TERMINAL.buyForm, exact: true });
+      const label = TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ");
+      const caption = form.getByText(label, { exact: true });
+      const price = form.getByRole("textbox", { name: label });
+      const duration = form.getByRole("combobox", { name: ORDER_OPTIONS.tif });
+      await price.fill("0.80");
+      await price.press("Tab");
+      await expect(duration).toBeFocused();
+      // A manual scroll leaves the field in view but its unit above the screen.
+      await price.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 2));
+      await expect(caption).not.toBeInViewport();
+      await page.keyboard.press("Shift+Tab");
+      await expect(price).toBeFocused();
+      await expect(price).toBeInViewport({ ratio: 1 });
+      await expect.soft(caption).toBeInViewport({ ratio: 1, timeout: 900 });
+      await expect(price).toHaveAccessibleName(label);
+      await expect(price).toHaveValue("0.80");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    });
+  }
+}
+
 for (const [width, size] of [[320, 100], [320, 200], [1280, 100], [1280, 200]] as const) {
   test(`Advanced keyboard focus clears navigation at ${width}px and ${size}% text`, async ({ page }) => {
     await page.setViewportSize({ width, height: 720 });
