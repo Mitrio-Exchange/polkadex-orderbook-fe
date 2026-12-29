@@ -33,7 +33,7 @@ Ratio against the page, the card and the raised surface. Words need 4.5, a mark 
 What follows from it:
 
 - Pink is a fill, a ring or an edge, never a small word. The active page in the phone menu is pink on the raised surface today, at 3.92 with the hover pink, which fails.
-- On the dark theme, white on the green and the red buttons fails today (3.19 and 3.48), and a dark label passes. On the light theme the buttons are darker: white passes there (5.06 and 7.83) and stays.
+- On the dark theme, #06070A labels give 6.31 on green and 6.16 on red. White would give 3.19 and 3.27. On the light theme, white labels give 5.06 and 7.83 on the darker fills.
 - On the light theme no palette green or red can be a word. The two darker shades in use today, #087F4C and #A41313, are not in the palette but pass. See decision 3.
 
 ## Tokens
