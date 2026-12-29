@@ -124,3 +124,40 @@ it("keeps the notice clear of the visible outage and releases its space on recov
     vi.unstubAllGlobals();
   }
 });
+
+it("puts a disconnected notice clear of the visible order headings and draft reminder", () => {
+  const host = document.createElement("div");
+  host.dataset.noticeHost = "";
+  const notice = document.createElement("li");
+  notice.dataset.sonnerToast = "";
+  notice.dataset.front = "true";
+  host.append(notice);
+  document.body.append(host);
+  try {
+    const { unmount } = render(<MemoryRouter><AppShell /></MemoryRouter>);
+    const main = screen.getByRole("main");
+    const band = main.parentElement!.firstElementChild!;
+    const market = document.createElement("div");
+    const reminder = document.createElement("div");
+    market.className = reminder.className = "trade-actions";
+    const sell = document.createElement("fieldset");
+    sell.dataset.side = "Ask";
+    const heading = document.createElement("h2");
+    heading.textContent = "Sell order";
+    sell.append(heading);
+    main.append(market, reminder, sell);
+
+    vi.spyOn(band, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 1280, 49));
+    vi.spyOn(notice, "getBoundingClientRect").mockReturnValue(new DOMRect(892, 199, 356, 78));
+    vi.spyOn(market, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 105, 1280, 78));
+    vi.spyOn(reminder, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 183, 1280, 32));
+    vi.spyOn(heading, "getBoundingClientRect").mockReturnValue(new DOMRect(998, 236, 260, 20));
+    window.dispatchEvent(new Event("scroll"));
+    const top = parseFloat(host.style.getPropertyValue("--notice-top"));
+    expect(top).toBeGreaterThanOrEqual(256);
+    expect(top + 78).toBeLessThanOrEqual(window.innerHeight);
+    unmount();
+  } finally {
+    host.remove();
+  }
+});
