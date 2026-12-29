@@ -18,6 +18,47 @@ const { cryptoWaitReady } = appRequire("@polkadot/util-crypto") as typeof import
 
 const savedAccountKey = [ACTIVE_ACCOUNT_KEY, process.env.VENUE_GENESIS_HASH, process.env.VENUE_ID].join(":");
 
+for (const theme of ["light", "dark"]) {
+  for (const width of [320, 1280]) {
+    test(`transfer direction switch keeps confirmation distinct in ${theme} at ${width}px`, async ({ page }) => {
+      await cryptoWaitReady();
+      const main = new Keyring({ type: "sr25519", ss58Format: 42 }).addFromUri("//Alice").address;
+      await page.addInitScript(({ key, main, theme }) => {
+        localStorage.setItem(key, JSON.stringify({ mainAddress: main, tradeAddress: "" }));
+        localStorage.setItem("nova-theme", theme);
+      }, { key: savedAccountKey, main, theme });
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.setViewportSize({ width, height: 720 });
+      await page.goto("./#/wallet/transfer?direction=to-trading");
+      const form = page.getByRole("main");
+      const add = form.getByRole("button", { name: move.toTrading, exact: true });
+      const sendBack = form.getByRole("button", { name: move.toWallet, exact: true });
+      const confirm = form.getByRole("button", { name: move.confirm, exact: true });
+      const text = theme === "dark" ? "rgb(255, 255, 255)" : "rgb(13, 13, 16)";
+      const fill = theme === "dark" ? "rgb(31, 34, 41)" : "rgb(236, 238, 242)";
+      for (const direction of [sendBack, add]) {
+        await direction.press("Enter");
+        await expect(direction).toHaveAttribute("aria-pressed", "true");
+        await expect.soft(direction).toBeFocused({ timeout: 900 });
+        const style = await direction.evaluate(el => {
+          const css = getComputedStyle(el);
+          return [css.backgroundColor, css.color, css.borderBottomColor, css.borderBottomWidth];
+        });
+        expect.soft(style).toEqual([fill, text, text, "2px"]);
+        await expect(confirm).toBeDisabled();
+        await expect(confirm).toHaveCSS("background-color", "rgb(230, 0, 122)");
+        for (const option of [add, sendBack]) {
+          const box = (await option.boundingBox())!;
+          expect.soft(box.height).toBeGreaterThanOrEqual(44);
+          expect.soft(box.x).toBeGreaterThanOrEqual(0);
+          expect.soft(box.x + box.width).toBeLessThanOrEqual(width);
+        }
+      }
+    });
+  }
+}
+
 test("restores an encrypted development key locally and recognizes it after reload", async ({ page }) => {
   await cryptoWaitReady();
   const keyring = new Keyring({ type: "sr25519", ss58Format: 88 });

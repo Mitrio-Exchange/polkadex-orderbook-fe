@@ -55,3 +55,13 @@ it("switches standalone labels and fills together without fading through low con
     expect(segment).not.toHaveClass("transition");
   }
 });
+
+it("reserves pink for the primary action beside a direction switch", () => {
+  const items = [{ value: "in", label: "Add funds" }, { value: "out", label: "Send to wallet" }];
+  render(<Segmented besidePrimary value="in" items={items} onChange={() => {}} />);
+  const selected = screen.getByRole("button", { pressed: true });
+  expect(selected).toHaveClass("bg-surface-2", "text-text", "border-current");
+  expect(selected).not.toHaveClass("bg-accent");
+  expect(selected.parentElement).toHaveClass("bg-surface");
+  expect(screen.getByRole("button", { pressed: false })).toHaveClass("text-muted");
+});

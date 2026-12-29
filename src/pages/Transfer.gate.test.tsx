@@ -186,6 +186,26 @@ describe("transfer", () => {
     expect(await screen.findByRole("alert")).toBeTruthy();
   });
 
+  it("keeps confirmation distinct from the selected direction", () => {
+    render("/wallet/transfer?direction=to-trading");
+    const selected = screen.getByRole("button", { name: M.toTrading, pressed: true });
+    expect(selected).toHaveClass("bg-surface-2", "text-text");
+    expect(screen.getByRole("button", { name: M.confirm })).toHaveClass("bg-accent");
+  });
+
+  it("preserves keyboard focus on the newly chosen direction without moving funds", async () => {
+    render("/wallet/transfer?direction=to-trading");
+    const user = userEvent.setup();
+    screen.getByRole("button", { name: M.toTrading }).focus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: M.toWallet })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("button", { name: M.toWallet, pressed: true })).toHaveFocus();
+    expect(screen.getByRole("heading", { name: M.sendTitle })).toBeVisible();
+    expect(depositMutate).not.toHaveBeenCalled();
+    expect(withdrawMutate).not.toHaveBeenCalled();
+  });
+
   it("opens in the direction the link asked for", async () => {
     render("/wallet/transfer?direction=to-funding");
     expect(screen.getByRole("button", { name: M.toWallet })).toHaveAttribute("aria-pressed", "true");
