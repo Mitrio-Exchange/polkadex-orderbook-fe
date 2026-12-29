@@ -1511,6 +1511,22 @@ for (const theme of ["light", "dark"]) {
       await expect(page.getByRole("dialog")).toHaveCount(0);
       await expect(connect).toBeFocused();
       await expect(progress).toBeVisible();
+      await page.keyboard.press("Tab");
+      if (width < 768) await page.keyboard.press("Tab");
+      // The last line of the step count can sit below Close, behind the phone bar.
+      const checkStep = async () => {
+        await expect(close).toBeFocused();
+        expect.soft(await progress.evaluate(async el => {
+          await new Promise(requestAnimationFrame);
+          const r = el.getBoundingClientRect();
+          return [r.top + 1, r.bottom - 1].every(y => el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+        })).toBe(true);
+      };
+      await checkStep();
+      await page.keyboard.press("Tab");
+      await expect(main.getByRole("button", { name: TERMS.connectWallet, exact: true })).toBeFocused();
+      await page.keyboard.press("Shift+Tab");
+      await checkStep();
     });
   }
 }
