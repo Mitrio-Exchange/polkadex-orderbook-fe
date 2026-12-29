@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { AMOUNT_INPUT } from "../../src/copy/amountInput";
+import { HISTORY } from "../../src/copy/history";
 import { ORDER_OPTIONS } from "../../src/copy/orderOptions";
 import { SIMPLE_TRADE } from "../../src/copy/simpleTrade";
 import { TERMINAL } from "../../src/copy/terminal";
@@ -63,9 +64,13 @@ test("Advanced wallet connection has a phone touch target before sign in", async
 });
 
 for (const theme of ["light", "dark"]) {
-  for (const [width, text] of [[320, 100], [320, 200], [768, 200], [1280, 100], [1280, 200]]) {
-    test(`Advanced keyboard return keeps the field and its unit together in ${theme} at ${width}px with ${text}% text`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 720 });
+  for (const [width, height, text] of [
+    [320, 720, 100], [320, 720, 200], [768, 720, 200], [1280, 720, 100], [1280, 720, 200],
+    // A wrapped header or a long caption can leave just enough room in landscape.
+    [768, 360, 200], [1280, 400, 200],
+  ]) {
+    test(`Advanced keyboard return keeps the field and its unit together in ${theme} at ${width}x${height}px with ${text}% text`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
       await page.goto(`/e2e/layout/index.html?connected&longTradeUnits&sizingBalance=long&text=${text}`);
       await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
       const main = page.getByRole("main");
@@ -84,9 +89,11 @@ for (const theme of ["light", "dark"]) {
         const draftPrice = buy ? "2.000" : "3.00";
         const draftAmount = buy ? "4.50" : "6.700";
 
+        const priceLabel = TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ");
+        const amountLabel = TERMINAL.tradeColumn(HISTORY.orderAmount, "WWWWWWWWWWWW");
         for (const [name, previous, next, bad, message, value] of [
-          ["Price (VQ)", market, duration, "1..2", AMOUNT_INPUT.price.format, draftPrice],
-          ["Amount (WWWWWWWWWWWW)", expires, share, "0", AMOUNT_INPUT.amount.zero, draftAmount],
+          [priceLabel, market, duration, "1..2", AMOUNT_INPUT.price.format, draftPrice],
+          [amountLabel, expires, share, "0", AMOUNT_INPUT.amount.zero, draftAmount],
         ] as const) {
           const field = form.getByRole("textbox", { name, exact: true });
           await field.fill(bad);
@@ -134,8 +141,8 @@ for (const theme of ["light", "dark"]) {
         if (wide) await expect(form.getByText(TERMINAL.active)).toBeVisible();
         else await expect(form.getByRole("button", { name: buy ? SIMPLE_TRADE.buy : SIMPLE_TRADE.sell, exact: true }))
           .toHaveAttribute("aria-pressed", "true");
-        await expect(form.getByRole("textbox", { name: /Price/ })).toHaveValue(draftPrice);
-        await expect(form.getByRole("textbox", { name: /Amount/ })).toHaveValue(draftAmount);
+        await expect(form.getByRole("textbox", { name: priceLabel, exact: true })).toHaveValue(draftPrice);
+        await expect(form.getByRole("textbox", { name: amountLabel, exact: true })).toHaveValue(draftAmount);
         await expect(page.getByRole("dialog")).toHaveCount(0);
       }
     });
