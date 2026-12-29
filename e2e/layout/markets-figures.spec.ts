@@ -66,6 +66,9 @@ for (const theme of ["light", "dark"]) {
             const lines = Array.from(range.getClientRects());
             return {
               content: label.content,
+              valueInset: lines[0].left - box.left,
+              innerGap: parseFloat(getComputedStyle(el).rowGap),
+              outerGap: parseFloat(getComputedStyle(el.parentElement!).rowGap),
               room: parseFloat(getComputedStyle(el).gridTemplateColumns),
               needed: ctx.measureText(el.getAttribute("data-label")!).width,
               fits: el.scrollWidth <= el.clientWidth + 1 && lines.every(r =>
@@ -78,6 +81,10 @@ for (const theme of ["light", "dark"]) {
             expect.soft(info.content).toBe(JSON.stringify(headings[i]));
             expect.soft(info.room + 1, headings[i] + " fits in one line").toBeGreaterThanOrEqual(info.needed);
           } else expect.soft(info.content).toBe("none");
+          if (width === 320 && text === 200) {
+            expect.soft(info.valueInset, "value starts under the label").toBeCloseTo(0, 0);
+            expect.soft(info.innerGap, "label is closer to its value than the next figure").toBeLessThan(info.outerGap);
+          }
           if (headings[i] === D.volume) expect.soft(info.rows, "sample volume fits without splitting digits").toBe(1);
           if (headings[i] === D.change) expect.soft(info.rows, "signed change stays together").toBe(1);
         }
@@ -107,5 +114,31 @@ for (const theme of ["light", "dark"]) {
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       });
     }
+  }
+}
+
+for (const theme of ["light", "dark"]) {
+  for (const text of [100, 200]) {
+    test(`Markets figures keep reverse focus below the desktop header in ${theme} at ${text}% text`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 720 });
+      const markets = Array.from({ length: 22 }, (_, index) => ({
+        id: `local:${index + 20}-local:7`, name: `COIN${index}/VQ`, last: "0.5",
+      }));
+      await page.route("**/layout-markets", route => route.fulfill({ json: markets }));
+      await page.goto(`/e2e/layout/index.html?marketsList&recoverMarkets&connected&text=${text}`);
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: MARKET_SWITCH.retry }).click();
+      const star = main.getByRole("button", { name: MARKET_SWITCH.addFavourite(markets[8].name) });
+      await star.focus();
+      await page.evaluate(() => document.fonts.ready.then(() => true));
+      // The row above is behind the sticky header. Only position the starting control.
+      await star.evaluate(el => scrollBy(0, el.getBoundingClientRect().top -
+        document.querySelector("header")!.getBoundingClientRect().bottom - 5));
+      await page.keyboard.press("Shift+Tab");
+      await checkAction(main.getByRole("button", { name: markets[7].name, exact: true }));
+      await page.keyboard.press("Shift+Tab");
+      await checkAction(main.getByRole("button", { name: MARKET_SWITCH.addFavourite(markets[7].name) }));
+    });
   }
 }
