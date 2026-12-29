@@ -15,7 +15,7 @@ type Props = {
   onAmount: (amount: string) => void;
 };
 
-const sizingFocus = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text focus-visible:shadow-[0_0_0_4px_var(--focus)]";
+const sizingFocus = "advanced-sizing-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text focus-visible:shadow-[0_0_0_4px_var(--focus)]";
 
 function Figure({ label, value }: { label: string; value: string }) {
   return <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-xs text-muted">
