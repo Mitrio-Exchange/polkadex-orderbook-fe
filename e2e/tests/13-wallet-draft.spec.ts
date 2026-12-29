@@ -908,6 +908,8 @@ test("Advanced grouping keeps both actions reachable when a second notice expand
   await front.click();
   await expect(stack).toHaveCount(0);
   await expect(grouping).toHaveValue("100");
+  await expect(retry).toHaveAccessibleDescription(TERMINAL.deepHint);
+  await expect(main.getByText(TERMINAL.deepHint)).toBeInViewport({ ratio: 1 });
 });
 
 test("Advanced book grouping stays reachable at 320px and large text", async ({ page }) => {

@@ -277,6 +277,16 @@ it("keeps both grouped book actions clear across focus, retry and reconnection",
     window.dispatchEvent(new Event("resize"));
     expect.soft(top()).toBeGreaterThanOrEqual(90);
     expect.soft(top() + 78).toBeLessThanOrEqual(380);
+
+    // In this shorter strip there is space for either control but not both.
+    // Tab order must take precedence over the static list of obstacles.
+    rect(retry, 125, 44);
+    bar.mockReturnValue(new DOMRect(0, 192, 320, innerHeight - 192));
+    window.dispatchEvent(new Event("resize"));
+    expect.soft(top() + 78).toBeLessThanOrEqual(121);
+    grouping.focus();
+    expect.soft(top()).toBeGreaterThanOrEqual(90);
+    expect.soft(top() + 78).toBeLessThanOrEqual(192);
     heading.remove();
     guidance.remove();
     window.dispatchEvent(new Event("scroll"));
