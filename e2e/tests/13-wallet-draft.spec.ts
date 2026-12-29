@@ -995,6 +995,103 @@ for (const theme of ["light", "dark"]) {
   });
 }
 
+for (const theme of ["light", "dark"]) {
+  for (const [width, size] of [[320, 100], [320, 200], [1280, 100], [1280, 200]]) {
+    for (const side of ["buy", "sell"]) {
+      test(`Advanced duration and Price label during reconnect on ${side} in ${theme} at ${width}px with ${size}% text`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 720 });
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await page.route("https://**/*", route => route.abort());
+        await page.routeWebSocket("wss://**/*", socket => socket.close());
+        await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+        await page.goto("/trading/UnitVQ?view=simple");
+        await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+        const main = page.getByRole("main");
+        await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+        const warning = page.getByRole("alert").filter({ hasText: SHELL.connectionLabels.unavailable });
+        const notice = page.locator('[data-sonner-toast][data-front="true"]').first();
+        const close = notice.locator("[data-close-button]");
+        await expect(warning).toBeVisible();
+        await expect(close).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        const choice = main.getByRole("button", { name: side === "sell" ? SIMPLE_TRADE.sell : SIMPLE_TRADE.buy, exact: true });
+        if (width === 320 && side === "sell") await choice.press("Enter");
+        const form = main.getByRole("group", { name: side === "sell" ? TERMINAL.sellForm : TERMINAL.buyForm, exact: true });
+        const label = TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ");
+        const caption = form.getByText(label, { exact: true });
+        const price = form.getByRole("textbox", { name: label });
+        const duration = form.getByRole("combobox", { name: ORDER_OPTIONS.tif });
+        const expires = form.getByRole("combobox", { name: ORDER_OPTIONS.expires });
+        const amount = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+        await amount.fill("8");
+        await price.fill("0.80");
+        await expires.selectOption("1h");
+        await price.focus();
+        // Read the price and duration together between the sticky edges.
+        await duration.evaluate((el, label) => {
+          const top = Math.max(0, document.querySelector("header")!.getBoundingClientRect().bottom);
+          const bottom = innerHeight - document.querySelector("nav.sticky")!.getBoundingClientRect().height;
+          const middle = (el.getBoundingClientRect().bottom + label.getBoundingClientRect().top) / 2;
+          window.scrollBy(0, middle - (top + bottom) / 2);
+        }, await caption.elementHandle());
+        const clear = async () => {
+          await page.evaluate(async () => {
+            await new Promise(requestAnimationFrame);
+            await new Promise(requestAnimationFrame);
+          });
+          for (const target of [caption, price, duration]) {
+            const hit = await target.evaluate(el => {
+              const r = el.getBoundingClientRect();
+              return [r.top + 1, r.top + r.height / 2, r.bottom - 1].every(y =>
+                el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+            });
+            expect.soft(hit, target.toString() + " stays reachable").toBe(true);
+          }
+        };
+        await clear();
+        await page.keyboard.press("Tab");
+        await expect(duration).toBeFocused();
+        await clear();
+        await page.keyboard.press("Shift+Tab");
+        await expect(price).toBeFocused();
+        // Hit the native control without scrolling it or waiting out the notice.
+        const menu = (await duration.boundingBox())!;
+        await page.mouse.click(menu.x + menu.width / 2, menu.y + menu.height / 2);
+        await page.keyboard.press("Escape");
+        await expect(duration).toBeFocused({ timeout: 500 });
+        await expect(close).toBeVisible();
+
+        // The connection warning leaves the layout before the notice expires.
+        await warning.evaluate(node => node.setAttribute("hidden", ""));
+        await expect(warning).toBeHidden();
+        await clear();
+        const target = (await close.boundingBox())!;
+        expect(target.width).toBeGreaterThanOrEqual(44);
+        expect(target.height).toBeGreaterThanOrEqual(44);
+        const bar = await page.locator("nav.sticky").boundingBox();
+        expect(target.y + target.height).toBeLessThanOrEqual(bar?.y ?? 720);
+        await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2);
+        await page.mouse.down();
+        expect(await close.boundingBox()).toEqual(target);
+        await page.mouse.up();
+        await expect(notice).toHaveCount(0, { timeout: 900 });
+        await caption.click();
+        await expect(price).toBeFocused();
+        await page.keyboard.press("Tab");
+        await expect(duration).toBeFocused();
+        await clear();
+        await expect(price).toHaveValue("0.80");
+        await expect(amount).toHaveValue("8");
+        await expect(duration).toHaveValue("gtc");
+        await expect(expires).toHaveValue("1h");
+        if (width === 320) await expect(choice).toHaveAttribute("aria-pressed", "true");
+        else await expect(form.getByText(TERMINAL.active)).toBeVisible();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+      });
+    }
+  }
+}
+
 for (const [width, size] of [[320, 100], [320, 200], [1280, 100], [1280, 200]] as const) {
   test(`Advanced keyboard focus clears navigation at ${width}px and ${size}% text`, async ({ page }) => {
     await page.setViewportSize({ width, height: 720 });

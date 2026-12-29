@@ -330,7 +330,7 @@ it("keeps the price, label and duration clear while editing a draft, including a
     rect(duration, 164, 46);
     rect(select, 164, 46);
     rect(expires, 423, 44);
-    const bar = rect(screen.getByRole("navigation", { name: HOME.mainPages }), 528, innerHeight - 528);
+    const bar = rect(screen.getByRole("navigation", { name: HOME.mainPages }), 532, innerHeight - 532);
     const top = () => parseFloat(host.style.getPropertyValue("--notice-top"));
     expires.focus();
     expect.soft(top()).toBeGreaterThanOrEqual(214);
@@ -340,7 +340,7 @@ it("keeps the price, label and duration clear while editing a draft, including a
     warning.mockReturnValue(new DOMRect());
     window.dispatchEvent(new Event("resize"));
     expect.soft(top()).toBe(initial);
-    expect(host.hasAttribute("data-advanced")).toBe(true);
+    expect.soft(host.hasAttribute("data-advanced")).toBe(true);
 
     // A second message expands on hover. Both messages must fit before
     // the active expiry, including when focus is back on the price.
@@ -354,7 +354,7 @@ it("keeps the price, label and duration clear while editing a draft, including a
     rect(expires, 300, 44);
     window.dispatchEvent(new Event("scroll"));
     expect.soft(top()).toBeGreaterThanOrEqual(348);
-    expect.soft(top() + 170).toBeLessThanOrEqual(528);
+    expect.soft(top() + 170).toBeLessThanOrEqual(532);
     second.remove();
 
     // Only the focused control can fit here. Keep its outline visible.
