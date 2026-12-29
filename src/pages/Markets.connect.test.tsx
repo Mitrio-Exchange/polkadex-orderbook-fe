@@ -111,7 +111,9 @@ it("keeps the reopened guide in this tab if storage rejects the change", async (
     await userEvent.click(screen.getByRole("button", { name: /show guide/i }));
     expect(connect()).toHaveFocus();
     expect(screen.getByText(TOUR.connectTitle)).toBeVisible();
-    expect(screen.getByRole("status")).toHaveTextContent(/could not save your choice/i);
+    const notice = screen.getByText(/could not save your choice/i);
+    expect(notice).toHaveAttribute("role", "status");
+    expect(notice).toBeVisible();
     expect(loadPreferences().dismissed).toBe(true);
     expect(state.open).not.toHaveBeenCalled();
   } finally {

@@ -991,6 +991,10 @@ for (const [width, size] of [[320, 100], [320, 200], [1280, 100], [1280, 200]] a
         expect.soft(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
       }
       await body.focus();
+      await page.keyboard.press("Shift+Tab");
+      await page.keyboard.press("Tab");
+      await expect(body).toBeFocused();
+      await expect.soft(body).toHaveCSS("outline-width", "2px", { timeout: 500 });
       await page.keyboard.press("Enter");
       await expect(page.getByRole("dialog")).toHaveCount(1);
       await expect(dialog.getByRole("heading", { name: CONNECT_WALLET.getWallet })).toBeVisible();
@@ -1030,6 +1034,8 @@ for (const [width, size] of [[320, 100], [320, 200], [1280, 100], [1280, 200]] a
       await expect(guide).toHaveCount(0);
       const show = main.getByRole("button", { name: /show guide/i });
       await expect(show).toBeVisible({ timeout: 800 });
+      const showBox = (await show.boundingBox())!;
+      expect.soft(Math.min(showBox.width, showBox.height)).toBeGreaterThanOrEqual(44);
       await show.press("Enter");
       await expect(guide).toBeVisible();
       await expect(body).toBeFocused();

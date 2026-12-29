@@ -1,6 +1,10 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
+import { TERMS } from "@/copy/terms";
+import { SHELL } from "@/copy/shell";
+import { TOUR } from "@/copy/tour";
+import { TOUR_STORAGE_KEY } from "@/lib/onboarding/tourStorage";
 import { TourCard } from "./TourCard";
 
 vi.mock("@orderbook/core/providers/public/settings", () => ({ useSettingsProvider: () => ({}) }));
@@ -28,4 +32,25 @@ it("marks completed guide steps in violet and keeps the step number visible", ()
   const bars = step.nextElementSibling!;
   expect(bars.firstElementChild).toHaveClass("bg-structure");
   expect(bars.lastElementChild).toHaveClass("bg-border");
+});
+
+it("offers the prompt only on Markets and hands focus back to the guide without connecting", async () => {
+  const facts = { isConnected: false, hasTradingAccount: false, hasBalance: false, hasTraded: false };
+  localStorage.setItem(TOUR_STORAGE_KEY, JSON.stringify({ dismissed: true }));
+  const standalone = render(<MemoryRouter><TourCard facts={facts} /></MemoryRouter>);
+  expect(screen.queryByText(SHELL.connectPrompt)).toBeNull();
+  standalone.unmount();
+
+  const props = { facts, withConnectPrompt: true };
+  render(<MemoryRouter><TourCard {...props} /></MemoryRouter>);
+  expect(screen.getByText(SHELL.connectPrompt)).toBeVisible();
+  const connect = () => screen.getByRole("button", { name: TERMS.connectWallet });
+  expect(connect()).not.toHaveFocus();
+  await userEvent.click(screen.getByRole("button", { name: /show guide/i }));
+  expect(screen.getByText(TOUR.connectTitle)).toBeVisible();
+  expect(screen.queryByText(SHELL.connectPrompt)).toBeNull();
+  expect(connect()).toHaveFocus();
+  await userEvent.click(screen.getByRole("button", { name: TOUR.close }));
+  expect(screen.getByText(SHELL.connectPrompt)).toBeVisible();
+  expect(connect()).toHaveFocus();
 });
