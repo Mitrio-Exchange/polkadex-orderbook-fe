@@ -5,6 +5,8 @@ import { beforeEach, describe, it, expect, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { TERMINAL } from "@/copy/terminal";
+import { SIMPLE_TRADE } from "@/copy/simpleTrade";
 import { MARKET_SWITCH } from "@/copy/marketSwitch";
 import { DAY_FIGURES } from "@/copy/dayFigures";
 import { ORDER_STATUS } from "@/copy/orderStatus";
@@ -191,6 +193,33 @@ describe("the Pro terminal", () => {
     expect(button("Buy")).toHaveAttribute("aria-pressed", "true");
     expect(button("Buy")).toHaveClass("bg-up", "text-on-action");
     expect(button("Buy")).toHaveFocus();
+  });
+
+  it("uses readable theme colours for native tick grouping without changing a sell draft", async () => {
+    await renderPro();
+    const user = userEvent.setup();
+    const grouping = screen.getByRole("combobox", { name: TERMINAL.grouping });
+    const pair = screen.getByRole("combobox", { name: MARKET_SWITCH.label });
+    const sell = screen.getByRole("button", { name: SIMPLE_TRADE.sell, exact: true });
+    await user.click(sell);
+    const price = screen.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+    const amount = screen.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+    await user.type(price, "3");
+    await user.type(amount, "2");
+    expect(grouping.tagName).toBe("SELECT");
+    expect(within(grouping).getAllByRole("option").map(option => option.textContent)).toEqual(["1x", "10x", "100x"]);
+    for (const multiple of ["10", "100", "1"]) {
+      await user.selectOptions(grouping, multiple);
+      expect(grouping).toHaveValue(multiple);
+      expect(screen.getByRole("button", { name: TERMINAL.useAsk(multiple, "VQ") })).toBeVisible();
+      expect(pair).toHaveValue(MARKET.id);
+      expect(sell).toHaveAttribute("aria-pressed", "true");
+      expect(price).toHaveValue("3");
+      expect(amount).toHaveValue("2");
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(data.place).not.toHaveBeenCalled();
+    }
+    expect(grouping).toHaveClass("bg-surface-2", "text-text", "border-muted", "focus-visible:outline-current");
   });
 
   it("gives tick grouping and grouped prices touch targets", async () => {
