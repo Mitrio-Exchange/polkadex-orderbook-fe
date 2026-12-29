@@ -342,8 +342,8 @@ it("keeps the price, label and duration clear while editing a draft, including a
     expect.soft(top()).toBe(initial);
     expect.soft(host.hasAttribute("data-advanced")).toBe(true);
 
-    // A second message expands on hover. Both messages must fit before
-    // the active expiry, including when focus is back on the price.
+    // A second message expands on hover. Both messages must fit below
+    // the expiry when focus is back on the price.
     const second = document.createElement("li");
     second.dataset.sonnerToast = "";
     second.dataset.visible = "true";
@@ -355,7 +355,28 @@ it("keeps the price, label and duration clear while editing a draft, including a
     window.dispatchEvent(new Event("scroll"));
     expect.soft(top()).toBeGreaterThanOrEqual(348);
     expect.soft(top() + 170).toBeLessThanOrEqual(532);
+    // A single notice would fit above Expires, but two need the
+    // remaining space below it, even while the price has focus.
+    rect(expires, 314, 44);
+    bar.mockReturnValue(new DOMRect(0, 552, 320, innerHeight - 552));
+    window.dispatchEvent(new Event("resize"));
+    expect.soft(top()).toBeGreaterThanOrEqual(362);
+    expect.soft(top() + 170).toBeLessThanOrEqual(552);
     second.remove();
+
+    // Once the heading leaves, the preferred top would cover just
+    // the caption, then just the input as the trader scrolls.
+    expires.focus();
+    rect(heading, -86, 44);
+    window.dispatchEvent(new Event("scroll"));
+    expect.soft(top()).toBeGreaterThanOrEqual(214);
+    rect(caption, -20, 16);
+    rect(price, 0, 90);
+    rect(duration, 104, 46);
+    rect(select, 104, 46);
+    window.dispatchEvent(new Event("scroll"));
+    expect.soft(top()).toBeGreaterThanOrEqual(154);
+    price.focus();
 
     // Only the focused control can fit here. Keep its outline visible.
     rect(heading, -86, 44);

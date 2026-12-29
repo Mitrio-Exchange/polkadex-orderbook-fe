@@ -995,6 +995,54 @@ for (const theme of ["light", "dark"]) {
   });
 }
 
+test("Advanced duration and Price label remain clear while two notices expand", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("https://**/*", route => route.abort());
+  await page.routeWebSocket("wss://**/*", socket => socket.close());
+  await page.goto("/trading/UnitVQ?view=simple");
+  await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+  const form = main.getByRole("group", { name: TERMINAL.buyForm, exact: true });
+  const label = TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ");
+  const caption = form.getByText(label, { exact: true });
+  const price = form.getByRole("textbox", { name: label });
+  const duration = form.getByRole("combobox", { name: ORDER_OPTIONS.tif });
+  await price.fill("0.80");
+  await price.press("Tab");
+  await expect(duration).toBeFocused();
+  await caption.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 40));
+  const stack = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+  const front = stack.first().locator("[data-close-button]");
+  await front.hover();
+  await expect(stack.filter({ hasText: MARKET_SWITCH.failed })).toBeVisible({ timeout: 15000 });
+  await expect(stack).toHaveCount(2);
+  await page.mouse.move(1, 1);
+  await expect(stack.first()).toHaveAttribute("data-expanded", "false");
+  const before = (await front.boundingBox())!;
+  await front.hover();
+  await expect(stack.last()).toHaveAttribute("data-expanded", "true");
+  expect(await front.boundingBox()).toEqual(before);
+  const bar = (await page.locator("nav.sticky").boundingBox())!;
+  for (const control of [caption, price, duration, ...await stack.locator("[data-close-button]").all()]) {
+    expect.soft(await control.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return [r.top + 1, r.bottom - 1].every(y => el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+    }), control.toString() + " is clear of both notices").toBe(true);
+    const box = (await control.boundingBox())!;
+    expect.soft(box.y + box.height).toBeLessThanOrEqual(bar.y);
+  }
+  await expect(duration).toBeFocused();
+  await front.click();
+  await expect(stack).toHaveCount(1);
+  await front.click();
+  await expect(stack).toHaveCount(0);
+  await expect(price).toHaveValue("0.80");
+  await expect(duration).toHaveValue("gtc");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
 for (const theme of ["light", "dark"]) {
   for (const [width, size] of [[320, 100], [320, 200], [1280, 100], [1280, 200]]) {
     for (const side of ["buy", "sell"]) {
