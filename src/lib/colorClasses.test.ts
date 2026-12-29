@@ -99,3 +99,14 @@ it.each([":root", '[data-theme="light"]'])("uses a dark, readable unread count i
   expect(contrast(values["on-attention"], values.attention)).toBeGreaterThanOrEqual(4.5);
   expect(config.theme.extend.colors).toHaveProperty("on-attention", "var(--on-attention)");
 });
+
+describe.each([":root", '[data-theme="light"]'])("primary button in %s", theme => {
+  it("keeps a readable label and a contrasting focus line on each surface", () => {
+    const values = tokens(theme);
+    expect(contrast(values["on-accent"], values.accent)).toBeGreaterThanOrEqual(4.5);
+    for (const ground of ["bg", "surface", "surface-2"]) {
+      expect(contrast(values.text, values[ground])).toBeGreaterThanOrEqual(3);
+    }
+    expect(css).toContain("--focus: rgba(230, 0, 122, 0.2)");
+  });
+});

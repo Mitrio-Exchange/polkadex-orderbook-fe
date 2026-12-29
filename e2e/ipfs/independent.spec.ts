@@ -283,3 +283,38 @@ for (const [theme, width, size] of [["dark", 1280, 100], ["light", 320, 100], ["
     await expect(page.getByRole("heading", { name: "Funds", exact: true })).toBeVisible();
   });
 }
+
+for (const theme of ["dark", "light"] as const) {
+  for (const width of [320, 1280]) {
+    test(`primary wallet button keeps its label readable on hover and keyboard focus in ${theme} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+      await page.goto("./#/markets");
+      const wallet = page.getByRole("banner").getByRole("button", { name: "Connect wallet", exact: true });
+      const pink = "rgb(230, 0, 122)";
+      const glow = /rgba\(230, 0, 122, 0\.2\).*4px/;
+      await expect(wallet).toHaveCSS("background-color", pink);
+      await wallet.hover();
+      await expect.soft(wallet).toHaveCSS("box-shadow", glow, { timeout: 1000 });
+      await expect.soft(wallet).toHaveCSS("background-color", pink, { timeout: 500 });
+      await expect(wallet).toHaveCSS("color", "rgb(255, 255, 255)");
+      await page.mouse.move(0, 0);
+      await expect(wallet).toHaveCSS("box-shadow", "none");
+      await wallet.focus();
+      await page.keyboard.press("Shift+Tab");
+      await page.keyboard.press("Tab");
+      await expect(wallet).toBeFocused();
+      await expect.soft(wallet).toHaveCSS("outline-width", "2px", { timeout: 500 });
+      await expect.soft(wallet).toHaveCSS("outline-color", theme === "light" ? "rgb(13, 13, 16)" : "rgb(255, 255, 255)", { timeout: 500 });
+      await expect.soft(wallet).toHaveCSS("box-shadow", glow, { timeout: 1000 });
+      await page.keyboard.press("Enter");
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await expect(wallet).toBeFocused();
+    });
+  }
+}
