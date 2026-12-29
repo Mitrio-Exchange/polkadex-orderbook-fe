@@ -32,6 +32,11 @@ describe("chart colours come from the theme variables", () => {
     for (const v of Object.values(c)) expect(v).toMatch(/^#[0-9a-f]{6}$/i);
   });
 
+  it("uses the approved red for fallback candles when the down colour is missing", () => {
+    const colours = candleColors(chartColors(reader({ "--down": "  " })));
+    expect(colours).toMatchObject({ downColor: "#ff4d4d", borderDownColor: "#ff4d4d", wickDownColor: "#ff4d4d" });
+  });
+
   it("colours every wick and border, not just the body", () => {
     const k = candleColors(chartColors(reader({ "--up": "#111111", "--down": "#222222" })));
     expect([k.upColor, k.borderUpColor, k.wickUpColor]).toEqual(["#111111", "#111111", "#111111"]);

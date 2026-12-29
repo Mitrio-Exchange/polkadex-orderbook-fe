@@ -67,10 +67,10 @@ The variables in `src/index.css` that carry each role today. "None" means no tok
 | Green | `--success` and `--up`, both #0CA564; #087F4C | dark value yes, as Success; light value no; Green (figures) #00E676 has no token | `--success` for good states; `--up` for rising prices, buys and the buy button |
 | Amber | `--attention` #FFA500 in both | yes | Spinner, waiting and attention dots, unread badge with dark `--on-attention` text |
 | Blue | `--info` #148FE8 in both | yes | Information dot in notices |
-| Red | `--failure` and `--down`, both #EB5757; #A41313 | no (#FF4D4D) | `--failure` for failures and removals; `--down` for falling prices, sells and the sell button |
+| Red | `--failure` and `--down`, both #FF4D4D on dark and #A41313 on light | dark value yes, light value approved for contrast (#448) | `--failure` for failures and removals; `--down` for falling prices, sells and the sell button |
 | Disabled | none | - | Opacity 0.4 to 0.6 |
 
-The shared Buy, Sell and key removal action buttons use `--on-action` for their labels. The dark theme pairs #06070A with the green and red fills. The light theme pairs white with their darker shades. These actions keep their fill on hover and show a solid outline for keyboard focus (#448).
+The selected Simple trade side and the shared Buy, Sell and key removal action buttons use `--on-action` for their labels. The dark theme pairs #06070A with the green and red fills. The light theme pairs white with their darker shades. These actions keep their fill on hover and show a solid outline for keyboard focus (#448).
 
 The red-up setting (`data-updown="redup"`) swaps `--up` and `--down`, so it changes prices, sides, and the buy and sell buttons. Failure text, success marks, notice dots and the removal button read `--success` and `--failure`, which nothing swaps (#388). `src/lib/priceColors.test.ts` lists every place that may read a price colour.
 
@@ -94,13 +94,11 @@ The colour literals in `src/` are in two files. Neutral values are left out.
 
 | File | Line | Value and use | What the guidelines say |
 |---|---|---|---|
-| `src/index.css` | 102, 146 | #EB5757, `--down` (dark) and `--up` when red means up | Failure is #FF4D4D |
 | `src/index.css` | 101, 147 | #0CA564, `--up` (dark) and `--down` when red means up | Right as Success; positive figures are #00E676 |
 | `src/index.css` | 106 | #EA268E, `--accent-2` (dark), hover and link text | Not a palette value |
 | `src/index.css` | 123, 151 | #087F4C, `--up` (light) and `--down` when red means up | Not a palette value |
 | `src/index.css` | 124, 150 | #A41313, `--down` (light) and `--up` when red means up | Not a palette value |
 | `src/index.css` | 127 | #9F005F, `--accent-2` (light), hover and link text | Not a palette value |
-| `src/lib/chart/theme.ts` | 24 | #EB5757, chart fallback for `--down` | Failure is #FF4D4D |
 | `src/lib/chart/theme.ts` | 23 | #0CA564, chart fallback for `--up` | Right as Success; positive figures are #00E676 |
 
 ### Shared tokens and components
@@ -127,7 +125,6 @@ The colour literals in `src/` are in two files. Neutral values are left out.
 | `src/features/simpleTrade/WaitingTrades.tsx` | 34, 57, 59, 114, 116, 122, 125, 134, 137, 138 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
 | `src/features/simpleTrade/WalletDraftFile.tsx` | 59 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
 | `src/features/simpleTrade/SimpleTrade.tsx` | 250 | Price movement or trade side: `--up` and `--down` text | Positive figures are #00E676 and `--up` is the success value; red is for failure or loss, so its use for a sell or a falling price is unclear |
-| `src/features/simpleTrade/SimpleTrade.tsx` | 287 | Buy and sell switch: filled green and red | Green is never a button; red is for failure or loss |
 | `src/features/simpleTrade/SimpleTrade.tsx` | 316 | Focus or active ring: `--accent-2` | The focus ring is rgba(230, 0, 122, 0.2) |
 | `src/features/simpleTrade/SimpleTrade.tsx` | 350 | Reason the trade cannot go on: `--failure` text | Invalid input is red; below a limit is amber: unclear |
 | `src/features/simpleTrade/SimpleTrade.tsx` | 530 | Result mark, needs attention: pink tint | Attention is amber |

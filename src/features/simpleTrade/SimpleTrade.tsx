@@ -289,8 +289,11 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
               aria-selected={side === s}
               onClick={() => setSide(s)}
               className={cn(
-                "py-2.5 rounded-lg text-sm font-semibold transition",
-                side === s ? (s === "buy" ? "bg-up text-white" : "bg-down text-white") : "text-muted hover:text-text"
+                // Leave the phone navigation and outline clear. Switch both colours together.
+                "py-2.5 rounded-lg text-sm font-semibold motion-safe:transition-shadow max-md:scroll-mb-[calc(40dvh+4px)]",
+                side === s
+                  ? cn("primary-action text-on-action", s === "buy" ? "bg-up" : "bg-down")
+                  : "text-muted hover:text-text"
               )}
             >
               {s === "buy" ? T.buy : T.sell}

@@ -280,6 +280,19 @@ describe("buying with the Simple view", () => {
     await userEvent.click(screen.getByRole("button", { name: T.done }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument(); expect(state.mutateAsync).toHaveBeenCalledTimes(1);
   });
+  it("uses the readable action label on the selected side as keyboard selection changes", async () => {
+    open();
+    const buy = screen.getByRole("tab", { name: T.buy });
+    const sell = screen.getByRole("tab", { name: T.sell });
+    expect(buy).toHaveClass("bg-up", "text-on-action");
+    expect(sell).toHaveClass("text-muted");
+    buy.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(sell).toHaveFocus();
+    expect(sell).toHaveClass("bg-down", "text-on-action");
+    expect(buy).toHaveClass("text-muted");
+  });
+
   it.each(["buy", "sell"] as const)("keeps a lost %s response uncertain and sends the user to history", async (side) => {
     state.mutateAsync.mockRejectedValue(new VenueError({ kind: "network", reason: "ProxyExpired", message: "lost response" }));
     open();

@@ -187,6 +187,51 @@ test("Simple tab accessibility follows the selected side in the browser", async 
   await expect(panel.getByRole("textbox", { name: /you sell/i })).toBeFocused();
 });
 
+for (const theme of ["dark", "light"]) {
+  for (const width of [320, 1280]) {
+    test(`Simple side labels keep contrast and keyboard focus in ${theme} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      const green = theme === "dark" ? "rgb(12, 165, 100)" : "rgb(8, 127, 76)";
+      const red = theme === "dark" ? "rgb(255, 77, 77)" : "rgb(164, 19, 19)";
+      const label = theme === "dark" ? "rgb(6, 7, 10)" : "rgb(255, 255, 255)";
+      for (const direction of ["greenup", "redup"]) {
+        await page.goto("/trading/UnitVQ?view=simple");
+        await page.evaluate(({ theme, direction }) => {
+          localStorage.setItem("nova-theme", theme);
+          localStorage.setItem("nova-updown", direction);
+        }, { theme, direction });
+        await page.reload();
+        const list = page.getByRole("tablist", { name: SIMPLE_TRADE.chooseSide });
+        const buy = list.getByRole("tab", { name: SIMPLE_TRADE.buy, exact: true });
+        const sell = list.getByRole("tab", { name: SIMPLE_TRADE.sell, exact: true });
+        await buy.focus();
+        for (const side of [sell, buy]) {
+          await page.keyboard.press(side === sell ? "ArrowRight" : "ArrowLeft");
+          await expect(side).toBeFocused();
+          await expect(side).toHaveAttribute("aria-selected", "true");
+          await expect(side).toHaveCSS("background-color", (side === buy) === (direction === "greenup") ? green : red);
+          await expect(side).toHaveCSS("color", label);
+          await expect(side).toHaveCSS("outline-style", "solid");
+          await expect(side).toHaveCSS("outline-width", "2px");
+          await expect(side).toBeInViewport({ ratio: 0.99 });
+          // A sticky navigation bar can obscure a focused tab that is inside the viewport.
+          expect.soft(await side.evaluate(tab => {
+            const { left, width, top, bottom } = tab.getBoundingClientRect();
+            return [top + 1, bottom - 1].every(y => tab.contains(document.elementFromPoint(left + width / 2, y)));
+          })).toBe(true);
+          for (const tab of [buy, sell]) {
+            const style = await tab.evaluate(el => {
+              const css = getComputedStyle(el);
+              return css.transitionDuration === "0s" ? "none" : css.transitionProperty;
+            });
+            expect.soft(style).not.toMatch(/(^|, )(all|color|background-color)(,|$)/);
+          }
+        }
+      }
+    });
+  }
+}
+
 test("Simple keyboard users can change side and reach the amount directly", async ({ page }) => {
   await page.goto("/trading/UnitVQ?view=simple");
   const main = page.getByRole("main");

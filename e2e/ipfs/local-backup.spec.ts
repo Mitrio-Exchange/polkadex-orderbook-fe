@@ -101,7 +101,7 @@ test("restores an encrypted development key locally and recognizes it after relo
     await page.setViewportSize({ width, height: 720 });
     for (const theme of ["dark", "light"]) {
       await page.evaluate(value => document.documentElement.setAttribute("data-theme", value), theme);
-      const red = theme === "dark" ? "rgb(235, 87, 87)" : "rgb(164, 19, 19)";
+      const red = theme === "dark" ? "rgb(255, 77, 77)" : "rgb(164, 19, 19)";
       const label = theme === "dark" ? "rgb(6, 7, 10)" : "rgb(255, 255, 255)";
       for (const direction of ["greenup", "redup"]) {
         await page.evaluate(value => document.documentElement.setAttribute("data-updown", value), direction);
