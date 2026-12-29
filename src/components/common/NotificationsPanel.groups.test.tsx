@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { StrictMode, useEffect } from "react";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
@@ -261,10 +261,20 @@ it("does not dismiss a different publication with a stored event's ID", async ()
   setRemoteAnnouncements([published]);
   setNotifications([newest, earlier], owner);
   const user = userEvent.setup();
-  mountPanel();
-  await user.click(await screen.findByRole("button", { name: SHELL.noticesUnread(1) }));
+  const panel = mountPanel();
+  const bell = await screen.findByRole("button", { name: SHELL.noticesUnread(1) });
+  await user.click(bell);
   await user.click(screen.getByRole("button", { name: SHELL.dismissNotice(newest.message) }));
   expect(getNotifications(owner)).toEqual([published]);
+  expect.soft(bell).toHaveAccessibleName(SHELL.noticesUnread(1));
+  expect.soft(screen.queryByText(published.message)).toBeVisible();
+  await user.keyboard("{Escape}");
+  await user.click(bell);
+  expect.soft(screen.queryByText(published.message)).toBeVisible();
+  panel.unmount();
+  mountPanel();
+  await user.click(await screen.findByRole("button", { name: SHELL.noticesUnread(1) }));
+  expect(screen.getByText(published.message)).toBeVisible();
 });
 
 it("consumes only as many identical copies as were displayed", async () => {
@@ -276,4 +286,29 @@ it("consumes only as many identical copies as were displayed", async () => {
   setNotifications([newest, newest, newest], owner);
   await user.click(screen.getByRole("button", { name: SHELL.dismissNotice(newest.message) }));
   expect(getNotifications(owner)).toEqual([newest]);
+});
+
+it("applies one dismissal only once under StrictMode if an identical copy arrived later", async () => {
+  setNotifications([newest, newest], owner);
+  const user = userEvent.setup();
+  render(
+    <StrictMode>
+      <MemoryRouter>
+        <SettingProvider defaultToast={{ onError: vi.fn(), onSuccess: vi.fn() }}>
+          <PanelForAccount />
+        </SettingProvider>
+      </MemoryRouter>
+    </StrictMode>
+  );
+  const bell = await screen.findByRole("button", { name: SHELL.noticesUnread(1) });
+  await user.click(bell);
+  expect(screen.getByText("x2")).toBeVisible();
+  setNotifications([newest, newest, newest], owner);
+  const write = vi.spyOn(Storage.prototype, "setItem");
+  await user.click(screen.getByRole("button", { name: SHELL.dismissNotice(newest.message) }));
+  expect.soft(write).toHaveBeenCalledTimes(1);
+  expect.soft(getNotifications(owner)).toEqual([newest]);
+  expect.soft(bell).toHaveAccessibleName(SHELL.noticesUnread(1));
+  expect(screen.getByText(newest.message)).toBeVisible();
+  expect(screen.queryByText("x2")).toBeNull();
 });
