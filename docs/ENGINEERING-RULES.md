@@ -278,11 +278,11 @@ for that; a single source is.
 
 ---
 
-## Rule 15. For MONEY work, no production code without a test that failed first
+## Rule 15. Commit a failing test before implementing a behaviour change
 
-**Changed 2026-12-24.** Testing and review match risk: MONEY, NORMAL or LIGHT
-(HANDOVER section 7). This rule in full binds MONEY work. NORMAL work gets its
-tests in the same pull request, in any order, and LIGHT work needs no new ones.
+Use test-first development for all behaviour changes, including UI and tooling.
+Review depth depends on risk. See [HANDOVER section 7](HANDOVER.md#7-testing-and-review-match-risk)
+and the [targeted browser checks](../e2e/README.md).
 
 **What happened.** When `scripts/check-tdd.sh` was written (2026-11-25), it was
 run over the pull requests already merged. PR #41 changed the number display

@@ -223,7 +223,7 @@ probes, all caught). The loop:
    the wrong value, the defect reproduced. A test never seen failing is not yet
    evidence. Record the red run in the PR (command and failure).
 2. **Green.** Write the smallest code that makes it pass, then run the full
-   suite with `.env.example` sourced.
+   local non-browser suite with `.env.example` sourced. Run targeted browser checks locally.
 3. **Prove the test bites (mutation probe).** Break the code on purpose (zero a
    quantity, flip a comparison, drop a check), confirm the test fails, restore
    it. Record the probes and their result. A test that still passes against

@@ -17,7 +17,7 @@ node e2e/scripts/browser.mjs layout "wallet menu stays on screen and closes with
 ```
 
 Choose one of `layout`, `wallet-draft`, `ipfs` or `maintenance` and a specific
-literal test title or distinctive phrase. The runner selects the public fixture,
+literal title phrase of at least two words. Leave out the spec filename. The runner selects the public fixture,
 uses the locked Playwright CLI and clears inherited browser overrides for the
 child process. Install once and repeat when the locked browser version changes.
 On macOS use `~/Library/Caches/ms-playwright`. Never install or run browser
@@ -54,6 +54,7 @@ On a host that reaches the gateway and the node on loopback (the private testnet
 cp .env.example .env                       # the build and the tests read the same VENUE_* values
 yarn install --frozen-lockfile && yarn build
 yarn vite preview --host 127.0.0.1 --port 5191 --strictPort &
+npm ci --prefix e2e
 node e2e/scripts/browser.mjs install
 cd e2e
 E2E_RUN_DIR=$PWD/.run npx playwright test
