@@ -443,6 +443,11 @@ button.history-csv {
 [data-notice-host][data-warning] [data-sonner-toast] {
   transition-property: opacity, box-shadow;
 }
+/* Sonner bridges gaps between stacked notices. Above the first one there
+   is no gap to bridge, and the invisible strip can intercept Try again. */
+[data-notice-host][data-warning][data-advanced] [data-sonner-toast][data-front="true"]::after {
+  pointer-events: none;
+}
 /* Sonner also translates the exiting front notice and expands its hit area. */
 [data-notice-host][data-warning] [data-sonner-toast][data-removed="true"][data-front="true"][data-swipe-out="false"] {
   transform: none;
