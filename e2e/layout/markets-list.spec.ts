@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { SHELL } from "../../src/copy/shell";
+import { LIST_STATE } from "../../src/copy/listState";
 import { MARKET_SWITCH } from "../../src/copy/marketSwitch";
 import { DEMO } from "../../src/copy/demo";
 
@@ -98,6 +100,60 @@ for (const theme of ["light", "dark"]) {
         if (query === "missing") await expect(main.getByText(MARKET_SWITCH.noMatch)).toBeVisible();
         else await expect(pair).toBeVisible();
       }
+    });
+  }
+}
+
+for (const theme of ["light", "dark"]) {
+  for (const [width, text] of [[320, 100], [320, 200], [1280, 100], [1280, 200]]) {
+    test(`Markets page recovers a search in ${theme} at ${width}px and ${text}% text`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      const reads: string[] = [];
+      let finish!: () => void;
+      const pending = new Promise<void>(resolve => { finish = resolve; });
+      await page.route("**/layout-markets", async route => {
+        reads.push(route.request().method());
+        await pending;
+        await route.fulfill({ json: [{ id: "local:1-local:7", name: "DOT/VQ", last: null, isFavourite: true }] });
+      });
+      await page.goto(`/e2e/layout/index.html?marketsList&recoverMarkets&connected&text=${text}`);
+      await page.evaluate(value => document.documentElement.setAttribute("data-theme", value), theme);
+      const main = page.getByRole("main");
+      const search = main.getByRole("textbox", { name: MARKET_SWITCH.search });
+      const retry = main.getByRole("button", { name: MARKET_SWITCH.retry });
+      await search.fill("dot");
+      await expect(main.getByRole("alert")).toHaveText(LIST_STATE.failed);
+      await expect(main.getByText(MARKET_SWITCH.noMatch)).toHaveCount(0);
+      await expect(retry).toBeVisible({ timeout: 1000 });
+      await page.keyboard.press("Tab");
+      const demo = main.getByRole("link", { name: DEMO.enter });
+      await expect(demo).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(retry).toBeFocused();
+      await expect(retry).toBeInViewport({ ratio: 0.99 });
+      const box = (await retry.boundingBox())!;
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      expect(await retry.evaluate(b => b.scrollWidth <= b.clientWidth + 1)).toBe(true);
+      await expect(retry).toHaveCSS("text-decoration-line", "underline");
+      if (width === 320) await retry.click();
+      else await page.keyboard.press("Enter");
+      await expect(main.getByRole("status", { name: SHELL.loading })).toBeVisible();
+      await expect(main.getByRole("status", { name: SHELL.loading })).toHaveCSS("opacity", "1");
+      await expect(retry).toHaveCSS("text-decoration-line", "none");
+      await expect(retry).toBeDisabled();
+      await expect(retry).toBeFocused();
+      await page.keyboard.press("Space");
+      if (text === 200) await demo.focus();
+      finish();
+      await expect(main.getByRole("button", { name: "DOT/VQ", exact: true })).toBeVisible();
+      await expect(main.getByRole("button", { name: MARKET_SWITCH.removeFavourite("DOT/VQ") })).toHaveAttribute("aria-pressed", "true");
+      await expect(main.getByRole("button", { name: "LONGASSETNAME/LONGQUOTENAME", exact: true })).toHaveCount(0);
+      await expect(search).toHaveValue("dot");
+      await expect(text === 200 ? demo : search).toBeFocused();
+      await expect(retry).toHaveCount(0);
+      await expect(main.getByRole("alert")).toHaveCount(0);
+      expect(reads).toEqual(["GET"]);
+      expect(await main.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     });
   }
 }
