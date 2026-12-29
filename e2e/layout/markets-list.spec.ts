@@ -153,6 +153,33 @@ for (const theme of ["light", "dark"]) {
       await expect(retry).toHaveCount(0);
       await expect(main.getByRole("alert")).toHaveCount(0);
       expect(reads).toEqual(["GET"]);
+      const figures = main.getByRole("cell");
+      await expect(figures).toHaveCount(4);
+      await expect(figures).toHaveText(["DOT/VQ", "-", "-", "-"]);
+      await page.evaluate(() => document.fonts.ready.then(() => true));
+      const headings = await main.getByRole("columnheader").allTextContents();
+      const layout = await figures.evaluateAll(cells => cells.slice(1).map(cell => {
+        const label = getComputedStyle(cell, "::before");
+        const style = getComputedStyle(cell);
+        const context = document.createElement("canvas").getContext("2d")!;
+        context.font = label.font;
+        // The first grid track holds the generated label. The row can also
+        // stack its value below the label, using the full track for both.
+        const room = parseFloat(style.gridTemplateColumns);
+        return {
+          label: label.content,
+          needed: context.measureText(cell.getAttribute("data-label")!).width,
+          room, fits: cell.scrollWidth <= cell.clientWidth + 1,
+        };
+      }));
+      for (const [index, item] of layout.entries()) {
+        const heading = headings[index + 1];
+        expect.soft(item.fits, heading + " stays in its cell").toBe(true);
+        if (width === 320) {
+          expect.soft(item.label).toBe(JSON.stringify(heading));
+          expect.soft(item.room + 1, heading + " fits without splitting a word").toBeGreaterThanOrEqual(item.needed);
+        }
+      }
       expect(await main.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     });
   }
