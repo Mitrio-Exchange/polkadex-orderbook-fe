@@ -70,13 +70,13 @@ export function NotificationsPanel() {
           unread > 0 ? SHELL.noticesUnread(unread) : SHELL.noticesRead
         }
         aria-expanded={open}
-        className="relative grid place-items-center w-[44px] h-[44px] rounded-lg text-muted hover:text-text hover:bg-surface-2 transition"
+        className="flex items-center justify-center gap-[4px] min-w-[44px] min-h-[44px] rounded-lg text-muted hover:text-text hover:bg-surface-2 transition"
       >
         <RiNotification3Line className="w-[20px] h-[20px]" />
         {badge && (
           <span
             aria-hidden="true"
-            className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 grid place-items-center rounded-full bg-attention text-on-attention text-[10px] font-bold"
+            className="min-w-4 min-h-4 px-[4px] grid place-items-center rounded-full bg-attention text-on-attention text-[0.625rem] font-bold"
           >
             {badge}
           </span>
