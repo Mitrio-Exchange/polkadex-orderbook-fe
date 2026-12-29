@@ -45,6 +45,7 @@ test("gradient: a mask fades content and is not a colour; the token setting allo
   assert.deepEqual(found("tokens.css", ":root { --brand: linear-gradient(var(--a), var(--b)); }"), ["1 gradient"]);
   assert.deepEqual(css(":root { --brand: linear-gradient(var(--a), var(--b)); }", { gradients: "token" }), ["1 gradient"]);
   assert.deepEqual(css(".a { background: var(--brand-gradient); }", { gradients: "token" }), []);
+  assert.deepEqual(found("theme.ts", "const t = { hero: 'linear-gradient(90deg, #E6007A, #6745D2)' };", { tokens: ["theme.ts"], gradients: "token" }), []);
 });
 
 test("colour: a fixed colour outside the token file is a break", () => {
@@ -63,6 +64,7 @@ test("colour: tokens, ids, anchors, numbers and comments are not colours", () =>
   assert.deepEqual(tsx("const a = document.querySelector('#dec-raw'); // #0ca564, see #388\nconst b = 'block #12338677 (#388)';"), []);
   assert.deepEqual(tsx('<a href="#facade">x</a>'), []);
   assert.deepEqual(css(".a { background: url(#abc123); }"), []);
+  assert.deepEqual(found("theme.ts", 'const c = { "--up": "#00e676" };', { tokens: ["theme.ts"] }), []);
 });
 
 test("layers: a z-index of 1000 or more is a break", () => {
@@ -90,6 +92,8 @@ test("focus: a visible replacement in the rule, the file or the classes is fine"
   assert.deepEqual(css(".a:focus-visible { outline: 2px solid var(--f); }"), []);
   assert.deepEqual(tsx('<input className="outline-none focus:border-accent" />'), []);
   assert.deepEqual(tsx('<input className="focus-visible:outline-none focus-visible:ring-2" />'), []);
+  assert.deepEqual(tsx("const I = styled.input`\n  outline: none;\n  &:focus { box-shadow: 0 0 0 2px red; }\n`;"), []);
+  assert.deepEqual(tsx("const I = styled.input`\n  outline: none;\n  &:focus { box-shadow: none; }\n`;"), ["2 focus"]);
 });
 
 test("small text: under 12 px is a break in px, rem and classes", () => {
@@ -119,6 +123,8 @@ test("other site: a script, a style or a tracker from elsewhere is a break", () 
   assert.deepEqual(css("@import url('https://fonts.example.com/a.css');"), ["1 other site"]);
   assert.deepEqual(tsx("gtag('event', 'x'); const u = 'https://www.googletagmanager.com/gtag/js';"), ["1 other site"]);
   assert.deepEqual(found("i.html", '<script type="module" src="/src/main.tsx"></script>\n<link rel="canonical" href="https://a.example/">'), []);
+  assert.deepEqual(found("i.html", "<p>No Google Analytics, Mixpanel, Hotjar or PostHog.</p>"), []);
+  assert.deepEqual(tsx("mixpanel.init(key);"), ["1 other site"]);
 });
 
 test("pressure: words that push people are breaks in text, not in comments or names", () => {
@@ -143,6 +149,7 @@ test("an exception needs its reason, on the line or the line above", () => {
 test("comments and strings do not confuse each other", () => {
   assert.deepEqual(tsx("const u = 'https://a.example'; const s = { zIndex: 9999 };"), ["1 layers"]);
   assert.deepEqual(tsx("<p>It's here</p>\nconst s = { zIndex: 9999 };"), ["2 layers"]);
+  assert.deepEqual(tsx("<p>It's here</p>\n// zIndex: 9999\n<p>It isn't</p>"), []);
   assert.deepEqual(tsx("/* a\n b zIndex: 9999 */\nconst s = { zIndex: 9999 };"), ["3 layers"]);
   assert.deepEqual(found("i.html", "<!-- z-index: 9999 -->\n<p style=\"z-index: 9999\">"), ["2 layers"]);
 });
@@ -226,7 +233,7 @@ test("this app's settings: its screens are read, its token file is where colours
   const { files, skip, tokens, gradients } = settings;
   for (const path of ["src/index.css", "src/pages/Trade.tsx", "src/copy/keyLock.ts", "index.html"]) assert.ok(files.test(path) && !skip.test(path), path);
   for (const path of ["src/pages/Trade.test.tsx", "src/copy/check.ts", "docs/UX.md", "design/a.html"]) assert.ok(!files.test(path) || skip.test(path), path);
-  assert.deepEqual(tokens, ["src/index.css"]);
+  assert.deepEqual(tokens, ["src/index.css", "src/lib/chart/theme.ts"]);
   assert.equal(gradients, "none");
   const root = join(here, "..");
   assert.equal(checkText("src/index.css", readFileSync(join(root, "src/index.css"), "utf8"), settings).length, 0);
