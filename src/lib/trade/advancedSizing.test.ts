@@ -58,6 +58,35 @@ it("refuses a whole per-lot price that lies between two venue ticks", () => {
 });
 
 describe("grouped order book", () => {
+  it.each([10, 100] as const)("keeps positive bids under the first %ix boundary as a range with their exact size", multiple => {
+    const bound = multiple === 10 ? "0.4" : "4";
+    const low = multiple === 10 ? "0.36" : "3.96";
+    const high = multiple === 10 ? "0.8" : "8";
+    const rows = [[low, "0.25"], [high, "2"], ["0.04", "9007199254740993.25"], [bound, "1"]];
+    const before = rows.map(row => [...row]);
+    expect(groupLevels(market, rows, "Bid", multiple)).toEqual([
+      [high, "2"], [bound, "1"], { below: bound, amount: "9007199254740993.5" },
+    ]);
+    expect(groupLevels(market, [[low, "0.25"]], "Ask", multiple)).toEqual([[bound, "0.25"]]);
+    expect(rows).toEqual(before);
+  });
+
+  it("preserves the first boundary in plain decimal text and never treats a zero or missing price as a range", () => {
+    const fine = { ...market, baseAsset: { decimal: 0 }, quoteAsset: { decimal: 38 },
+      orderTerms: { lot: "1", tick: "1", minNotional: "1" } };
+    const tick = "0." + "0".repeat(37) + "1";
+    expect(groupLevels(fine, [[tick, "1"]], "Bid", 10)).toEqual([{ below: "0." + "0".repeat(36) + "1", amount: "1" }]);
+    for (const price of ["0", "", "unknown"]) expect(groupLevels(fine, [[price, "1"]], "Bid", 10)).toBeNull();
+    expect(groupLevels({ ...fine, orderTerms: undefined }, [[tick, "1"]], "Bid", 10)).toBeNull();
+  });
+
+  it("does not present a truncated repeating first boundary as an exact price", () => {
+    const thirds = { baseAsset: { decimal: 0 }, quoteAsset: { decimal: 0 },
+      orderTerms: { lot: "3", tick: "1", minNotional: "1" } };
+    // A price of one per coin is three quote units per lot. The boundary is ten thirds.
+    expect(groupLevels(thirds, [["1", "3"]], "Bid", 10)).toBeNull();
+  });
+
   // One venue tick represents 0.04 per whole base coin on this market.
   it("rounds asks up and bids down, sums exact sizes before sorting, and keeps exact boundaries", () => {
     const rows = [["1.24","0.25"],["1.2","9007199254740993.25"],["1.28","0.5"]];

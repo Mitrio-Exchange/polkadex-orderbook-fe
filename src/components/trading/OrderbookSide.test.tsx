@@ -30,6 +30,25 @@ describe("clicking a row", () => {
     }
   });
 
+  it("describes a bid range without a price action and leaves normal bids selectable", async () => {
+    const onPick = vi.fn();
+    const boundary = ["0.4", "1.25"];
+    render(<OrderbookSide
+      rows={[boundary, { below: "0.4", amount: "9007199254740993.5" }]}
+      tone="up" onPick={onPick} quoteTicker="VQ" pricePlaces={2} sizePlaces={2}
+    />);
+    const label = screen.getByText("Below 0.4 VQ");
+    expect(label).toBeVisible();
+    expect(label.closest("button,[data-book-price]")).toBeNull();
+    expect(screen.getByText("9,007,199,254,740,993.50")).toBeVisible();
+    expect(screen.queryByText("0.00")).toBeNull();
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    await userEvent.click(label);
+    expect(onPick).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Use bid price 0.4 VQ" }));
+    expect(onPick).toHaveBeenCalledExactlyOnceWith(boundary);
+  });
+
   it("wraps long price and size values while preserving the exact selection", async () => {
     const raw = ["9007199254740993.02", "12345678901234567890.1234"];
     const onPick = vi.fn();

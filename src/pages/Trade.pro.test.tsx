@@ -334,6 +334,42 @@ describe("the Pro terminal", () => {
     expect(data.place).not.toHaveBeenCalled();
   });
 
+  it("shows bids below 100 ticks without selecting them or changing the sell draft", async () => {
+    const user = userEvent.setup();
+    await renderPro();
+    await user.click(screen.getByRole("button", { name: SIMPLE_TRADE.sell, exact: true }));
+    const price = screen.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+    const amount = screen.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+    await user.type(price, "3");
+    await user.type(amount, "2");
+    const group = screen.getByRole("combobox", { name: TERMINAL.grouping });
+    await user.selectOptions(group, "100");
+    const range = screen.getByText("Below 100 VQ");
+    expect(range).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Use bid price/ })).toBeNull();
+    await user.click(range);
+    const ask = screen.getByRole("button", { name: TERMINAL.useAsk("100", "VQ") });
+    ask.focus();
+    await user.keyboard("{ArrowDown}");
+    expect(ask).toHaveFocus();
+    expect(price).toHaveValue("3");
+    expect(amount).toHaveValue("2");
+    expect(screen.getByRole("button", { name: SIMPLE_TRADE.sell, exact: true })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("combobox", { name: MARKET_SWITCH.label })).toHaveValue(MARKET.id);
+    await user.selectOptions(group, "10");
+    expect(range).not.toBeInTheDocument();
+    const bid = screen.getByRole("button", { name: TERMINAL.useBid("20", "VQ") });
+    bid.focus();
+    await user.keyboard("{Enter}");
+    expect(price).toHaveValue("20");
+    await user.selectOptions(group, "1");
+    expect(screen.getByRole("button", { name: TERMINAL.useAsk("1", "VQ") })).toBeVisible();
+    expect(price).toHaveValue("20");
+    expect(amount).toHaveValue("2");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(data.place).not.toHaveBeenCalled();
+  });
+
   it("uses readable theme colours for native tick grouping without changing a sell draft", async () => {
     await renderPro();
     const user = userEvent.setup();
