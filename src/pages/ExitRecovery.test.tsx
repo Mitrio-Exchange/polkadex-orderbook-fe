@@ -127,6 +127,13 @@ it("links to recovery help while the network is unavailable", async () => {
   const link = screen.getByRole("link", { name: "Help with this page" });
   expect(link).toHaveAttribute("href", "/help?topic=recovery");
   expect(link).toHaveAttribute("target", "_blank");
+  const home = screen.getByRole("link", { name: T.home });
+  expect(home).toHaveAttribute("href", "/");
+  const nav = screen.getByRole("navigation");
+  expect(nav.querySelectorAll("a")).toHaveLength(2);
+  expect(nav.firstElementChild).toBe(link);
+  expect(nav.lastElementChild).toBe(home);
+  expect(nav).toHaveClass("flex", "flex-wrap", "gap-3");
 });
 
 it("says about how long until the way out opens, and that it can take longer", async () => {

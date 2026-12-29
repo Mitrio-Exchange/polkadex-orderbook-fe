@@ -180,8 +180,10 @@ export function ExitRecovery() {
           <Button variant="secondary" onClick={refresh}>{T.again}</Button>
         </>}
       </Card>
-      <HelpLink topic="recovery" />
-      <Link to="/" className="text-sm text-accent-2 underline">{T.home}</Link>
+      <nav className="flex flex-wrap gap-3">
+        <HelpLink topic="recovery" />
+        <Link to="/" className="text-sm text-accent-2 underline">{T.home}</Link>
+      </nav>
     </div>
   </main>;
 }
