@@ -19,7 +19,7 @@ export function OrderOptions({ value, onChange }: { value: Partial<Options>; onC
         {/* The closed native select cannot wrap. Let its selected text size the same hit area. */}
         <span className="relative inline-flex min-h-[46px] w-48 max-w-full items-center justify-between gap-2 rounded-lg border border-muted bg-surface-2 px-2 py-1.5 text-text focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-current">
           <span aria-hidden="true" className="min-w-0 whitespace-normal break-words">{O.tifs[o.tif]}</span>
-          <span aria-hidden="true" className="mb-1 h-2 w-2 shrink-0 rotate-45 border-b-2 border-r-2" />
+          <span aria-hidden="true" className="mb-1 h-2 w-2 shrink-0 rotate-45 border-b-2 border-r-2 border-current" />
           <select aria-label={O.tif} aria-describedby={tifHelp}
             value={o.tif} onChange={(e) => set({ tif: e.target.value as Options["tif"] })}
             className="absolute inset-0 h-full w-full min-w-0 cursor-pointer scroll-my-1 text-xs opacity-0 [color-scheme:dark] [[data-theme=light]_&]:[color-scheme:light]">
