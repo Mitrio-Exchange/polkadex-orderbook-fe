@@ -1,11 +1,25 @@
+import BigNumber from "bignumber.js";
+import { Fragment } from "react";
 import { TERMINAL } from "@/copy/terminal";
 import type { BidRange } from "@/lib/trade/advancedSizing";
 import { cn } from "@/ui";
-import { stepped } from "@/lib/format";
+import { figure, stepped } from "@/lib/format";
+import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
 import { fillLabel, fillablePrice, type BookRow } from "@/lib/trading/clickToFill";
 
 type Figure = string | number | null | undefined;
 type Row = Figure[] | { price?: Figure; amount?: Figure; qty?: Figure } | BidRange;
+
+// The lot gives a minimum width. Without it, stepped's fallback rounds via
+// a float, which can change even the integer part of a large size.
+function bookSize(value: Figure, places?: number) {
+  if (value == null || figure(value) === null) return UNKNOWN_FIGURE;
+  const raw = typeof value === "string" ? value.trim() : value;
+  const amount = new BigNumber(raw);
+  const supplied = typeof raw === "string" ? raw.split(".")[1]?.length ?? 0 : amount.decimalPlaces() ?? 0;
+  const minimum = places !== undefined && Number.isInteger(places) && places >= 0 && places <= 38 ? places : 0;
+  return amount.toFormat(Math.max(minimum, supplied));
+}
 
 /**
  * One side of the book, clickable.
@@ -41,19 +55,29 @@ export function OrderbookSide({
       <div className="grid shrink-0">
         {rows.map((r, i) => {
           const grid = "grid grid-cols-2 gap-x-2 items-center px-3 py-0.5 text-xs w-full [overflow-wrap:anywhere]";
+          const size = bookSize(Array.isArray(r) ? r[1] : r.amount ?? ("qty" in r ? r.qty : undefined), sizePlaces);
+          const description = `${TERMINAL.size} ${size}`;
+          // Prefer a break after each comma. A long fraction can still wrap
+          // anywhere, and copying the cell picks up only the original text.
+          const sizeCell = (
+            <span className="text-right mono text-muted">
+              {size.split(",").map((part, index) => (
+                <Fragment key={index}>{index > 0 && <>,<wbr /></>}{part}</Fragment>
+              ))}
+            </span>
+          );
           if ("below" in r) {
             // A pointer can rest focus here without activating the order
             // shortcut on Enter. Tab and price navigation skip this group.
-            const places = Math.max(sizePlaces ?? 0, r.amount.split(".")[1]?.length ?? 0);
             return (
-              <div key={i} role="group" aria-label={TERMINAL.bidsBelow(r.below, quoteTicker)} tabIndex={-1} className={grid}>
+              <div key={i} role="group" aria-label={TERMINAL.bidsBelow(r.below, quoteTicker)}
+                aria-description={description} tabIndex={-1} className={grid}>
                 <span aria-hidden="true" className={priceClass}>{TERMINAL.belowPrice(r.below, quoteTicker)}</span>
-                <span className="text-right mono text-muted">{stepped(r.amount, places)}</span>
+                {sizeCell}
               </div>
             );
           }
           const price = Array.isArray(r) ? r[0] : r.price;
-          const size = Array.isArray(r) ? r[1] : r.amount ?? r.qty;
           /*
             `stepped()` is for the eye and groups thousands. The value that reaches
             the price field comes from fillablePrice instead - see clickToFill.ts,
@@ -64,7 +88,7 @@ export function OrderbookSide({
               <span className={priceClass}>
                 {stepped(price, pricePlaces)}
               </span>
-              <span className="text-right mono text-muted">{stepped(size, sizePlaces)}</span>
+              {sizeCell}
             </>
           );
           if (fillablePrice(r) === null) {
@@ -81,6 +105,7 @@ export function OrderbookSide({
               data-book-price={tone}
               onClick={() => onPick(r)}
               aria-label={fillLabel(r, tone, quoteTicker)}
+              aria-description={description}
               className={cn(grid, "min-h-[44px] text-left hover:bg-price-highlight focus:bg-price-highlight",
                 "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-2")}
             >
