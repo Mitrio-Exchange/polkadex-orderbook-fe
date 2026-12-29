@@ -1,0 +1,110 @@
+import { expect, test, type Locator } from "@playwright/test";
+import { HISTORY } from "../../src/copy/history";
+import { ORDER_OPTIONS as O } from "../../src/copy/orderOptions";
+import { SIMPLE_TRADE } from "../../src/copy/simpleTrade";
+import { TERMINAL } from "../../src/copy/terminal";
+import { TERMS } from "../../src/copy/terms";
+import { contrast } from "./contrast";
+
+test.use({ reducedMotion: "reduce" });
+
+async function checkText(label: Locator, text: number, single: boolean) {
+  const metrics = await label.evaluate(el => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const lines = Array.from(range.getClientRects());
+    const box = el.getBoundingClientRect();
+    return {
+      rows: new Set(lines.map(rect => rect.top)).size,
+      fits: lines.every(r => r.left >= box.left - 1 && r.right <= box.right + 1 &&
+        r.top >= box.top - 1 && r.bottom <= box.bottom + 1),
+      size: parseFloat(getComputedStyle(el).fontSize),
+    };
+  });
+  const name = await label.innerText();
+  if (single) expect.soft(metrics.rows, name + " stays together").toBe(1);
+  expect.soft(metrics.fits, name + " fits").toBe(true);
+  expect.soft(metrics.size, name + " scales").toBeGreaterThanOrEqual(12 * text / 100);
+}
+
+async function tabTo(control: Locator) {
+  await control.page().keyboard.press("Tab");
+  await expect(control).toBeFocused({ timeout: 1000 });
+  const ring = await control.evaluate(el => {
+    const style = getComputedStyle(el);
+    const box = el.getBoundingClientRect();
+    return {
+      width: parseFloat(style.outlineWidth), style: style.outlineStyle,
+      colour: style.outlineColor, text: getComputedStyle(document.body).color,
+      hit: [box.top + 1, box.bottom - 1].every(y => document.elementFromPoint(box.x + box.width / 2, y) === el),
+    };
+  });
+  expect.soft(ring.hit, "control clear of sticky navigation").toBe(true);
+  expect.soft(ring.style).toBe("solid");
+  expect.soft(ring.width).toBeGreaterThanOrEqual(2);
+  expect.soft(ring.colour).toBe(ring.text);
+}
+
+for (const theme of ["light", "dark"]) {
+  for (const [width, text] of [[320, 100], [320, 200], [1280, 100], [1280, 200]]) {
+    for (const balance of ["unknown", "zero", "long"]) {
+      test(`Advanced sizing shows ${balance} in ${theme} at ${width}px with ${text}% text`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 720 });
+        await page.goto(`/e2e/layout/index.html?connected&sizingBalance=${balance}&text=${text}`);
+        await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+        const main = page.getByRole("main");
+        await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+        const enabled = balance === "long";
+        for (const buy of [true, false]) {
+          if (!buy && width === 320) await main.getByRole("button", { name: SIMPLE_TRADE.sell, exact: true }).click();
+          const form = main.getByRole("group", { name: buy ? TERMINAL.buyForm : TERMINAL.sellForm, exact: true });
+          const amount = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+          await form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") }).fill("2");
+          await amount.fill("3.1");
+          await page.evaluate(() => document.fonts.ready.then(() => true));
+          const available = form.getByText(O.available, { exact: true });
+          const value = available.locator("..").locator("span").last();
+          const expected = balance === "unknown" ? O.unknown :
+            (enabled ? "9,007,199,254,740,993.000000000000000001" : "0") + (buy ? " VQ" : " Unit");
+          await expect(value).toHaveText(expected, { timeout: 1000 });
+          await checkText(available, text, false);
+          await checkText(value, text, !enabled);
+          const labelBox = (await available.boundingBox())!;
+          const valueBox = (await value.boundingBox())!;
+          expect.soft(valueBox.x >= labelBox.x + labelBox.width || valueBox.y >= labelBox.y + labelBox.height).toBe(true);
+          const group = form.getByRole("group", { name: O.share });
+          const slider = form.getByRole("slider", { name: O.share });
+          await expect(slider).toBeEnabled({ enabled });
+          await expect(amount).toBeFocused();
+          for (const name of ["25%", "50%", "75%", "100%"]) {
+            const choice = group.getByRole("button", { name, exact: true });
+            await expect(choice).toBeEnabled({ enabled });
+            const box = (await choice.boundingBox())!;
+            expect.soft(Math.min(box.height, box.width), name).toBeGreaterThanOrEqual(44);
+            await checkText(choice, text, true);
+            if (enabled) {
+              await tabTo(choice);
+              const colours = await choice.evaluate(el => {
+                let card = el.parentElement!;
+                while (getComputedStyle(card).backgroundColor === "rgba(0, 0, 0, 0)") card = card.parentElement!;
+                return [getComputedStyle(el).borderColor, getComputedStyle(card).backgroundColor];
+              });
+              expect.soft(contrast(colours[0], colours[1]), name + " boundary").toBeGreaterThanOrEqual(3);
+            }
+          }
+          await expect(amount).toHaveValue("3.1");
+          if (enabled) {
+            await page.keyboard.press("Enter");
+            await expect(amount).toHaveValue(buy ? "4503599627370496.5" : "9007199254740993.000000000000000001");
+            await tabTo(slider);
+            await expect(slider).toHaveAttribute("aria-valuetext", "100%");
+            await page.keyboard.press("Shift+Tab");
+            await expect(group.getByRole("button", { name: "100%" })).toBeFocused();
+          }
+          await expect(page.getByRole("dialog")).toHaveCount(0);
+          expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        }
+      });
+    }
+  }
+}
