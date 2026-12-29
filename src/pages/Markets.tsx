@@ -5,7 +5,7 @@ import { TERMS } from "@/copy/terms";
 import { TERMINAL } from "@/copy/terminal";
 import { marketSearchTerms } from "@/lib/trading/marketOptions";
 import { SHELL } from "@/copy/shell";
-import { useMemo, useState } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DEMO } from "@/copy/demo";
 import { DEMO_PATH } from "@/lib/routes/appPaths";
 import { Link, useNavigate } from "react-router-dom";
@@ -29,11 +29,22 @@ import { favouriteLabel } from "@/lib/markets/favourites";
 
 export function Markets() {
   const navigate = useNavigate();
-  const { list, loading, isError, tickersRead } = useMarkets();
+  const { list, loading, isError, retryMarkets, tickersRead } = useMarkets();
   // The toggle and its localStorage persistence already existed in core;
   // nothing had ever called them. Despite the "Push" name it toggles.
   const { onUserFavoriteMarketPush } = useProfile();
   const [q, setQ] = useState("");
+  const searchId = useId();
+  const retry = useRef<HTMLButtonElement>(null);
+  const [requested, setRequested] = useState(false);
+  // Keep the same button through a pending read and a repeated failure. On
+  // success, move focus before removing it only if the visitor stayed there.
+  useLayoutEffect(() => {
+    if (!requested || loading || isError) return;
+    if (document.activeElement === retry.current) document.getElementById(searchId)?.focus();
+    setRequested(false);
+  }, [requested, loading, isError, searchId]);
+
   // Bumped when the tour is dismissed, so the CTA decision is re-made and the
   // banner takes over in the same render rather than after a reload.
   const [ctaEpoch, setCtaEpoch] = useState(0);
@@ -104,6 +115,7 @@ export function Markets() {
               <span className="relative block">
                 <RiSearchLine aria-hidden="true" className="pointer-events-none w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
                 <Input
+                  id={searchId}
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
                   className="pl-9 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current focus-visible:shadow-[0_0_0_4px_var(--focus)]"
@@ -132,9 +144,26 @@ export function Markets() {
             isError={isError}
             count={rows.length}
             emptyText={emptyText}
-            className="text-center py-12 text-sm"
+            className={isError || requested ? "flex justify-center text-center px-4 pt-6 pb-2 text-sm" : "text-center py-12 text-sm"}
           />
         </div>
+        {(isError || requested) && (
+          <div className="px-4 pb-6 text-center">
+            <button
+              type="button"
+              ref={retry}
+              aria-disabled={loading || !isError}
+              className="min-h-[44px] min-w-[44px] max-w-full text-sm font-semibold underline underline-offset-4 aria-disabled:no-underline aria-disabled:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-current"
+              onClick={() => {
+                if (loading || !isError) return;
+                setRequested(true);
+                void retryMarkets();
+              }}
+            >
+              {MARKET_SWITCH.retry}
+            </button>
+          </div>
+        )}
         {rows.length > 0 && (
           <div role="table" aria-label={TERMS.markets}>
             <div role="row" className={`markets-head grid ${columns} gap-2 px-4 py-3 text-xs font-semibold text-muted border-b border-border`}>
