@@ -27,6 +27,7 @@ it("keeps the primary fill behind its white label on hover", () => {
 it.each(["buy", "sell", "danger"] as const)("keeps the %s label readable without brightening its fill on hover", variant => {
   render(<Button variant={variant}>Confirm</Button>);
   const button = screen.getByRole("button", { name: "Confirm" });
+  expect(button).toHaveClass("primary-action");
   expect(button).toHaveClass("text-on-action");
   expect(button).not.toHaveClass("text-white");
   expect(button).not.toHaveClass("hover:brightness-110");
