@@ -1,10 +1,16 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { desktopNav } from "@/lib/routes/nav";
+import { SHELL } from "@/copy/shell";
+import { TERMS } from "@/copy/terms";
 import { HOME } from "@/copy/home";
 import { AppShell } from "./AppShell";
 
-vi.mock("./Header", () => ({ Header: () => null }));
+vi.mock("./Header", () => ({
+  Header: ({ onOpenMobileNav }: { onOpenMobileNav: () => void }) =>
+    <button type="button" onClick={onOpenMobileNav}>{SHELL.openMenu}</button>,
+}));
 vi.mock("./SettingsPanel", () => ({ SettingsPanel: () => null }));
 vi.mock("@/features/connect/ConnectWallet", () => ({ ConnectWallet: () => null }));
 vi.mock("@/components/account/LockedNotice", () => ({ LockedNotice: () => <p>locked notice</p> }));
@@ -395,4 +401,34 @@ it("keeps the price, label and duration clear while editing a draft, including a
   } finally {
     host.remove();
   }
+});
+
+it("keeps the phone drawer scrollable and closes it after choosing Funds", () => {
+  render(<MemoryRouter initialEntries={["/markets"]}><AppShell /></MemoryRouter>);
+  fireEvent.click(screen.getByRole("button", { name: SHELL.openMenu }));
+  const close = screen.getByRole("button", { name: SHELL.closeMenu });
+  expect.soft(close).toHaveClass("min-h-[44px]", "min-w-[44px]");
+  const drawer = close.parentElement!.parentElement!;
+  expect.soft(drawer).toHaveClass("max-w-full", "overflow-y-auto");
+  const funds = within(drawer).getByRole("link", { name: TERMS.funds });
+  fireEvent.click(funds);
+  expect(close).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: TERMS.funds })).toHaveAttribute("aria-current", "page");
+});
+
+it("takes keyboard focus into the phone drawer, contains Tab and returns to the opener on Escape", async () => {
+  render(<MemoryRouter><AppShell /></MemoryRouter>);
+  const trigger = screen.getByRole("button", { name: SHELL.openMenu });
+  trigger.focus();
+  await userEvent.keyboard("{Enter}");
+  const close = screen.getByRole("button", { name: SHELL.closeMenu });
+  expect.soft(close).toHaveFocus();
+  const menu = screen.getByRole("dialog", { name: HOME.mainPages });
+  await userEvent.tab({ shift: true });
+  expect(menu).toContainElement(document.activeElement as HTMLElement);
+  await userEvent.tab();
+  expect(close).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  expect(menu).not.toBeInTheDocument();
+  expect(trigger).toHaveFocus();
 });

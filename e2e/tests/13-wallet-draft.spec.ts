@@ -1399,6 +1399,138 @@ test("Advanced value labels fit with a long total at 320px and large text", asyn
   }
 });
 
+for (const [width, size] of [[320, 100], [320, 200], [320, 400], [767, 400], [768, 250], [1280, 400]]) {
+  test(`Markets keyboard reaches guide and Funds across the header breakpoint at ${width}px with ${size}% text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.goto("/markets");
+    await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+    const header = page.getByRole("banner");
+    const main = page.getByRole("main");
+    const guide = main.getByRole("button", { name: TOUR.close, exact: true });
+    const heading = main.getByRole("heading", { name: TERMS.markets, exact: true });
+    const opener = header.getByRole("button", { name: TERMS.connectWallet, exact: true });
+    await expect(guide).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    expect.soft(await heading.evaluate(el => el.getBoundingClientRect().right <= innerWidth && el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    const clearFocus = async (target: typeof guide) => {
+      await expect(target).toBeFocused();
+      expect.soft(await target.evaluate(async el => {
+        await new Promise(requestAnimationFrame);
+        const r = el.getBoundingClientRect();
+        return r.left >= 0 && r.right <= innerWidth && r.height >= 44 && r.width >= 44 &&
+          [r.top + 1, r.bottom - 1].every(y => el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+      }), await target.getAttribute("aria-label") ?? await target.innerText()).toBe(true);
+    };
+    await opener.focus();
+    await page.keyboard.press("Tab");
+    const menu = header.getByRole("button", { name: SHELL.openMenu });
+    if (width < 768) {
+      await clearFocus(menu);
+      await page.keyboard.press("Tab");
+    }
+    await clearFocus(guide);
+    await page.keyboard.press("Tab");
+    await clearFocus(main.getByRole("button", { name: TERMS.connectWallet, exact: true }));
+    await page.keyboard.press("Shift+Tab");
+    await clearFocus(guide);
+    await page.keyboard.press("Shift+Tab");
+    if (width >= 768) {
+      await clearFocus(opener);
+      await expect(header.getByRole("link", { name: TERMS.funds, exact: true })).toBeVisible();
+      await expect.soft(header).toHaveCSS("position", "sticky");
+    } else {
+      await clearFocus(menu);
+      await page.keyboard.press("Enter");
+      const close = page.getByRole("button", { name: SHELL.closeMenu });
+      await clearFocus(close);
+      await page.keyboard.press("Escape");
+      await expect(close).toHaveCount(0);
+      await clearFocus(menu);
+      await page.keyboard.press("Enter");
+      await clearFocus(close);
+      for (const name of [TERMS.home, TERMS.markets, TERMS.trade, TERMS.funds]) {
+        await page.keyboard.press("Tab");
+        const link = page.getByRole("link", { name, exact: true }).filter({ visible: true }).last();
+        await clearFocus(link);
+      }
+      await close.press("Enter");
+      await expect(close).toHaveCount(0);
+      await clearFocus(menu);
+    }
+  });
+}
+
+for (const theme of ["light", "dark"]) {
+  for (const [width, size] of [[320, 100], [320, 200], [320, 400], [1280, 100], [1280, 200], [1280, 400]]) {
+    test(`Markets scales the header action and guide step in ${theme} at ${width}px with ${size}% text`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+      await page.goto("/markets");
+      await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+      const main = page.getByRole("main");
+      const header = page.getByRole("banner");
+      const connect = header.getByRole("button", { name: TERMS.connectWallet, exact: true });
+      const progress = main.getByText(TOUR.step(1, 3), { exact: true });
+      const close = main.getByRole("button", { name: TOUR.close, exact: true });
+      await expect(main.getByRole("heading", { name: TOUR.connectTitle })).toBeVisible();
+      await expect(progress).toBeVisible();
+      await expect(connect).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+
+      for (const [target, base] of [[connect, 13], [progress, 11]] as const) {
+        const metrics = await target.evaluate(el => {
+          const box = el.getBoundingClientRect();
+          return {
+            font: parseFloat(getComputedStyle(el).fontSize),
+            fits: box.left >= 0 && box.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1 &&
+              el.scrollHeight <= el.clientHeight + 1,
+          };
+        });
+        expect.soft(metrics.font).toBeGreaterThanOrEqual(base * size / 100);
+        expect.soft(metrics.fits).toBe(true);
+      }
+      const step = (await progress.boundingBox())!;
+      const dismiss = (await close.boundingBox())!;
+      expect.soft(step.x + step.width <= dismiss.x || step.y + step.height <= dismiss.y).toBe(true);
+      for (const target of [connect, close]) {
+        const box = (await target.boundingBox())!;
+        expect.soft(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      }
+      expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await expect(connect).toHaveCSS("background-color", "rgb(230, 0, 122)");
+      await connect.press("Enter");
+      await expect(page.getByRole("dialog")).toHaveCount(1);
+      await expect(page.getByRole("dialog", { name: CONNECT_WALLET.title })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(connect).toBeFocused();
+      await expect(progress).toBeVisible();
+      await page.keyboard.press("Tab");
+      if (width < 768) await page.keyboard.press("Tab");
+      // The last line of the step count can sit below Close, behind the phone bar.
+      const checkStep = async () => {
+        await expect(close).toBeFocused();
+        expect.soft(await progress.evaluate(async el => {
+          await new Promise(requestAnimationFrame);
+          const r = el.getBoundingClientRect();
+          return [r.top + 1, r.bottom - 1].every(y => el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+        })).toBe(true);
+      };
+      await checkStep();
+      await page.keyboard.press("Tab");
+      await expect(main.getByRole("button", { name: TERMS.connectWallet, exact: true })).toBeFocused();
+      await page.keyboard.press("Shift+Tab");
+      await checkStep();
+    });
+  }
+}
+
 for (const [width, size] of [[320, 100], [320, 200], [1280, 100], [1280, 200]] as const) {
   for (const theme of ["light", "dark"]) {
     test(`Markets first visit keeps one primary wallet action at ${width}px in ${theme} at ${size}% text`, async ({ page }) => {

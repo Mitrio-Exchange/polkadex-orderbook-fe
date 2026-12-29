@@ -67,7 +67,7 @@ export function Markets() {
   const emptyText = all.length ? MARKET_SWITCH.noMatch : HOME.noMarkets;
 
   return (
-    <Page>
+    <Page className="max-md:px-[16px] [overflow-wrap:anywhere]">
       {/*
         Markets is the app's front door (AD-15). It is one of only two routes
         that work without a wallet, so an arriving visitor sees real prices

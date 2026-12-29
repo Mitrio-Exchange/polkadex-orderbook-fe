@@ -9,6 +9,7 @@ import {
 } from "@remixicon/react";
 
 import { Button, cn } from "@/ui";
+import { DialogPanel } from "@/ui/DialogPanel";
 import {
   buildLog,
   unreadCount,
@@ -56,7 +57,7 @@ export function NotificationsPanel() {
   const badge = badgeLabel(unread);
 
   return (
-    <div className="md:relative">
+    <div>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -69,13 +70,13 @@ export function NotificationsPanel() {
           unread > 0 ? SHELL.noticesUnread(unread) : SHELL.noticesRead
         }
         aria-expanded={open}
-        className="relative grid place-items-center w-9 h-9 rounded-lg text-muted hover:text-text hover:bg-surface-2 transition"
+        className="flex items-center justify-center gap-[4px] min-w-[44px] min-h-[44px] rounded-lg text-muted hover:text-text hover:bg-surface-2 transition"
       >
-        <RiNotification3Line className="w-5 h-5" />
+        <RiNotification3Line className="w-[20px] h-[20px]" />
         {badge && (
           <span
             aria-hidden="true"
-            className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 grid place-items-center rounded-full bg-attention text-on-attention text-[10px] font-bold"
+            className="min-w-4 min-h-4 px-[4px] grid place-items-center rounded-full bg-attention text-on-attention text-[0.625rem] font-bold"
           >
             {badge}
           </span>
@@ -93,12 +94,11 @@ export function NotificationsPanel() {
             element in the tree, at a z-index the panel beats.
           */}
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div
-            className="absolute right-4 md:right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] z-50 bg-surface border border-border rounded-xl shadow-2xl overflow-hidden"
-            role="dialog"
-            aria-label={SHELL.notices}
+          {/* Anchoring to the bell pushes the panel offscreen when wallet text grows. */}
+          <DialogPanel label={SHELL.notices} onClose={() => setOpen(false)}
+            className="fixed right-[16px] top-[64px] w-80 max-w-[calc(100vw-32px)] max-h-[calc(100dvh-80px)] z-50 bg-surface border border-border rounded-xl shadow-2xl overflow-y-auto [overflow-wrap:anywhere]"
           >
-            <div className="flex items-center justify-between px-4 py-3 border-b border-border">
+            <div className="flex flex-wrap items-center justify-between px-[16px] py-[12px] border-b border-border">
               <span className="text-sm font-bold">{SHELL.notices}</span>
               <div className="flex items-center gap-1">
                 {unread > 0 && (
@@ -107,30 +107,31 @@ export function NotificationsPanel() {
                     onClick={onReadAllNotifications}
                     aria-label={SHELL.markAllRead}
                     title={SHELL.markAllRead}
-                    className="grid place-items-center w-8 h-8 rounded-lg text-muted hover:text-text hover:bg-surface-2"
+                    className="grid place-items-center w-[44px] h-[44px] rounded-lg text-muted hover:text-text hover:bg-surface-2"
                   >
-                    <RiCheckDoubleLine className="w-4 h-4" />
+                    <RiCheckDoubleLine className="w-[16px] h-[16px]" />
                   </button>
                 )}
                 <button
                   type="button"
+                  autoFocus
                   onClick={() => setOpen(false)}
                   aria-label={SHELL.closeNotices}
-                  className="grid place-items-center w-8 h-8 rounded-lg text-muted hover:text-text hover:bg-surface-2"
+                  className="grid place-items-center w-[44px] h-[44px] rounded-lg text-muted hover:text-text hover:bg-surface-2"
                 >
-                  <RiCloseLine className="w-4 h-4" />
+                  <RiCloseLine className="w-[16px] h-[16px]" />
                 </button>
               </div>
             </div>
 
             {entries.length === 0 ? (
               /* Learnings 5.3: an empty state names the reason. */
-              <p className="px-4 py-6 text-xs text-muted leading-relaxed">
+              <p className="px-[16px] py-[24px] text-xs text-muted leading-relaxed">
                 {EMPTY_LOG_MESSAGE}
               </p>
             ) : (
               <>
-                <ul className="max-h-80 overflow-y-auto divide-y divide-border">
+                <ul className="divide-y divide-border">
                   {entries.map((entry, i) => (
                     <Row
                       key={entryKey(entry, i)}
@@ -141,14 +142,14 @@ export function NotificationsPanel() {
                     />
                   ))}
                 </ul>
-                <div className="px-4 py-3 border-t border-border">
+                <div className="px-[16px] py-[12px] border-t border-border">
                   <Button variant="ghost" size="sm" full onClick={onClearNotifications}>
                     {SHELL.clearNotices}
                   </Button>
                 </div>
               </>
             )}
-          </div>
+          </DialogPanel>
         </>
       )}
     </div>
@@ -177,14 +178,14 @@ function Row({
   const when = relativeTime(entry.date);
 
   return (
-    <li className={cn("px-4 py-3 flex gap-3", entry.active && "bg-surface-2/40")}>
+    <li className={cn("px-[16px] py-[12px] flex gap-[12px]", entry.active && "bg-surface-2/40")}>
       <span
         aria-hidden="true"
         className={cn("w-1.5 h-1.5 rounded-full mt-1.5 shrink-0", TONE_DOT[entry.tone])}
       />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
-          <span className="text-xs font-semibold truncate">{entry.message}</span>
+          <span className="text-xs font-semibold">{entry.message}</span>
           {/* The collapse is shown, not hidden - see notificationLog.ts. */}
           {entry.count > 1 && (
             <span className="text-[10px] text-muted shrink-0">x{entry.count}</span>
@@ -193,7 +194,7 @@ function Row({
         {entry.description && (
           <p className="text-xs text-muted mt-0.5 break-words">{entry.description}</p>
         )}
-        <div className="flex items-center gap-3 mt-1">
+        <div className="flex flex-wrap items-center gap-[12px] mt-1">
           {/* No time at all when the timestamp did not survive storage, rather
               than a plausible wrong one. */}
           {when && <span className="text-[10px] text-muted">{when}</span>}
@@ -224,9 +225,9 @@ function Row({
         type="button"
         onClick={onRemove}
         aria-label={SHELL.dismissNotice(entry.message)}
-        className="grid place-items-center w-6 h-6 shrink-0 rounded text-muted hover:text-text"
+        className="grid place-items-center w-[44px] h-[44px] shrink-0 rounded text-muted hover:text-text"
       >
-        <RiCloseLine className="w-3.5 h-3.5" />
+        <RiCloseLine className="w-[16px] h-[16px]" />
       </button>
     </li>
   );

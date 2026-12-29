@@ -176,3 +176,27 @@ describe("Header", () => {
     expect(screen.queryByRole("button", { name: "Connect Wallet" })).toBeNull();
   });
 });
+
+it("keeps a full-size header action before and after connecting without triggering logout", async () => {
+  state.address = "";
+  const signedOut = open();
+  const connect = screen.getByRole("button", { name: TERMS.connectWallet });
+  expect.soft(connect).toHaveClass("min-h-[44px]", "header-action");
+  expect(connect).toHaveClass("primary-action");
+  signedOut.unmount();
+
+  state.address = "5Main";
+  open();
+  const add = screen.getByRole("button", { name: TERMS.addFunds });
+  expect.soft(add).toHaveClass("min-h-[44px]", "header-action");
+  expect(add).not.toHaveClass("primary-action");
+  const wallet = screen.getByRole("button", { name: SHELL.wallet(state.address) });
+  await userEvent.click(wallet);
+  const actions = screen.getByRole("group", { name: SHELL.wallet(state.address) });
+  expect.soft(actions).toHaveClass("overflow-y-auto");
+  await userEvent.tab();
+  expect(screen.getByRole("button", { name: SHELL.thisDevice })).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  expect(wallet).toHaveFocus();
+  expect(state.logout).not.toHaveBeenCalled();
+});

@@ -148,3 +148,19 @@ it.each([undefined, { tx: {} }, { tx: { utility: { batchAll: vi.fn() } } }])(
     expect(state.open).not.toHaveBeenCalled();
   },
 );
+
+it("keeps the step ahead of Close and lets the Markets title reflow when text grows", async () => {
+  render(page());
+  const step = screen.getByText(TOUR.step(1, 3));
+  const close = button(TOUR.close);
+  const heading = screen.getByRole("heading", { name: TERMS.markets });
+  expect.soft(heading.closest(".flex-1")).toHaveClass("[overflow-wrap:anywhere]");
+  expect.soft(step.parentElement).toHaveClass("text-[0.6875rem]");
+  expect(step.compareDocumentPosition(close) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  close.focus();
+  await userEvent.tab();
+  expect(connect()).toHaveFocus();
+  await userEvent.tab({ shift: true });
+  expect(close).toHaveFocus();
+  expect(state.open).not.toHaveBeenCalled();
+});
