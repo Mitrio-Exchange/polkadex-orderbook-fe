@@ -13,8 +13,8 @@
    themeConfig.ts), not re-derived: primary #E6007A with its hover
    #EA268E and pressed #9F005F, the near-black levels #06070A,
    #131419, #1F2229, #2B303A, text #FFFFFF and #A8ADB7, success
-   #0CA564 and danger #EB5757. Ratios below are measured against
-   --surface.
+   #0CA564. The agreed failure red is #FF4D4D. Ratios below are
+   measured against --surface.
 
    WHERE THE PINK IS TEXT, IT IS THE HOVER PINK
    #E6007A on #131419 is 4.07, under the 4.5 floor for body text,
@@ -25,7 +25,7 @@
    The original had no light theme. On white, #E6007A itself passes
    (4.52) and the pressed #9F005F (7.96) is the darker hover; the
    P&L pair uses the original pressed shades, because the dark-theme
-   pair is 3.19 and 3.48 on white.
+   pair is 3.19 and 3.27 on white.
    ============================================================ */
 
 @font-face {
@@ -99,12 +99,12 @@
 
   /* Prices. Convention, not brand: which is which is the person's choice, below. */
   --up: #0ca564; /* 5.76 AA */
-  --down: #eb5757; /* 5.28 AA */
+  --down: #ff4d4d; /* 5.62 AA */
 
   /* What went well and what failed. The same values as prices, but no setting swaps them. */
   --success: #0ca564;
-  --failure: #eb5757;
-  --on-action: #06070a; /* 6.31 on green and 5.79 on red, including reversed prices */
+  --failure: #ff4d4d;
+  --on-action: #06070a; /* 6.31 on green and 6.16 on red, including reversed prices */
 
   /* brand */
   --focus: rgba(230, 0, 122, 0.2);
@@ -130,7 +130,7 @@
   --text: #0d0d10; /* 19.41 AAA */
   --muted: #575a60; /* 6.9 AA */
 
-  /* The original pressed shades: the dark-theme pair is 3.19 and 3.48 on white. */
+  /* The original pressed shades: the dark-theme pair is 3.19 and 3.27 on white. */
   --up: #087f4c; /* 5.06 AA */
   --down: #a41313; /* 7.83 AAA */
   --success: #087f4c;
@@ -163,7 +163,7 @@
   order of two colours.
 */
 [data-updown="redup"] {
-  --up: #eb5757;
+  --up: #ff4d4d;
   --down: #0ca564;
 }
 [data-theme="light"][data-updown="redup"] {

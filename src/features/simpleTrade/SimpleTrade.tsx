@@ -290,7 +290,9 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
               onClick={() => setSide(s)}
               className={cn(
                 "py-2.5 rounded-lg text-sm font-semibold transition",
-                side === s ? (s === "buy" ? "bg-up text-white" : "bg-down text-white") : "text-muted hover:text-text"
+                side === s
+                  ? cn("primary-action text-on-action", s === "buy" ? "bg-up" : "bg-down")
+                  : "text-muted hover:text-text"
               )}
             >
               {s === "buy" ? T.buy : T.sell}
