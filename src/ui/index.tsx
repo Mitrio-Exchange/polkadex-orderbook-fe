@@ -220,16 +220,19 @@ export function Segmented({
   onChange,
   items,
   className,
+  besidePrimary = false,
 }: {
   value: string;
   onChange: (v: string) => void;
   items: { value: string; label: ReactNode; side?: keyof typeof sideClasses }[];
   className?: string;
+  besidePrimary?: boolean;
 }) {
   return (
     <div
       className={cn(
-        "flex bg-surface-2 border border-border rounded-xl overflow-hidden",
+        "flex border border-border rounded-xl overflow-hidden",
+        besidePrimary ? "bg-surface" : "bg-surface-2",
         className
       )}
     >
@@ -244,8 +247,10 @@ export function Segmented({
             // Change the label and fill together to preserve contrast during selection.
             "motion-safe:transition-shadow",
             it.side && "focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text",
-            value !== it.value ? "text-muted hover:text-text"
-              : it.side ? sideClasses[it.side] : "bg-accent text-on-accent"
+            besidePrimary && "min-h-[44px] min-w-0 [overflow-wrap:anywhere] border-b-2 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-text",
+            value !== it.value ? cn("text-muted hover:text-text", besidePrimary && "border-transparent")
+              : it.side ? sideClasses[it.side]
+              : besidePrimary ? "bg-surface-2 text-text border-current" : "bg-accent text-on-accent"
           )}
         >
           {it.label}
