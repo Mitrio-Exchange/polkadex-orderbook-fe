@@ -83,3 +83,30 @@ for (const theme of ["dark", "light"]) {
     });
   }
 }
+
+for (const theme of ["dark", "light"]) {
+  for (const [width, text] of [[320, 200], [1280, 100]]) {
+    test(`Simple result opens with outcome and focus visible in ${theme} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      for (const [reason, headline] of [
+        ["traded", SIMPLE_TRADE.bought("1.9", "Unit", "4", "VQ")],
+        ["lost", SIMPLE_TRADE.unknownResult],
+        ["InsufficientFunds", SIMPLE_TRADE.failedBuy],
+        ["OutOfScopeMarket", SIMPLE_TRADE.failedBuy],
+      ] as const) {
+        await page.goto(`/e2e/layout/index.html?result=${reason}&text=${text}`);
+        await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+        const dialog = page.getByRole("dialog");
+        const done = dialog.getByRole("button", { name: SIMPLE_TRADE.done });
+        await expect(dialog).toHaveCSS("opacity", "1");
+        await page.evaluate(() => document.fonts.ready);
+        // Inspect the initial scroll position before any action can reveal the hidden control.
+        await expect(done).toBeFocused();
+        await expect.soft(dialog.getByText(headline, { exact: true }), reason)
+          .toBeInViewport({ ratio: 0.99, timeout: 700 });
+        await expect.soft(done, reason).toBeInViewport({ ratio: 0.99, timeout: 700 });
+        expect.soft(await dialog.evaluate(el => el.scrollWidth - el.clientWidth), reason).toBeLessThanOrEqual(1);
+      }
+    });
+  }
+}
