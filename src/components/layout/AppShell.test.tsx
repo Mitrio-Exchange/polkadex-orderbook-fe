@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { desktopNav } from "@/lib/routes/nav";
 import { AppShell } from "./AppShell";
@@ -154,6 +154,17 @@ it("puts a disconnected notice clear of the visible order headings and draft rem
     vi.spyOn(heading, "getBoundingClientRect").mockReturnValue(new DOMRect(998, 236, 260, 20));
     window.dispatchEvent(new Event("scroll"));
     const top = parseFloat(host.style.getPropertyValue("--notice-top"));
+
+    const close = document.createElement("button");
+    close.dataset.closeButton = "";
+    notice.append(close);
+    fireEvent.pointerDown(close);
+    vi.spyOn(market, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 105, 1280, 248));
+    window.dispatchEvent(new Event("scroll"));
+    expect.soft(parseFloat(host.style.getPropertyValue("--notice-top"))).toBe(top);
+    fireEvent.pointerCancel(close);
+    window.dispatchEvent(new Event("scroll"));
+    expect(parseFloat(host.style.getPropertyValue("--notice-top"))).toBeGreaterThan(353);
     expect(top).toBeGreaterThanOrEqual(256);
     expect(top + 78).toBeLessThanOrEqual(window.innerHeight);
     unmount();

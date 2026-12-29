@@ -188,6 +188,13 @@ for (const theme of ["light", "dark"]) {
           await target.evaluate(node => node.scrollIntoView({ block: "center" }));
         await expect.soft.poll(() => clear(target), { timeout: 450, intervals: [40] }).toBe(true);
       }
+      if (width === 1280) {
+        // Moving down over the price or amount field would just hide another part of the order.
+        const buy = main.getByRole("group", { name: TERMINAL.buyForm, exact: true });
+        const box = (await notice.boundingBox())!;
+        expect.soft(box.x + box.width).toBeLessThanOrEqual((await buy.boundingBox())!.x);
+        await expect.soft.poll(() => clear(intervals), { timeout: 450, intervals: [40] }).toBe(true);
+      }
       await expect(close).toBeVisible();
       if (theme === "light") await close.press("Enter");
       else {
