@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { DEFAULTNOTIFICATIONNAME } from "../../src/core/providers/public/settings/constants";
+import { HISTORY_TAB, historyLink } from "../../src/lib/routes/history";
 import { readFile } from "node:fs/promises";
 import { CHART_COPY } from "../../src/copy/chart";
 import { ADVANCED_TERMS } from "../../src/copy/advancedTerms";
@@ -1658,3 +1660,82 @@ for (const [width, size] of [[320, 100], [320, 200], [1280, 100], [1280, 200]] a
     });
   }
 }
+
+// Exercise the real provider and persistence. The layout fixture only observes callbacks.
+test.describe("grouped notices in storage", () => {
+  test.use({ hasTouch: true, reducedMotion: "reduce" });
+  const key = [DEFAULTNOTIFICATIONNAME, process.env.VENUE_GENESIS_HASH?.toLowerCase(), process.env.VENUE_ID, ""].join(":");
+  for (const theme of ["light", "dark"]) {
+    for (const [width, size] of [[320, 200], [375, 100], [768, 200], [1280, 100]]) {
+      test(`grouped notice actions persist in ${theme} at ${width}px and ${size}% text`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 720 });
+        await page.route("https://**/*", route => route.abort());
+        await page.routeWebSocket("wss://**/*", socket => socket.close());
+        const path = historyLink(HISTORY_TAB.orders);
+        await page.addInitScript(({ key, path, theme }) => {
+          localStorage.setItem("nova-theme", theme);
+          if (localStorage.getItem(key) !== null) return;
+          const event = {
+            id: "first", message: "Order filled", description: "12345678901234567890.125 PDEX at 1.20 USDT",
+            active: true, date: Date.now(), type: "Success", category: "General", href: path,
+          };
+          localStorage.setItem(key, JSON.stringify([
+            event, { ...event, id: "copy" },
+            { ...event, id: "later", message: "Another trade", date: event.date + 4000 },
+            { ...event, id: "another", message: "Another trade", date: event.date + 4010 },
+          ]));
+        }, { key, path, theme });
+        const scale = () => page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+        await page.goto("/markets");
+        await scale();
+        const bell = (count: number) => page.getByRole("button", { name: count ? SHELL.noticesUnread(count) : SHELL.noticesRead });
+        const panel = page.getByRole("dialog", { name: SHELL.notices });
+        const rows = panel.getByRole("listitem");
+        const first = rows.filter({ hasText: "Order filled" });
+        const next = rows.filter({ hasText: "Another trade" });
+        const stored = () => page.evaluate(k => JSON.parse(localStorage.getItem(k)!).map(
+          (n: { id: string; active: boolean }) => [n.id, n.active]).sort(), key);
+        await bell(2).press("Enter");
+        await expect(panel.getByRole("button", { name: SHELL.closeNotices })).toBeFocused();
+        await expect(panel.getByText("x2")).toHaveCount(2);
+        const before = await stored();
+        await page.keyboard.press("Tab");
+        await page.keyboard.press("Escape");
+        await expect(bell(2)).toBeFocused();
+        expect(await stored()).toEqual(before);
+        await bell(2).tap();
+        const read = next.getByRole("button", { name: SHELL.readNotice });
+        await page.keyboard.press("Tab");
+        await page.keyboard.press("Tab");
+        await expect(read).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expect.soft(read).toHaveCount(0, { timeout: 500 });
+        expect.soft(await stored()).toEqual([["another", false], ["copy", true], ["first", true], ["later", false]]);
+        await page.keyboard.press("Escape");
+        await expect(bell(1)).toBeFocused({ timeout: 900 });
+        await page.reload();
+        await scale();
+        await bell(1).tap();
+        await expect(next.getByRole("button", { name: SHELL.readNotice })).toHaveCount(0);
+        await next.getByRole("button", { name: SHELL.dismissNotice("Another trade") }).tap();
+        await expect(rows).toHaveCount(1);
+        await expect(first.getByText("x2")).toBeVisible();
+        expect(await stored()).toEqual([["copy", true], ["first", true]]);
+        await first.getByRole("link", { name: SHELL.openNotice }).tap();
+        await expect(panel).toHaveCount(0);
+        await expect(page).toHaveURL(url => url.pathname + url.search === path);
+        expect(await stored()).toEqual([["copy", false], ["first", false]]);
+        await page.reload();
+        await scale();
+        await bell(0).press("Enter");
+        await expect(rows).toHaveCount(1);
+        await expect(panel.getByRole("button", { name: SHELL.markAllRead })).toHaveCount(0);
+        await panel.getByRole("button", { name: SHELL.clearNotices }).tap();
+        await expect(panel.getByText(SHELL.noNotices)).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(bell(0)).toBeFocused();
+        expect(await stored()).toEqual([]);
+      });
+    }
+  }
+});

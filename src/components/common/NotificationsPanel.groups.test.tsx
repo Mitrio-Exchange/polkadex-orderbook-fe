@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -179,4 +179,22 @@ it("keeps a single event separate when an older store reuses its ID", async () =
   await user.click(await screen.findByRole("button", { name: SHELL.noticesUnread(2) }));
   await user.click(screen.getByRole("button", { name: SHELL.dismissNotice(newest.message) }));
   expect(getNotifications(owner)).toEqual([otherEvent]);
+});
+
+it.each(["read", "dismiss"] as const)("ignores a stale %s after the wallet changes", async action => {
+  let settings!: ReturnType<typeof useSettingsProvider>;
+  function Consumer() {
+    settings = useSettingsProvider();
+    return null;
+  }
+  render(<SettingProvider defaultToast={{ onError: vi.fn(), onSuccess: vi.fn() }}>
+    <Consumer />
+  </SettingProvider>);
+  act(() => settings.onNotificationAccountChanged(owner));
+  const stale = action === "read" ? settings.onReadNotification : settings.onRemoveNotification;
+  act(() => settings.onNotificationAccountChanged(other));
+  act(() => stale(newest.id));
+  expect(settings.notifications).toEqual([newest, earlier]);
+  expect(getNotifications(other)).toEqual([newest, earlier]);
+  expect(getNotifications(owner)).toEqual([newest, earlier, unrelated, separate]);
 });
