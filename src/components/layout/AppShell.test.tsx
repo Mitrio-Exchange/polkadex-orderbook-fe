@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { desktopNav } from "@/lib/routes/nav";
 import { AppShell } from "./AppShell";
@@ -122,5 +122,96 @@ it("keeps the notice clear of the visible outage and releases its space on recov
   } finally {
     host.remove();
     vi.unstubAllGlobals();
+  }
+});
+
+it("puts a disconnected notice clear of the visible order headings and draft reminder", () => {
+  const host = document.createElement("div");
+  host.dataset.noticeHost = "";
+  const notice = document.createElement("li");
+  notice.dataset.sonnerToast = "";
+  notice.dataset.front = "true";
+  host.append(notice);
+  document.body.append(host);
+  try {
+    const { unmount } = render(<MemoryRouter><AppShell /></MemoryRouter>);
+    const main = screen.getByRole("main");
+    const band = main.parentElement!.firstElementChild!;
+    const market = document.createElement("div");
+    const reminder = document.createElement("div");
+    market.className = reminder.className = "trade-actions";
+    const sell = document.createElement("fieldset");
+    sell.dataset.side = "Ask";
+    const heading = document.createElement("h2");
+    heading.textContent = "Sell order";
+    sell.append(heading);
+    main.append(market, reminder, sell);
+
+    vi.spyOn(band, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 1280, 49));
+    vi.spyOn(notice, "getBoundingClientRect").mockReturnValue(new DOMRect(892, 199, 356, 78));
+    vi.spyOn(market, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 105, 1280, 78));
+    vi.spyOn(reminder, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 183, 1280, 32));
+    vi.spyOn(heading, "getBoundingClientRect").mockReturnValue(new DOMRect(998, 236, 260, 20));
+    window.dispatchEvent(new Event("scroll"));
+    const top = parseFloat(host.style.getPropertyValue("--notice-top"));
+
+    const close = document.createElement("button");
+    close.dataset.closeButton = "";
+    notice.append(close);
+    fireEvent.pointerDown(close);
+    vi.spyOn(market, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 105, 1280, 248));
+    window.dispatchEvent(new Event("scroll"));
+    expect.soft(parseFloat(host.style.getPropertyValue("--notice-top"))).toBe(top);
+    fireEvent.pointerCancel(close);
+    expect.soft(parseFloat(host.style.getPropertyValue("--notice-top"))).toBeGreaterThan(353);
+    window.dispatchEvent(new Event("scroll"));
+    expect(parseFloat(host.style.getPropertyValue("--notice-top"))).toBeGreaterThan(353);
+    expect(top).toBeGreaterThanOrEqual(256);
+    expect(top + 78).toBeLessThanOrEqual(window.innerHeight);
+    unmount();
+  } finally {
+    host.remove();
+  }
+});
+
+it.each(["release", "cancel", "blur"])("holds Close across reconnection until %s", async action => {
+  const host = document.createElement("div");
+  host.dataset.noticeHost = "";
+  const notice = document.createElement("li");
+  notice.dataset.sonnerToast = "";
+  notice.dataset.front = "true";
+  const close = document.createElement("button");
+  close.dataset.closeButton = "";
+  notice.append(close);
+  host.append(notice);
+  document.body.append(host);
+  try {
+    render(<MemoryRouter><AppShell /></MemoryRouter>);
+    const main = screen.getByRole("main");
+    const side = document.createElement("fieldset");
+    side.dataset.side = "Ask";
+    main.append(side);
+    const bounds = vi.spyOn(main.parentElement!.firstElementChild!, "getBoundingClientRect");
+    bounds.mockReturnValue(new DOMRect(0, 0, 1280, 49));
+    window.dispatchEvent(new Event("scroll"));
+    const top = () => host.style.getPropertyValue("--notice-top");
+    const initial = top();
+    expect(initial).not.toBe("");
+    const pointer = (type: string, id: number) =>
+      fireEvent(close, Object.assign(new Event(type, { bubbles: true }), { pointerId: id }));
+    pointer("pointerdown", 3);
+    bounds.mockReturnValue(new DOMRect(0, 0, 1280, 0));
+    window.dispatchEvent(new Event("resize"));
+    expect.soft(top()).toBe(initial);
+    expect.soft(host.hasAttribute("data-advanced")).toBe(true);
+    pointer("pointerup", 4);
+    window.dispatchEvent(new Event("scroll"));
+    expect.soft(top()).toBe(initial);
+    if (action === "blur") window.dispatchEvent(new Event("blur"));
+    else pointer(action === "release" ? "pointerup" : "pointercancel", 3);
+    await waitFor(() => expect(top()).toBe(""));
+    expect(host.hasAttribute("data-advanced")).toBe(false);
+  } finally {
+    host.remove();
   }
 });
