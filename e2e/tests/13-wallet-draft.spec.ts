@@ -813,6 +813,17 @@ for (const theme of ["light", "dark"]) {
       await expect(error).toBeVisible();
       await expect(retry).toHaveAttribute("aria-disabled", "false");
       await checkTargets();
+      // A notice's invisible hover area must not take the last few pixels
+      // of the button. Use screen coordinates so Playwright cannot scroll it.
+      const edge = (await retry.boundingBox())!;
+      await retry.evaluate(button => button.addEventListener("click", () => {
+        button.dataset.receivedClick = "true";
+      }, { once: true }));
+      await page.mouse.click(edge.x + edge.width / 2, edge.y + edge.height - 2);
+      await expect(retry).toHaveAttribute("data-received-click", "true", { timeout: 400 });
+      await expect(error).toBeVisible();
+      await expect(retry).toHaveAttribute("aria-disabled", "false");
+      await expect(notice).toBeVisible();
       await page.keyboard.press("Shift+Tab");
       await expect(grouping).toBeFocused();
       await expect(grouping).toHaveCSS("outline-width", "2px");
