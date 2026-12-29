@@ -27,6 +27,22 @@ for (const theme of ["dark", "light"] as const) {
     await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; animation: none !important; }" });
   };
 
+  test(`wallet menu colours stay neutral for either price direction, ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: theme === "light" ? 320 : 1280, height: 720 });
+    await open(page, "header&connected");
+    const wallet = page.getByRole("button", { name: new RegExp("^" + SHELL.wallet("")) });
+    const marker = wallet.locator(".rounded-full");
+    const muted = theme === "light" ? "rgb(87, 90, 96)" : "rgb(168, 173, 183)";
+    const text = theme === "light" ? "rgb(13, 13, 16)" : "rgb(255, 255, 255)";
+    expect.soft(await inBoth(page, () => paint(marker, "background-color"))).toEqual({ greenUp: muted, redUp: muted });
+    await wallet.press("Enter");
+    const disconnect = page.getByRole("button", { name: SHELL.disconnect });
+    await expect(disconnect).toBeVisible();
+    expect.soft(await inBoth(page, () => paint(disconnect, "color"))).toEqual({ greenUp: text, redUp: text });
+    await disconnect.hover();
+    await expect(disconnect).toHaveCSS("color", text, { timeout: 750 });
+  });
+
   test(`notice colours distinguish waiting from information, ${theme}`, async ({ page }) => {
     await page.setViewportSize({ width: theme === "light" ? 320 : 1280, height: 720 });
     await open(page, "header&connected&unreadNotices");

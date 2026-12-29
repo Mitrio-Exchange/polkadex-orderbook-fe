@@ -79,3 +79,22 @@ for (const connected of [false, true]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   });
 }
+
+for (const [width, size] of [[320, 100], [320, 200], [768, 100], [1280, 100]]) {
+  test(`wallet menu stays on screen and closes with Escape at ${width}px and ${size}% text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await page.goto(`/e2e/layout/index.html?header&connected&text=${size}`);
+    const wallet = page.getByRole("button", { name: new RegExp("^" + SHELL.wallet("")) });
+    await wallet.press("Enter");
+    await expect(wallet).toHaveAttribute("aria-expanded", "true");
+    for (const name of [SHELL.thisDevice, SHELL.settings, SHELL.disconnect]) {
+      await page.keyboard.press("Tab");
+      const item = page.getByRole("button", { name, exact: true });
+      await expect(item).toBeFocused();
+      await expect.soft(item).toBeInViewport({ ratio: 1, timeout: 600 });
+    }
+    await page.keyboard.press("Escape");
+    await expect(wallet).toHaveAttribute("aria-expanded", "false", { timeout: 750 });
+    await expect(wallet).toBeFocused();
+  });
+}
