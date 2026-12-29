@@ -5,6 +5,7 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   getNotifications,
+  notificationKey,
   setNotifications,
   setRemoteAnnouncements,
   SettingProvider,
@@ -227,4 +228,52 @@ it.each(["read all", "clear all"] as const)("ignores a stale %s after the wallet
   expect(settings.notifications).toEqual([newest, earlier]);
   expect(getNotifications(other)).toEqual([newest, earlier]);
   expect(getNotifications(owner)).toEqual([newest, earlier, unrelated, separate]);
+});
+
+it.each(["read", "dismiss"] as const)("can %s both copies when one stored link is malformed", async action => {
+  const malformed = { ...earlier, href: {} };
+  localStorage.setItem(notificationKey(owner), JSON.stringify([newest, malformed, unrelated]));
+  const user = userEvent.setup();
+  mountPanel();
+  await user.click(await screen.findByRole("button", { name: SHELL.noticesUnread(2) }));
+  const row = within(screen.getByText("x2").closest("li")!);
+  const name = action === "read" ? SHELL.readNotice : SHELL.dismissNotice(newest.message);
+  await user.click(row.getByRole("button", { name }));
+  const acted = action === "read" ? [newest, malformed].map(n => ({ ...n, active: false })) : [];
+  expect(getNotifications(owner)).toEqual([...acted, unrelated]);
+});
+
+it("keeps published General copies dismissed even after a read and feed refresh", async () => {
+  setRemoteAnnouncements([newest, earlier]);
+  setNotifications([unrelated], owner);
+  const user = userEvent.setup();
+  mountPanel();
+  await user.click(await screen.findByRole("button", { name: SHELL.noticesUnread(2) }));
+  const row = within(screen.getByText("x2").closest("li")!);
+  await user.click(row.getByRole("button", { name: SHELL.readNotice }));
+  await user.click(row.getByRole("button", { name: SHELL.dismissNotice(newest.message) }));
+  setRemoteAnnouncements([newest, earlier]);
+  expect(getNotifications(owner)).toEqual([unrelated]);
+});
+
+it("does not dismiss a different publication with a stored event's ID", async () => {
+  const published = { ...unrelated, id: earlier.id };
+  setRemoteAnnouncements([published]);
+  setNotifications([newest, earlier], owner);
+  const user = userEvent.setup();
+  mountPanel();
+  await user.click(await screen.findByRole("button", { name: SHELL.noticesUnread(1) }));
+  await user.click(screen.getByRole("button", { name: SHELL.dismissNotice(newest.message) }));
+  expect(getNotifications(owner)).toEqual([published]);
+});
+
+it("consumes only as many identical copies as were displayed", async () => {
+  setNotifications([newest, newest], owner);
+  const user = userEvent.setup();
+  mountPanel();
+  await user.click(await screen.findByRole("button", { name: SHELL.noticesUnread(1) }));
+  expect(screen.getByText("x2")).toBeVisible();
+  setNotifications([newest, newest, newest], owner);
+  await user.click(screen.getByRole("button", { name: SHELL.dismissNotice(newest.message) }));
+  expect(getNotifications(owner)).toEqual([newest]);
 });
