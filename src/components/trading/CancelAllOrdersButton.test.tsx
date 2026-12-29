@@ -121,6 +121,7 @@ it("explains a rate limit without exposing diagnostics or resending", async () =
   await review(); await confirm();
   expect(screen.getByRole("alert")).toHaveTextContent(/wait.*check.*waiting orders/i);
   expect(screen.getByRole("alert")).not.toHaveTextContent(/private/i);
+  expect(screen.getByRole("alert")).toHaveClass("text-xs");
   expect(bulk).toHaveBeenCalledOnce();
 });
 
