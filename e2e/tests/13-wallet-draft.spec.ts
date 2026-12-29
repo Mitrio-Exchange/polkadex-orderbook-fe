@@ -619,8 +619,20 @@ test("Advanced option targets fit at 320px and large text", async ({ page }) => 
   for (const size of [100, 200]) {
     await page.evaluate(size => { document.documentElement.style.fontSize = size + "%"; }, size);
     if (size === 200) {
-      const caption = (await page.getByText(ORDER_OPTIONS.tif, { exact: true }).boundingBox())!;
-      expect.soft((await tif.boundingBox())!.y).toBeGreaterThanOrEqual(caption.y + caption.height);
+      // The outage banner can reflow between Playwright calls at double text.
+      // Compare each pair in one layout, both now and after the resize observer.
+      const caption = page.getByText(ORDER_OPTIONS.tif, { exact: true });
+      const samples = await tif.evaluate(async (control, label) => {
+        const measure = () => ({
+          top: control.getBoundingClientRect().top,
+          bottom: label.getBoundingClientRect().bottom,
+        });
+        const first = measure();
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+        return [first, measure()];
+      }, await caption.elementHandle());
+      for (const sample of samples) expect.soft(sample.top).toBeGreaterThanOrEqual(sample.bottom);
     }
     for (const target of [tif, expiry, label]) {
       const box = (await target.boundingBox())!;
