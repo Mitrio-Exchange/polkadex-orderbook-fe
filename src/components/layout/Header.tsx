@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import {
   RiArrowDownSLine,
@@ -26,6 +26,7 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
   const { onToogleConnectExtension } = useSettingsProvider();
   const { selectedAddresses } = useProfile();
   const { onLogout } = useConnectWalletProvider();
+  const walletButton = useRef<HTMLButtonElement>(null);
   const [menu, setMenu] = useState(false);
   const connected = useIsConnected();
 
@@ -80,22 +81,35 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
         */}
         <NotificationsPanel />
         {connected ? (
-          <div className="relative">
+          <div
+            className="md:relative"
+            onKeyDown={(event) => {
+              if (menu && event.key === "Escape") {
+                setMenu(false);
+                walletButton.current?.focus();
+              }
+            }}
+            onBlur={(event) => {
+              // A pointer press can blur to nowhere before the item receives its click.
+              if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setMenu(false);
+            }}
+          >
             <button
+              ref={walletButton}
               onClick={() => setMenu((v) => !v)}
               aria-haspopup="menu"
               aria-expanded={menu}
               aria-label={SHELL.wallet(trunc(selectedAddresses.mainAddress))}
               className="flex items-center gap-2 pl-2 pr-2.5 py-1.5 rounded-xl bg-surface-2 border border-border text-sm font-semibold"
             >
-              <span className="w-5 h-5 rounded-full bg-accent" />
+              <span className="w-5 h-5 rounded-full bg-muted" />
               <span className="mono hidden sm:inline">{trunc(selectedAddresses.mainAddress)}</span>
               <RiArrowDownSLine className="w-4 h-4 text-muted" />
             </button>
             {menu && (
               <>
                 <div className="fixed inset-0 z-10" onClick={() => setMenu(false)} />
-                <div className="absolute right-0 mt-2 w-56 z-20 bg-surface border border-border rounded-xl shadow-2xl overflow-hidden">
+                <div className="absolute right-[16px] md:right-0 mt-2 w-56 max-w-[calc(100vw-32px)] z-20 bg-surface border border-border rounded-xl shadow-2xl overflow-hidden">
                   {/*
                     docs/UX.md 1 names the account menu's items: Settings,
                     This device, Help, Status, Legal, Disconnect. "Wallet" went
@@ -108,7 +122,6 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
                   <MenuItem
                     icon={<RiLogoutBoxRLine />}
                     label={SHELL.disconnect}
-                    danger
                     onClick={() => { setMenu(false); onLogout?.(); navigate("/"); }}
                   />
                 </div>
@@ -132,22 +145,17 @@ function MenuItem({
   icon,
   label,
   onClick,
-  danger,
 }: {
   icon: React.ReactNode;
   label: string;
   onClick: () => void;
-  danger?: boolean;
 }) {
   return (
     <button
       onClick={onClick}
-      className={cn(
-        "flex items-center gap-3 w-full px-4 py-3 text-sm font-medium hover:bg-surface-2 transition text-left",
-        danger ? "text-failure" : "text-text"
-      )}
+      className="flex items-center gap-3 w-full px-4 py-3 text-sm font-medium hover:bg-surface-2 transition text-left text-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-current"
     >
-      <span className="w-4 h-4 opacity-70">{icon}</span>
+      <span className="grid place-items-center shrink-0 w-6 h-6 opacity-70">{icon}</span>
       {label}
     </button>
   );

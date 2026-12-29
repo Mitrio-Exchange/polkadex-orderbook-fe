@@ -13,7 +13,7 @@ import { trunc } from "@/lib/format";
  * Wallet" in a second casing, and Wallet in the account menu.
  */
 
-const state = { address: "5Main" };
+const state = vi.hoisted(() => ({ address: "5Main", logout: vi.fn() }));
 
 vi.mock("@orderbook/core/providers/user/profile", () => ({
   useProfile: () => ({ selectedAddresses: { mainAddress: state.address } }),
@@ -22,7 +22,7 @@ vi.mock("@orderbook/core/providers/public/settings", () => ({
   useSettingsProvider: () => ({ onToogleConnectExtension: vi.fn() }),
 }));
 vi.mock("@orderbook/core/providers/user/connectWalletProvider", () => ({
-  useConnectWalletProvider: () => ({ onLogout: vi.fn() }),
+  useConnectWalletProvider: () => ({ onLogout: state.logout }),
 }));
 // The bell has its own tests and providers.
 vi.mock("@/components/common/NotificationsPanel", () => ({ NotificationsPanel: () => null }));
@@ -36,6 +36,7 @@ const open = (path = "/") =>
 
 beforeEach(() => {
   state.address = "5Main";
+  state.logout.mockClear();
 });
 
 describe("Header", () => {
@@ -57,6 +58,51 @@ describe("Header", () => {
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
     }
     expect(screen.queryByRole("button", { name: "Wallet" })).toBeNull();
+  });
+
+  it("keeps the wallet marker muted beside the account name", () => {
+    open();
+    const wallet = screen.getByRole("button", { name: SHELL.wallet(trunc(state.address)) });
+    expect(wallet.querySelector(".rounded-full")).toHaveClass("bg-muted");
+  });
+
+  it("shows Disconnect as a regular action when opening the wallet by keyboard", async () => {
+    open();
+    const wallet = screen.getByRole("button", { name: SHELL.wallet(trunc(state.address)) });
+    wallet.focus();
+    await userEvent.keyboard("{Enter}");
+    const disconnect = screen.getByRole("button", { name: SHELL.disconnect });
+    expect(disconnect).toHaveClass("text-text");
+    expect(disconnect).not.toHaveClass("text-failure");
+  });
+
+  it("returns focus on Escape without disconnecting and still allows a deliberate disconnect", async () => {
+    open();
+    const user = userEvent.setup();
+    const wallet = screen.getByRole("button", { name: SHELL.wallet(trunc(state.address)) });
+    await user.click(wallet);
+    const disconnect = screen.getByRole("button", { name: SHELL.disconnect });
+    disconnect.focus();
+    await user.keyboard("{Escape}");
+    expect(wallet).toHaveFocus();
+    expect(wallet).toHaveAttribute("aria-expanded", "false");
+    expect(state.logout).not.toHaveBeenCalled();
+    await user.keyboard("{Enter}");
+    await user.click(screen.getByRole("button", { name: SHELL.disconnect }));
+    expect(state.logout).toHaveBeenCalledTimes(1);
+    expect(wallet).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("closes as Tab leaves without pulling focus back to the wallet", async () => {
+    open();
+    const user = userEvent.setup();
+    const wallet = screen.getByRole("button", { name: SHELL.wallet(trunc(state.address)) });
+    await user.click(wallet);
+    screen.getByRole("button", { name: SHELL.disconnect }).focus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: SHELL.openMenu })).toHaveFocus();
+    expect(wallet).toHaveAttribute("aria-expanded", "false");
+    expect(state.logout).not.toHaveBeenCalled();
   });
 
   it("fits a phone when connected: the wallet button is named by its address, and Add funds waits for desktop width", () => {

@@ -79,3 +79,38 @@ for (const connected of [false, true]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   });
 }
+
+for (const [width, size] of [[320, 100], [320, 200], [768, 100], [1280, 100]]) {
+  test(`wallet menu stays on screen and closes with Escape at ${width}px and ${size}% text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await page.goto(`/e2e/layout/index.html?header&connected&text=${size}`);
+    const wallet = page.getByRole("button", { name: new RegExp("^" + SHELL.wallet("")) });
+    await wallet.press("Enter");
+    await expect(wallet).toHaveAttribute("aria-expanded", "true");
+    for (const name of [SHELL.thisDevice, SHELL.settings, SHELL.disconnect]) {
+      await page.keyboard.press("Tab");
+      const item = page.getByRole("button", { name, exact: true });
+      await expect(item).toBeFocused();
+      const focus = await item.evaluate(button => {
+        const style = getComputedStyle(button);
+        const rect = button.getBoundingClientRect();
+        const icon = button.querySelector("svg")!.getBoundingClientRect();
+        return {
+          width: parseFloat(style.outlineWidth),
+          offset: parseFloat(style.outlineOffset),
+          color: style.outlineColor,
+          text: style.color,
+          alignment: Math.abs(icon.y + icon.height / 2 - rect.y - rect.height / 2),
+        };
+      });
+      expect.soft(focus.width).toBeGreaterThanOrEqual(2);
+      expect.soft(focus.offset).toBeLessThanOrEqual(-focus.width);
+      expect.soft(focus.color).toBe(focus.text);
+      expect.soft(focus.alignment).toBeLessThanOrEqual(1);
+      await expect.soft(item).toBeInViewport({ ratio: 1, timeout: 600 });
+    }
+    await page.keyboard.press("Escape");
+    await expect(wallet).toHaveAttribute("aria-expanded", "false", { timeout: 750 });
+    await expect(wallet).toBeFocused();
+  });
+}
