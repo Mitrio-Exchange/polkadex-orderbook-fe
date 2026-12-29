@@ -25,6 +25,7 @@ describe("clicking a row", () => {
     render(<OrderbookSide rows={BIDS} tone={tone} onPick={vi.fn()} />);
     for (const row of screen.getAllByRole("button")) {
       expect(row).toHaveClass("min-h-[44px]");
+      expect(row).toHaveClass("hover:bg-price-highlight", "focus:bg-price-highlight");
       expect(row.className).toMatch(/focus-visible:(ring|outline)/);
     }
   });

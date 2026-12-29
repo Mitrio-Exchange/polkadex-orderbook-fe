@@ -4,7 +4,7 @@
  * NOT HARDCODED GREEN AND RED, for two measured reasons:
  *
  * - Learnings 3.7: the light theme's up/down colours are DIFFERENT values from
- *   the dark theme's, because the dark ones fail contrast on white (3.19 and
+ *   the dark theme's, because the dark ones fail contrast on white (1.67 and
  *   3.27). A chart with its own literals would reintroduce that failure in the
  *   biggest element on the screen.
  * - Learnings 3.8: the red-up preference swaps `--up` and `--down`, once per
@@ -20,7 +20,7 @@ export type CssVarReader = (name: string) => string;
 
 /** Used only if a variable is missing - jsdom, or a stylesheet that failed. */
 const FALLBACK: Record<string, string> = {
-  "--up": "#0ca564",
+  "--up": "#00e676",
   "--down": "#ff4d4d",
   "--text": "#ffffff",
   "--muted": "#a8adb7",

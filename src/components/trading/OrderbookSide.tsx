@@ -65,7 +65,7 @@ export function OrderbookSide({
               data-book-price={tone}
               onClick={() => onPick(r)}
               aria-label={fillLabel(r, tone, quoteTicker)}
-              className={cn(grid, "min-h-[44px] text-left hover:bg-surface-2 focus:bg-surface-2",
+              className={cn(grid, "min-h-[44px] text-left hover:bg-price-highlight focus:bg-price-highlight",
                 "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-2")}
             >
               {cells}

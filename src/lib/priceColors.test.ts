@@ -24,8 +24,15 @@ describe("the setting swaps price colors only", () => {
       const usual = block(theme);
       expect(usual["--success"]).toMatch(/^#[0-9a-f]{6}$/);
       expect(usual["--failure"]).toMatch(/^#[0-9a-f]{6}$/);
-      expect([usual["--success"], usual["--failure"]]).toEqual([usual["--up"], usual["--down"]]);
-      expect(block(swapped)).toEqual({ "--up": usual["--down"], "--down": usual["--up"] });
+      const dark = theme === ":root";
+      expect(usual["--up"]).toBe(dark ? "#00e676" : "#087f4c");
+      expect(usual["--success"]).toBe(dark ? "#0ca564" : "#087f4c");
+      expect([usual["--success"], usual["--failure"]]).toEqual([usual["--up-fill"], usual["--down-fill"]]);
+      expect(usual["--failure"]).toBe(usual["--down"]);
+      expect(block(swapped)).toEqual({
+        "--up": usual["--down"], "--down": usual["--up"],
+        "--up-fill": usual["--down-fill"], "--down-fill": usual["--up-fill"],
+      });
     });
 
   it.each([
@@ -62,7 +69,7 @@ const PRICES: Record<string, number> = {
 };
 
 /** A Tailwind color class, or the variable itself. */
-const READS = /\b(?:text|bg|border|ring|outline|divide|decoration|accent|caret|shadow|fill|stroke|from|via|to)(?:-[trblxy])?-(?:up|down)(?![\w-])|["'(]--(?:up|down)["')]/g;
+const READS = /\b(?:text|bg|border|ring|outline|divide|decoration|accent|caret|shadow|fill|stroke|from|via|to)(?:-[trblxy])?-(?:up|down)(?![\w-])|["'(]--(?:up|down)(?:-fill)?["')]/g;
 
 describe("who reads a price color", () => {
   it("is a price, a side or a change, never a failure or a success", () => {
@@ -81,6 +88,6 @@ describe("who reads a price color", () => {
   });
 
   it("is never a rule in the stylesheet, which only defines them", () => {
-    expect(css.match(/var\(--(?:up|down)\)|@apply[^;]*-(?:up|down)\b/g)).toBeNull();
+    expect(css.match(/var\(--(?:up|down)(?:-fill)?\)|@apply[^;]*-(?:up|down)\b/g)).toBeNull();
   });
 });

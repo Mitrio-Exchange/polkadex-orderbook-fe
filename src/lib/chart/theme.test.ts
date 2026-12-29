@@ -32,6 +32,11 @@ describe("chart colours come from the theme variables", () => {
     for (const v of Object.values(c)) expect(v).toMatch(/^#[0-9a-f]{6}$/i);
   });
 
+  it("uses the figure green for fallback candles, including wick and border", () => {
+    const colours = candleColors(chartColors(reader({})));
+    expect(colours).toMatchObject({ upColor: "#00e676", borderUpColor: "#00e676", wickUpColor: "#00e676" });
+  });
+
   it("uses the approved red for fallback candles when the down colour is missing", () => {
     const colours = candleColors(chartColors(reader({ "--down": "  " })));
     expect(colours).toMatchObject({ downColor: "#ff4d4d", borderDownColor: "#ff4d4d", wickDownColor: "#ff4d4d" });

@@ -19,6 +19,7 @@ const inBoth = async (page: Page, read: () => Promise<string>) => {
 };
 
 const GOOD = { dark: "rgb(12, 165, 100)", light: "rgb(8, 127, 76)" };
+const FIGURE = { dark: "rgb(0, 230, 118)", light: "rgb(8, 127, 76)" };
 const BAD = { dark: "rgb(255, 77, 77)", light: "rgb(164, 19, 19)" };
 
 for (const theme of ["dark", "light"] as const) {
@@ -166,12 +167,37 @@ for (const theme of ["dark", "light"] as const) {
     }
   });
 
+  for (const width of [320, 1280]) {
+    test(`price row highlights keep market and book figures readable in ${theme} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      const highlight = theme === "dark" ? "rgb(31, 34, 41)" : "rgb(244, 245, 247)";
+      await open(page, "marketsList&connected");
+      const change = page.getByText("+2.50%", { exact: true });
+      const row = page.getByRole("row").filter({ has: change });
+      await change.hover();
+      await expect.soft(row).toHaveCSS("background-color", highlight, { timeout: 1000 });
+      expect.soft(await inBoth(page, () => paint(change, "color"))).toEqual({ greenUp: FIGURE[theme], redUp: BAD[theme] });
+
+      await open(page, "bookRows");
+      const bid = page.getByRole("button", { name: /^Use bid price 1 / });
+      await bid.hover();
+      await expect.soft(bid).toHaveCSS("background-color", highlight, { timeout: 1000 });
+      await bid.focus();
+      await page.mouse.move(0, 0);
+      await expect(bid).toBeFocused();
+      await expect.soft(bid).toHaveCSS("background-color", highlight, { timeout: 1000 });
+      expect(await inBoth(page, () => paint(bid.locator(".mono").first(), "color"))).toEqual({
+        greenUp: FIGURE[theme], redUp: BAD[theme],
+      });
+    });
+  }
+
   test(`prices swap, ${theme}`, async ({ page }) => {
     await open(page, "bookRows");
     // The fixture draws the asks first, then the bids.
     const ask = page.getByRole("button", { name: /^Use ask price 1 / }).locator(".mono").first();
     const bid = page.getByRole("button", { name: /^Use bid price 1 / }).locator(".mono").first();
-    expect(await inBoth(page, () => paint(ask, "color"))).toEqual({ greenUp: BAD[theme], redUp: GOOD[theme] });
-    expect(await inBoth(page, () => paint(bid, "color"))).toEqual({ greenUp: GOOD[theme], redUp: BAD[theme] });
+    expect(await inBoth(page, () => paint(ask, "color"))).toEqual({ greenUp: BAD[theme], redUp: FIGURE[theme] });
+    expect(await inBoth(page, () => paint(bid, "color"))).toEqual({ greenUp: FIGURE[theme], redUp: BAD[theme] });
   });
 }

@@ -26,11 +26,16 @@ export default {
         "on-accent": "var(--on-accent)",
         "on-action": "var(--on-action)",
         /* Prices, sides and changes. The red-means-up setting swaps them. */
+        "price-highlight": "var(--price-highlight)",
         up: "var(--up)",
         down: "var(--down)",
         /* Done and failed. Nothing swaps them. */
         success: "var(--success)",
         failure: "var(--failure)",
+      },
+      backgroundColor: {
+        up: "var(--up-fill)",
+        down: "var(--down-fill)",
       },
       borderRadius: { xl: "14px" },
       fontFamily: {
