@@ -107,3 +107,16 @@ for (const theme of ["light", "dark"]) {
     });
   }
 }
+
+for (const [width, text] of [[320, 100], [320, 200], [1280, 100]]) {
+  test(`market cancellation device warning scales at ${width}px and ${text}% text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await page.goto(`/e2e/layout/index.html?marketCancel&blockedCancel&connected&text=${text}`);
+    const warning = page.getByRole("alert");
+    await expect(warning).toBeVisible();
+    await expect(page.getByRole("button", { name: TERMINAL.marketCancel("Unit/VQ") }))
+      .toHaveAccessibleDescription(await warning.innerText());
+    expect.soft(await warning.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(12 * text / 100);
+    expect(await warning.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth)).toBe(true);
+  });
+}
