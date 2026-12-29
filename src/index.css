@@ -237,9 +237,18 @@ body {
   padding-bottom: calc(16px + env(safe-area-inset-bottom));
 }
 .simple-result {
+  container-type: inline-size;
   max-height: calc(100dvh - 34px - env(safe-area-inset-bottom));
   /* Keep links clear of Done when the browser scrolls to keyboard focus. */
   scroll-padding-block: 6px calc(1.25rem + 48px);
+}
+/* At very large text sizes keep the first sentence above Done.
+   Use the available line width when the title fits only a few words. */
+@container (max-width: 7rem) {
+  .simple-result > p:first-of-type {
+    font-size: clamp(0.8125rem, 19cqi, 1.125rem);
+    line-height: 1.15;
+  }
 }
 .simple-result .primary-action {
   padding: 12px 8px;
