@@ -545,11 +545,11 @@ function OrderbookPanel({
 
   return (
     <Card className="flex flex-col overflow-hidden">
-      <div data-book-heading className="px-[12px] py-2 text-xs font-semibold text-muted border-b border-border flex flex-wrap items-center justify-between gap-1">
+      <div data-book-heading className="px-[min(0.75rem,24px)] py-2 text-xs font-semibold text-muted border-b border-border flex flex-wrap items-center justify-between gap-1">
         <span>{ADVANCED_TERMS.book}</span>
         <select
           className={cn(
-            "min-h-[44px] min-w-[44px] max-w-full scroll-my-1 rounded-md border border-muted bg-surface-2 px-[8px] text-text",
+            "min-h-[44px] min-w-[44px] max-w-full scroll-my-1 rounded-md border border-muted bg-surface-2 px-[min(0.5rem,16px)] text-text",
             "[color-scheme:dark] [[data-theme=light]_&]:[color-scheme:light]",
             "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
           )}
@@ -562,7 +562,7 @@ function OrderbookPanel({
         </select>
         <span>{market?.quoteAsset?.ticker}</span>
       </div>
-      <div className="flex justify-between gap-[4px] px-[12px] py-1.5 text-xs text-muted">
+      <div className="flex justify-between gap-[4px] px-[12px] py-[4px] text-xs text-muted">
         <span>{HISTORY.tradePrice}</span>
         <span className="text-right">{TERMINAL.size}</span>
       </div>
@@ -655,7 +655,7 @@ function GroupedBook({ market, multiple, pick, selector }: {
       }}
     >
       {loading || unavailable ? (
-        <div data-book-recovery className="px-3 py-3 text-sm [overflow-wrap:anywhere]">
+        <div data-book-recovery className="px-3 py-[12px] text-sm [overflow-wrap:anywhere]">
           {loading ? <p role="status">{TERMINAL.deepLoading}</p> : <p role="alert">{TERMINAL.deepError}</p>}
           <p className="mt-1 text-muted" id={hint}>{TERMINAL.deepHint}</p>
           {(!loading || offeredRetry.current) && (
