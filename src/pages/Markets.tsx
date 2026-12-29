@@ -103,7 +103,11 @@ export function Markets() {
             <Field label={MARKET_SWITCH.search}>
               <span className="relative block">
                 <RiSearchLine aria-hidden="true" className="pointer-events-none w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
-                <Input value={q} onChange={(e) => setQ(e.target.value)} className="pl-9" />
+                <Input
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  className="pl-9 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current focus-visible:shadow-[0_0_0_4px_var(--focus)]"
+                />
               </span>
             </Field>
           </div>
