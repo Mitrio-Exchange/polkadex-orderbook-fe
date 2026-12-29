@@ -11,8 +11,8 @@ import { WALLET } from "@/lib/routes/wallet";
 import { Card, Button } from "@/ui";
 import { ConnectPrompt } from "./ConnectPrompt";
 
-const guideFocus = "max-md:scroll-mb-[calc(40dvh+5px)] md:scroll-mt-[min(50dvh,calc(7rem+5px))]";
-const guideAction = `${guideFocus} min-h-[44px] max-w-full text-left text-sm text-text underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current`;
+const guideFocus = "md:scroll-mt-[min(50dvh,calc(7rem+5px))]";
+const guideAction = `${guideFocus} max-md:scroll-mb-[calc(40dvh+5px)] min-h-[44px] max-w-full text-left text-sm text-text underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current`;
 
 /** The guide and its replacement on Markets share the same preference, even if saving fails. */
 export function TourCard({
@@ -97,8 +97,9 @@ export function TourCard({
             ))}
           </span>
         </div>
+        {/* Allow the count to extend one line below Close, above the phone navigation. */}
         <button type="button" onClick={() => setDismissed(true)} aria-label={TOUR.close}
-          className={`${guideFocus} h-[44px] w-[44px] shrink-0 text-muted hover:text-text text-[min(1.125rem,36px)] leading-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-current`}>
+          className={`${guideFocus} max-md:scroll-mb-[calc(40dvh+1rem+5px)] h-[44px] w-[44px] shrink-0 text-muted hover:text-text text-[min(1.125rem,36px)] leading-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-current`}>
           ×
         </button>
       </div>
