@@ -99,12 +99,7 @@ The colour literals in `src/` are in two files. Neutral values are left out.
 
 ### Shared tokens and components
 
-| File | Line | Current colour and use | What the guidelines say |
-|---|---|---|---|
-| `src/components/layout/AppShell.tsx` | 49 | Shade behind a dialog: black at 0.6 | The guidelines name no neutral colours: unclear |
-| `src/ui/Sheet.tsx` | 32 | Shade behind a dialog: black at 0.6 | The guidelines name no neutral colours: unclear |
-| `src/ui/index.tsx` | 105 | Shade behind a dialog: black at 0.6 | The guidelines name no neutral colours: unclear |
-| `src/ui/index.tsx` | 248 | Selected segment beside a primary action in Transfer and Bridge still uses `--accent` | Use a raised surface with a text-coloured label beside the primary action |
+The remaining shared colour work is the two `--accent-2` values above and their uses below. The approved design keeps the 60% black shade behind dialogs and the pink selection on standalone switches. Transfer and Bridge use a raised selection with a text-coloured label and underline when the form has a pink primary action. Bridge preview keeps the standalone selection.
 
 ### Simple trade
 

@@ -252,17 +252,16 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
     !capacity?.blocked && !overCapacity && (!needsLocalLimit || !!localLimit) && !(direction === "to-trading" && quote.loading);
 
   const directions = useRef<HTMLFieldSetElement>(null);
-  const waitingForCheck = useRef(false);
+  const waitingForCheck = useRef<string | null>(null);
   useLayoutEffect(() => {
     if (!directionFocus) return;
-    const requested = directionFocus.current;
+    const requested = directionFocus.current ?? waitingForCheck.current;
     directionFocus.current = null;
     const key = identity + ":" + direction;
-    const follow = requested === key || waitingForCheck.current;
-    waitingForCheck.current = false;
-    if (!follow || fixedDirection || document.activeElement !== document.body) return;
+    waitingForCheck.current = null;
+    if (requested !== key || fixedDirection || document.activeElement !== document.body) return;
     if (direction === "to-trading" && recovery.loading) {
-      waitingForCheck.current = true;
+      waitingForCheck.current = key;
       return;
     }
     // A saved deposit or a failed read replaces the direction buttons with a status.
