@@ -278,8 +278,8 @@ describe("the Pro terminal", () => {
     changes.observe(view.container, { childList: true, subtree: true, attributeFilter: ["role"], attributeOldValue: true });
     update(false, false);
     const falseAlarm = changes.takeRecords().some(change =>
-      change.oldValue === "alert" || [...change.addedNodes, ...change.removedNodes].some(node =>
-        node instanceof Element && node.getAttribute("role") === "alert"));
+      change.oldValue === "alert" || (change.target instanceof Element && change.target.getAttribute("role") === "alert") || [...change.addedNodes, ...change.removedNodes].some(node =>
+        node instanceof Element && (node.matches('[role="alert"]') || node.querySelector('[role="alert"]'))));
     changes.disconnect();
     expect(falseAlarm).toBe(false);
     expect(screen.getByRole("button", { name: TERMINAL.useAsk("10", "VQ") })).toBeVisible();

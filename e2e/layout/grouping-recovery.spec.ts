@@ -52,8 +52,8 @@ for (const [width, theme, text] of [[320, "dark", 100], [320, "light", 200], [12
     await main.evaluate(root => {
       new MutationObserver(records => {
         for (const record of records) {
-          if (record.oldValue === "alert" || [...record.addedNodes, ...record.removedNodes].some(node =>
-            node instanceof Element && node.getAttribute("role") === "alert")) root.dataset.repeatedAlert = "yes";
+          if (record.oldValue === "alert" || (record.target instanceof Element && record.target.getAttribute("role") === "alert") || [...record.addedNodes, ...record.removedNodes].some(node =>
+            node instanceof Element && (node.matches('[role="alert"]') || node.querySelector('[role="alert"]')))) root.dataset.repeatedAlert = "yes";
         }
       }).observe(root, { childList: true, subtree: true, attributeFilter: ["role"], attributeOldValue: true });
     });
