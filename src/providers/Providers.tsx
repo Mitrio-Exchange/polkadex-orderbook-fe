@@ -154,13 +154,17 @@ export const Providers = ({ children }: { children: ReactNode }) => {
         stack still opens it. Keep notices above the header (30) and below
         modal controls (50) so a background error cannot intercept Close.
       */}
-      <Toaster
-        theme="dark"
-        position="top-right"
-        className="!z-40"
-        closeButton
-        toastOptions={toastOptions}
-      />
+      <div data-notice-host className="contents">
+        <Toaster
+          theme="dark"
+          position="top-right"
+          offset={{ top: "var(--notice-top, 32px)" }}
+          mobileOffset={{ top: "var(--notice-top, 16px)" }}
+          className="!z-40"
+          closeButton
+          toastOptions={toastOptions}
+        />
+      </div>
       <QueryClientProvider client={queryClient}>
         <SettingProvider defaultToast={defaultToast}>
           <ExtensionsProvider>

@@ -364,3 +364,30 @@ button.history-csv {
     @apply text-left text-muted font-sans;
   }
 }
+
+/* Slide transitions cross the connection warning on entry and dismissal.
+   Keep the fade and leave the dismiss target inside the measured notice. */
+[data-notice-host][data-warning] [data-sonner-toast] {
+  transition-property: opacity, box-shadow;
+}
+/* Sonner also translates the exiting front notice and expands its hit area. */
+[data-notice-host][data-warning] [data-sonner-toast][data-removed="true"][data-front="true"][data-swipe-out="false"] {
+  transform: none;
+  pointer-events: none;
+}
+[data-notice-host] [data-sonner-toast] [data-close-button] {
+  position: static;
+  transform: none;
+  flex: none;
+  order: 1;
+  margin-inline-start: auto;
+  width: 44px;
+  height: 44px;
+  color: var(--text);
+  background: var(--surface-2);
+  border-color: var(--border);
+}
+[data-notice-host] [data-close-button]:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}

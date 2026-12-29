@@ -5,6 +5,138 @@ import { PRICE_DRAFT } from "../../src/copy/priceDraft";
 import { PRICED_ORDER } from "../../src/copy/pricedOrder";
 import { ORDER_OPTIONS, SIMPLE_TRADE, TERMS } from "../lib/words";
 
+for (const [width, size, theme] of [[1280, 100, "dark"], [320, 100, "light"], [320, 200, "dark"]] as const) {
+  test(`market notices leave the connection warning readable at ${width}px and ${size}% text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+    await page.goto("/trading/UnitVQ?view=simple");
+    await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    const warning = page.getByRole("alert").filter({ hasText: "No connection" });
+    const notice = page.locator('[data-sonner-toast][data-front="true"]').first();
+    await expect(warning).toBeVisible();
+    await expect(notice).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const band = (await warning.boundingBox())!;
+    const message = (await notice.boundingBox())!;
+    expect.soft(message.y).toBeGreaterThanOrEqual(band.y + band.height);
+    expect.soft(message.x).toBeGreaterThanOrEqual(0);
+    expect.soft(message.x + message.width).toBeLessThanOrEqual(width);
+    expect.soft(message.y + message.height).toBeLessThanOrEqual(720);
+    await expect(warning).toContainText(/waiting trades.*History/i);
+    // Clicking Advanced may have scrolled the warning out of view at large text.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const connect = page.getByRole("banner").getByRole("button", { name: TERMS.connectWallet });
+    await connect.focus();
+    await expect(connect).toBeFocused();
+    await expect.soft.poll(async () => {
+      const band = (await warning.boundingBox())!;
+      const button = (await connect.boundingBox())!;
+      const box = (await notice.boundingBox())!;
+      const close = (await notice.locator("[data-close-button]").boundingBox())!;
+      return Math.min(box.y, close.y) >= band.y + band.height
+        && box.y + box.height <= 720
+        && (box.y >= button.y + button.height || box.y + box.height <= button.y);
+    }, { timeout: 900 }).toBe(true);
+    // A normal click must not have to wait for the notice to expire.
+    if (size === 100) {
+      const advanced = main.getByRole("button", { name: TERMS.advanced, exact: true });
+      for (const action of [advanced, main.getByRole("combobox").first()]) {
+        expect.soft(await action.evaluate(node => {
+          const rect = node.getBoundingClientRect();
+          return node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+        })).toBe(true);
+      }
+    }
+    const close = notice.locator("[data-close-button]");
+    await close.focus();
+    await expect(close).toBeFocused();
+    await close.press("Enter");
+    await expect(notice).toHaveCount(0);
+    await expect(warning).toBeVisible();
+  });
+}
+
+for (const size of [100, 200]) {
+  test(`market notices leave room for pointer and keyboard recovery at 320x640 and ${size}% text`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.goto("/trading/UnitVQ?view=simple");
+    await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+    await page.getByRole("main").getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    const warning = page.getByRole("alert").filter({ hasText: "No connection" });
+    const notice = page.locator('[data-sonner-toast][data-front="true"]').first();
+    const close = notice.locator("[data-close-button]");
+    const connect = page.getByRole("banner").getByRole("button", { name: TERMS.connectWallet });
+    const bar = page.getByRole("navigation", { name: "Main pages" });
+    await expect(warning).toBeVisible();
+    await expect(close).toBeVisible();
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      window.scrollTo(0, 0);
+    });
+    // A slide through the warning also covers it during entry or dismissal.
+    expect.soft(await notice.evaluate(node => getComputedStyle(node).transitionProperty)).not.toMatch(/transform|all/);
+    const clear = async () => {
+      const box = (await notice.boundingBox())!;
+      const band = (await warning.boundingBox())!;
+      const top = (await connect.boundingBox())!;
+      const bottom = (await bar.boundingBox())!;
+      return box.y >= Math.max(0, band.y + band.height, top.y + top.height)
+        && box.y + box.height <= Math.min(640, bottom.y);
+    };
+    await expect.soft.poll(clear, { timeout: 800 }).toBe(true);
+    if (size === 200) {
+      // A long warning must remain readable to the last line.
+      await warning.focus();
+      await expect.soft(warning).toBeFocused({ timeout: 300 });
+      await page.keyboard.press("End");
+      await expect.soft.poll(() => warning.evaluate(node =>
+        node.scrollTop > 0 && node.scrollTop + node.clientHeight >= node.scrollHeight - 1
+      ), { timeout: 600 }).toBe(true);
+      await page.keyboard.press("Home");
+    }
+    await bar.getByRole("link", { name: "Trade" }).focus();
+    await page.keyboard.press("Tab");
+    await expect(bar.getByRole("link", { name: "Funds" })).toBeFocused();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect.soft.poll(clear, { timeout: 600 }).toBe(true);
+    await connect.focus();
+    await expect.soft.poll(clear, { timeout: 600 }).toBe(true);
+    const target = (await close.boundingBox())!;
+    expect.soft(Math.min(target.height, target.width)).toBeGreaterThanOrEqual(44);
+    await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2);
+    await page.mouse.down();
+    expect.soft((await close.boundingBox())!.y).toBeCloseTo(target.y, 0);
+    // Inspect the removal frame itself, before the library unmounts the notice.
+    await notice.evaluate((node, button) => {
+      const top = node.getBoundingClientRect().top;
+      const leaving = new MutationObserver(() => {
+        if (node.getAttribute("data-removed") !== "true") return;
+        const hit = document.elementFromPoint(button.x + button.width / 2, button.y + button.height / 2);
+        document.documentElement.dataset.exitFrame = [
+          node.getBoundingClientRect().top === top,
+          !!hit?.closest("header button"),
+          getComputedStyle(node).pointerEvents === "none",
+        ].join(",");
+        leaving.disconnect();
+      });
+      leaving.observe(node, { attributes: true, attributeFilter: ["data-removed"] });
+    }, (await connect.boundingBox())!);
+    await page.mouse.up();
+    await expect.soft(page.locator("html")).toHaveAttribute("data-exit-frame", "true,true,true", { timeout: 800 });
+    await expect(notice).toHaveCount(0, { timeout: 900 });
+    await expect(warning).toBeVisible();
+    await connect.click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+  });
+}
+
 for (const side of ["Buy", "Sell"] as const) {
   test(`a ${side} draft survives a fresh wallet browser with the same market and units`, async ({ page, browser }) => {
     const exactAmount = "9007199254740993.000001";

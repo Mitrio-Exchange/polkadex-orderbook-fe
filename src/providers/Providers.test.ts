@@ -6,6 +6,14 @@ import SOURCE from "./Providers.tsx?raw";
 const toaster = SOURCE.slice(SOURCE.indexOf("<Toaster"), SOURCE.indexOf("/>", SOURCE.indexOf("<Toaster")));
 
 describe("the notices", () => {
+  it("keeps the notice host above the header and below modal controls with adjustable phone and desktop offsets", () => {
+    expect(SOURCE).toContain("data-notice-host");
+    expect(toaster).toContain("!z-40");
+    expect(toaster).toContain("var(--notice-top, 32px)");
+    expect(toaster).toContain("var(--notice-top, 16px)");
+    expect(toaster).toContain("closeButton");
+  });
+
   it("stack in a corner rather than laying out in full over the trading form", () => {
     expect(toaster).toContain('position="top-right"');
     expect(toaster).not.toMatch(/\bexpand\b/);

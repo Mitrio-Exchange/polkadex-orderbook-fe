@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Outlet, NavLink } from "react-router-dom";
 import { RiCloseLine } from "@remixicon/react";
 
@@ -15,13 +15,102 @@ import { HOME } from "@/copy/home";
 import { SHELL } from "@/copy/shell";
 
 
+// The warning scrolls with the page. Sonner stays fixed, above the header
+// layer but below dialogs. Never remount it when the connection changes.
+function useWarningSpace() {
+  const band = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const region = band.current;
+    const host = document.querySelector<HTMLElement>("[data-notice-host]");
+    if (!region || !host) return;
+    const header = region.parentElement?.querySelector(":scope > header");
+    const bar = region.parentElement?.querySelector(":scope > nav");
+    const clear = () => {
+      if (!host.hasAttribute("data-warning")) return;
+      host.style.removeProperty("--notice-top");
+      host.removeAttribute("data-warning");
+      region.style.removeProperty("max-height");
+      for (const panel of region.children) panel.removeAttribute("tabindex");
+    };
+    const first = () => host.querySelector('[data-sonner-toast][data-front="true"]');
+    const place = () => {
+      const front = first();
+      if (!front || !region.getBoundingClientRect().height) return clear();
+      host.setAttribute("data-warning", "");
+      const gap = 16;
+      const notice = front.getBoundingClientRect();
+      const bottom = window.innerHeight - (bar?.getBoundingClientRect().height ?? 0);
+      const limit = bottom - notice.height - gap;
+      // On short screens keep the entire warning reachable by keyboard and
+      // touch without pushing the current notice below the phone navigation.
+      const available = limit - (header?.getBoundingClientRect().height ?? 0) - gap;
+      region.style.maxHeight = Math.max(48, Math.floor(available)) + "px";
+      for (const panel of region.children) {
+        if (panel.scrollHeight > panel.clientHeight) panel.setAttribute("tabindex", "0");
+        else panel.removeAttribute("tabindex");
+      }
+      const start = Math.max(0, region.getBoundingClientRect().bottom) + gap;
+      const preferred = (header?.getBoundingClientRect().bottom ?? 0) + gap;
+      let top = Math.max(start, Math.min(preferred, limit));
+      // Trade's first action row holds the market selector and view buttons.
+      // A notice must not make the first click wait for its timeout.
+      const market = region.parentElement?.querySelector("main .trade-actions");
+      const belowMarket = (market?.getBoundingClientRect().bottom ?? 0) + gap;
+      if (belowMarket <= limit) top = Math.max(top, belowMarket);
+      const focus = document.activeElement;
+      if (focus && focus !== document.body && !host.contains(focus)) {
+        const control = focus.getBoundingClientRect();
+        if (control.right > notice.left - gap && control.bottom > top - gap &&
+            control.top < top + notice.height + gap) {
+          if (control.bottom + gap <= limit) top = control.bottom + gap;
+          else if (control.top - notice.height - gap >= start) top = control.top - notice.height - gap;
+        }
+      }
+      host.style.setProperty("--notice-top", Math.ceil(top) + "px");
+    };
+    const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
+    sizes?.observe(region);
+    if (header) sizes?.observe(header);
+    if (bar) sizes?.observe(bar);
+    let current: Element | null = null;
+    const update = () => {
+      const next = first();
+      if (next !== current) {
+        if (current) sizes?.unobserve(current);
+        if (next) sizes?.observe(next);
+        current = next;
+      }
+      place();
+    };
+    const messages = new MutationObserver(update);
+    messages.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-front"] });
+    const onFocus = () => {
+      if (!host.contains(document.activeElement)) place();
+    };
+    window.addEventListener("scroll", place, { passive: true });
+    window.addEventListener("resize", place);
+    document.addEventListener("focusin", onFocus);
+    update();
+    return () => {
+      sizes?.disconnect();
+      messages.disconnect();
+      window.removeEventListener("scroll", place);
+      window.removeEventListener("resize", place);
+      document.removeEventListener("focusin", onFocus);
+      clear();
+    };
+  }, []);
+  return band;
+}
+
 export function AppShell() {
+  const warnings = useWarningSpace();
   const [settings, setSettings] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   return (
     <div className="flex flex-col min-h-screen">
-      <ConnectionBanner />
+      <div ref={warnings} className="flex flex-col [&>*]:overflow-y-auto"><ConnectionBanner /></div>
       <Header onOpenSettings={() => setSettings(true)} onOpenMobileNav={() => setDrawerOpen(true)} />
       <LockedNotice />
       <main className="flex-1 flex flex-col">
