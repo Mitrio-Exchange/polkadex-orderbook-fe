@@ -105,13 +105,58 @@ describe("Header", () => {
     expect(state.logout).not.toHaveBeenCalled();
   });
 
+  it("discloses a named group of wallet buttons for normal Tab navigation", async () => {
+    open();
+    const user = userEvent.setup();
+    const name = SHELL.wallet(trunc(state.address));
+    const wallet = screen.getByRole("button", { name, expanded: false });
+    wallet.focus();
+    await user.keyboard(" ");
+    expect(wallet).toHaveFocus();
+    expect(wallet).toHaveAttribute("aria-expanded", "true");
+    expect(wallet).not.toHaveAttribute("aria-haspopup");
+    const actions = screen.getByRole("group", { name });
+    expect(actions.id).not.toBe("");
+    expect(wallet).toHaveAttribute("aria-controls", actions.id);
+    for (const label of [SHELL.thisDevice, SHELL.settings, SHELL.disconnect]) {
+      await user.tab();
+      const action = screen.getByRole("button", { name: label });
+      expect(actions).toContainElement(action);
+      expect(action).toHaveFocus();
+    }
+    await user.keyboard("{Escape}");
+    expect(wallet).toHaveFocus();
+    expect(wallet).toHaveAttribute("aria-expanded", "false");
+    expect(wallet).not.toHaveAttribute("aria-controls");
+    expect(actions).not.toBeInTheDocument();
+    expect(state.logout).not.toHaveBeenCalled();
+  });
+
+  it("returns focus when the backdrop dismisses wallet actions without activating one", async () => {
+    const settings = vi.fn();
+    render(<MemoryRouter><Header onOpenSettings={settings} onOpenMobileNav={vi.fn()} /></MemoryRouter>);
+    const user = userEvent.setup();
+    const wallet = screen.getByRole("button", { name: SHELL.wallet(trunc(state.address)) });
+    await user.click(wallet);
+    await user.tab();
+    expect(screen.getByRole("button", { name: SHELL.thisDevice })).toHaveFocus();
+    await user.click(wallet.nextElementSibling!);
+    expect(wallet).toHaveAttribute("aria-expanded", "false");
+    expect(wallet).toHaveFocus();
+    expect(screen.queryByRole("button", { name: SHELL.disconnect })).toBeNull();
+    expect(settings).not.toHaveBeenCalled();
+    expect(state.logout).not.toHaveBeenCalled();
+  });
+
   it("fits a phone when connected: the wallet button is named by its address, and Add funds waits for desktop width", () => {
     // Review of #42: at 390px the connected header was wider than the screen. The address text
     // is hidden on a phone, so the button's name carries it, and the drawer's Funds leads to Add funds.
     state.address = "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY";
     open();
     const wallet = screen.getByRole("button", { name: SHELL.wallet(trunc(state.address)) });
-    expect(wallet).toHaveAttribute("aria-haspopup", "menu");
+    expect(wallet).not.toHaveAttribute("aria-haspopup");
+    expect(wallet).toHaveAttribute("aria-expanded", "false");
+    expect(wallet).not.toHaveAttribute("aria-controls");
     expect(screen.getByText(trunc(state.address))).toHaveClass("hidden", "sm:inline");
     expect(screen.getByRole("button", { name: TERMS.addFunds }).parentElement).toHaveClass("hidden", "lg:inline-flex");
   });

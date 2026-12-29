@@ -114,3 +114,44 @@ for (const [width, size] of [[320, 100], [320, 200], [768, 100], [1280, 100]]) {
     await expect(wallet).toBeFocused();
   });
 }
+
+for (const width of [320, 1280]) {
+  test(`wallet disclosure follows ordinary Tab navigation at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await page.goto("/e2e/layout/index.html?connected&text=100");
+    const header = page.getByRole("banner");
+    const name = new RegExp("^" + SHELL.wallet(""));
+    const wallet = header.getByRole("button", { name });
+    await expect(wallet).toHaveAttribute("aria-expanded", "false");
+    expect.soft(await wallet.getAttribute("aria-haspopup")).toBeNull();
+    await wallet.press("Space");
+    await expect(wallet).toBeFocused();
+    await expect(wallet).toHaveAttribute("aria-expanded", "true");
+    const group = header.getByRole("group", { name });
+    await expect.soft(group).toBeVisible({ timeout: 500 });
+    expect.soft(await wallet.evaluate(button => {
+      const target = document.getElementById(button.getAttribute("aria-controls") ?? "");
+      return target?.getAttribute("role");
+    })).toBe("group");
+    for (const label of [SHELL.thisDevice, SHELL.settings, SHELL.disconnect]) {
+      await page.keyboard.press("Tab");
+      await expect(header.getByRole("button", { name: label, exact: true })).toBeFocused();
+    }
+    await page.keyboard.press("Tab");
+    await expect(wallet).toHaveAttribute("aria-expanded", "false");
+    if (width === 320) await expect(header.getByRole("button", { name: SHELL.openMenu })).toBeFocused();
+    else await expect(page.getByRole("main").getByRole("combobox").first()).toBeFocused();
+    await wallet.press("Enter");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Escape");
+    await expect(wallet).toBeFocused();
+    await expect(wallet).toHaveAttribute("aria-expanded", "false");
+    await wallet.click();
+    await expect(wallet).toHaveAttribute("aria-expanded", "true");
+    await page.mouse.click(8, 650);
+    await expect(wallet).toHaveAttribute("aria-expanded", "false");
+    await expect.soft(wallet).toBeFocused({ timeout: 500 });
+    await expect(group).toHaveCount(0);
+    await expect(page.getByRole("main").getByRole("combobox").first()).toBeVisible();
+  });
+}
