@@ -80,6 +80,23 @@ describe("grouped order book", () => {
     expect(groupLevels({ ...fine, orderTerms: undefined }, [[tick, "1"]], "Bid", 10)).toBeNull();
   });
 
+  it("can describe a finite range beyond the price field's 38 places without offering it for selection", () => {
+    const fine = { baseAsset: { decimal: 0 }, quoteAsset: { decimal: 38 },
+      orderTerms: { lot: "4", tick: "1", minNotional: "1" } };
+    const unit = "0." + "0".repeat(37) + "1";
+    const bound = "0." + "0".repeat(37) + "25";
+    expect(groupLevels(fine, [[unit, "4"]], "Bid", 10)).toEqual([{ below: bound, amount: "4" }]);
+  });
+
+  it.each(["Bid", "Ask"] as const)("does not turn an inexact %s boundary into a selectable price", side => {
+    const fine = { baseAsset: { decimal: 0 }, quoteAsset: { decimal: 38 },
+      orderTerms: { lot: "4", tick: "1", minNotional: "1" } };
+    const unit = "0." + "0".repeat(37);
+    const rows = side === "Bid" ? [[unit + "1", "4"], [unit + "3", "4"]] : [[unit + "1", "4"]];
+    expect(groupLevels(fine, rows, side, 10)).toBeNull();
+    expect(groupLevels(fine, [[unit + "5", "4"]], side, 10)).toEqual([[unit + "5", "4"]]);
+  });
+
   it("does not present a truncated repeating first boundary as an exact price", () => {
     const thirds = { baseAsset: { decimal: 0 }, quoteAsset: { decimal: 0 },
       orderTerms: { lot: "3", tick: "1", minNotional: "1" } };
