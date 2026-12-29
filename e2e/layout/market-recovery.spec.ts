@@ -27,10 +27,12 @@ for (const [width, text] of [[320, 100], [1280, 100], [320, 200], [1280, 200]]) 
     await retry.scrollIntoViewIfNeeded();
     await expect(retry).toBeInViewport({ ratio: 0.99 });
     expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(retry).toHaveCSS("text-decoration-line", "underline");
     if (width === 320) await retry.click();
     else await retry.press("Enter");
     await expect(main.getByText(MARKET_SWITCH.loading)).toBeVisible();
     await expect(retry).toBeDisabled();
+    await expect(retry).toHaveCSS("text-decoration-line", "none", { timeout: 600 });
     await expect(retry).toBeFocused();
     await page.keyboard.press("Space");
     if (text === 200) await amount.focus();

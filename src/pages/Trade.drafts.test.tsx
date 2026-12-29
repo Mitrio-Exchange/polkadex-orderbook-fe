@@ -23,7 +23,7 @@ vi.mock("@orderbook/core/hooks/useWaitingTrades", () => ({ useWaitingTrades: () 
   state: "empty", refresh: vi.fn(), query: { isFetching: false, data: { checkedAt: Date.now(), complete: true, rows: [] } },
 }) }));
 
-const state = vi.hoisted(() => ({ main: "wallet-a", key: "key-a", loading: false, failedList: false, readMarkets: vi.fn(), deferUnlock: false, repeatResume: false,
+const state = vi.hoisted(() => ({ main: "wallet-a", key: "key-a", loading: false, failedList: false, cachedList: false, readMarkets: vi.fn(), deferUnlock: false, repeatResume: false,
   ask: "0.8", bookReady: true, balanceState: "ready", freeQuote: "120", simple: vi.fn(), place: vi.fn(), unlock: vi.fn() }));
 vi.mock("@orderbook/core/hooks/venueQueries", () => ({ useTrader: () => ({ mainAddress: state.main, tradeAddress: state.key, pair: () => undefined }) }));
 const market = { id: "native-local:7", name: "PDEX/USDT", baseAsset: { id: "native", ticker: "PDEX", decimal: 12 },
@@ -42,7 +42,7 @@ vi.mock("@orderbook/core/hooks/useOrderReadiness", () => ({ useOrderReadiness: (
 }) }));
 vi.mock("@orderbook/core/hooks", () => ({
   useMarkets: () => ({
-    list: state.loading ? [] : state.failedList ? [market] : [market, other], loading: state.loading,
+    list: state.cachedList ? [market, other] : state.loading ? [] : state.failedList ? [market] : [market, other], loading: state.loading,
     isError: state.failedList, retryMarkets: state.readMarkets,
   }),
   useFunds: () => ({ balances: [{ asset: market.quoteAsset, free: 120, freeText: state.freeQuote }, { asset: market.baseAsset, free: 50, freeText: "50" }],
@@ -101,11 +101,29 @@ const startPrice = async () => {
 };
 beforeEach(() => {
   state.failedList = false;
+  state.cachedList = false;
   vi.resetAllMocks(); state.repeatResume = false; state.bookReady = true; state.ask = "0.8"; state.balanceState = "ready"; state.freeQuote = "120"; state.main = "wallet-a"; state.key = "key-a"; state.loading = false; state.deferUnlock = false;
   state.simple.mockResolvedValue({ orderId: 9, base: "37.1", quote: "29.68", fee: "0.0742", feeIn: "base", outcome: "all" });
 });
 
 describe("trade drafts across views", () => {
+  it("keeps cached alternatives usable and explains why the list needs a retry", async () => {
+    state.cachedList = true;
+    state.failedList = true;
+    const view = open("?view=simple");
+    const selector = screen.getByRole("combobox", { name: MARKET_SWITCH.label });
+    expect(within(selector).getByRole("option", { name: other.name })).toBeInTheDocument();
+    expect(selector).toBeEnabled();
+    expect.soft(screen.queryByText(MARKET_SWITCH.failed)).not.toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Retry market list" }));
+    state.failedList = false;
+    state.loading = true;
+    view.redraw();
+    expect(screen.getByText(MARKET_SWITCH.loading)).toBeVisible();
+    expect(selector).toBeEnabled();
+    expect(selector).toHaveValue(market.id);
+  });
+
   it.each(["keyboard", "pointer"])("recovers a failed market list by %s without placing or losing either draft", async method => {
     const view = open("?view=simple");
     await userEvent.type(screen.getByRole("textbox"), "30");
