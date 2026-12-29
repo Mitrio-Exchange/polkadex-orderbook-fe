@@ -277,6 +277,9 @@ describe("buying with the Simple view", () => {
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: T.buyButton("PDEX") }));
     expect(await screen.findByText("You bought 37.0258 PDEX for 29.68 USDT.")).toBeInTheDocument();
     expect(screen.getByText(/We could not read your funds/)).toBeInTheDocument();
+    const result = within(screen.getByRole("dialog"));
+    expect.soft(result.getByText("✓")).toHaveClass("bg-success/12", "text-success");
+    expect(result.getByText("✓")).toHaveAttribute("aria-hidden", "true");
     await userEvent.click(screen.getByRole("button", { name: T.done }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument(); expect(state.mutateAsync).toHaveBeenCalledTimes(1);
   });
@@ -303,6 +306,10 @@ describe("buying with the Simple view", () => {
     await userEvent.click(screen.getByRole("button", { name: label }));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: label }));
     expect(await screen.findByText(T.unknownResult)).toBeInTheDocument();
+    const result = within(screen.getByText(T.unknownResult).closest('[role="status"]') as HTMLElement);
+    expect.soft(result.getByText("!")).toHaveClass("bg-attention/12", "text-text");
+    expect(result.getByText("!")).toHaveAttribute("aria-hidden", "true");
+    expect.soft(result.getByRole("link", { name: T.viewHistory })).toHaveClass("text-text", "underline");
     expect(screen.queryByText(side === "buy" ? T.failedBuy : T.failedSell)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: T.tryAgain })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: D.manage })).not.toBeInTheDocument();
@@ -325,6 +332,9 @@ describe("buying with the Simple view", () => {
     await userEvent.click(screen.getByRole("button", { name: label }));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: label }));
     const result = within((await screen.findByText(side === "buy" ? T.failedBuy : T.failedSell)).closest('[role="status"]') as HTMLElement);
+    expect.soft(result.getByText("×")).toHaveClass("bg-failure/12", "text-failure");
+    expect(result.getByText("×")).toHaveAttribute("aria-hidden", "true");
+    expect.soft(result.getByRole("link", { name: new RegExp(destination) })).toHaveClass("text-text", "underline");
     expect(result.getByRole("link", { name: new RegExp(destination) })).toHaveAttribute("href", href);
     expect(result.getByRole("link", { name: new RegExp(destination) })).toHaveClass("min-h-[44px]", "min-w-[44px]");
     expect(result.queryByText(/still updating|internal detail/i)).toBeNull();

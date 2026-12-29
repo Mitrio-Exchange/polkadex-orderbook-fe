@@ -22,7 +22,7 @@ const rules = async (...classes: string[]) => (await postcss([
 
 describe("a colour with an opacity", () => {
   it("is looked for in the shipping code", () => {
-    expect(used).toEqual(expect.arrayContaining(["bg-accent/15", "bg-failure/15", "border-border/60"]));
+    expect(used).toEqual(expect.arrayContaining(["bg-accent/15", "bg-failure/12", "bg-success/12", "bg-attention/12", "border-border/60"]));
   });
 
   it("always gives a rule, mixed from the brand colour", async () => {
@@ -62,12 +62,13 @@ describe.each([":root", '[data-theme="light"]'])("words on a tint in %s", theme 
   it.each([
     ["../components/common/ConnectionBanner.tsx", "bg-failure/12", "bg", 4.5],
     ["../pages/Demo.tsx", "bg-accent/15", "surface", 4.5],
-    ["../features/simpleTrade/SimpleTrade.tsx", "bg-success/15", "surface", 3],
-    ["../features/simpleTrade/SimpleTrade.tsx", "bg-accent/15", "surface", 3],
-    ["../features/simpleTrade/SimpleTrade.tsx", "bg-failure/15", "surface", 3],
+    ["../features/simpleTrade/SimpleTrade.tsx", "bg-success/12", "surface", 3],
+    ["../features/simpleTrade/SimpleTrade.tsx", "bg-attention/12", "surface", 3],
+    ["../features/simpleTrade/SimpleTrade.tsx", "bg-failure/12", "surface", 3],
   ])("%s %s", (file, tint, behind, least) => {
     const color = tokens(theme);
     const [quoted] = SOURCES[file].match(new RegExp(`"[^"]*${tint}[^"]*"`)) ?? [];
+    expect(quoted, `Missing ${tint} in ${file}`).toBeDefined();
     const text = quoted!.match(new RegExp(`text-(${NAMES})\\b(?!/)`))![1];
     const [, name, share] = tint.match(/^bg-(.+)\/(\d+)$/)!;
     const ground = color[name].map((c, i) => c * +share / 100 + color[behind][i] * (1 - +share / 100));
