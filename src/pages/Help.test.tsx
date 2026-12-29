@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { HELP } from "@/copy/help";
 import { BRAND } from "@/config/brand";
 import { AppRouter } from "@/providers/AppRouter";
 
@@ -115,4 +116,14 @@ it("gives former ocex users the approved public destination without forwarding t
   expect(link.getAttribute("rel")).toContain("noreferrer");
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "ocex" } });
   expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(1);
+});
+
+it("uses underlined theme text for every help link and support action", () => {
+  openHelp();
+  const actions = [...screen.getAllByRole("link"), screen.getByRole("button", { name: HELP.review })];
+  fireEvent.click(screen.getByRole("button", { name: HELP.review }));
+  actions.push(screen.getByRole("button", { name: HELP.copy }));
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "no match" } });
+  actions.push(screen.getByRole("button", { name: HELP.all }));
+  for (const action of actions) expect(action).toHaveClass("underline", "text-text");
 });

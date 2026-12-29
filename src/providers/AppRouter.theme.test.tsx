@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { LEGAL_COPY } from "@/copy/legal";
 import { HELP } from "@/copy/help";
 import { EXIT_RECOVERY } from "@/copy/exitRecovery";
 import { EXIT_STATUS } from "@/copy/exitStatus";
@@ -14,6 +15,7 @@ const theme = "nova-theme";
 afterEach(() => {
   history.replaceState(null, "", "/");
   document.documentElement.removeAttribute("data-theme");
+  vi.unstubAllEnvs();
   read.mockReset();
 });
 
@@ -70,3 +72,46 @@ for (const [mode, prefix] of [["production", ""], ["ipfs", "/nested/#"]] as cons
     );
   }
 }
+
+it("uses the saved theme before eligibility without starting a recovery check", async () => {
+  vi.stubEnv("VITE_NETWORK", "mainnet");
+  localStorage.setItem(theme, "light");
+  history.replaceState(null, "", "/exit");
+  read.mockResolvedValue(unavailable);
+  const Live = vi.fn(() => null);
+  render(<AppRouter mode="production"><Live /></AppRouter>);
+  expect(screen.getByRole("heading", { name: LEGAL_COPY.accessTitle })).toBeVisible();
+  expect(read).not.toHaveBeenCalled();
+  expect(document.documentElement.dataset.theme).toBe("light");
+  fireEvent.click(screen.getByRole("button", { name: LEGAL_COPY.confirm }));
+  expect(await screen.findByText(EXIT_STATUS.unreadable)).toBeVisible();
+  expect(document.documentElement.dataset.theme).toBe("light");
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(Live).not.toHaveBeenCalled();
+});
+
+it("leaves a live page's appearance alone and reads storage only on the standalone routes", () => {
+  history.replaceState(null, "", "/markets");
+  document.documentElement.dataset.theme = "light";
+  const reads = vi.spyOn(Storage.prototype, "getItem");
+  const Live = vi.fn(() => null);
+  render(<AppRouter mode="production"><Live /></AppRouter>);
+  expect(Live).toHaveBeenCalled();
+  expect(reads).not.toHaveBeenCalledWith(theme);
+  expect(document.documentElement.dataset.theme).toBe("light");
+});
+
+it("falls back to dark if even obtaining local storage throws", () => {
+  history.replaceState(null, "", "/help");
+  document.documentElement.dataset.theme = "light";
+  const block = vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
+    throw new DOMException("Denied", "SecurityError");
+  });
+  try {
+    render(<AppRouter mode="production">{null}</AppRouter>);
+    expect(screen.getByRole("heading", { name: HELP.title, level: 1 })).toBeVisible();
+    expect(document.documentElement.dataset.theme).toBe("dark");
+  } finally {
+    block.mockRestore();
+  }
+});

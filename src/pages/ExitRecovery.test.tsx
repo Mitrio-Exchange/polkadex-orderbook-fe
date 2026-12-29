@@ -190,4 +190,25 @@ it.each([["coins are due", [plan]], ["none are due", []]])("says that earlier se
   expect(await screen.findByText(T.sends)).toBeVisible();
   expect(screen.getByRole("link", { name: T.sendsLink })).toHaveAttribute("href", "/wallet/activity?tab=withdrawals");
   expect(screen.getByRole("link", { name: T.sendsLink })).toHaveAttribute("target", "_blank");
+  expect(screen.getByRole("link", { name: T.sendsLink })).toHaveClass("text-text", "underline");
+});
+
+it.each(["unavailable", "open", "elsewhere"])("keeps a keyboard retry in context when the next read is %s", async outcome => {
+  let finish!: (value: unknown) => void;
+  const offline = { state: "unavailable", reason: EXIT_STATUS.unreadable };
+  api.readExitGate.mockResolvedValueOnce(offline).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  mount();
+  const again = await screen.findByRole("button", { name: T.again });
+  expect(again).not.toHaveFocus();
+  again.focus();
+  fireEvent.click(again);
+  const home = screen.getByRole("link", { name: T.home });
+  expect(screen.getByText(T.checking)).toHaveFocus();
+  if (outcome === "elsewhere") home.focus();
+  await act(async () => finish(outcome === "open" ? { state: "open", snapshotId: 7 } : offline));
+  if (outcome === "elsewhere") expect(home).toHaveFocus();
+  else expect(screen.getByText(outcome === "open" ? EXIT_STATUS.open : EXIT_STATUS.unreadable)).toHaveFocus();
+  expect(api.readExitGate).toHaveBeenCalledTimes(2);
+  expect(api.prepareExit).not.toHaveBeenCalled();
+  expect(api.submitExit).not.toHaveBeenCalled();
 });

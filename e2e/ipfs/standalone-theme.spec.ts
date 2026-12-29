@@ -63,16 +63,39 @@ for (const width of [320, 1280]) {
             if (!reload) {
               const retry = page.getByRole("button", { name: EXIT_RECOVERY.again });
               await retry.press("Enter");
+              await expect.soft(page.getByText(EXIT_RECOVERY.checking)).toBeFocused({ timeout: 500 });
               await checkOffline();
+              const message = page.getByText(EXIT_STATUS.unreadable);
+              await expect.soft(message).toBeFocused({ timeout: 500 });
+              await expect.soft(message).toHaveCSS("outline-color", colour, { timeout: 500 });
+              await page.keyboard.press("Tab");
+              await expect.soft(retry).toBeFocused({ timeout: 500 });
             }
           } else {
             await expect(page.getByRole("searchbox", { name: HELP.search })).toBeVisible();
             expect(sockets).toBe(0);
             await checkTheme();
           }
+          if (!reload) {
+            const actions = page.getByRole("main").locator("a[href], button, input");
+            expect(await actions.count()).toBeGreaterThan(2);
+            const small = await actions.evaluateAll(items => items.filter(item => {
+              const rect = item.getBoundingClientRect();
+              return Math.min(rect.width, rect.height) < 44;
+            }).map(item => item.textContent));
+            expect.soft(small).toEqual([]);
+            for (const link of await page.getByRole("link").all()) {
+              expect.soft(await link.evaluate(el => getComputedStyle(el).color)).toBe(colour);
+              await expect(link).toHaveCSS("text-decoration-line", "underline");
+            }
+          }
           const home = page.getByRole("link", { name: recovery ? EXIT_RECOVERY.home : HELP.home });
           if (recovery) {
-            await page.getByRole("link", { name: HELP.entry }).focus();
+            const help = page.getByRole("link", { name: HELP.entry });
+            await page.getByRole("button", { name: EXIT_RECOVERY.again }).focus();
+            await page.keyboard.press("Tab");
+            await expect(help).toBeFocused();
+            await expect.soft(help).toHaveCSS("outline-width", "2px", { timeout: 500 });
             await page.keyboard.press("Tab");
           } else {
             await page.getByRole("searchbox", { name: HELP.search }).focus();
