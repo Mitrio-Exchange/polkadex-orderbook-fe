@@ -35,7 +35,7 @@ async function tabTo(control: Locator) {
     const box = el.getBoundingClientRect();
     return {
       width: parseFloat(style.outlineWidth), style: style.outlineStyle,
-      glow: style.boxShadow.includes(getComputedStyle(el).getPropertyValue("--focus").trim()),
+      glow: style.boxShadow.includes("rgba(230, 0, 122, 0.2) 0px 0px 0px 4px"),
       colour: style.outlineColor, text: getComputedStyle(document.body).color,
       hit: [box.top + 1, box.bottom - 1].every(y => document.elementFromPoint(box.x + box.width / 2, y) === el),
     };
@@ -48,7 +48,7 @@ async function tabTo(control: Locator) {
 }
 
 for (const theme of ["light", "dark"]) {
-  for (const [width, text] of [[320, 100], [320, 200], [1280, 100], [1280, 200]]) {
+  for (const [width, text] of [[320, 100], [320, 200], [1280, 100], [1280, 200], [1280, 250]]) {
     for (const balance of ["unknown", "zero", "long"]) {
       test(`Advanced sizing shows ${balance} in ${theme} at ${width}px with ${text}% text`, async ({ page }) => {
         await page.setViewportSize({ width, height: 720 });
@@ -88,12 +88,19 @@ for (const theme of ["light", "dark"]) {
           await expect(slider).toBeEnabled({ enabled });
           expect.soft((await slider.boundingBox())!.height).toBeGreaterThanOrEqual(44);
           await expect(amount).toBeFocused();
-          const rows = new Map<number, number>();
+          // Read every row in one frame. Tabbing to the next control can scroll the page.
+          const rows = await group.getByRole("button").evaluateAll(buttons => {
+            const counts = new Map<number, number>();
+            for (const button of buttons) {
+              const y = button.getBoundingClientRect().top;
+              counts.set(y, (counts.get(y) ?? 0) + 1);
+            }
+            return Array.from(counts.values());
+          });
           for (const name of ["25%", "50%", "75%", "100%"]) {
             const choice = group.getByRole("button", { name, exact: true });
             await expect(choice).toBeEnabled({ enabled });
             const box = (await choice.boundingBox())!;
-            rows.set(box.y, (rows.get(box.y) ?? 0) + 1);
             expect.soft(Math.min(box.height, box.width), name).toBeGreaterThanOrEqual(44);
             await checkText(choice, text, true);
             if (enabled) {
@@ -106,7 +113,7 @@ for (const theme of ["light", "dark"]) {
               expect.soft(contrast(colours[0], colours[1]), name + " boundary").toBeGreaterThanOrEqual(3);
             }
           }
-          expect.soft(Array.from(rows.values()), "even rows of presets").toEqual(text === 200 ? [2, 2] : [4]);
+          expect.soft(rows, "even rows of presets").toEqual(text === 250 ? [1, 1, 1, 1] : text === 200 ? [2, 2] : [4]);
           await expect(amount).toHaveValue("3.1");
           if (enabled) {
             await page.keyboard.press("Enter");
