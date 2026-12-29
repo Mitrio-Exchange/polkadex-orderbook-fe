@@ -214,6 +214,18 @@ for (const theme of ["dark", "light"]) {
           await expect(side).toHaveCSS("outline-style", "solid");
           await expect(side).toHaveCSS("outline-width", "2px");
           await expect(side).toBeInViewport({ ratio: 0.99 });
+          // A sticky navigation bar can obscure a focused tab that is inside the viewport.
+          expect.soft(await side.evaluate(tab => {
+            const { left, width, top, bottom } = tab.getBoundingClientRect();
+            return [top + 1, bottom - 1].every(y => tab.contains(document.elementFromPoint(left + width / 2, y)));
+          })).toBe(true);
+          for (const tab of [buy, sell]) {
+            const style = await tab.evaluate(el => {
+              const css = getComputedStyle(el);
+              return css.transitionDuration === "0s" ? "none" : css.transitionProperty;
+            });
+            expect.soft(style).not.toMatch(/(^|, )(all|color|background-color)(,|$)/);
+          }
         }
       }
     });
