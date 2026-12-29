@@ -188,3 +188,22 @@ for (const theme of ["dark", "light"]) {
     await expect(markets).toBeInViewport({ ratio: 1 });
   });
 }
+
+for (const [theme, width] of [["light", 320], ["dark", 1280]] as const) {
+  test(`shared link stays readable and opens by keyboard in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.goto("./#/trading/PDEXUSDT");
+    const link = page.getByRole("link", { name: "Help with this page", exact: true });
+    await expect(link).toHaveCSS("text-decoration-line", "underline");
+    await expect.soft(link).toHaveCSS("color", theme === "light" ? "rgb(13, 13, 16)" : "rgb(255, 255, 255)", { timeout: 1000 });
+    const opened = page.waitForEvent("popup");
+    await link.press("Enter");
+    const help = await opened;
+    await expect(help).toHaveURL(/#\/help\?topic=limits$/);
+    await expect(page).toHaveURL(/#\/trading\/PDEXUSDT$/);
+    await help.close();
+  });
+}
