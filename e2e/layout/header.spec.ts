@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { BRAND } from "../../src/config/brand";
+import { ADD_FUNDS } from "../../src/copy/addFunds";
+import { TERMS } from "../../src/copy/terms";
+import { WALLET } from "../../src/lib/routes/wallet";
 import { SHELL } from "../../src/copy/shell";
 
 // Shipping header and CSS with presentation-only data; no wallet or venue writes.
@@ -154,4 +157,69 @@ for (const width of [320, 1280]) {
     await expect(group).toHaveCount(0);
     await expect(page.getByRole("main").getByRole("combobox").first()).toBeVisible();
   });
+}
+
+for (const theme of ["light", "dark"]) {
+  for (const [width, size] of [
+    [320, 200], [320, 400], [767, 400], [768, 250], [768, 400], [1023, 200],
+    [1024, 400], [1280, 100], [1280, 200], [1280, 250], [1280, 400],
+  ]) {
+    test(`Trade header keeps wallet and funding actions reachable in ${theme} at ${width}px with ${size}% text`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      await page.goto(`/e2e/layout/index.html?connected&text=${size}`);
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+      await page.evaluate(() => document.fonts.ready);
+      const header = page.getByRole("banner");
+      const wallet = header.getByRole("button", { name: new RegExp("^" + SHELL.wallet("")) });
+      const add = header.getByRole("button", { name: SHELL.addFunds, exact: true });
+      if (width >= 768) {
+        await expect(header.getByRole("link", { name: TERMS.funds, exact: true })).toHaveAttribute("href", WALLET.root);
+      } else {
+        await expect(header.getByRole("button", { name: SHELL.openMenu })).toBeVisible();
+      }
+      // Check the header separately from the order book below it.
+      const metrics = await header.evaluate(el => {
+        const actions = Array.from(el.querySelectorAll("a, button")).filter(a => a.getClientRects().length);
+        const rects = actions.map(a => a.getBoundingClientRect());
+        return {
+          fits: actions.every((a, i) => rects[i].left >= 0 && rects[i].right <= innerWidth &&
+            a.scrollWidth <= a.clientWidth + 1 && a.scrollHeight <= a.clientHeight + 1),
+          targets: rects.every(r => r.width >= 44 && r.height >= 44),
+          separate: rects.every((a, i) => rects.slice(i + 1).every(b =>
+            a.right <= b.left || a.left >= b.right || a.top >= b.bottom || a.bottom <= b.top)),
+          room: el.getBoundingClientRect().height < innerHeight,
+        };
+      });
+      expect.soft(metrics).toEqual({ fits: true, targets: true, separate: true, room: true });
+      await wallet.press("Enter");
+      await expect(wallet).toHaveAttribute("aria-expanded", "true");
+      for (const name of [SHELL.thisDevice, SHELL.settings, SHELL.disconnect]) {
+        await page.keyboard.press("Tab");
+        const action = header.getByRole("button", { name, exact: true });
+        await expect(action).toBeFocused();
+        expect.soft(await action.evaluate(el => {
+          const r = el.getBoundingClientRect();
+          return r.left >= 0 && r.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1 &&
+            [r.top + 1, r.bottom - 1].every(y => el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+        }), name).toBe(true);
+      }
+      await page.keyboard.press("Escape");
+      await expect(wallet).toBeFocused();
+      await expect(wallet).toHaveAttribute("aria-expanded", "false");
+      if (width < 1024) {
+        await expect(add).toBeHidden();
+      } else {
+        await page.keyboard.press("Shift+Tab");
+        await page.keyboard.press("Shift+Tab");
+        await expect(add).toBeFocused();
+        expect.soft(await add.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(13 * size / 100);
+        await expect(add).toBeInViewport({ ratio: 1 });
+        await page.keyboard.press("Enter");
+        await expect(main.getByRole("heading", { name: ADD_FUNDS.title, exact: true })).toBeVisible();
+        await expect(main.getByRole("button", { name: ADD_FUNDS.copyAddress })).toBeVisible();
+      }
+    });
+  }
 }
