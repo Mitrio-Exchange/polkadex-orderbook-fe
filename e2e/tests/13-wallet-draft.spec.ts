@@ -238,7 +238,7 @@ test("Advanced notices keep order context when the warning clears during dismiss
   await page.mouse.down();
   // Simulate the banner disappearing without contacting a venue.
   await warning.evaluate(async node => {
-    node.hidden = true;
+    node.setAttribute("hidden", "");
     await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
   });
   await expect(warning).toBeHidden();

@@ -45,7 +45,8 @@ function useWarningSpace() {
     const header = region.parentElement?.querySelector(":scope > header");
     const bar = region.parentElement?.querySelector(":scope > nav");
     const main = region.parentElement?.querySelector(":scope > main");
-    let pressingClose = false;
+    let closePointer: number | null = null;
+    let releaseFrame = 0;
     const clear = () => {
       if (!host.hasAttribute("data-warning")) return;
       host.style.removeProperty("--notice-top");
@@ -57,8 +58,8 @@ function useWarningSpace() {
     const first = () => host.querySelector('[data-sonner-toast][data-front="true"]');
     const place = () => {
       const front = first();
+      if (closePointer !== null || front?.getAttribute("data-removed") === "true") return;
       if (!front || !region.getBoundingClientRect().height) return clear();
-      if (pressingClose) return;
       host.setAttribute("data-warning", "");
       const advanced = main?.querySelector("fieldset[data-side]");
       host.toggleAttribute("data-advanced", !!advanced);
@@ -102,7 +103,7 @@ function useWarningSpace() {
     const update = () => {
       const next = first();
       if (next !== current) {
-        pressingClose = false;
+        closePointer = null;
         if (current) sizes?.unobserve(current);
         if (next) sizes?.observe(next);
         current = next;
@@ -114,18 +115,23 @@ function useWarningSpace() {
     const onFocus = () => {
       if (!host.contains(document.activeElement)) place();
     };
-    // A queued scroll event must not move Close between press and release.
+    // Scroll or reconnection can change both offsets. Keep Close under the
+    // original pointer until its click has run, even if another finger lifts.
     const hold = (event: PointerEvent) => {
-      if (event.target instanceof Element && event.target.closest("[data-close-button]")) pressingClose = true;
+      if (closePointer === null && event.target instanceof Element && event.target.closest("[data-close-button]")) {
+        closePointer = event.pointerId;
+      }
     };
-    const release = (event: PointerEvent) => {
-      if (!pressingClose) return;
-      pressingClose = false;
-      if (event.type === "pointercancel" || !(event.target instanceof Node && host.contains(event.target))) place();
+    const release = (event: Event) => {
+      if (closePointer === null || ("pointerId" in event && event.pointerId !== closePointer)) return;
+      closePointer = null;
+      if (event.type === "pointerup") releaseFrame = requestAnimationFrame(place);
+      else place();
     };
     host.addEventListener("pointerdown", hold, true);
     window.addEventListener("pointerup", release, true);
     window.addEventListener("pointercancel", release, true);
+    window.addEventListener("blur", release);
     window.addEventListener("scroll", place, { passive: true });
     window.addEventListener("resize", place);
     document.addEventListener("focusin", onFocus);
@@ -136,6 +142,8 @@ function useWarningSpace() {
       host.removeEventListener("pointerdown", hold, true);
       window.removeEventListener("pointerup", release, true);
       window.removeEventListener("pointercancel", release, true);
+      window.removeEventListener("blur", release);
+      if (releaseFrame) cancelAnimationFrame(releaseFrame);
       window.removeEventListener("scroll", place);
       window.removeEventListener("resize", place);
       document.removeEventListener("focusin", onFocus);
