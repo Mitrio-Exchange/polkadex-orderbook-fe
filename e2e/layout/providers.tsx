@@ -21,7 +21,9 @@ export const useProfile = () => ({
   },
 });
 export const useSettingsProvider = () => ({
-  notifications: new URLSearchParams(location.search).has("notices")
+  notifications: new URLSearchParams(location.search).has("unreadNotices")
+    ? ["Attention", "Loading", "Information"].map(type => ({ id: type, date: Date.now(), message: type, type, active: true }))
+    : new URLSearchParams(location.search).has("notices")
     ? ["Success", "Error"].map(type => ({ id: type, date: Date.now(), message: type, type, active: false })) : [],
   onToogleConnectExtension() {},
 });

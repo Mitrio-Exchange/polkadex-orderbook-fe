@@ -97,7 +97,7 @@ export function TourCard({
                 <span
                   key={i}
                   className={`h-1 w-6 rounded-full ${
-                    i < completed ? "bg-accent" : "bg-border"
+                    i < completed ? "bg-structure" : "bg-border"
                   }`}
                 />
               ))}

@@ -19,6 +19,16 @@ it("gives the mobile bar the four primary desktop links and marks the current pa
   expect(bar.getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
 });
 
+it("marks the current mobile destination with a pink bar and readable text", () => {
+  render(<MemoryRouter initialEntries={["/wallet/deposit"]}><AppShell /></MemoryRouter>);
+  const nav = within(screen.getByRole("navigation", { name: "Main pages" }));
+  const active = nav.getByRole("link", { name: "Funds" });
+  expect(active).toHaveAttribute("aria-current", "page");
+  expect(active).toHaveClass("text-text", "border-b-2", "border-accent");
+  expect(active).not.toHaveClass("text-accent-2");
+  expect(nav.getByRole("link", { name: "Markets" })).not.toHaveClass("border-accent");
+});
+
 it.each([
   ["/", ""], ["/wallet", "?topic=funds"], ["/wallet/deposit", "?topic=add"],
   ["/wallet/send", "?topic=send"], ["/wallet/withdraw", "?topic=send"], ["/wallet/transfer", "?topic=add"],

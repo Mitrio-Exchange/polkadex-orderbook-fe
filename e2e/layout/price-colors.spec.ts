@@ -27,6 +27,28 @@ for (const theme of ["dark", "light"] as const) {
     await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; animation: none !important; }" });
   };
 
+  test(`notice colours distinguish waiting from information, ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: theme === "light" ? 320 : 1280, height: 720 });
+    await open(page, "header&connected&unreadNotices");
+    const bell = page.getByRole("button", { name: SHELL.noticesUnread(3) });
+    const badge = bell.getByText("3", { exact: true });
+    await expect(badge).toBeVisible();
+    const amber = "rgb(255, 165, 0)";
+    expect.soft(await paint(badge, "color")).toBe("rgb(6, 7, 10)");
+    expect.soft(await paint(badge, "background-color")).toBe(amber);
+    await bell.press("Enter");
+    const panel = page.getByRole("dialog", { name: SHELL.notices });
+    await expect(panel).toBeInViewport({ ratio: 1, timeout: 1000 });
+    for (const name of ["Attention", "Loading", "Information"]) {
+      const row = page.getByRole("listitem").filter({ hasText: name });
+      const dot = row.locator(":scope > span[aria-hidden=true]");
+      const color = name === "Information" ? "rgb(20, 143, 232)" : amber;
+      expect.soft(await inBoth(page, () => paint(dot, "background-color"))).toEqual({ greenUp: color, redUp: color });
+    }
+    await panel.getByRole("button", { name: SHELL.closeNotices }).press("Enter");
+    await expect(panel).toBeHidden();
+  });
+
   for (const [result, mark, color] of [["traded", "✓", GOOD], ["InsufficientFunds", "×", BAD]] as const) {
     test(`the ${result} mark keeps its color, ${theme}`, async ({ page }) => {
       await open(page, `result=${result}`);

@@ -258,5 +258,23 @@ it("shows an exact closed partial trade beside a stored older notice", async () 
   expect(screen.getByText("An older notice")).toBeVisible();
   expect(screen.getByText("Sell at your price: Part done")).toBeVisible();
   expect(screen.getByText(/9007199254740993\.01 of 9007199254740993\.02 PDEX/)).toHaveTextContent("0.01 PDEX was cancelled");
+  expect(screen.getByRole("link", { name: "View" })).toHaveClass("text-text", "underline");
   expect(screen.getByRole("link", { name: "View" })).toHaveAttribute("href", historyLink(HISTORY_TAB.orders));
+});
+
+it("keeps unread numbers dark on the amber badge", () => {
+  notifications = [entry()];
+  render(<MemoryRouter><NotificationsPanel /></MemoryRouter>);
+  const bell = screen.getByRole("button", { name: "Notices, 1 unread" });
+  expect(within(bell).getByText("1")).toHaveClass("bg-attention", "text-on-attention");
+});
+
+it.each([
+  ["Attention", "bg-attention"], ["Loading", "bg-attention"], ["Information", "bg-info"],
+  ["Success", "bg-success"], ["Error", "bg-failure"],
+])("shows the %s dot with the notice text", async (type, color) => {
+  notifications = [entry({ type, message: "Check your saved request" })];
+  await open();
+  const row = screen.getByText("Check your saved request").closest("li")!;
+  expect(row.querySelector("span[aria-hidden=true]")).toHaveClass(color);
 });

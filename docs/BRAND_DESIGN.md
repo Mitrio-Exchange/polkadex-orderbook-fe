@@ -1,6 +1,6 @@
 # Brand colours in the app: the design
 
-One design for the six brand items (#389 to #394). The guidelines and the list of differences are in [BRAND.md](BRAND.md). No code changes before the open questions at the end are answered.
+One design for the six brand items (#389 to #394). The guidelines and the list of differences are in [BRAND.md](BRAND.md). The four decisions for #448 are recorded below.
 
 ## The rule
 
@@ -10,7 +10,7 @@ Two groups are the exception, because the hue is the message there: prices and t
 
 ## Today and after
 
-Mock over the shipping screens, at 360 px. Rows: today, the design with answer A to question 1, the design with answer B. The switch, the wallet picture and the violet parts are not in the mock.
+Mock over the shipping screens, at 360 px. Rows: today, the design with answer A to decision 1, the design with answer B. The switch, the wallet picture and the violet parts are not in the mock.
 
 ![Dark theme: today, design A, design B](images/brand-design-dark.png)
 
@@ -34,7 +34,7 @@ What follows from it:
 
 - Pink is a fill, a ring or an edge, never a small word. The active page in the phone menu is pink on the raised surface today, at 3.92 with the hover pink, which fails.
 - On the dark theme, white on the green and the red buttons fails today (3.19 and 3.48), and a dark label passes. On the light theme the buttons are darker: white passes there (5.06 and 7.83) and stays.
-- On the light theme no palette green or red can be a word. The two darker shades in use today, #087F4C and #A41313, are not in the palette but pass. See question 3.
+- On the light theme no palette green or red can be a word. The two darker shades in use today, #087F4C and #A41313, are not in the palette but pass. See decision 3.
 
 ## Tokens
 
@@ -60,33 +60,24 @@ Violet lines on the dark card are 2.94, just under 3. A violet part never stands
 
 | Item | Today | Design |
 |---|---|---|
-| #389 shared | Pink spinner, attention dot and guide steps; grey information dot; pink links and icons; pink circle as the wallet picture | Amber spinner and dot; violet steps; blue information dot; the loading dot amber too; links as in question 2; icons and the wallet picture in the muted grey; the unread count amber with a dark number |
+| #389 shared | Pink spinner, attention dot and guide steps; grey information dot; pink links and icons; pink circle as the wallet picture | Amber spinner and dot; violet steps; blue information dot; the loading dot amber too; links as in decision 2; icons and the wallet picture in the muted grey; the unread count amber with a dark number |
 | #389 shared | Disconnect in red | In the text colour: leaving is not a failure |
-| #390 Simple | "Needs attention" mark is pink; green and red buttons with white labels | Amber mark; buttons as in question 1. The reason a trade cannot go on is red when the input is wrong, and has an amber edge when an amount is below a limit |
+| #390 Simple | "Needs attention" mark is pink; green and red buttons with white labels | Amber mark; buttons as in decision 1. The reason a trade cannot go on is red when the input is wrong, and has an amber edge when an amount is below a limit |
 | #391 Markets and Advanced | "Not ready to trade" in pink; pink amount slider; pink rings; Stop turns red under the mouse | Text colour with an amber edge; violet slider with its thumb in the text colour; the focus ring; Stop stays in the text colour. Candles and their fallback colours follow `--up` and `--down` |
 | #392 Funds and transfers | Network fee short in red; pink information icon | Amber edge: below a limit; blue icon |
 | #393 Wallet and keys | Cautions, weak password and selected key in pink or red | Text colour with an amber edge for the cautions and the weak password; violet edge for the selected key |
-| #394 Home, History, Help, Legal, Demo | Pink practice label and links | Practice label in the text colour on a blue wash; links as in question 2 |
+| #394 Home, History, Help, Legal, Demo | Pink practice label and links | Practice label in the text colour on a blue wash; links as in decision 2 |
 
 These stay as they are: the shade behind a dialog, and the filled segment of a switch when no other pink button is beside it.
 
 A switch beside a primary button gets a raised surface and a text-coloured label instead of the pink fill, so that one filled pink button is left.
 
-## Open questions
+## Decisions approved 2026-12-28 (#448)
 
-1. **Buy and sell.** The guidelines say green is never a button and one pink button per view.
-   - A (recommended): a written exception. The buy and sell buttons and their switch stay green and red, as prices do, and on the dark theme their label turns dark so that it can be read. The word Buy or Sell stays on the button, so colour is never the only sign. Every trader reads the pair, and the colour is a second check on the side just before an order is sent.
-   - B: both buttons pink. It follows the guidelines to the letter. Only the word then tells a buy from a sell.
-2. **Links.** The guidelines keep pink off words, and the hover pink is not in the palette.
-   - A (recommended): the text colour with an underline. It passes on every surface.
-   - B: a written exception that keeps #EA268E and #9F005F for links.
-3. **Green and red words on the light theme.**
-   - A (recommended): a written exception for #087F4C and #A41313 on the light theme only.
-   - B: prices in the text colour with an arrow, and no green or red words on the light theme.
-
-4. **The button that removes a key.** The guidelines give red to failure and loss, and do not name a removal.
-   - A (recommended): it stays red, because the key cannot be brought back without its backup.
-   - B: an outlined button in the text colour.
+1. **1A. Buy and Sell.** Keep green Buy and red Sell for the buttons and switch by default. Respect the reversed price setting (#388). Keep the side in words and use dark labels on the dark theme fills for contrast.
+2. **2A. Links.** Use the text colour with an underline so links are recognisable without colour.
+3. **3A. Light theme.** Keep #087F4C and #A41313 for readable green and red text on light surfaces only.
+4. **4A. Key removal.** Keep the removal button red because the key cannot be restored without its backup.
 
 ## Order of work
 

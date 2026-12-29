@@ -20,3 +20,12 @@ it("counts the step a person is on, not the steps behind them", () => {
   render(<MemoryRouter><TourCard facts={facts} onDismissed={() => {}} /></MemoryRouter>);
   expect(screen.getByText(/^Step 1 of [23]$/)).toBeInTheDocument();
 });
+
+it("marks completed guide steps in violet and keeps the step number visible", () => {
+  const facts = { isConnected: true, hasTradingAccount: true, hasBalance: false, hasTraded: false };
+  render(<MemoryRouter><TourCard facts={facts} /></MemoryRouter>);
+  const step = screen.getByText(/^Step 2 of [23]$/);
+  const bars = step.nextElementSibling!;
+  expect(bars.firstElementChild).toHaveClass("bg-structure");
+  expect(bars.lastElementChild).toHaveClass("bg-border");
+});

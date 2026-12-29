@@ -169,3 +169,22 @@ for (const width of [320, 768, 1280]) {
     await reference.close();
   });
 }
+
+for (const theme of ["dark", "light"]) {
+  test(`the active phone page stays readable after navigation in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+    await page.goto("./#/");
+    const nav = page.getByRole("navigation", { name: "Main pages" });
+    const markets = nav.getByRole("link", { name: "Markets", exact: true });
+    await markets.press("Enter");
+    await expect(markets).toHaveAttribute("aria-current", "page");
+    await expect(nav.getByRole("link", { name: "Home", exact: true })).not.toHaveAttribute("aria-current", "page");
+    await expect.soft(markets).toHaveCSS("color", theme === "light" ? "rgb(13, 13, 16)" : "rgb(255, 255, 255)", { timeout: 700 });
+    await expect.soft(markets).toHaveCSS("border-bottom-color", "rgb(230, 0, 122)", { timeout: 700 });
+    await expect(markets).toHaveCSS("border-bottom-width", "2px", { timeout: 700 });
+    await expect(markets).toBeInViewport({ ratio: 1 });
+  });
+}

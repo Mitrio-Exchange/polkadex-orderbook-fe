@@ -56,7 +56,7 @@ export function NotificationsPanel() {
   const badge = badgeLabel(unread);
 
   return (
-    <div className="relative">
+    <div className="md:relative">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -75,7 +75,7 @@ export function NotificationsPanel() {
         {badge && (
           <span
             aria-hidden="true"
-            className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 grid place-items-center rounded-full bg-accent text-on-accent text-[10px] font-bold"
+            className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 grid place-items-center rounded-full bg-attention text-on-attention text-[10px] font-bold"
           >
             {badge}
           </span>
@@ -94,7 +94,7 @@ export function NotificationsPanel() {
           */}
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
           <div
-            className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] z-50 bg-surface border border-border rounded-xl shadow-2xl overflow-hidden"
+            className="absolute right-4 md:right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] z-50 bg-surface border border-border rounded-xl shadow-2xl overflow-hidden"
             role="dialog"
             aria-label={SHELL.notices}
           >
@@ -158,9 +158,9 @@ export function NotificationsPanel() {
 const TONE_DOT: Record<LogTone, string> = {
   Success: "bg-success",
   Error: "bg-failure",
-  Attention: "bg-accent",
-  Loading: "bg-muted",
-  Information: "bg-muted",
+  Attention: "bg-attention",
+  Loading: "bg-attention",
+  Information: "bg-info",
 };
 
 function Row({
@@ -204,7 +204,7 @@ function Row({
                 onRead();
                 onNavigate();
               }}
-              className="text-[10px] text-accent-2 hover:underline"
+              className="text-[10px] text-text underline"
             >
               {SHELL.openNotice}
             </Link>
