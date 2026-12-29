@@ -87,8 +87,9 @@ async function splitGroups(size: Locator) {
         tops.push(digit.getBoundingClientRect().top);
       }
     }
-    const integer = cell.textContent!.split(".")[0];
-    return Array.from(integer.matchAll(/\d{3}/g)).filter(match =>
+    // Check triples in the long fraction too. The final non-zero digit
+    // was stranded by itself on a double-text phone.
+    return Array.from(cell.textContent!.matchAll(/\d{3}/g)).filter(match =>
       new Set(tops.slice(match.index, match.index + 3)).size !== 1
     ).map(match => match[0]);
   });
