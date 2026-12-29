@@ -135,13 +135,15 @@ it.each([["buy", "1"], ["sell", "1"], ["sell", "0.01"]])("distinguishes the %s m
   expect(warning).toBeVisible();
   expect(field).toHaveAccessibleDescription(expect.stringContaining(warning.textContent!));
   expect(field).toHaveAttribute("aria-invalid", "true");
-  expect.soft(warning).toHaveClass("border-l-2", "border-attention", "text-text");
+  expect.soft(warning).toHaveClass("border-l-2", "border-attention/45", "text-text");
+  expect.soft(warning).not.toHaveClass("border-attention");
   expect.soft(warning).not.toHaveClass("text-failure");
   await user.clear(field);
   await user.type(field, "abc");
   const invalid = screen.getByText(T.typeANumber);
   expect(invalid).toHaveClass("text-failure");
   expect(invalid).not.toHaveClass("border-attention");
+  expect(invalid).not.toHaveClass("border-attention/45");
   await user.clear(field);
   await user.type(field, "30");
   expect(field).toHaveAttribute("aria-invalid", "false");
