@@ -118,8 +118,24 @@ describe.each([":root", '[data-theme="light"]'])("trade and removal labels in %s
     const label = values["on-action"];
     expect(label).toEqual(theme === ":root" ? [6, 7, 10] : [255, 255, 255]);
     expect(config.theme.extend.colors).toHaveProperty("on-action", "var(--on-action)");
-    for (const background of [values.up, values.down, reversed.up, reversed.down, values.failure]) {
+    const styles = [values, reversed];
+    for (const palette of styles) {
+      for (const side of ["up", "down"]) {
+        for (const surface of ["bg", "surface", "surface-2"]) {
+          expect(contrast(palette[side], values[surface])).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+    for (const background of [values["up-fill"], values["down-fill"], reversed["up-fill"], reversed["down-fill"], values.failure]) {
       expect(contrast(label, background)).toBeGreaterThanOrEqual(4.5);
     }
   });
+});
+
+
+it("keeps figure and button roles separate when generating price utilities", async () => {
+  for (const side of ["up", "down"]) {
+    expect(await rules("text-" + side)).toContain("color: var(--" + side + ")");
+    expect(await rules("bg-" + side)).toContain("background-color: var(--" + side + "-fill)");
+  }
 });

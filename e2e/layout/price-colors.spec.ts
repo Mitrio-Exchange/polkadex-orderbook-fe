@@ -19,6 +19,7 @@ const inBoth = async (page: Page, read: () => Promise<string>) => {
 };
 
 const GOOD = { dark: "rgb(12, 165, 100)", light: "rgb(8, 127, 76)" };
+const FIGURE = { dark: "rgb(0, 230, 118)", light: "rgb(8, 127, 76)" };
 const BAD = { dark: "rgb(255, 77, 77)", light: "rgb(164, 19, 19)" };
 
 for (const theme of ["dark", "light"] as const) {
@@ -171,7 +172,7 @@ for (const theme of ["dark", "light"] as const) {
     // The fixture draws the asks first, then the bids.
     const ask = page.getByRole("button", { name: /^Use ask price 1 / }).locator(".mono").first();
     const bid = page.getByRole("button", { name: /^Use bid price 1 / }).locator(".mono").first();
-    expect(await inBoth(page, () => paint(ask, "color"))).toEqual({ greenUp: BAD[theme], redUp: GOOD[theme] });
-    expect(await inBoth(page, () => paint(bid, "color"))).toEqual({ greenUp: GOOD[theme], redUp: BAD[theme] });
+    expect(await inBoth(page, () => paint(ask, "color"))).toEqual({ greenUp: BAD[theme], redUp: FIGURE[theme] });
+    expect(await inBoth(page, () => paint(bid, "color"))).toEqual({ greenUp: FIGURE[theme], redUp: BAD[theme] });
   });
 }

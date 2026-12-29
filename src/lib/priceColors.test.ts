@@ -24,8 +24,15 @@ describe("the setting swaps price colors only", () => {
       const usual = block(theme);
       expect(usual["--success"]).toMatch(/^#[0-9a-f]{6}$/);
       expect(usual["--failure"]).toMatch(/^#[0-9a-f]{6}$/);
-      expect([usual["--success"], usual["--failure"]]).toEqual([usual["--up"], usual["--down"]]);
-      expect(block(swapped)).toEqual({ "--up": usual["--down"], "--down": usual["--up"] });
+      const dark = theme === ":root";
+      expect(usual["--up"]).toBe(dark ? "#00e676" : "#087f4c");
+      expect(usual["--success"]).toBe(dark ? "#0ca564" : "#087f4c");
+      expect([usual["--success"], usual["--failure"]]).toEqual([usual["--up-fill"], usual["--down-fill"]]);
+      expect(usual["--failure"]).toBe(usual["--down"]);
+      expect(block(swapped)).toEqual({
+        "--up": usual["--down"], "--down": usual["--up"],
+        "--up-fill": usual["--down-fill"], "--down-fill": usual["--up-fill"],
+      });
     });
 
   it.each([
