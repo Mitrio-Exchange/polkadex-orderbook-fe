@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   getNotifications,
   setNotifications,
+  setRemoteAnnouncements,
   SettingProvider,
   useSettingsProvider,
   type Notification,
@@ -53,6 +54,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
+  setRemoteAnnouncements([]);
   localStorage.clear();
   vi.unstubAllGlobals();
 });
@@ -112,4 +115,68 @@ it("marks a group read even when the newest copy has already been read", async (
   expect(bell).toHaveAccessibleName(SHELL.noticesRead);
   expect(getNotifications(owner)).toEqual([newest, earlier].map(n => ({ ...n, active: false })));
   expect(screen.queryByRole("button", { name: SHELL.readNotice })).toBeNull();
+});
+
+it.each(["read", "dismiss"] as const)("does not %s a different event with the same legacy ID or a copy that arrived after render", async action => {
+  const collision = { ...unrelated, id: earlier.id, date: earlier.date };
+  const outside = { ...separate, id: newest.id };
+  const late = { ...newest, id: "late", date: time + 2 };
+  setNotifications([newest, earlier, collision, outside], owner);
+  const user = userEvent.setup();
+  mountPanel();
+  await user.click(await screen.findByRole("button", { name: SHELL.noticesUnread(3) }));
+  const row = within(screen.getByText("x2").closest("li")!);
+  // A different tab added another copy since this panel was drawn.
+  setNotifications([late, newest, earlier, collision, outside], owner);
+  const write = vi.spyOn(Storage.prototype, "setItem");
+  const name = action === "read" ? SHELL.readNotice : SHELL.dismissNotice(newest.message);
+  await user.click(row.getByRole("button", { name }));
+  const acted = action === "read" ? [newest, earlier].map(n => ({ ...n, active: false })) : [];
+  expect.soft(getNotifications(owner)).toEqual([late, ...acted, collision, outside]);
+  expect(write).toHaveBeenCalledTimes(1);
+  expect(getNotifications(other)).toEqual([newest, earlier]);
+});
+
+it("dismisses both published copies permanently while leaving other notices available", async () => {
+  const pair = [newest, earlier].map(n => ({ ...n, category: "Announcements" as const }));
+  setRemoteAnnouncements(pair);
+  setNotifications([unrelated], owner);
+  const user = userEvent.setup();
+  mountPanel();
+  await user.click(await screen.findByRole("button", { name: SHELL.noticesUnread(2) }));
+  await user.click(screen.getByRole("button", { name: SHELL.dismissNotice(newest.message) }));
+  setRemoteAnnouncements(pair);
+  expect(getNotifications(owner)).toEqual([unrelated]);
+  expect(screen.queryByText(newest.message)).toBeNull();
+});
+
+it("does not consume events on passive inspection and preserves the explicit all actions", async () => {
+  const user = userEvent.setup();
+  mountPanel();
+  const bell = await screen.findByRole("button", { name: SHELL.noticesUnread(3) });
+  const saved = getNotifications(owner);
+  await user.click(bell);
+  await user.tab();
+  await user.tab();
+  await user.keyboard("{Escape}");
+  expect(bell).toHaveFocus();
+  expect(getNotifications(owner)).toEqual(saved);
+  await user.click(bell);
+  await user.click(screen.getByRole("button", { name: SHELL.markAllRead }));
+  expect(bell).toHaveAccessibleName(SHELL.noticesRead);
+  expect(getNotifications(owner)).toEqual(saved.map(n => ({ ...n, active: false })));
+  await user.click(screen.getByRole("button", { name: SHELL.clearNotices }));
+  expect(screen.getByText(SHELL.noNotices)).toBeVisible();
+  expect(getNotifications(owner)).toEqual([]);
+  expect(getNotifications(other)).toEqual([newest, earlier]);
+});
+
+it("keeps a single event separate when an older store reuses its ID", async () => {
+  const otherEvent = { ...unrelated, id: newest.id };
+  setNotifications([newest, otherEvent], owner);
+  const user = userEvent.setup();
+  mountPanel();
+  await user.click(await screen.findByRole("button", { name: SHELL.noticesUnread(2) }));
+  await user.click(screen.getByRole("button", { name: SHELL.dismissNotice(newest.message) }));
+  expect(getNotifications(owner)).toEqual([otherEvent]);
 });

@@ -310,3 +310,19 @@ describe("the empty state", () => {
     expect(EMPTY_LOG_MESSAGE).toBe(SHELL.noNotices);
   });
 });
+
+it("retains the source positions of exactly the entries represented by each row", () => {
+  const rows = buildLog([
+    null,
+    raw({ date: T - DUPLICATE_WINDOW_MS - 1, id: "older" }),
+    raw({ date: T - DUPLICATE_WINDOW_MS, id: "edge" }),
+    raw({ date: T, id: "latest" }),
+    raw({ date: T - 5, id: "other", message: "Different event" }),
+    raw({ date: T - 30, id: "latest", active: false }),
+  ]);
+  expect(rows).toMatchObject([
+    { id: "latest", count: 3, sourceIndexes: [3, 5, 2] },
+    { id: "other", count: 1, sourceIndexes: [4] },
+    { id: "older", count: 1, sourceIndexes: [1] },
+  ]);
+});
