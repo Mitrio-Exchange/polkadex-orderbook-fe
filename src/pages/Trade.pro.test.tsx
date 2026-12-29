@@ -199,6 +199,36 @@ describe("the Pro terminal", () => {
     expect(button("Buy")).toHaveFocus();
   });
 
+  it.each(["failure", "empty", "other focus"])("keeps Enter on a safe control when grouped rows vanish on refresh (%s)", async state => {
+    const page = () => <MemoryRouter initialEntries={["/trading/UnitVQ"]}>
+      <Routes><Route path="/trading/:id" element={<Trade />} /></Routes>
+    </MemoryRouter>;
+    const view = render(page());
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: new RegExp(TERMS.advancedView, "i") }));
+    const price = screen.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+    const amount = screen.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+    await user.type(price, "3");
+    await user.type(amount, "2");
+    const group = screen.getByRole("combobox", { name: TERMINAL.grouping });
+    await user.selectOptions(group, "10");
+    const row = screen.getByRole("button", { name: TERMINAL.useAsk("10", "VQ") });
+    row.focus();
+    expect(row).toHaveFocus();
+    if (state === "other focus") amount.focus();
+    data.deepEmpty = state === "empty";
+    data.deepError = !data.deepEmpty;
+    view.rerender(page());
+    expect(row).not.toBeInTheDocument();
+    expect(screen.getByText(data.deepEmpty ? TERMINAL.deepEmpty : TERMINAL.deepError)).toBeVisible();
+    expect(state === "other focus" ? amount : group).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(price).toHaveValue("3");
+    expect(amount).toHaveValue("2");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(data.place).not.toHaveBeenCalled();
+  });
+
   it.each(["keyboard", "pointer"])("recovers grouped prices by %s without touching the draft or trading", async method => {
     data.deepError = true;
     const user = userEvent.setup();
@@ -244,7 +274,14 @@ describe("the Pro terminal", () => {
       }
     }
     if (method === "pointer") amount.focus();
+    const changes = new MutationObserver(() => {});
+    changes.observe(view.container, { childList: true, subtree: true, attributeFilter: ["role"], attributeOldValue: true });
     update(false, false);
+    const falseAlarm = changes.takeRecords().some(change =>
+      change.oldValue === "alert" || [...change.addedNodes, ...change.removedNodes].some(node =>
+        node instanceof Element && node.getAttribute("role") === "alert"));
+    changes.disconnect();
+    expect(falseAlarm).toBe(false);
     expect(screen.getByRole("button", { name: TERMINAL.useAsk("10", "VQ") })).toBeVisible();
     expect(screen.queryByRole("button", { name: SHELL.tryAgain })).toBeNull();
     expect(method === "keyboard" ? grouping : amount).toHaveFocus();

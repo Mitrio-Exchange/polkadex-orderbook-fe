@@ -15,7 +15,7 @@ for (const [width, theme, text] of [[320, "dark", 100], [320, "light", 200], [12
     await page.route("**/layout-depth", async route => {
       attempts.push(route.request().method());
       await slow;
-      await route.fulfill({ json: { asks: [["1", "3"], ["2", "1"]], bids: [["21", "2"]] } });
+      await route.fulfill({ json: { asks: [["201", "3"], ["202", "1"]], bids: [["121", "2"]] } });
     });
     await page.goto(`/e2e/layout/index.html?connected&recoverDepth&text=${text}`);
     await page.evaluate(value => document.documentElement.setAttribute("data-theme", value), theme);
@@ -35,6 +35,11 @@ for (const [width, theme, text] of [[320, "dark", 100], [320, "light", 200], [12
     await expect(retry).toBeFocused();
     await expect(retry).toBeInViewport({ ratio: 0.99 });
     expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect.soft(await retry.evaluate(node => {
+      const box = node.getBoundingClientRect();
+      const outline = parseFloat(getComputedStyle(node).outlineWidth);
+      return outline >= 2 && box.top >= outline && box.bottom <= innerHeight - outline;
+    }), "show the whole focus outline").toBe(true);
     await expect(retry).toHaveCSS("text-decoration-line", "underline");
     if (width === 320) await retry.click();
     else await page.keyboard.press("Enter");
@@ -44,17 +49,32 @@ for (const [width, theme, text] of [[320, "dark", 100], [320, "light", 200], [12
     await page.keyboard.press("Space");
     if (text === 200) await amount.focus();
     finish();
-    await expect(main.getByRole("button", { name: TERMINAL.useAsk("100", "VQ") })).toBeVisible();
+    await expect(main.getByRole("button", { name: TERMINAL.useAsk("300", "VQ") })).toBeVisible();
     await expect(retry).toHaveCount(0);
     await expect(text === 200 ? amount : group).toBeFocused();
     await expect(amount).toHaveValue("2");
     await expect(group).toHaveValue("100");
     await expect(main.getByRole("combobox", { name: MARKET_SWITCH.label })).toHaveValue("native-local:7");
     await group.selectOption("1");
-    await expect(main.getByRole("button", { name: TERMINAL.useAsk("100", "VQ") })).toHaveCount(0);
+    await expect(main.getByRole("button", { name: TERMINAL.useAsk("300", "VQ") })).toHaveCount(0);
     await expect(amount).toHaveValue("2");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     expect(attempts).toEqual(["GET"]);
     expect(await main.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }
+
+test("Grouped price recovery keeps missing market terms retryable without a page error", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.goto("/e2e/layout/index.html?connected");
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+  const group = main.getByRole("combobox", { name: TERMINAL.grouping });
+  await group.selectOption("10");
+  await main.getByRole("button", { name: SHELL.tryAgain }).click();
+  await expect(main.getByText(TERMINAL.deepError)).toBeVisible();
+  await group.selectOption("1");
+  await expect(main.getByText(TERMINAL.deepError)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
