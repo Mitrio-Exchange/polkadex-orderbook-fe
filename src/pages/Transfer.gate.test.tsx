@@ -211,7 +211,7 @@ describe("transfer", () => {
     expect(withdrawMutate).not.toHaveBeenCalled();
   });
 
-  it.each(["ready", "failed", "moved", "changed wallet"])("follows a keyboard switch through a deposit check (%s)", async outcome => {
+  it.each(["ready", "failed", "moved", "changed wallet", "changed sender", "sender switched back"])("follows a keyboard switch through a deposit check (%s)", async outcome => {
     const page = () => <MemoryRouter initialEntries={["/wallet/transfer?direction=to-funding"]}>
       <button>Outside</button><Transfer />
     </MemoryRouter>;
@@ -225,6 +225,13 @@ describe("transfer", () => {
     const outside = screen.getByRole("button", { name: "Outside" });
     if (outcome === "moved") outside.focus();
     if (outcome === "changed wallet") addresses = { mainAddress: "5Other", tradeAddress: "5Trade" };
+    if (outcome === "changed sender" || outcome === "sender switched back") {
+      fundingWallet = { address: "5NewSender" };
+      if (outcome === "sender switched back") {
+        view.rerender(page());
+        fundingWallet = { address: "5Main" };
+      }
+    }
     recoveryLoading = false;
     recoveryFailed = outcome === "failed";
     view.rerender(page());
@@ -232,6 +239,7 @@ describe("transfer", () => {
     if (outcome === "failed") expect(screen.getByText(DEPOSIT_RECOVERY.readFailed)).toHaveFocus();
     if (outcome === "moved") expect(outside).toHaveFocus();
     if (outcome === "changed wallet") expect(add()).not.toHaveFocus();
+    if (outcome === "changed sender" || outcome === "sender switched back") expect(add()).not.toHaveFocus();
     expect(depositMutate).not.toHaveBeenCalled();
     expect(withdrawMutate).not.toHaveBeenCalled();
   });
