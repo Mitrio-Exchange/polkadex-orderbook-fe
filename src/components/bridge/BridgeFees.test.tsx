@@ -33,7 +33,7 @@ it("points only at text that is there when nothing is taken", () => {
 
 it("keeps the payer, fee review and unquoted cost as readable as the receipt", () => {
   show(1, 0);
-  for (const label of ["Paid from your wallet", BRIDGE.feeReview, BRIDGE.extraFee("ETH")]) {
+  for (const label of [BRIDGE.walletPayer, BRIDGE.feeReview, BRIDGE.extraFee("ETH")]) {
     expect.soft(screen.getByText(label)).toHaveClass("text-xs");
   }
 });
