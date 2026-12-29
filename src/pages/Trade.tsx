@@ -422,6 +422,8 @@ function MarketBar({
   const change = tickerChange(market?.price_change_percent_num);
   const retry = useRef<HTMLButtonElement>(null);
   const [requested, setRequested] = useState(false);
+  // A cached list can still offer choices while a newer read is unavailable.
+  const note = switcher.note ?? (retryMarkets ? MARKET_SWITCH.failed : requested && loading ? MARKET_SWITCH.loading : null);
   // Keep the same focused button through loading and another failure. On
   // success, hand focus to the list only if the user stayed on that button.
   useLayoutEffect(() => {
@@ -454,10 +456,10 @@ function MarketBar({
         </select>
         {!busy && market && <MarketFinder switcher={switcher} choose={chooseMarket} toggle={onUserFavoriteMarketPush} />}
         </div>
-        {switcher.note && <span role="status" className="text-[0.6875rem] text-muted">{switcher.note}</span>}
+        {note && <span role="status" className="text-[0.6875rem] text-muted">{note}</span>}
         {(retryMarkets || requested) && (
           <button type="button" ref={retry} aria-disabled={!retryMarkets || loading}
-            className="min-h-[44px] self-start text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-current"
+            className="min-h-[44px] self-start text-sm font-semibold underline underline-offset-4 aria-disabled:no-underline aria-disabled:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-current"
             onClick={() => {
               if (!retryMarkets || loading) return;
               setRequested(true);
