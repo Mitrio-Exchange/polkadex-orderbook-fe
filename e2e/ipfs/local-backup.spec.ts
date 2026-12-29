@@ -93,6 +93,8 @@ test("restores an encrypted development key locally and recognizes it after relo
     expect.soft(box.x).toBeGreaterThanOrEqual(0);
     expect.soft(box.x + box.width).toBeLessThanOrEqual(320);
   }
+  // Read the final fill even when changing price direction would start a transition.
+  await page.addStyleTag({ content: "button { transition: none !important; }" });
   await input.fill(copy.removeWord);
   await expect(confirm).toBeEnabled();
   for (const width of [320, 1280]) {

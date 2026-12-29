@@ -30,6 +30,26 @@ for (const theme of ["dark", "light"] as const) {
   };
 
   for (const width of [320, 1280]) {
+    test(`Simple confirmation action labels stay readable, ${theme} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      for (const buy of [true, false]) {
+        await open(page, buy ? "review=buy&funded" : "review=sell");
+        const action = page.getByRole("dialog").getByRole("button", {
+          name: buy ? T.buyButton("Unit") : T.sellButton("Unit"), exact: true,
+        });
+        await expect(action).toBeFocused();
+        const label = theme === "dark" ? "rgb(6, 7, 10)" : "rgb(255, 255, 255)";
+        const fills = buy ? { greenUp: GOOD[theme], redUp: BAD[theme] } : { greenUp: BAD[theme], redUp: GOOD[theme] };
+        expect(await inBoth(page, () => paint(action, "color"))).toEqual({ greenUp: label, redUp: label });
+        expect(await inBoth(page, () => paint(action, "background-color"))).toEqual(fills);
+        await page.keyboard.press("Tab");
+        await page.keyboard.press("Shift+Tab");
+        await expect(action).toBeFocused();
+        await expect(action).toHaveCSS("outline-width", "2px");
+        await expect(action).toBeInViewport({ ratio: 0.99 });
+      }
+    });
+
     test(`Advanced action labels stay readable with reversed prices, ${theme} at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 720 });
       await open(page, "advancedWaiting&connected&reviewReady");
@@ -50,6 +70,7 @@ for (const theme of ["dark", "light"] as const) {
         await action.hover();
         const label = theme === "dark" ? "rgb(6, 7, 10)" : "rgb(255, 255, 255)";
         const fills = buy ? { greenUp: GOOD[theme], redUp: BAD[theme] } : { greenUp: BAD[theme], redUp: GOOD[theme] };
+        expect(await inBoth(page, () => paint(action, "color"))).toEqual({ greenUp: label, redUp: label });
         expect(await inBoth(page, () => paint(action, "background-color"))).toEqual(fills);
         await expect(action).toHaveCSS("color", label);
         await expect(action).toHaveCSS("filter", "none");
