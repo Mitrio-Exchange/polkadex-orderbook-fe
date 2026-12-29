@@ -27,8 +27,8 @@ async function checkText(label: Locator, text: number, single: boolean) {
   expect.soft(metrics.size, name + " scales").toBeGreaterThanOrEqual(12 * text / 100);
 }
 
-async function tabTo(control: Locator) {
-  await control.page().keyboard.press("Tab");
+async function tabTo(control: Locator, reverse = false) {
+  await control.page().keyboard.press(reverse ? "Shift+Tab" : "Tab");
   await expect(control).toBeFocused({ timeout: 1000 });
   const ring = await control.evaluate(el => {
     const style = getComputedStyle(el);
@@ -88,6 +88,19 @@ for (const theme of ["light", "dark"]) {
           await expect(slider).toBeEnabled({ enabled });
           expect.soft((await slider.boundingBox())!.height).toBeGreaterThanOrEqual(44);
           await expect(amount).toBeFocused();
+          if (enabled && width === 320) {
+            // This fixture has the real header but no AppShell. Reserve the maximum height
+            // of its sticky phone navigation and start at the last visible input.
+            await amount.evaluate(el => {
+              const main = el.closest("main")!;
+              if (!main.nextElementSibling) {
+                const bar = document.createElement("nav");
+                bar.style.cssText = "position:sticky;bottom:0;z-index:20;height:40dvh;flex-shrink:0;background:var(--bg)";
+                main.after(bar);
+              }
+              window.scrollBy(0, el.getBoundingClientRect().bottom + 5 - main.nextElementSibling!.getBoundingClientRect().top);
+            });
+          }
           // Read every row in one frame. Tabbing to the next control can scroll the page.
           const rows = await group.getByRole("button").evaluateAll(buttons => {
             const counts = new Map<number, number>();
@@ -120,8 +133,14 @@ for (const theme of ["light", "dark"]) {
             await expect(amount).toHaveValue(buy ? "4503599627370496.5" : "9007199254740993.000000000000000001");
             await tabTo(slider);
             await expect(slider).toHaveAttribute("aria-valuetext", "100%");
-            await page.keyboard.press("Shift+Tab");
-            await expect(group.getByRole("button", { name: "100%" })).toBeFocused();
+            if (width === 1280) {
+              // Start reverse navigation just below the sticky header.
+              await slider.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top -
+                document.querySelector("header")!.getBoundingClientRect().bottom - 5));
+            }
+            for (const name of ["100%", "75%", "50%", "25%"]) {
+              await tabTo(group.getByRole("button", { name, exact: true }), true);
+            }
           }
           await expect(page.getByRole("dialog")).toHaveCount(0);
           expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
