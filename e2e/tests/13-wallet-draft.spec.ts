@@ -760,12 +760,13 @@ for (const size of [100, 200]) {
         await page.keyboard.press(key);
         await expect(control).toBeFocused();
         if (control === post || control === duration) continue;
+        const field = control === price ? "Price" : control === amount ? "Amount" : ORDER_OPTIONS.expires;
         const clear = await control.evaluate(el => {
           const box = el.getBoundingClientRect();
-          return [box.top + 1, box.bottom - 1].every(y =>
+          return box.top >= 4 && box.bottom <= innerHeight - 4 && [box.top + 1, box.bottom - 1].every(y =>
             document.elementFromPoint(box.left + box.width / 2, y) === el);
         });
-        expect.soft(clear, key + " reaches the whole field").toBe(true);
+        expect.soft(clear, key + " reaches the whole " + field + " field").toBe(true);
       }
     }
     await expect(price).toHaveValue("0.80");
