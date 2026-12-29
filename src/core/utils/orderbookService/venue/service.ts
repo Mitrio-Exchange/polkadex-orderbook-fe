@@ -988,6 +988,7 @@ export const createVenueService = (deps: {
         const { terms } = await entryOf(marketId);
         stop?.throwIfAborted();
         const book = await rest.book(terms.venueId, depth, stop);
+        if (book.market !== terms.venueId) throw new VenueError({ kind: "malformed", message: TERMINAL.deepError });
         return { bids: toLevels(book.bids, terms), asks: toLevels(book.asks, terms) };
       };
       return depth === 200

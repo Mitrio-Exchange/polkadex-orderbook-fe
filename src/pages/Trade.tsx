@@ -624,44 +624,59 @@ function GroupedBook({ market, multiple, pick, selector }: {
   selector: React.RefObject<HTMLSelectElement>;
 }) {
   const deep = useDepthBook(market.id, multiple);
-  const retry = useRef<HTMLButtonElement>(null);
+  const focused = useRef<HTMLElement | null>(null);
   const hint = useId();
-  const [keepRetry, setKeepRetry] = useState(false);
+  const offeredRetry = useRef(false);
   const asks = deep.data && groupLevels(market, deep.data.asks, "Ask", multiple);
   const bids = deep.data && groupLevels(market, deep.data.bids, "Bid", multiple);
   const unavailable = deep.isError || !asks || !bids;
   const loading = deep.isPending || (unavailable && deep.isFetching);
 
-  // Refreshes can also finish automatically. Keep the button mounted through
-  // loading and move focus only if it is still on the disappearing action.
+  // Keep the retry button mounted during a refresh. If it or a focused
+  // price disappears, leave Enter on a control, away from order shortcuts.
   useLayoutEffect(() => {
-    if (loading) return;
-    if (!unavailable && retry.current === document.activeElement) selector.current?.focus();
-    setKeepRetry(unavailable);
-  }, [loading, unavailable, selector]);
+    if (!loading) offeredRetry.current = unavailable;
+    if (focused.current && !focused.current.isConnected) {
+      focused.current = null;
+      if (document.activeElement === document.body) selector.current?.focus();
+    }
+  });
 
-  if (loading || unavailable || keepRetry) {
-    return (
-      <div className="px-3 py-3 text-sm [overflow-wrap:anywhere]">
-        {loading ? <p role="status">{TERMINAL.deepLoading}</p> : <p role="alert">{TERMINAL.deepError}</p>}
-        <p className="mt-1 text-muted" id={hint}>{TERMINAL.deepHint}</p>
-        {(!loading || keepRetry) && (
-          <button
-            ref={retry}
-            type="button"
-            aria-describedby={hint}
-            aria-disabled={loading}
-            className="mt-1 min-h-[44px] min-w-[44px] max-w-full scroll-mt-1 max-md:scroll-mb-[calc(40dvh+4px)] font-semibold underline underline-offset-4 aria-disabled:text-muted aria-disabled:no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-current"
-            onClick={() => { if (!loading) void deep.refetch({ cancelRefetch: false }); }}
-          >
-            {SHELL.tryAgain}
-          </button>
-        )}
-      </div>
-    );
-  }
-  if (!asks.length && !bids.length) return <p className="px-3 py-3 text-sm text-muted" role="status">{TERMINAL.deepEmpty}</p>;
-  return <BookRows market={market} asks={asks.slice(0, 12).reverse()} bids={bids.slice(0, 12)} pick={pick} />;
+  return (
+    <div
+      onFocusCapture={event => { focused.current = event.target; }}
+      onBlurCapture={event => {
+        // Some browsers also blur during removal. Let the layout effect
+        // handle that first, then forget a control the user left voluntarily.
+        const target = event.target;
+        queueMicrotask(() => {
+          if (focused.current === target && document.activeElement !== target) focused.current = null;
+        });
+      }}
+    >
+      {loading || unavailable ? (
+        <div className="px-3 py-3 text-sm [overflow-wrap:anywhere]">
+          {loading ? <p role="status">{TERMINAL.deepLoading}</p> : <p role="alert">{TERMINAL.deepError}</p>}
+          <p className="mt-1 text-muted" id={hint}>{TERMINAL.deepHint}</p>
+          {(!loading || offeredRetry.current) && (
+            <button
+              type="button"
+              aria-describedby={hint}
+              aria-disabled={loading}
+              className="mt-1 min-h-[44px] min-w-[44px] max-w-full scroll-my-1 max-md:scroll-mb-[calc(40dvh+4px)] font-semibold underline underline-offset-4 aria-disabled:text-muted aria-disabled:no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-current"
+              onClick={() => { if (!loading) void deep.refetch({ cancelRefetch: false }); }}
+            >
+              {SHELL.tryAgain}
+            </button>
+          )}
+        </div>
+      ) : !asks.length && !bids.length ? (
+        <p className="px-3 py-3 text-sm text-muted" role="status">{TERMINAL.deepEmpty}</p>
+      ) : (
+        <BookRows market={market} asks={asks.slice(0, 12).reverse()} bids={bids.slice(0, 12)} pick={pick} />
+      )}
+    </div>
+  );
 }
 
 function BookRows({ market, asks, bids, pick }: { market: Market & { last?: string | number | null }; asks: string[][]; bids: string[][]; pick: (row: BookRow) => void }) {

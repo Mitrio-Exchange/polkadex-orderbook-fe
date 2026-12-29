@@ -48,13 +48,15 @@ export const useBookLevels = () => ({ asks: [], bids: [], readCurrent: () => ({ 
 export function useDepthBook() {
   const [data, setData] = useState<{ asks: string[][]; bids: string[][] }>();
   const [loading, setLoading] = useState(false);
-  if (!recoverDepth) return { data: { asks: [], bids: [] }, isPending: false, isError: false };
+  if (!recoverDepth) return { data: { asks: [], bids: [] }, isPending: false, isError: false, refetch: async () => {} };
   return {
     data, isPending: loading, isFetching: loading, isError: !loading && !data,
     refetch: async () => {
       setLoading(true);
-      try { setData(await (await fetch("/layout-depth")).json()); }
-      finally { setLoading(false); }
+      try {
+        const reply = await fetch("/layout-depth");
+        setData(reply.ok ? await reply.json() : undefined);
+      } finally { setLoading(false); }
     },
   };
 }
