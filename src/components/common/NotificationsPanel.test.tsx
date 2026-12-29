@@ -278,3 +278,19 @@ it.each([
   const row = screen.getByText("Check your saved request").closest("li")!;
   expect(row.querySelector("span[aria-hidden=true]")).toHaveClass(color);
 });
+
+it("keeps keyboard focus in Notices until Escape without reading or clearing anything", async () => {
+  notifications = [entry()];
+  await open();
+  const dialog = screen.getByRole("dialog", { name: SHELL.notices });
+  const close = within(dialog).getByRole("button", { name: SHELL.closeNotices });
+  expect.soft(close).toHaveFocus();
+  await userEvent.tab({ shift: true });
+  expect(within(dialog).getByRole("button", { name: SHELL.markAllRead })).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  expect(dialog).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: SHELL.noticesUnread(1) })).toHaveFocus();
+  expect(onReadAllNotifications).not.toHaveBeenCalled();
+  expect(onReadNotification).not.toHaveBeenCalled();
+  expect(onClearNotifications).not.toHaveBeenCalled();
+});

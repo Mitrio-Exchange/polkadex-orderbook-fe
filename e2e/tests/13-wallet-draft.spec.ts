@@ -1445,7 +1445,11 @@ for (const [width, size] of [[320, 100], [320, 200], [320, 400], [767, 400], [76
       await clearFocus(menu);
       await page.keyboard.press("Enter");
       const close = page.getByRole("button", { name: SHELL.closeMenu });
-      await close.focus();
+      await clearFocus(close);
+      await page.keyboard.press("Escape");
+      await expect(close).toHaveCount(0);
+      await clearFocus(menu);
+      await page.keyboard.press("Enter");
       await clearFocus(close);
       for (const name of [TERMS.home, TERMS.markets, TERMS.trade, TERMS.funds]) {
         await page.keyboard.press("Tab");
@@ -1454,6 +1458,7 @@ for (const [width, size] of [[320, 100], [320, 200], [320, 400], [767, 400], [76
       }
       await close.press("Enter");
       await expect(close).toHaveCount(0);
+      await clearFocus(menu);
     }
   });
 }

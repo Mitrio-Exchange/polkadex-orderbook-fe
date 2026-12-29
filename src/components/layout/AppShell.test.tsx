@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { desktopNav } from "@/lib/routes/nav";
 import { SHELL } from "@/copy/shell";
@@ -413,4 +414,21 @@ it("keeps the phone drawer scrollable and closes it after choosing Funds", () =>
   fireEvent.click(funds);
   expect(close).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: TERMS.funds })).toHaveAttribute("aria-current", "page");
+});
+
+it("takes keyboard focus into the phone drawer, contains Tab and returns to the opener on Escape", async () => {
+  render(<MemoryRouter><AppShell /></MemoryRouter>);
+  const trigger = screen.getByRole("button", { name: SHELL.openMenu });
+  trigger.focus();
+  await userEvent.keyboard("{Enter}");
+  const close = screen.getByRole("button", { name: SHELL.closeMenu });
+  expect.soft(close).toHaveFocus();
+  const menu = screen.getByRole("dialog", { name: HOME.mainPages });
+  await userEvent.tab({ shift: true });
+  expect(menu).toContainElement(document.activeElement as HTMLElement);
+  await userEvent.tab();
+  expect(close).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  expect(menu).not.toBeInTheDocument();
+  expect(trigger).toHaveFocus();
 });

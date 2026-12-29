@@ -160,12 +160,12 @@ for (const width of [320, 1280]) {
 }
 
 for (const theme of ["light", "dark"]) {
-  for (const [width, size] of [
-    [320, 200], [320, 400], [767, 400], [768, 250], [768, 400], [1023, 200],
+  for (const [width, size, height = 720] of [
+    [768, 200, 360], [768, 400, 540], [320, 200], [320, 400], [767, 400], [768, 250], [768, 400], [1023, 200],
     [1024, 400], [1280, 100], [1280, 200], [1280, 250], [1280, 400],
   ]) {
-    test(`Trade header keeps wallet and funding actions reachable in ${theme} at ${width}px with ${size}% text`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 720 });
+    test(`Trade header keeps wallet and funding actions reachable in ${theme} at ${width}x${height}px with ${size}% text`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
       await page.goto(`/e2e/layout/index.html?connected&text=${size}`);
       await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
       const main = page.getByRole("main");
@@ -220,6 +220,40 @@ for (const theme of ["light", "dark"]) {
         await expect(main.getByRole("heading", { name: ADD_FUNDS.title, exact: true })).toBeVisible();
         await expect(main.getByRole("button", { name: ADD_FUNDS.copyAddress })).toBeVisible();
       }
+    });
+  }
+}
+
+for (const [width, size] of [[320, 400], [768, 200], [1024, 250], [1280, 400]]) {
+  for (const connected of [false, true]) {
+    test(`Markets header keeps Notices in view at ${width}px with ${size}% text, connected=${connected}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      await page.goto(`/e2e/layout/index.html?marketsList&text=${size}${connected ? "&connected&unreadNotices" : ""}`);
+      const header = page.getByRole("banner");
+      const bell = header.getByRole("button", { name: connected ? SHELL.noticesUnread(3) : SHELL.noticesRead });
+      await page.evaluate(() => document.fonts.ready);
+      await bell.press("Enter");
+      const panel = page.getByRole("dialog", { name: SHELL.notices });
+      const close = panel.getByRole("button", { name: SHELL.closeNotices });
+      await expect(panel).toBeVisible();
+      const fits = await panel.evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        return rect.left >= 0 && rect.right <= innerWidth && rect.top >= 0 && rect.bottom <= innerHeight &&
+          el.scrollWidth <= el.clientWidth + 1;
+      });
+      expect.soft(fits).toBe(true);
+      if (connected) {
+        const entries = panel.getByRole("listitem");
+        await expect(entries).toHaveCount(3);
+        expect.soft(await entries.evaluateAll(rows => rows.every(row => row.scrollWidth <= row.clientWidth + 1 &&
+          Array.from(row.querySelectorAll("span")).every(span => span.scrollWidth <= span.clientWidth + 1)))).toBe(true);
+      } else {
+        await expect(panel.getByText(SHELL.noNotices)).toBeVisible();
+      }
+      await expect.soft(close).toBeFocused({ timeout: 500 });
+      await page.keyboard.press("Escape");
+      await expect.soft(panel).toHaveCount(0, { timeout: 500 });
+      await expect(bell).toBeFocused();
     });
   }
 }
