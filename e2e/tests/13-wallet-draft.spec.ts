@@ -66,6 +66,51 @@ test("a keyboard visitor can choose a listed market on Home and enter Simple Buy
   await expect(page.getByRole("tab", { name: "Buy", exact: true })).toHaveAttribute("aria-selected", "true");
 });
 
+for (const theme of ["dark", "light"]) {
+  for (const width of [320, 1279]) {
+    test(`Advanced side switch follows price preference in ${theme} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      const green = theme === "dark" ? "rgb(12, 165, 100)" : "rgb(8, 127, 76)";
+      const red = theme === "dark" ? "rgb(255, 77, 77)" : "rgb(164, 19, 19)";
+      const label = theme === "dark" ? "rgb(6, 7, 10)" : "rgb(255, 255, 255)";
+      await page.goto("/trading/UnitVQ?view=simple");
+      for (const direction of ["greenup", "redup"]) {
+        await page.evaluate(({ theme, direction }) => {
+          localStorage.setItem("nova-theme", theme);
+          localStorage.setItem("nova-updown", direction);
+        }, { theme, direction });
+        await page.goto("/trading/UnitVQ?view=simple");
+        const main = page.getByRole("main");
+        await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+        const buy = main.getByRole("button", { name: SIMPLE_TRADE.buy, exact: true });
+        const sell = main.getByRole("button", { name: SIMPLE_TRADE.sell, exact: true });
+        await buy.focus();
+        for (const side of [sell, buy]) {
+          await page.keyboard.press(side === sell ? "Tab" : "Shift+Tab");
+          await expect(side).toBeFocused();
+          await page.keyboard.press(side === sell ? "Enter" : "Space");
+          await expect(side).toBeFocused();
+          await expect(side).toHaveAttribute("aria-pressed", "true");
+          const style = await side.evaluate(button => {
+            const css = getComputedStyle(button);
+            const box = button.getBoundingClientRect();
+            const centre = box.left + box.width / 2;
+            return {
+              fill: css.backgroundColor, label: css.color, outline: css.outlineWidth,
+              visible: [box.top + 1, box.bottom - 1].every(y => button.contains(document.elementFromPoint(centre, y))),
+              transition: css.transitionDuration === "0s" ? "none" : css.transitionProperty,
+            };
+          });
+          expect.soft(style).toMatchObject({
+            fill: (side === buy) === (direction === "greenup") ? green : red, label, outline: "2px", visible: true,
+          });
+          expect.soft(style.transition).not.toMatch(/(^|, )(all|color|background-color)(,|$)/);
+        }
+      }
+    });
+  }
+}
+
 test("Advanced shows independent side-by-side drafts from 1280px and one form below it", async ({ page }) => {
   await page.setViewportSize({width:1280,height:900});
   await page.goto("/trading/UnitVQ?view=simple");

@@ -183,11 +183,13 @@ describe("the Pro terminal", () => {
     expect(button("Sell")).toHaveFocus();
     await userEvent.keyboard("{Enter}");
     expect(button("Sell")).toHaveAttribute("aria-pressed", "true");
+    expect(button("Sell")).toHaveClass("bg-down", "text-on-action");
     expect(button("Sell")).toHaveFocus();
     await userEvent.tab({ shift: true });
     expect(button("Buy")).toHaveFocus();
     await userEvent.keyboard(" ");
     expect(button("Buy")).toHaveAttribute("aria-pressed", "true");
+    expect(button("Buy")).toHaveClass("bg-up", "text-on-action");
     expect(button("Buy")).toHaveFocus();
   });
 

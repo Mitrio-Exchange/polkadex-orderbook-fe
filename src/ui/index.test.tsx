@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
-import { Button, Modal } from "./index";
+import { Button, Modal, Segmented } from "./index";
 
 it("identifies open modal controls to assistive technology and trading shortcuts", () => {
   const view = render(<Modal open onClose={() => {}} title="Cancel waiting orders?">Review</Modal>);
@@ -31,4 +31,19 @@ it.each(["buy", "sell", "danger"] as const)("keeps the %s label readable without
   expect(button).toHaveClass("text-on-action");
   expect(button).not.toHaveClass("text-white");
   expect(button).not.toHaveClass("hover:brightness-110");
+});
+
+it("uses trade fills only on selected side segments and preserves the standalone switch", () => {
+  const items = [
+    { value: "Bid", label: "Buy", side: "buy" as const },
+    { value: "Ask", label: "Sell", side: "sell" as const },
+  ];
+  const view = render(<Segmented value="Bid" items={items} onChange={() => {}} />);
+  expect(screen.getByRole("button", { pressed: true })).toHaveClass("bg-up", "text-on-action");
+  expect(screen.getByRole("button", { pressed: false })).toHaveClass("text-muted");
+  view.rerender(<Segmented value="Ask" items={items} onChange={() => {}} />);
+  expect(screen.getByRole("button", { pressed: true })).toHaveClass("bg-down", "text-on-action");
+  expect(screen.getByRole("button", { pressed: false })).toHaveClass("text-muted");
+  view.rerender(<Segmented value="dark" items={[{ value: "dark", label: "Dark" }]} onChange={() => {}} />);
+  expect(screen.getByRole("button", { pressed: true })).toHaveClass("bg-accent", "text-on-accent");
 });
