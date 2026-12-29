@@ -438,6 +438,19 @@ button.history-csv {
     right: auto;
   }
 }
+/* Use Sonner's phone breakpoint. Leave room for a second message beside
+   an enlarged draft without shrinking its text or either 44px Close target.
+   Set the padding before Sonner measures the stack, even in Simple. */
+@media (max-width: 600px) {
+  [data-notice-host] [data-sonner-toast] {
+    padding-block: 8px;
+  }
+}
+/* Keep the measured stack and Close in place when hover expands it.
+   Sonner's normal lift would move the stack 10px over a focus ring. */
+[data-notice-host][data-warning][data-advanced] [data-sonner-toaster] {
+  transform: none;
+}
 /* Slide transitions cross the connection warning on entry and dismissal.
    Keep the fade and leave the dismiss target inside the measured notice. */
 [data-notice-host][data-warning] [data-sonner-toast] {

@@ -295,3 +295,104 @@ it("keeps both grouped book actions clear across focus, retry and reconnection",
     host.remove();
   }
 });
+
+it("keeps the price, label and duration clear while editing a draft, including after reconnect", () => {
+  const host = document.createElement("div");
+  host.dataset.noticeHost = "";
+  const notice = document.createElement("li");
+  notice.dataset.sonnerToast = "";
+  notice.dataset.front = "true";
+  host.append(notice);
+  document.body.append(host);
+  try {
+    render(<MemoryRouter><AppShell /></MemoryRouter>);
+    const main = screen.getByRole("main");
+    const side = document.createElement("fieldset");
+    side.dataset.side = "Bid";
+    const heading = document.createElement("h2");
+    const caption = document.createElement("label");
+    const price = document.createElement("input");
+    caption.htmlFor = price.id = "price";
+    price.className = "advanced-entry";
+    const duration = document.createElement("label");
+    const select = document.createElement("select");
+    duration.append(select);
+    const expires = document.createElement("select");
+    side.append(heading, caption, price, duration, expires);
+    main.append(side);
+    const rect = (el: Element, top: number, height: number) =>
+      vi.spyOn(el, "getBoundingClientRect").mockReturnValue(new DOMRect(16, top, 288, height));
+    const warning = rect(main.parentElement!.firstElementChild!, -900, 82);
+    rect(notice, 16, 78);
+    rect(heading, 24, 44);
+    rect(caption, 86, 16);
+    rect(price, 106, 46);
+    rect(duration, 164, 46);
+    rect(select, 164, 46);
+    rect(expires, 423, 44);
+    const bar = rect(screen.getByRole("navigation", { name: HOME.mainPages }), 532, innerHeight - 532);
+    const top = () => parseFloat(host.style.getPropertyValue("--notice-top"));
+    expires.focus();
+    expect.soft(top()).toBeGreaterThanOrEqual(214);
+    price.focus();
+    expect.soft(top()).toBeGreaterThanOrEqual(214);
+    const initial = top();
+    warning.mockReturnValue(new DOMRect());
+    window.dispatchEvent(new Event("resize"));
+    expect.soft(top()).toBe(initial);
+    expect.soft(host.hasAttribute("data-advanced")).toBe(true);
+
+    // A second message expands on hover. Both messages must fit below
+    // the expiry when focus is back on the price.
+    const second = document.createElement("li");
+    second.dataset.sonnerToast = "";
+    second.dataset.visible = "true";
+    second.dataset.removed = "false";
+    second.style.setProperty("--offset", "92px");
+    second.style.setProperty("--initial-height", "78px");
+    host.append(second);
+    rect(expires, 300, 44);
+    window.dispatchEvent(new Event("scroll"));
+    expect.soft(top()).toBeGreaterThanOrEqual(348);
+    expect.soft(top() + 170).toBeLessThanOrEqual(532);
+    // A single notice would fit above Expires, but two need the
+    // remaining space below it, even while the price has focus.
+    rect(expires, 314, 44);
+    bar.mockReturnValue(new DOMRect(0, 552, 320, innerHeight - 552));
+    window.dispatchEvent(new Event("resize"));
+    expect.soft(top()).toBeGreaterThanOrEqual(362);
+    expect.soft(top() + 170).toBeLessThanOrEqual(552);
+    second.remove();
+
+    // Once the heading leaves, the preferred top would cover just
+    // the caption, then just the input as the trader scrolls.
+    expires.focus();
+    rect(heading, -86, 44);
+    window.dispatchEvent(new Event("scroll"));
+    expect.soft(top()).toBeGreaterThanOrEqual(214);
+    rect(caption, -20, 16);
+    rect(price, 0, 90);
+    rect(duration, 104, 46);
+    rect(select, 104, 46);
+    window.dispatchEvent(new Event("scroll"));
+    expect.soft(top()).toBeGreaterThanOrEqual(154);
+    price.focus();
+
+    // Only the focused control can fit here. Keep its outline visible.
+    rect(heading, -86, 44);
+    rect(caption, -20, 16);
+    rect(price, 10, 46);
+    rect(duration, 110, 46);
+    rect(select, 110, 46);
+    bar.mockReturnValue(new DOMRect(0, 175, 320, innerHeight - 175));
+    window.dispatchEvent(new Event("resize"));
+    expect.soft(top()).toBeGreaterThanOrEqual(60);
+    select.focus();
+    expect.soft(top() + 78).toBeLessThanOrEqual(106);
+    side.remove();
+    window.dispatchEvent(new Event("scroll"));
+    expect(host.style.getPropertyValue("--notice-top")).toBe("");
+  } finally {
+    host.remove();
+  }
+});

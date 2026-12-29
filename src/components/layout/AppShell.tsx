@@ -61,18 +61,22 @@ function useWarningSpace() {
       if (!front) return clear();
       const heading = main?.querySelector("[data-book-heading]");
       const recovery = main?.querySelector("[data-book-recovery]");
-      const inBook = [heading, recovery].some(node => {
+      // Price and Amount have separate labels. Time in force and Expires
+      // wrap their controls. Measure both kinds so a label can still be
+      // tapped while a different field has focus.
+      const fields = Array.from(main?.querySelectorAll("[data-side] label, [data-side] input.advanced-entry, [data-side] select") ?? []);
+      const editing = [heading, recovery, ...fields].some(node => {
         const rect = node?.getBoundingClientRect();
         return rect && rect.bottom > 0 && rect.top < window.innerHeight;
       });
-      // A notice can outlast the connection warning while the reader retries.
-      if (!region.getBoundingClientRect().height && !inBook) return clear();
+      // Notices can outlast the warning during retry or order entry.
+      if (!region.getBoundingClientRect().height && !editing) return clear();
       host.setAttribute("data-warning", "");
       const advanced = main?.querySelector("fieldset[data-side]");
       host.toggleAttribute("data-advanced", !!advanced);
       // At double text the strip between Try again and the phone navigation
       // can fit the notice with 8px on each side, including the focus outline.
-      const gap = inBook ? 8 : 16;
+      const gap = editing ? 8 : 16;
       const face = front.getBoundingClientRect();
       const bottom = window.innerHeight - (bar?.getBoundingClientRect().height ?? 0);
       // Keep the warning reservation independent of scroll and hover. Otherwise
@@ -90,7 +94,7 @@ function useWarningSpace() {
       // Reserve them before hover so expanding the stack cannot cover Retry
       // or move Close out from under a pointer.
       const notice = DOMRect.fromRect(face);
-      if (inBook) {
+      if (editing) {
         for (const item of host.querySelectorAll<HTMLElement>('[data-sonner-toast][data-visible="true"][data-removed="false"]')) {
           const offset = parseFloat(item.style.getPropertyValue("--offset")) || 0;
           const height = parseFloat(item.style.getPropertyValue("--initial-height")) || item.getBoundingClientRect().height;
@@ -112,6 +116,7 @@ function useWarningSpace() {
           heading,
           ...Array.from(recovery?.querySelectorAll("p") ?? []),
           ...Array.from(main.querySelectorAll("[data-side] h2, .advanced-side")),
+          ...fields,
           main.querySelector(`[aria-label="${CHART_COPY.interval}"]`),
           main.querySelector(".trade-actions + .trade-actions"),
         );
