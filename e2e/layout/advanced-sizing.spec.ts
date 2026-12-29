@@ -35,6 +35,7 @@ async function tabTo(control: Locator) {
     const box = el.getBoundingClientRect();
     return {
       width: parseFloat(style.outlineWidth), style: style.outlineStyle,
+      glow: style.boxShadow.includes(getComputedStyle(el).getPropertyValue("--focus").trim()),
       colour: style.outlineColor, text: getComputedStyle(document.body).color,
       hit: [box.top + 1, box.bottom - 1].every(y => document.elementFromPoint(box.x + box.width / 2, y) === el),
     };
@@ -43,6 +44,7 @@ async function tabTo(control: Locator) {
   expect.soft(ring.style).toBe("solid");
   expect.soft(ring.width).toBeGreaterThanOrEqual(2);
   expect.soft(ring.colour).toBe(ring.text);
+  expect.soft(ring.glow, "shared keyboard focus treatment").toBe(true);
 }
 
 for (const theme of ["light", "dark"]) {
@@ -69,17 +71,29 @@ for (const theme of ["light", "dark"]) {
           await expect(value).toHaveText(expected, { timeout: 1000 });
           await checkText(available, text, false);
           await checkText(value, text, !enabled);
+          if (enabled) {
+            const unitRows = await value.evaluate(el => {
+              const unit = document.createRange();
+              unit.setStart(el.firstChild!, el.textContent!.lastIndexOf(" ") + 1);
+              unit.setEnd(el.firstChild!, el.textContent!.length);
+              return unit.getClientRects().length;
+            });
+            expect.soft(unitRows, "balance unit stays together").toBe(1);
+          }
           const labelBox = (await available.boundingBox())!;
           const valueBox = (await value.boundingBox())!;
           expect.soft(valueBox.x >= labelBox.x + labelBox.width || valueBox.y >= labelBox.y + labelBox.height).toBe(true);
           const group = form.getByRole("group", { name: O.share });
           const slider = form.getByRole("slider", { name: O.share });
           await expect(slider).toBeEnabled({ enabled });
+          expect.soft((await slider.boundingBox())!.height).toBeGreaterThanOrEqual(44);
           await expect(amount).toBeFocused();
+          const rows = new Map<number, number>();
           for (const name of ["25%", "50%", "75%", "100%"]) {
             const choice = group.getByRole("button", { name, exact: true });
             await expect(choice).toBeEnabled({ enabled });
             const box = (await choice.boundingBox())!;
+            rows.set(box.y, (rows.get(box.y) ?? 0) + 1);
             expect.soft(Math.min(box.height, box.width), name).toBeGreaterThanOrEqual(44);
             await checkText(choice, text, true);
             if (enabled) {
@@ -92,6 +106,7 @@ for (const theme of ["light", "dark"]) {
               expect.soft(contrast(colours[0], colours[1]), name + " boundary").toBeGreaterThanOrEqual(3);
             }
           }
+          expect.soft(Array.from(rows.values()), "even rows of presets").toEqual(text === 200 ? [2, 2] : [4]);
           await expect(amount).toHaveValue("3.1");
           if (enabled) {
             await page.keyboard.press("Enter");
