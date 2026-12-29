@@ -942,6 +942,59 @@ test("signed-out shortcut help describes price selection without offering review
   expect(await help.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= 320)).toBe(true);
 });
 
+for (const theme of ["light", "dark"]) {
+  test(`Advanced duration and Price label stay usable during a market notice in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+    await page.goto("/trading/UnitVQ?view=simple");
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    const warning = page.getByRole("alert").filter({ hasText: SHELL.connectionLabels.unavailable });
+    await expect(warning).toBeVisible();
+    const notice = page.locator('[data-sonner-toast][data-front="true"]').first();
+    const close = notice.locator("[data-close-button]");
+    await expect(close).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const form = main.getByRole("group", { name: TERMINAL.buyForm, exact: true });
+    const label = TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ");
+    const price = form.getByRole("textbox", { name: label });
+    const caption = form.getByText(label, { exact: true });
+    const duration = form.getByRole("combobox", { name: ORDER_OPTIONS.tif });
+    const post = form.getByRole("checkbox", { name: ORDER_OPTIONS.postOnly });
+    const expires = form.getByRole("combobox", { name: ORDER_OPTIONS.expires });
+    const amount = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+    await price.evaluate(el => el.scrollIntoView({ block: "center" }));
+    await price.fill("0.80");
+    for (const [key, controls] of [
+      ["Tab", [duration, post, expires, amount]],
+      ["Shift+Tab", [expires, post, duration, price]],
+    ] as const) {
+      for (const control of controls) {
+        await page.keyboard.press(key);
+        await expect(control).toBeFocused();
+        if (control !== expires && control !== price) continue;
+        const adjacent = control === price ? duration : caption;
+        const result = await adjacent.evaluate(async el => {
+          await new Promise(requestAnimationFrame);
+          await new Promise(requestAnimationFrame);
+          const box = el.getBoundingClientRect();
+          const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+          return el.contains(hit) ? "clear" : hit?.closest("[data-sonner-toast]") ? "notice" : "other";
+        });
+        expect.soft(result, key + " keeps " + (control === price ? ORDER_OPTIONS.tif : label) + " reachable").toBe("clear");
+        await expect(close).toBeVisible();
+      }
+    }
+    await expect(notice).not.toHaveAttribute("data-removed", "true");
+    await expect(price).toHaveValue("0.80");
+    await expect(amount).toHaveValue("");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+}
+
 for (const [width, size] of [[320, 100], [320, 200], [1280, 100], [1280, 200]] as const) {
   test(`Advanced keyboard focus clears navigation at ${width}px and ${size}% text`, async ({ page }) => {
     await page.setViewportSize({ width, height: 720 });
