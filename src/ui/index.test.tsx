@@ -16,3 +16,10 @@ it("gives a removal the failure color, and a trade the color of its side", () =>
   expect(screen.getByRole("button", { name: "Buy" })).toHaveClass("bg-up");
   expect(screen.getByRole("button", { name: "Sell" })).toHaveClass("bg-down");
 });
+
+it("keeps the primary fill behind its white label on hover", () => {
+  render(<Button>Connect wallet</Button>);
+  const action = screen.getByRole("button", { name: "Connect wallet" });
+  expect(action).toHaveClass("bg-accent", "text-on-accent");
+  expect(action).not.toHaveClass("hover:bg-accent-2");
+});

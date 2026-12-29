@@ -36,7 +36,7 @@ export function Button({
     lg: "px-5 py-3.5 text-sm",
   };
   const variants: Record<BtnVariant, string> = {
-    primary: "text-on-accent bg-accent hover:bg-accent-2",
+    primary: "primary-action text-on-accent bg-accent",
     secondary: "bg-surface-2 text-text border border-border hover:border-accent",
     ghost: "bg-transparent text-muted border border-border hover:text-text",
     danger: "text-white bg-failure hover:brightness-110",
