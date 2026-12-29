@@ -65,10 +65,11 @@ How to work:
     yarn build
   and report the counts.
 - Testing matches risk (docs/HANDOVER.md section 7). Tell me the level first:
-  MONEY, NORMAL or LIGHT, and why. If unsure, go one level up. NORMAL work has
-  its tests in the same pull request, and LIGHT work needs no new ones. The
-  rest of this point is for MONEY work. For each behaviour or defect: write the test first and run it to see it fail for the right
-  reason (red); write the smallest code that passes (green); then break the
+  MONEY, NORMAL or LIGHT, and why. If unsure, go one level up. Use test-first development
+  for all behaviour changes at every level. Follow e2e/README.md for targeted
+  local browser checks. Full browser regression runs on GitHub-hosted Actions.
+  For each behaviour or defect, commit the test first and run it to see it fail
+  for the right reason (red). Write the smallest code that passes (green). Break the
   code on purpose and confirm the test fails (mutation probe), and restore it.
   Show me the red output and the probe results, not just the final green run.
   Never write production code before its failing test. CI enforces it:

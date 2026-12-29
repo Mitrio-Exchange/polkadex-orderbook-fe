@@ -65,14 +65,12 @@ Mainnet reports error counts by a fixed exception class. It sends a generated ev
 4. In a fresh browser, open a trading URL. Confirm the closure message and the link to direct recovery. Open the canonical terms and privacy URLs. Existing tabs and cached releases can still run older code. Coordinate any required trading halt with the venue.
 5. Restore the healthy CID through the operator switch, or promote a reviewed corrected build. Verify the actual bytes, service status and status publication. Reopen trading only after the venue owner confirms readiness. Record UTC recovery time, the incident owner and the evidence for the release decision.
 
-To repeat the offline rehearsal in a clean checkout with the frontend and e2e dependencies installed, source the public fixture and run both browser suites. These commands use loopback hosting.
+Check the full maintenance and IPFS rehearsals in the hosted Layout workflow.
+For targeted loopback checks follow the [browser guide](../e2e/README.md).
 
 ```sh
-set -a
-. ./.env.ipfs.example
-set +a
-MAINTENACE_MODE=true node e2e/node_modules/@playwright/test/cli.js test --config e2e/maintenance.config.ts
-node e2e/node_modules/@playwright/test/cli.js test --config e2e/ipfs.config.ts
+node e2e/scripts/browser.mjs maintenance "maintenance closes trading"
+node e2e/scripts/browser.mjs ipfs "opens direct recovery on a nested static host"
 ```
 
 Keep #79 open until Operations records live monitoring and alert acknowledgements, the actual retention period, two compatible RPC endpoints, a mainnet maintenance rehearsal and the release owner's beta decision.

@@ -1,5 +1,7 @@
 # Polkadex Orderbook front end
 
+See the [project testing rules](docs/HANDOVER.md#7-testing-and-review-match-risk) and [targeted browser checks](e2e/README.md) before contributing.
+
 The Polkadex Orderbook, rebuilt as a Vite + React + TypeScript + Tailwind app on the
 venue's API, in the original Polkadex colours.
 
