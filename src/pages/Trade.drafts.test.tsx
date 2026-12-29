@@ -570,6 +570,45 @@ describe("an Advanced limit order's options", () => {
     expect(state.place).not.toHaveBeenCalled();
   });
 
+  it("shows the full duration in a wrapping label while keeping one native choice and the unsent order", async () => {
+    open(); await toPro(); await enterPro();
+    const tif = screen.getByRole("combobox", { name: O.tif });
+    const label = within(tif.closest("label")!);
+    const post = screen.getByRole("checkbox", { name: O.postOnly });
+    const expiry = screen.getByRole("combobox", { name: O.expires });
+    await userEvent.click(post);
+    await userEvent.selectOptions(expiry, "1h");
+    expect(tif.tagName).toBe("SELECT");
+    expect(within(tif).getAllByRole("option").map(option => option.textContent)).toEqual(Object.values(O.tifs));
+    for (const choice of ["gtc", "ioc", "fok", "gtc"] as const) {
+      await userEvent.selectOptions(tif, choice);
+      expect(tif).toHaveFocus();
+      expect(tif).toHaveAccessibleName(O.tif);
+      expect(tif).toHaveAccessibleDescription(O.tifHelp[choice]);
+      expect(tif).toHaveValue(choice);
+      const selected = label.getByText(O.tifs[choice], { selector: "span" });
+      expect(selected).toBeVisible();
+      expect(selected).toHaveAttribute("aria-hidden", "true");
+      for (const other of Object.values(O.tifs).filter(text => text !== O.tifs[choice])) {
+        expect(label.queryByText(other, { selector: "span" })).toBeNull();
+      }
+      if (choice !== "gtc") {
+        expect(post).toBeDisabled();
+        expect(expiry).toBeDisabled();
+        expect(post).not.toBeChecked();
+        expect(expiry).toHaveValue("never");
+      }
+      expect(screen.getByRole("textbox", { name: /Price/ })).toHaveValue("0.8");
+      expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue("12.3");
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(state.place).not.toHaveBeenCalled();
+    }
+    expect(post).toBeEnabled();
+    expect(expiry).toBeEnabled();
+    expect(post).not.toBeChecked();
+    expect(expiry).toHaveValue("never");
+  });
+
   it("describes the selected time in force as it changes", async () => {
     open(); await toPro();
     const tif = screen.getByRole("combobox", { name: O.tif });

@@ -1,0 +1,100 @@
+import { expect, test, type Locator } from "@playwright/test";
+import { HISTORY } from "../../src/copy/history";
+import { ORDER_OPTIONS as O } from "../../src/copy/orderOptions";
+import { TERMINAL } from "../../src/copy/terminal";
+import { TERMS } from "../../src/copy/terms";
+
+async function checkDuration(control: Locator, duration: keyof typeof O.tifs) {
+  await expect(control).toHaveValue(duration);
+  await expect(control).toHaveAccessibleDescription(O.tifHelp[duration]);
+  // Measure the painted words, not just the width of the closed select.
+  const label = control.locator("xpath=ancestor::label").getByText(O.tifs[duration], { exact: true });
+  const painted = label.and(control.page().locator("span"));
+  if (!await painted.count()) {
+    // A closed native menu needs room for the selected words, padding and arrow.
+    const natural = await control.evaluate((select: HTMLSelectElement) => {
+      const copy = select.cloneNode(true) as HTMLSelectElement;
+      Array.from(copy.options).forEach(option => { if (option.value !== select.value) option.remove(); });
+      copy.style.cssText = "position:fixed;visibility:hidden;width:max-content;max-width:none";
+      select.parentElement!.append(copy);
+      const width = copy.clientWidth;
+      copy.remove();
+      return { width, available: select.clientWidth };
+    });
+    expect(natural.available, "show the complete native choice").toBeGreaterThanOrEqual(natural.width);
+    return;
+  }
+  await expect(painted).toBeVisible();
+  const bounds = await control.evaluate((select, words) => {
+    const box = select.getBoundingClientRect();
+    const style = getComputedStyle(words);
+    const range = document.createRange();
+    range.selectNodeContents(words);
+    const lines = Array.from(range.getClientRects());
+    const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return {
+      size: Math.min(box.width, box.height),
+      fits: box.left >= 0 && box.right <= innerWidth && words.scrollWidth <= words.clientWidth + 1 &&
+        words.scrollHeight <= words.clientHeight + 1 && lines.length > 0 && lines.every(line =>
+          line.left >= box.left - 1 && line.right <= box.right + 1 && line.top >= box.top - 1 && line.bottom <= box.bottom + 1),
+      visible: style.visibility === "visible" && parseFloat(style.opacity) > 0 &&
+        parseFloat(style.fontSize) >= parseFloat(getComputedStyle(document.documentElement).fontSize) * 0.75,
+      reachable: hit === select || select.contains(hit),
+    };
+  }, await painted.elementHandle());
+  expect(bounds.size).toBeGreaterThanOrEqual(44);
+  expect(bounds.fits).toBe(true);
+  expect(bounds.visible).toBe(true);
+  expect(bounds.reachable).toBe(true);
+}
+
+for (const theme of ["dark", "light"]) {
+  for (const text of [100, 200]) {
+    test(`Advanced duration choices stay readable on desktop and phone in ${theme} with ${text}% text`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await page.goto(`/e2e/layout/index.html?connected&text=${text}`);
+      await page.evaluate(value => document.documentElement.setAttribute("data-theme", value), theme);
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+      const form = (name: string) => main.getByRole("group", { name, exact: true });
+      const duration = (name: string) => form(name).getByRole("combobox", { name: O.tif });
+      const amount = (name: string) => form(name).getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+      const buy = duration(TERMINAL.buyForm);
+      const sell = duration(TERMINAL.sellForm);
+      await amount(TERMINAL.buyForm).fill("1");
+      await amount(TERMINAL.sellForm).fill("2");
+      await buy.evaluate(control => control.scrollIntoView({ block: "center" }));
+      await checkDuration(buy, "gtc");
+      for (const choice of ["fok", "ioc"] as const) {
+        await buy.selectOption(choice);
+        await buy.evaluate(control => control.scrollIntoView({ block: "center" }));
+        await checkDuration(buy, choice);
+      }
+      await sell.evaluate(control => control.scrollIntoView({ block: "center" }));
+      await checkDuration(sell, "gtc");
+      await sell.selectOption("ioc");
+      await checkDuration(sell, "ioc");
+      await sell.click();
+      await page.keyboard.press("Escape");
+      await sell.focus();
+      await page.keyboard.type("Trade all");
+      await expect(sell).toHaveValue("fok", { timeout: 1200 });
+      await expect(sell).toBeFocused();
+      await checkDuration(sell, "fok");
+      await page.setViewportSize({ width: 320, height: 720 });
+      await expect(buy).toHaveCount(0);
+      for (const choice of ["fok", "gtc", "ioc"] as const) {
+        if (choice !== "fok") await sell.selectOption(choice);
+        await sell.evaluate(control => control.scrollIntoView({ block: "center" }));
+        await checkDuration(sell, choice);
+        await expect(amount(TERMINAL.sellForm)).toHaveValue("2");
+      }
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await expect(buy).toHaveValue("ioc");
+      await expect(amount(TERMINAL.buyForm)).toHaveValue("1");
+      await expect(amount(TERMINAL.sellForm)).toHaveValue("2");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    });
+  }
+}
