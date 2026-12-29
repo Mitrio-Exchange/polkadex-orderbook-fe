@@ -308,19 +308,19 @@ function BridgeForm({
         />
       </Field>
       {!capacity.movable && !checking && (shut || !(setupFirst && unread)) && (
-        <p id={reasonId} role="alert" className="text-[11px] text-failure mt-1">
+        <p id={reasonId} role="alert" className="text-xs text-failure mt-1">
           {capacity.reason}
         </p>
       )}
       {unknownMax && (
-        <p id={reasonId} className="text-[11px] text-muted mt-1">
+        <p id={reasonId} className="text-xs text-muted mt-1">
           {/* Says why Max is unavailable. A disabled control with no reason
               is the defect 5.8 is about. */}
           {assetIsGasCurrency ? B.maxUnknown(display(token.ticker), sourceChain.name) : B.tiny}
         </p>
       )}
       {amountProblem && (
-        <p id={problemId} role="alert" className="text-[11px] text-failure mt-1">
+        <p id={problemId} role="alert" className="text-xs text-failure mt-1">
           {amountProblem}
         </p>
       )}
@@ -552,7 +552,7 @@ export function Bridge() {
 function ChainBox({ id, role, name }: { id: string; role: string; name: string }) {
   return (
     <div id={id} className="bg-surface-2 border border-border rounded-xl px-[12px] py-2 min-w-0">
-      <div className="text-[11px] text-muted">{role}</div>
+      <div className="text-xs text-muted">{role}</div>
       <div className="text-sm font-semibold">{name}</div>
     </div>
   );

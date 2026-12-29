@@ -452,7 +452,7 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
 
       <div className="mb-3.5">
         <label htmlFor={amountId} className="block text-xs font-semibold text-muted mb-1.5">{M.amount}</label>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Input
             id={amountId}
             aria-invalid={amountErrors.length > 0 || undefined}
@@ -462,7 +462,7 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
             value={amount}
             onChange={(e) => { setAmount(e.target.value); setSuggested(false); }}
             placeholder="0.00"
-            className="flex-1 min-w-0"
+            className="flex-[1_1_10rem] min-w-0"
           />
           {/*
             Max fills the CAPACITY, not the balance. Filling the raw balance
@@ -489,7 +489,7 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
         </span>}
       </div>
       {amountProblem && (
-        <p id={amountId + "-format"} role="alert" className="text-[11px] text-failure -mt-2">
+        <p id={amountId + "-format"} role="alert" className="text-xs text-failure -mt-2">
           {amountProblem}
         </p>
       )}
