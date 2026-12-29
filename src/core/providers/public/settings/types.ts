@@ -20,6 +20,10 @@ export interface Notification extends NotificationPayload {
   date: number;
   active: boolean;
 }
+// Positions refer to the provider snapshot that rendered the action.
+export type NotificationTarget = Notification["id"] | readonly number[];
+export type NotificationSelection = { account: string; members: readonly Notification[] };
+
 export interface SettingState {
   chartRebuild: boolean;
   ordersHideOtherPairs: boolean;
@@ -56,8 +60,8 @@ export type SettingContextProps = SettingState & {
   onChangeCurrency: (value: SettingState["currency"]) => void;
   onNotificationAccountChanged: (account: string) => void;
   onPushNotification: (value: NotificationPayload) => void;
-  onRemoveNotification: (value: Notification["id"]) => void;
-  onReadNotification: (value: Notification["id"]) => void;
+  onRemoveNotification: (value: NotificationTarget) => void;
+  onReadNotification: (value: NotificationTarget) => void;
   onReadAllNotifications: () => void;
   onClearNotifications: () => void;
   onHandleError: ToastActions["onError"];

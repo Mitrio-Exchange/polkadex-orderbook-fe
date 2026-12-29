@@ -7,7 +7,7 @@ import { newNotificationId, withPushed } from "./notificationStore";
 import {
   getNotifications,
   removeAllNotifications,
-  removeNotificationById,
+  updateNotificationSelection,
   setNotifications,
   setRemoteAnnouncements,
 } from "./helpers";
@@ -42,6 +42,11 @@ export const initialState: T.SettingState = {
   connectExtension: false,
   connectTrading: false,
 };
+
+// React can replay the same dispatch. Applying a dismissal twice could
+// consume a later copy with identical stored values. Remember only that
+// action object, never its result or a long-lived list of account IDs.
+const appliedRowActions = new WeakSet<SettingActions>();
 
 export const settingReducer = (
   state: T.SettingState,
@@ -140,6 +145,7 @@ export const settingReducer = (
     }
 
     case C.NOTIFICATION_DELETE_ALL: {
+      if (action.account !== account) return state;
       removeAllNotifications(account);
       const notifications = getNotifications(account);
       return {
@@ -160,39 +166,20 @@ export const settingReducer = (
         connectTrading: action.payload || !state.connectTrading,
       };
 
-    case C.NOTIFICATION_DELETE_BY_ID: {
-      // removeNotificationById, not a filter + setNotifications: a static
-      // announcement also has to be recorded as dismissed, or it is re-injected
-      // on the next read and the delete appears to do nothing.
-      const newObj = removeNotificationById(action.payload, account);
-
-      return {
-        ...state,
-        notifications: newObj,
-      };
-    }
-
+    case C.NOTIFICATION_DELETE_BY_ID:
     case C.NOTIFICATION_MARK_AS_READ: {
-      const prevObj: T.Notification[] = getNotifications(account);
-
-      const newObj = prevObj?.map((item) => {
-        if (item.id === action.payload)
-          return {
-            ...item,
-            active: false,
-          };
-
-        return item;
-      });
-      setNotifications(newObj, account);
-
-      return {
-        ...state,
-        notifications: newObj,
-      };
+      if (action.payload.account !== account) return state;
+      if (!appliedRowActions.has(action)) {
+        const operation = action.type === C.NOTIFICATION_DELETE_BY_ID ? "dismiss" : "read";
+        updateNotificationSelection(action.payload, operation);
+        appliedRowActions.add(action);
+      }
+      // Removing a stored ID may reveal a different, still-published item.
+      return { ...state, notifications: getNotifications(account) };
     }
 
     case C.ALL_NOTIFICATION_MARK_AS_READ: {
+      if (action.account !== account) return state;
       const notifications = getNotifications(account).map((e) => ({
         ...e,
         active: false,

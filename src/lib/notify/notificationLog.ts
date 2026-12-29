@@ -77,6 +77,11 @@ export type LogEntry = {
 
 const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 
+// Remember positions before dropping junk or sorting. Older lists can reuse
+// the same ID for different events, even at the same millisecond.
+type SourceEntry = LogEntry & { sourceIndex: number };
+export type LogGroup = LogEntry & { sourceIndexes: number[] };
+
 /**
  * Turn whatever is in storage into entries, dropping nothing usable.
  *
@@ -89,11 +94,11 @@ const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
  * An entry with no message is dropped, because a notification with nothing to
  * say is not one. Everything else is repaired rather than discarded.
  */
-export const normaliseLog = (raw: unknown): LogEntry[] => {
+export const normaliseLog = (raw: unknown): SourceEntry[] => {
   if (!Array.isArray(raw)) return [];
 
-  const out: LogEntry[] = [];
-  for (const item of raw) {
+  const out: SourceEntry[] = [];
+  for (const [sourceIndex, item] of raw.entries()) {
     if (!item || typeof item !== "object") continue;
     const n = item as RawNotification;
 
@@ -104,6 +109,7 @@ export const normaliseLog = (raw: unknown): LogEntry[] => {
     const tone = TONES.includes(n.type as LogTone) ? (n.type as LogTone) : "Information";
 
     out.push({
+      sourceIndex,
       id: str(n.id),
       // A missing or unparseable date sorts last rather than throwing the sort.
       date: Number.isFinite(dateValue) ? dateValue : 0,
@@ -140,11 +146,11 @@ export const DUPLICATE_WINDOW_MS = 2000;
  * toast fix made: dedupe on state, since gating on subscription would silence
  * anyone who only has one of the two.
  */
-export const dedupeLog = (entries: LogEntry[]): LogEntry[] => {
+export const dedupeLog = (entries: SourceEntry[]): LogGroup[] => {
   const sorted = [...entries].sort((a, b) => b.date - a.date);
-  const out: LogEntry[] = [];
+  const out: LogGroup[] = [];
 
-  for (const entry of sorted) {
+  for (const { sourceIndex, ...entry } of sorted) {
     const twin = out.find(
       (seen) =>
         seen.message === entry.message &&
@@ -153,19 +159,20 @@ export const dedupeLog = (entries: LogEntry[]): LogEntry[] => {
         Math.abs(seen.date - entry.date) <= DUPLICATE_WINDOW_MS
     );
     if (twin) {
+      twin.sourceIndexes.push(sourceIndex);
       twin.count += 1;
       // An unread copy makes the pair unread: the user has not seen this event
       // just because one of its two publications was marked read.
       twin.active = twin.active || entry.active;
       continue;
     }
-    out.push({ ...entry });
+    out.push({ ...entry, sourceIndexes: [sourceIndex] });
   }
   return out;
 };
 
 /** Read, normalise and collapse in one step. What the UI renders. */
-export const buildLog = (raw: unknown): LogEntry[] => dedupeLog(normaliseLog(raw));
+export const buildLog = (raw: unknown): LogGroup[] => dedupeLog(normaliseLog(raw));
 
 /**
  * The badge number.
