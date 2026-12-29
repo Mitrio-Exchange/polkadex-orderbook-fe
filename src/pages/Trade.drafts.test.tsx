@@ -570,6 +570,35 @@ describe("an Advanced limit order's options", () => {
     expect(state.place).not.toHaveBeenCalled();
   });
 
+  it("keeps decimal corrections and expiry selection in the draft even with quick placement enabled", async () => {
+    openQuick(); await toPro();
+    const price = screen.getByRole("textbox", { name: /Price/ });
+    const amount = screen.getByRole("textbox", { name: /Amount/ });
+    const expiry = screen.getByRole("combobox", { name: O.expires });
+    for (const [field, value] of [[price, "0.8000"], [amount, "12.30"]] as const) {
+      expect(field).toHaveValue("");
+      expect(field).toHaveAttribute("inputmode", "decimal");
+      await userEvent.type(field, "1..2");
+      expect(field).toHaveAttribute("aria-invalid", "true");
+      expect(field).toHaveAccessibleDescription(/digits/);
+      await userEvent.clear(field);
+      await userEvent.type(field, value);
+      expect(field).toHaveFocus();
+      expect(field).not.toHaveAttribute("aria-invalid");
+      expect(field).toHaveValue(value);
+    }
+    await userEvent.selectOptions(expiry, "10m");
+    await userEvent.tab();
+    expect(amount).toHaveFocus();
+    expect(expiry).toHaveValue("10m");
+    expect(expiry).toHaveAccessibleDescription(O.expiresHelp);
+    expect(price).toHaveValue("0.8000");
+    expect(amount).toHaveValue("12.30");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(state.unlock).not.toHaveBeenCalled();
+    expect(state.place).not.toHaveBeenCalled();
+  });
+
   it("shows the full duration in a wrapping label while keeping one native choice and the unsent order", async () => {
     open(); await toPro(); await enterPro();
     const tif = screen.getByRole("combobox", { name: O.tif });

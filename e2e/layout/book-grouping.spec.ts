@@ -4,20 +4,7 @@ import { MARKET_SWITCH } from "../../src/copy/marketSwitch";
 import { SIMPLE_TRADE } from "../../src/copy/simpleTrade";
 import { TERMINAL } from "../../src/copy/terminal";
 import { TERMS } from "../../src/copy/terms";
-
-function contrast(foreground: string, background: string) {
-  const luminance = (colour: string) => {
-    const channels = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(colour);
-    if (!channels) throw new Error(`Expected an opaque RGB colour, got ${colour}`);
-    const [r, g, b] = channels.slice(1).map(value => {
-      const v = Number(value) / 255;
-      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  };
-  const a = luminance(foreground), b = luminance(background);
-  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-}
+import { contrast } from "./contrast";
 
 for (const theme of ["dark", "light"]) {
   for (const [width, text] of [[320, 100], [320, 200], [1280, 100], [1280, 200]]) {
