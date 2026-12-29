@@ -47,3 +47,11 @@ it("uses trade fills only on selected side segments and preserves the standalone
   view.rerender(<Segmented value="dark" items={[{ value: "dark", label: "Dark" }]} onChange={() => {}} />);
   expect(screen.getByRole("button", { pressed: true })).toHaveClass("bg-accent", "text-on-accent");
 });
+
+it("switches standalone labels and fills together without fading through low contrast", () => {
+  render(<Segmented value="dark" items={[{ value: "dark", label: "Dark" }, { value: "light", label: "Light" }]} onChange={() => {}} />);
+  for (const segment of screen.getAllByRole("button")) {
+    expect(segment).toHaveClass("motion-safe:transition-shadow");
+    expect(segment).not.toHaveClass("transition");
+  }
+});

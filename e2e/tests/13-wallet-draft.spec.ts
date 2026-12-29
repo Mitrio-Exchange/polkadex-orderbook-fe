@@ -81,7 +81,15 @@ for (const theme of ["dark", "light"]) {
         }, { theme, direction });
         await page.goto("/trading/UnitVQ?view=simple");
         const main = page.getByRole("main");
-        await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+        const advanced = main.getByRole("button", { name: TERMS.advanced, exact: true });
+        await advanced.click();
+        for (const mode of [advanced, main.getByRole("button", { name: TERMS.simple, exact: true })]) {
+          const motion = await mode.evaluate(el => {
+            const css = getComputedStyle(el);
+            return css.transitionDuration === "0s" ? "none" : css.transitionProperty;
+          });
+          expect.soft(motion).not.toMatch(/(^|, )(all|color|background-color)(,|$)/);
+        }
         const buy = main.getByRole("button", { name: SIMPLE_TRADE.buy, exact: true });
         const sell = main.getByRole("button", { name: SIMPLE_TRADE.sell, exact: true });
         await buy.focus();
