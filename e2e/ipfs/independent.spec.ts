@@ -207,3 +207,29 @@ for (const [theme, width] of [["light", 320], ["dark", 1280]] as const) {
     await help.close();
   });
 }
+
+test.describe("direct recovery targets", () => {
+  test.use({ hasTouch: true });
+  for (const [width, size] of [[320, 100], [320, 200], [1280, 100]]) {
+    test(`separates Help and Home at ${width}px with ${size}% text`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.goto("./#/exit");
+      await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+      const help = page.getByRole("link", { name: "Help with this page" });
+      const home = page.getByRole("link", { name: "Back to Home" });
+      await expect(help).toBeVisible();
+      await expect(home).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const a = (await help.boundingBox())!;
+      const b = (await home.boundingBox())!;
+      for (const box of [a, b]) {
+        expect.soft(box.height).toBeGreaterThanOrEqual(44);
+        expect.soft(box.x).toBeGreaterThanOrEqual(0);
+        expect.soft(box.x + box.width).toBeLessThanOrEqual(width);
+      }
+      expect(Math.max(b.x - a.x - a.width, b.y - a.y - a.height)).toBeGreaterThanOrEqual(8);
+    });
+  }
+});
