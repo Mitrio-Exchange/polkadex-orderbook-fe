@@ -54,7 +54,7 @@ const ORDER = {
 const OTHER = { ...MARKET, id: "local:1-local:7", name: "Other/VQ", baseAsset: { id: "local:1", ticker: "Other", name: "Coastal coin" } };
 const data = vi.hoisted(() => ({
   placing: false, markets: [] as unknown[],
-  retryDepth: vi.fn(), deepError: false, deepLoading: false, readFailed: false, bulk: vi.fn(), marketsError: false, toggle: vi.fn(), place: vi.fn(),
+  deepEmpty: false, deepRefreshing: false, retryDepth: vi.fn(), deepError: false, deepLoading: false, readFailed: false, bulk: vi.fn(), marketsError: false, toggle: vi.fn(), place: vi.fn(),
   tickerLoading: false,
   tickersRead: 2,
   trades: [] as unknown[],
@@ -64,6 +64,7 @@ const data = vi.hoisted(() => ({
 const reset = () => {
   data.placing = false;
   data.markets = [MARKET, OTHER];
+  data.deepEmpty = data.deepRefreshing = false;
   data.deepError = data.deepLoading = data.readFailed = false;
   data.retryDepth.mockReset().mockResolvedValue({});
   data.bulk.mockReset().mockResolvedValue(1);
@@ -89,7 +90,7 @@ vi.mock("@orderbook/core/hooks", () => ({
   useCreateOrder: () => ({ mutateAsync: data.place, isPending: data.placing }),
   useSimpleOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useBookLevels: () => ({ readCurrent: () => undefined, asks: [...ASKS.map(r => r.map(String)), ["9007199254740993.01", "1"]], bids: [["9007199254740993.01", "1"], ["9007199254740993.02", "2"]] }),
-  useDepthBook: () => ({ data: { asks: [["1","4"],["3","2"]], bids: [["23","1"]] }, isError: data.deepError, isPending: data.deepLoading, isFetching: data.deepLoading, refetch: data.retryDepth }),
+  useDepthBook: () => ({ data: data.deepEmpty ? { asks: [], bids: [] } : { asks: [["1","4"],["3","2"]], bids: [["23","1"]] }, isError: data.deepError, isPending: data.deepLoading, isFetching: data.deepLoading || data.deepRefreshing, refetch: data.retryDepth }),
   useOrderHistory: () => ({orderHistory: [], isLoading: false, isError: false}),
   useTradeHistory: () => ({trades: [], isLoading: false, isError: false}),
   useFunds: () => ({ assetsState: "ready", walletBalanceState: "ready", tradingBalanceState: "ready",
@@ -257,6 +258,43 @@ describe("the Pro terminal", () => {
     expect(data.retryDepth).toHaveBeenCalledTimes(2);
     expect(data.place).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("offers 1x when grouped prices fail and distinguishes a confirmed empty book", async () => {
+    data.deepError = true;
+    await renderPro();
+    const grouping = screen.getByRole("combobox", { name: TERMINAL.grouping });
+    await userEvent.selectOptions(grouping, "100");
+    expect(screen.getByText(TERMINAL.deepError)).toBeVisible();
+    expect(TERMINAL.deepHint).toContain("1x");
+    expect(screen.getByText(TERMINAL.deepHint)).toBeVisible();
+    expect(screen.queryByText(TERMINAL.deepEmpty)).toBeNull();
+    await userEvent.selectOptions(grouping, "1");
+    expect(screen.getByRole("button", { name: TERMINAL.useAsk("1", "VQ") })).toBeVisible();
+    data.deepError = false;
+    data.deepEmpty = true;
+    await userEvent.selectOptions(grouping, "10");
+    expect(screen.getByText(TERMINAL.deepEmpty)).toBeVisible();
+    expect(screen.queryByText(TERMINAL.deepError)).toBeNull();
+    expect(screen.queryByText(TERMINAL.deepLoading)).toBeNull();
+    expect(screen.queryByRole("button", { name: SHELL.tryAgain })).toBeNull();
+    expect(data.retryDepth).not.toHaveBeenCalled();
+    expect(data.place).not.toHaveBeenCalled();
+  });
+
+  it("keeps a failed snapshot unavailable while the next refresh is fetching", async () => {
+    data.deepError = true;
+    data.deepRefreshing = true;
+    await renderPro();
+    const grouping = screen.getByRole("combobox", { name: TERMINAL.grouping });
+    await userEvent.selectOptions(grouping, "10");
+    expect(screen.getByText(TERMINAL.deepLoading)).toBeVisible();
+    expect(screen.queryByText(TERMINAL.deepError)).toBeNull();
+    expect(screen.queryByRole("button", { name: TERMINAL.useAsk("10", "VQ") })).toBeNull();
+    await userEvent.selectOptions(grouping, "1");
+    expect(screen.getByRole("button", { name: TERMINAL.useAsk("1", "VQ") })).toBeVisible();
+    expect(data.retryDepth).not.toHaveBeenCalled();
+    expect(data.place).not.toHaveBeenCalled();
   });
 
   it("uses readable theme colours for native tick grouping without changing a sell draft", async () => {

@@ -900,6 +900,25 @@ describe("market reads (api.md §8)", () => {
     } finally { vi.useRealTimers(); }
   });
 
+  it("does not start the deep request if cancelled while waiting for the shared catalogue", async () => {
+    const venue = service();
+    const read: (market: string, depth: 200, signal: AbortSignal) => Promise<unknown> = venue.book;
+    const stop = new AbortController();
+    let release!: () => void;
+    const waiting = new Promise<void>(resolve => { release = resolve; });
+    fakeFetch.mockImplementationOnce(async (...args) => { await waiting; return answerFetch(...args); });
+    const failed = vi.fn();
+    void read("native-local:7", 200, stop.signal).catch(failed);
+    const catalogue = venue.markets();
+    stop.abort(new Error("selected another market"));
+    release();
+    expect((await catalogue).markets.map(m => m.name)).toEqual(["Unit/VQ"]);
+    await flush();
+    expect(failed).toHaveBeenCalledWith(stop.signal.reason);
+    expect(called("GET", "/markets/native_local:7/book")).toHaveLength(0);
+    expect(called("GET", "/markets")).toHaveLength(1);
+  });
+
   it("requests 200 levels for the grouped display and keeps the stream depth separate", async () => {
     const venue = service();
     await venue.book("native-local:7", 200);

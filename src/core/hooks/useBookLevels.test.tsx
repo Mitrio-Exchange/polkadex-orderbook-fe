@@ -89,6 +89,8 @@ it("cancels obsolete grouped display reads and keeps late data out of the select
     const first = client.getQueryCache().getAll().find(q => q.state.fetchStatus === "fetching");
     expect(first?.meta?.errorShownInline).toBe(true);
     expect(first?.options.retry).toBe(false);
+    expect(first?.options.networkMode).toBe("always");
+    expect(first?.options.gcTime).toBe(0);
     expect(book.mock.calls[0][2]?.aborted).toBe(false);
     hook.rerender({ id: "m", multiple: 100 });
     await waitFor(() => expect(book).toHaveBeenCalledTimes(2));
