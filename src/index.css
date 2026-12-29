@@ -397,6 +397,11 @@ button.history-csv {
 .markets-list {
   container-type: inline-size;
 }
+/* The semibold Last price can need 23px per line at the default text size.
+   Leave room for the full font height when the price wraps. */
+.markets-row > .mono.font-semibold {
+  line-height: 1.5rem;
+}
 @container (max-width: 36rem) {
   .markets-head {
     @apply sr-only;
