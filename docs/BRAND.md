@@ -70,6 +70,8 @@ The variables in `src/index.css` that carry each role today. "None" means no tok
 | Red | `--failure` and `--down`, both #EB5757; #A41313 | no (#FF4D4D) | `--failure` for failures and removals; `--down` for falling prices, sells and the sell button |
 | Disabled | none | - | Opacity 0.4 to 0.6 |
 
+Buy, Sell and key removal use `--on-action` for their labels. The dark theme pairs #06070A with the green and red fills. The light theme pairs white with their darker shades. These actions keep their fill on hover and show a solid outline for keyboard focus (#448).
+
 The red-up setting (`data-updown="redup"`) swaps `--up` and `--down`, so it changes prices, sides, and the buy and sell buttons. Failure text, success marks, notice dots and the removal button read `--success` and `--failure`, which nothing swaps (#388). `src/lib/priceColors.test.ts` lists every place that may read a price colour.
 
 The neutral tokens (`--bg`, `--surface`, `--surface-2`, `--border`, `--text`, `--muted`) are the levels of the original Polkadex app. The guidelines name no neutral colours, so they are not listed as differences.
@@ -108,8 +110,6 @@ The colour literals in `src/` are in two files. Neutral values are left out.
 | `src/components/layout/AppShell.tsx` | 49 | Shade behind a dialog: black at 0.6 | The guidelines name no neutral colours: unclear |
 | `src/ui/Sheet.tsx` | 32 | Shade behind a dialog: black at 0.6 | The guidelines name no neutral colours: unclear |
 | `src/ui/index.tsx` | 105 | Shade behind a dialog: black at 0.6 | The guidelines name no neutral colours: unclear |
-| `src/ui/index.tsx` | 42 | Danger button: white on `--failure` | Red is for failure or loss. Unclear whether a destructive action counts |
-| `src/ui/index.tsx` | 43, 44 | Buy button: white on `--up`; Sell button: white on `--down` | Green is never a button |
 | `src/ui/index.tsx` | 238 | Selected segment of a switch: filled `--accent` | Pink is active navigation, but a filled segment sits beside a filled primary button: unclear |
 | `src/lib/trading/tickerDisplay.ts` | 161 | Price movement or trade side: `--up` and `--down` text | Positive figures are #00E676 and `--up` is the success value; red is for failure or loss, so its use for a sell or a falling price is unclear |
 
