@@ -81,3 +81,48 @@ test("the shared agent rules and contributor guide specify the same browser poli
   }
 });
 
+test("a broad filename filter cannot select a whole local suite", async () => {
+  const { browserCommand, regressionScope } = await policy();
+  const joined = "chromium header.spec.ts wallet menu stays on screen";
+  for (const title of ["spec", ".", ".spec.ts", "chromium header.spec.ts", "wallet"]) {
+    assert.throws(() => browserCommand(["layout", title], {}), /specific/);
+    assert.ok(!regressionScope({ ORDERBOOK_TEST_TITLE: title }).test(joined));
+  }
+  const scope = regressionScope({ ORDERBOOK_TEST_TITLE: "wallet menu" });
+  assert.ok(scope.test(joined));
+  assert.ok(!scope.test("chromium header.spec.ts phone controls remain reachable"));
+});
+
+test("a temporary home cannot become the standard installation or test cache", async () => {
+  const { browserCommand, checkCache } = await policy();
+  for (const home of ["/tmp/job", "/private/tmp/job", "/var/tmp/job"]) {
+    assert.throws(() => browserCommand(["install"], {}, "darwin", home), /temporary/);
+    assert.throws(() => checkCache({}, "darwin", home), /temporary/);
+  }
+  assert.throws(() => checkCache({ LOCALAPPDATA: "/tmp/job" }, "win32", "/Users/dev"), /cache/);
+});
+
+test("a redirected cache parent is checked before the cache exists", async () => {
+  const { checkCache } = await policy();
+  const { mkdirSync, symlinkSync, unlinkSync, rmdirSync, mkdtempSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const home = mkdtempSync("./test-cache-link-");
+  try {
+    mkdirSync(home + "/Library");
+    symlinkSync(tmpdir(), home + "/Library/Caches", "dir");
+    assert.throws(() => checkCache({}, "darwin", home), /temporary/);
+  } finally {
+    unlinkSync(home + "/Library/Caches");
+    rmdirSync(home + "/Library");
+    rmdirSync(home);
+  }
+});
+
+test("engineering rules and assistant prompts keep test-first work at every level", () => {
+  for (const name of ["ENGINEERING-RULES", "AI-ASSISTANT-PROMPT"]) {
+    const guide = read("../../docs/" + name + ".md");
+    assert.doesNotMatch(guide, /in any order|needs no new ones/);
+    assert.ok(guide.includes("test-first"));
+  }
+  assert.match(read("../README.md").split("## Separate venue qualification")[1], /npm ci --prefix e2e/);
+});
