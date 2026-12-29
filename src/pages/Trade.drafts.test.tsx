@@ -3,6 +3,7 @@ import { scopedKey } from "@/config/activeNetwork";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { AMOUNT_INPUT } from "@/copy/amountInput";
 import { TERMS } from "@/copy/terms";
 import { ORDER_OPTIONS as O } from "@/copy/orderOptions";
 import { MARKET_SWITCH } from "@/copy/marketSwitch";
@@ -575,12 +576,15 @@ describe("an Advanced limit order's options", () => {
     const price = screen.getByRole("textbox", { name: /Price/ });
     const amount = screen.getByRole("textbox", { name: /Amount/ });
     const expiry = screen.getByRole("combobox", { name: O.expires });
-    for (const [field, value] of [[price, "0.8000"], [amount, "12.30"]] as const) {
+    for (const [field, value, error] of [
+      [price, "0.8000", AMOUNT_INPUT.price.format],
+      [amount, "12.30", AMOUNT_INPUT.amount.format],
+    ] as const) {
       expect(field).toHaveValue("");
       expect(field).toHaveAttribute("inputmode", "decimal");
       await userEvent.type(field, "1..2");
       expect(field).toHaveAttribute("aria-invalid", "true");
-      expect(field).toHaveAccessibleDescription(/digits/);
+      expect(field).toHaveAccessibleDescription(error);
       await userEvent.clear(field);
       await userEvent.type(field, value);
       expect(field).toHaveFocus();

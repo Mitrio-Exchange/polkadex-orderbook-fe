@@ -733,9 +733,9 @@ test("signed-out shortcut help describes price selection without offering review
   expect(await help.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= 320)).toBe(true);
 });
 
-for (const size of [100, 200]) {
-  test(`Advanced keyboard focus clears phone navigation at ${size}% text`, async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 720 });
+for (const [width, size] of [[320, 100], [320, 200], [1280, 100], [1280, 200]] as const) {
+  test(`Advanced keyboard focus clears navigation at ${width}px and ${size}% text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.route("https://**/*", route => route.abort());
     await page.routeWebSocket("wss://**/*", socket => socket.close());
@@ -745,11 +745,12 @@ for (const size of [100, 200]) {
     await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
     await expect(page.getByRole("alert").filter({ hasText: "No connection" })).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
-    const price = main.getByRole("textbox", { name: /Price/ });
-    const amount = main.getByRole("textbox", { name: /Amount/ });
-    const expires = main.getByRole("combobox", { name: ORDER_OPTIONS.expires });
-    const duration = main.getByRole("combobox", { name: ORDER_OPTIONS.tif });
-    const post = main.getByRole("checkbox", { name: ORDER_OPTIONS.postOnly });
+    const form = main.getByRole("group", { name: TERMINAL.buyForm, exact: true });
+    const price = form.getByRole("textbox", { name: /Price/ });
+    const amount = form.getByRole("textbox", { name: /Amount/ });
+    const expires = form.getByRole("combobox", { name: ORDER_OPTIONS.expires });
+    const duration = form.getByRole("combobox", { name: ORDER_OPTIONS.tif });
+    const post = form.getByRole("checkbox", { name: ORDER_OPTIONS.postOnly });
     await price.evaluate(el => el.scrollIntoView({ block: "center" }));
     await price.fill("0.80");
     for (const [key, controls] of [
@@ -761,7 +762,10 @@ for (const size of [100, 200]) {
         await expect(control).toBeFocused();
         if (control === post || control === duration) continue;
         const field = control === price ? "Price" : control === amount ? "Amount" : ORDER_OPTIONS.expires;
-        const clear = await control.evaluate(el => {
+        const clear = await control.evaluate(async el => {
+          // Let the sticky header and the notice respond to keyboard scrolling.
+          await new Promise(requestAnimationFrame);
+          await new Promise(requestAnimationFrame);
           const box = el.getBoundingClientRect();
           return box.top >= 4 && box.bottom <= innerHeight - 4 && [box.top + 1, box.bottom - 1].every(y =>
             document.elementFromPoint(box.left + box.width / 2, y) === el);
