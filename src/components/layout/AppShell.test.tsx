@@ -44,6 +44,13 @@ it.each([
   expect(link.getAttribute("rel")).toContain("noreferrer");
 });
 
+it("keeps contextual help underlined in the text colour while trading", () => {
+  render(<MemoryRouter initialEntries={["/trading/PDEXUSDT"]}><AppShell /></MemoryRouter>);
+  const help = screen.getByRole("link", { name: "Help with this page" });
+  expect(help).toHaveClass("text-text", "underline");
+  expect(help).not.toHaveClass("text-accent-2");
+});
+
 it("offers all three legal references to a signed-out visitor in the existing footer", () => {
   render(<MemoryRouter><AppShell /></MemoryRouter>);
   const footer = within(screen.getByRole("contentinfo"));

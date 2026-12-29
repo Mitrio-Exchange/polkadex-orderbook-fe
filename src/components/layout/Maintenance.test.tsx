@@ -16,3 +16,10 @@ it("links to the legal disclosures while trading is closed", () => {
   render(<Maintenance message="Offline" />);
   expect(screen.getByRole("link", { name: "Trading risks" })).toHaveAttribute("href", "/risks");
 });
+
+it("keeps the direct exit underlined in the text colour during maintenance", () => {
+  render(<Maintenance message="Offline" />);
+  const exit = screen.getByRole("link", { name: "Take coins out directly" });
+  expect(exit).toHaveClass("text-text", "underline");
+  expect(exit).not.toHaveClass("text-accent-2");
+});
