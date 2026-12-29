@@ -15,9 +15,11 @@ type Props = {
   onAmount: (amount: string) => void;
 };
 
+const sizingFocus = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text focus-visible:shadow-[0_0_0_4px_var(--focus)]";
+
 function Figure({ label, value }: { label: string; value: string }) {
-  return <div className="flex justify-between gap-2 text-xs text-muted">
-    <span>{label}</span><span className="mono break-all text-right">{value}</span>
+  return <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-xs text-muted">
+    <span>{label}</span><span className="mono min-w-0 [overflow-wrap:anywhere]">{value}</span>
   </div>;
 }
 
@@ -57,15 +59,15 @@ export function OrderSizingControls({ market, draft, book, connected, onAmount }
   const fee = (text: string | null) => text === null ? O.unknown : amountText(text, receive.decimal) + " " + receive.ticker;
   return <>
     <Figure label={O.available} value={available === null ? O.unknown : amountText(available, pay.decimal) + " " + pay.ticker} />
-    <div role="group" aria-label={O.share} className="grid grid-cols-4 gap-1">
+    <div role="group" aria-label={O.share} className="advanced-shares grid grid-cols-4 gap-1">
       {[25, 50, 75, 100].map(p => <button type="button" key={p} disabled={sizing.quantityFor(p) === null} onClick={() => pick(p)}
-        className="min-h-[44px] rounded border border-border py-1 text-xs hover:border-accent disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-accent-2">{p}%</button>)}
+        className={`min-h-[44px] min-w-[44px] whitespace-nowrap rounded border border-border py-1 text-xs enabled:border-muted enabled:hover:border-text disabled:opacity-40 ${sizingFocus}`}>{p}%</button>)}
     </div>
     <input type="range" min={0} max={100} step={1} aria-label={O.share} aria-valuetext={(current?.percent ?? sizing.percent) + "%"}
       value={current?.percent ?? sizing.percent} disabled={!canSize}
       aria-describedby={tooSmall ? warningId : undefined}
       onChange={e => pick(e.currentTarget.valueAsNumber)}
-      className="min-h-[44px] w-full accent-accent focus-visible:ring-2 focus-visible:ring-accent-2" />
+      className={`min-h-[44px] w-full accent-accent ${sizingFocus}`} />
     {tooSmall && <p id={warningId} role="status" className="text-xs text-muted">{O.smallShare}</p>}
     <Figure label={limit ? O.limitValue : O.estimatedValue}
       value={total === null ? missingValue : amountText(total, 38) + " " + market.quoteAsset.ticker} />

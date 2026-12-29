@@ -347,6 +347,17 @@ button.history-csv {
     scroll-margin-top: min(40dvh, calc(6rem + 5px));
   }
 }
+/* Leave enough room per preset for the longest percentage. Use the width of
+   this form, since Buy and Sell can be side by side on a wide screen. */
+.advanced-shares {
+  container-type: inline-size;
+}
+@container (max-width: max(188px, 11rem)) {
+  .advanced-shares > button { grid-column: span 2; }
+}
+@container (max-width: max(92px, 5.5rem)) {
+  .advanced-shares > button { grid-column: span 4; }
+}
 .waiting-table {
   container-type: inline-size;
 }

@@ -123,7 +123,6 @@ The remaining shared colour work is the two `--accent-2` values above and their 
 
 | File | Line | Current colour and use | What the guidelines say |
 |---|---|---|---|
-| `src/components/trading/OrderSizingControls.tsx` | 62, 68 | Focus or active ring: `--accent-2` | The focus ring is rgba(230, 0, 122, 0.2) |
 | `src/components/trading/OrderbookSide.tsx` | 69 | Focus or active ring: `--accent-2` | The focus ring is rgba(230, 0, 122, 0.2) |
 | `src/pages/Swap.tsx` | 43 | Focus or active ring: `--accent-2` | The focus ring is rgba(230, 0, 122, 0.2) |
 | `src/pages/Trade.tsx` | 369, 436, 553 | Focus or active ring: `--accent-2` | The focus ring is rgba(230, 0, 122, 0.2) |
