@@ -94,6 +94,7 @@ describe("grouped order book", () => {
     const unit = "0." + "0".repeat(37);
     const rows = side === "Bid" ? [[unit + "1", "4"], [unit + "3", "4"]] : [[unit + "1", "4"]];
     expect(groupLevels(fine, rows, side, 10)).toBeNull();
+    if (side === "Bid") expect(groupLevels(fine, [[unit + "3", "4"]], side, 10)).toBeNull();
     expect(groupLevels(fine, [[unit + "5", "4"]], side, 10)).toEqual([[unit + "5", "4"]]);
   });
 
