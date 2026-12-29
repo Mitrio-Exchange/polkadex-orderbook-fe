@@ -345,7 +345,7 @@ button.history-csv {
 }
 @media (min-width: 768px) {
   /* The sticky desktop header can wrap to two rows at enlarged text sizes. */
-  .advanced-entry, .advanced-sizing-control {
+  .advanced-entry, .advanced-sizing-control, .markets-row button {
     scroll-margin-top: min(40dvh, calc(6rem + 5px));
   }
 }
