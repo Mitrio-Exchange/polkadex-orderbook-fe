@@ -70,7 +70,7 @@ The variables in `src/index.css` that carry each role today. "None" means no tok
 | Red | `--failure` and `--down`, both #FF4D4D on dark and #A41313 on light | dark value yes, light value approved for contrast (#448) | `--failure` for failures and removals; `--down` for falling prices and sells, `--down-fill` for the sell button |
 | Disabled | none | - | Opacity 0.4 to 0.6 |
 
-The selected Simple trade side and the shared Buy, Sell and key removal action buttons use `--on-action` for their labels. The dark theme pairs #06070A with the green and red fills. The light theme pairs white with their darker shades. These actions keep their fill on hover and show a solid outline for keyboard focus (#448).
+The selected side in Simple and Advanced and the shared Buy, Sell and key removal action buttons use `--on-action` for their labels. The dark theme pairs #06070A with the green and red fills. The light theme pairs white with their darker shades. These actions keep their fill on hover and show a solid outline for keyboard focus (#448).
 
 The red-up setting (`data-updown="redup"`) swaps `--up` with `--down` and `--up-fill` with `--down-fill`. This reverses the prices, sides and button fills together. Failure text, success marks, notice dots and the removal button read `--success` and `--failure`, which nothing swaps (#388). `src/lib/priceColors.test.ts` lists every place that may read a price colour.
 
@@ -104,7 +104,7 @@ The colour literals in `src/` are in two files. Neutral values are left out.
 | `src/components/layout/AppShell.tsx` | 49 | Shade behind a dialog: black at 0.6 | The guidelines name no neutral colours: unclear |
 | `src/ui/Sheet.tsx` | 32 | Shade behind a dialog: black at 0.6 | The guidelines name no neutral colours: unclear |
 | `src/ui/index.tsx` | 105 | Shade behind a dialog: black at 0.6 | The guidelines name no neutral colours: unclear |
-| `src/ui/index.tsx` | 238 | Selected segment of a switch: filled `--accent` | Pink is active navigation, but a filled segment sits beside a filled primary button: unclear |
+| `src/ui/index.tsx` | 249 | Selected segment beside a primary action in Transfer and Bridge still uses `--accent` | Use a raised surface with a text-coloured label beside the primary action |
 
 ### Simple trade
 
