@@ -301,7 +301,7 @@ it("keeps the count, time and actions as readable as the grouped notice", async 
   await open();
   const row = within(screen.getByRole("listitem"));
   for (const item of [
-    screen.getByText("1"), row.getByText("x2"), row.getByText("Just now"),
+    screen.getByText("1"), row.getByText("x2"), row.getByText(SHELL.noticeJustNow),
     row.getByRole("link", { name: SHELL.openNotice }), row.getByRole("button", { name: SHELL.readNotice }),
   ]) expect.soft(item).toHaveClass("text-xs");
   expect(onReadNotification).not.toHaveBeenCalled();
