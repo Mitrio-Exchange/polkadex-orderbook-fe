@@ -62,7 +62,7 @@ The variables in `src/index.css` that carry each role today. "None" means no tok
 
 | Role | Token today (dark; light) | Matches the palette | What the app does today |
 |---|---|---|---|
-| Pink | `--accent` #E6007A in both; `--accent-2` #EA268E; #9F005F for hover and link text; `--on-accent` #FFFFFF for labels on the fill | `--accent` yes, `--accent-2` no | Primary buttons, active navigation, and also links, icons and cautions |
+| Pink | `--accent` #E6007A in both; `--accent-2` #EA268E; #9F005F for hover and link text; `--on-accent` #FFFFFF for labels on the fill | `--accent` yes, `--accent-2` no | Primary buttons keep their fill and use a 20% pink glow (`--focus`) on hover and keyboard focus. Pink also appears in navigation, links, icons and cautions |
 | Violet | `--structure` #6745D2 in both | yes | Completed tour steps |
 | Green | `--success` and `--up`, both #0CA564; #087F4C | dark value yes, as Success; light value no; Green (figures) #00E676 has no token | `--success` for good states; `--up` for rising prices, buys and the buy button |
 | Amber | `--attention` #FFA500 in both | yes | Spinner, waiting and attention dots, unread badge with dark `--on-attention` text |
@@ -108,7 +108,6 @@ The colour literals in `src/` are in two files. Neutral values are left out.
 | `src/components/layout/AppShell.tsx` | 49 | Shade behind a dialog: black at 0.6 | The guidelines name no neutral colours: unclear |
 | `src/ui/Sheet.tsx` | 32 | Shade behind a dialog: black at 0.6 | The guidelines name no neutral colours: unclear |
 | `src/ui/index.tsx` | 105 | Shade behind a dialog: black at 0.6 | The guidelines name no neutral colours: unclear |
-| `src/ui/index.tsx` | 38 | Primary button: `--accent`, hover `--accent-2` | Fill is right. The hover pink is not a palette value |
 | `src/ui/index.tsx` | 42 | Danger button: white on `--failure` | Red is for failure or loss. Unclear whether a destructive action counts |
 | `src/ui/index.tsx` | 43, 44 | Buy button: white on `--up`; Sell button: white on `--down` | Green is never a button |
 | `src/ui/index.tsx` | 238 | Selected segment of a switch: filled `--accent` | Pink is active navigation, but a filled segment sits beside a filled primary button: unclear |

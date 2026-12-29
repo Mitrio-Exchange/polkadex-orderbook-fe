@@ -106,6 +106,7 @@
   --failure: #eb5757;
 
   /* brand */
+  --focus: rgba(230, 0, 122, 0.2);
   --structure: #6745d2;
   --attention: #ffa500;
   --on-attention: #06070a; /* 10.20 on amber in both themes */
@@ -166,6 +167,16 @@
 [data-theme="light"][data-updown="redup"] {
   --up: #a41313;
   --down: #087f4c;
+}
+
+/* Keep the primary fill stable so its white label retains 4.5:1 contrast. */
+.primary-action:enabled:not([aria-disabled="true"]):hover,
+.primary-action:focus-visible {
+  box-shadow: 0 0 0 4px var(--focus);
+}
+.primary-action:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
 }
 
 html,
