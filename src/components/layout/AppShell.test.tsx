@@ -163,6 +163,7 @@ it("puts a disconnected notice clear of the visible order headings and draft rem
     window.dispatchEvent(new Event("scroll"));
     expect.soft(parseFloat(host.style.getPropertyValue("--notice-top"))).toBe(top);
     fireEvent.pointerCancel(close);
+    expect.soft(parseFloat(host.style.getPropertyValue("--notice-top"))).toBeGreaterThan(353);
     window.dispatchEvent(new Event("scroll"));
     expect(parseFloat(host.style.getPropertyValue("--notice-top"))).toBeGreaterThan(353);
     expect(top).toBeGreaterThanOrEqual(256);

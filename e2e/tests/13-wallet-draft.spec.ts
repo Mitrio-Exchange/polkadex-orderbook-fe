@@ -185,7 +185,11 @@ for (const theme of ["light", "dark"]) {
       ];
       for (const target of targets) {
         if (width === 320 && (size === 200 || target === sell))
-          await target.evaluate(node => node.scrollIntoView({ block: "center" }));
+          await target.evaluate(async node => {
+            node.scrollIntoView({ block: "center" });
+            // Measure the frame the user sees after the scroll listener ran.
+            await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+          });
         await expect.soft.poll(() => clear(target), { timeout: 450, intervals: [40] }).toBe(true);
       }
       if (width === 1280) {
@@ -201,6 +205,12 @@ for (const theme of ["light", "dark"]) {
         const box = (await close.boundingBox())!;
         await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
         await page.mouse.down();
+        expect((await close.boundingBox())!.y).toBeCloseTo(box.y, 0);
+        // A new scroll while the pointer is held must not move the target.
+        await page.evaluate(async () => {
+          window.scrollTo(0, 0);
+          await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+        });
         expect((await close.boundingBox())!.y).toBeCloseTo(box.y, 0);
         await page.mouse.up();
       }
