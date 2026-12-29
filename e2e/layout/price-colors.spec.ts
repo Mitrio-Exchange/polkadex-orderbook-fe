@@ -47,6 +47,15 @@ for (const theme of ["dark", "light"] as const) {
         await expect(action).toBeFocused();
         await expect(action).toHaveCSS("outline-width", "2px");
         await expect(action).toBeInViewport({ ratio: 0.99 });
+        const clearance = await action.evaluate(button => {
+          const box = button.getBoundingClientRect();
+          const scroller = button.parentElement!;
+          const left = scroller.getBoundingClientRect().left + scroller.clientLeft;
+          const style = getComputedStyle(button);
+          return Math.min(box.left - left, left + scroller.clientWidth - box.right)
+            - parseFloat(style.outlineWidth) - parseFloat(style.outlineOffset);
+        });
+        expect(clearance).toBeGreaterThanOrEqual(0);
       }
     });
 
