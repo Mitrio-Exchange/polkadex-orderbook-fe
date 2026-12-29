@@ -70,7 +70,7 @@ The variables in `src/index.css` that carry each role today. "None" means no tok
 | Red | `--failure` and `--down`, both #EB5757; #A41313 | no (#FF4D4D) | `--failure` for failures and removals; `--down` for falling prices, sells and the sell button |
 | Disabled | none | - | Opacity 0.4 to 0.6 |
 
-Buy, Sell and key removal use `--on-action` for their labels. The dark theme pairs #06070A with the green and red fills. The light theme pairs white with their darker shades. These actions keep their fill on hover and show a solid outline for keyboard focus (#448).
+The shared Buy, Sell and key removal action buttons use `--on-action` for their labels. The dark theme pairs #06070A with the green and red fills. The light theme pairs white with their darker shades. These actions keep their fill on hover and show a solid outline for keyboard focus (#448).
 
 The red-up setting (`data-updown="redup"`) swaps `--up` and `--down`, so it changes prices, sides, and the buy and sell buttons. Failure text, success marks, notice dots and the removal button read `--success` and `--failure`, which nothing swaps (#388). `src/lib/priceColors.test.ts` lists every place that may read a price colour.
 
@@ -130,7 +130,6 @@ The colour literals in `src/` are in two files. Neutral values are left out.
 | `src/features/simpleTrade/SimpleTrade.tsx` | 287 | Buy and sell switch: filled green and red | Green is never a button; red is for failure or loss |
 | `src/features/simpleTrade/SimpleTrade.tsx` | 316 | Focus or active ring: `--accent-2` | The focus ring is rgba(230, 0, 122, 0.2) |
 | `src/features/simpleTrade/SimpleTrade.tsx` | 350 | Reason the trade cannot go on: `--failure` text | Invalid input is red; below a limit is amber: unclear |
-| `src/features/simpleTrade/SimpleTrade.tsx` | 380, 484 | Buy and sell buttons: green and red | Green is never a button; red is for failure or loss; one pink primary action per view |
 | `src/features/simpleTrade/SimpleTrade.tsx` | 530 | Result mark, needs attention: pink tint | Attention is amber |
 | `src/features/simpleTrade/SimpleTrade.tsx` | 530 | Result mark, good and bad: `--success` and `--failure` tints at 0.15 | Role is right. The tint strength differs (0.12) |
 
