@@ -284,6 +284,15 @@ test.describe("grouped notices", () => {
           await expect(rows).toHaveCount(2);
           const current = rows.filter({ hasText: "Order filled" });
           const read = rows.filter({ hasText: "Older notice" });
+          const title = current.getByText("Order filled", { exact: true });
+          const lineCount = await title.evaluate(el => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return range.getClientRects().length;
+          });
+          // Each word fits on the phone when the count can move below the message.
+          expect.soft(lineCount).toBeLessThanOrEqual(2);
+          await expect(view).toHaveAttribute("href", "/wallet/activity");
           await expect(read).not.toContainText(SHELL.noticeJustNow);
           await expect(read.getByRole("button", { name: SHELL.readNotice })).toHaveCount(0);
           const view = current.getByRole("link", { name: SHELL.openNotice });
@@ -316,6 +325,15 @@ test.describe("grouped notices", () => {
           await expect(panel).toHaveCount(0);
           await expect(bell).toBeVisible();
           expect(await page.locator("html").getAttribute("data-notice-action")).toBeNull();
+          await page.goto(`/e2e/layout/index.html?marketsList&text=${size}`);
+          await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+          const emptyBell = page.getByRole("button", { name: SHELL.noticesRead });
+          await emptyBell.tap();
+          await expect(panel.getByText(SHELL.noNotices)).toBeVisible();
+          await expect(clear).toHaveCount(0);
+          await expect(close).toBeFocused();
+          await page.keyboard.press("Escape");
+          await expect(emptyBell).toBeFocused();
         });
       }
     }

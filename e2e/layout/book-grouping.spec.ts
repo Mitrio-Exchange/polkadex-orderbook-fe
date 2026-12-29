@@ -95,7 +95,7 @@ for (const theme of ["light", "dark"]) {
       const heading = main.locator("[data-book-heading] + div");
       const price = heading.getByText(HISTORY.tradePrice, { exact: true });
       const size = heading.getByText(TERMINAL.size, { exact: true });
-      const warnings = main.getByRole("alert").filter({ hasText: "Check this device" });
+      const warnings = main.getByRole("group", { name: TERMINAL.buyForm, exact: true }).or(main.getByRole("group", { name: TERMINAL.sellForm, exact: true })).getByRole("alert").filter({ hasText: "Check this device" });
       await expect(warnings.first()).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       for (const label of [price, size, ...await warnings.all()]) {
@@ -108,6 +108,14 @@ for (const theme of ["light", "dark"]) {
         });
         expect.soft(metrics.font).toBeGreaterThanOrEqual(12 * text / 100);
         expect.soft(metrics.fits).toBe(true);
+      }
+      for (const caption of [price, size]) {
+        const lines = await caption.evaluate(el => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return range.getClientRects().length;
+        });
+        expect.soft(lines).toBe(1);
       }
       const left = (await price.boundingBox())!;
       const right = (await size.boundingBox())!;
