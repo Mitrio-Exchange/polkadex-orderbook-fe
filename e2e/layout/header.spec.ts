@@ -232,6 +232,14 @@ for (const [width, size] of [[320, 400], [768, 200], [1024, 250], [1280, 400]]) 
       const header = page.getByRole("banner");
       const bell = header.getByRole("button", { name: connected ? SHELL.noticesUnread(3) : SHELL.noticesRead });
       await page.evaluate(() => document.fonts.ready);
+      if (connected) {
+        const count = bell.getByText("3", { exact: true });
+        const badge = (await count.boundingBox())!;
+        const icon = (await bell.locator("svg").boundingBox())!;
+        expect.soft(badge.x >= icon.x + icon.width || badge.y + badge.height <= icon.y).toBe(true);
+        expect.soft(await count.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(10 * size / 100);
+        expect.soft(badge.y >= 0 && badge.x + badge.width <= width).toBe(true);
+      }
       await bell.press("Enter");
       const panel = page.getByRole("dialog", { name: SHELL.notices });
       const close = panel.getByRole("button", { name: SHELL.closeNotices });
