@@ -105,7 +105,7 @@ export const createVenueRest = ({ baseUrl, fetch: send = browserFetch }: VenueRe
 
   return {
     health: (signal?: AbortSignal) => call("GET", "/healthz", wire.parseHealth, { signal, cache: "no-store" }),
-    markets: () => call("GET", "/markets", wire.parseMarkets),
+    markets: (signal?: AbortSignal) => call("GET", "/markets", wire.parseMarkets, { signal }),
     book,
     trades,
     // api.md §3 has no ticker endpoint: the best levels from the book, the last fill from trades,
