@@ -7,7 +7,7 @@ import { TERMS } from "../../src/copy/terms";
 import { contrast } from "./contrast";
 
 for (const theme of ["dark", "light"]) {
-  for (const [width, text] of [[320, 100], [320, 200], [1280, 100], [1280, 200]]) {
+  for (const [width, text] of [[320, 100], [320, 200], [320, 400], [1280, 100], [1280, 200], [1280, 400]]) {
     test(`Advanced grouping stays readable in ${theme} at ${width}px and ${text}% text`, async ({ page }) => {
       await page.setViewportSize({ width, height: 720 });
       await page.goto(`/e2e/layout/index.html?connected&text=${text}`);
@@ -28,6 +28,18 @@ for (const theme of ["dark", "light"]) {
       await page.keyboard.press("Escape");
       await grouping.selectOption({ label: "100x" });
       await expect(grouping).toHaveValue("100");
+      await page.evaluate(() => document.fonts.ready);
+      // A closed native select hides clipped characters even when scrollWidth fits.
+      const room = await grouping.evaluate((el: HTMLSelectElement) => {
+        const natural = el.cloneNode(true) as HTMLSelectElement;
+        natural.value = el.value;
+        natural.style.cssText = "position:absolute;visibility:hidden;max-width:none;width:max-content";
+        el.after(natural);
+        const needed = natural.getBoundingClientRect().width;
+        natural.remove();
+        return el.getBoundingClientRect().width - needed;
+      });
+      expect.soft(room, "show all of 100x beside the native arrow").toBeGreaterThanOrEqual(-1);
       // The layout market has no deep-book terms. Its failure must not lock
       // the selector or discard the price stream when returning to 1x.
       await expect(main.getByText(TERMINAL.deepError)).toBeVisible();
