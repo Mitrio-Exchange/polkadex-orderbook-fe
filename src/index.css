@@ -311,6 +311,17 @@ button.history-csv {
   }
 }
 
+/* Scale the header labels without increasing the space around the text. */
+.header-action {
+  font-size: 0.8125rem;
+  padding: 8px 12px;
+}
+@media (max-width: 767px) {
+  .header-action {
+    scroll-margin-bottom: calc(40dvh + 5px);
+  }
+}
+
 /* Advanced controls can narrow when the book and forms move beside each other. */
 .advanced-choices {
   flex-wrap: wrap;

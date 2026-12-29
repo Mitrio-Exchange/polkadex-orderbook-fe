@@ -220,12 +220,12 @@ export function AppShell() {
         <div className="fixed inset-0 z-50 md:hidden" onClick={() => setDrawerOpen(false)}>
           <div className="absolute inset-0 bg-black/60" />
           <div
-            className="absolute right-0 top-0 h-full w-72 bg-surface border-l border-border p-4 flex flex-col gap-1"
+            className="absolute right-0 top-0 h-full w-72 max-w-full overflow-y-auto [overflow-wrap:anywhere] bg-surface border-l border-border p-[16px] flex flex-col gap-[4px]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex justify-end">
-              <button onClick={() => setDrawerOpen(false)} className="w-9 h-9 grid place-items-center text-muted" aria-label={SHELL.closeMenu}>
-                <RiCloseLine className="w-5 h-5" />
+              <button onClick={() => setDrawerOpen(false)} className="min-w-[44px] min-h-[44px] grid place-items-center text-muted" aria-label={SHELL.closeMenu}>
+                <RiCloseLine className="w-[20px] h-[20px]" />
               </button>
             </div>
             {mobileNav().map((n) => (
@@ -235,7 +235,7 @@ export function AppShell() {
                 onClick={() => setDrawerOpen(false)}
                 className={({ isActive }) =>
                   cn(
-                    "px-3 py-3 rounded-lg text-sm font-semibold",
+                    "px-[12px] py-[12px] shrink-0 rounded-lg text-sm font-semibold",
                     isActive ? "bg-surface-2 text-text" : "text-muted"
                   )
                 }
