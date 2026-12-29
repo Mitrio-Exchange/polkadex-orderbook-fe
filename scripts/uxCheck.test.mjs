@@ -1,7 +1,7 @@
 // The UX check stops clear breaks of docs/UX-RULES.md in new lines, and nothing else.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -176,6 +176,61 @@ test("verdict: report only until the day it starts to block", () => {
   assert.equal(verdict([{ ...hit, ok: "above the wallet frame" }], {}, day("2027-02-01")).code, 0);
 });
 
+// Found in review.
+test("transition: a value in code is read like one in a style sheet, and a variable by what it holds", () => {
+  assert.deepEqual(tsx("const A = styled.a`\n  transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);\n`;"), ["2 transition"]);
+  assert.deepEqual(tsx("const A = styled.a`\n  transition: opacity 0.3s, all 0.3s;\n`;"), ["2 transition"]);
+  assert.deepEqual(tsx('<a style={{ transition: "opacity 0.2s, all 0.3s" }} />'), ["1 transition"]);
+  assert.deepEqual(found("i.html", "<style>.b{transition:.3s}</style>"), ["1 transition"]);
+  assert.deepEqual(css(":root { --t: color 0.2s ease; } .a { transition: var(--t); }"), []);
+  assert.deepEqual(css(":root { --t: 0.2s ease; } .a { transition: var(--t); }"), ["1 transition"]);
+  assert.deepEqual(tsx("const A = styled.a`\n  transition: 500ms opacity, 500ms transform;\n  transition: ${theme.fast};\n`;\nconst t = { transition: { duration: 0.2 } };"), []);
+});
+test("colour: other ways to write a fixed colour", () => {
+  assert.deepEqual(css(".a { color: rgb(230, 0, 122); }\n.b { background: hsl(200 50% 50% / 0.5); }\n.c { color: red; }\n.d { border: 1px solid white; }"), ["1 colour", "2 colour", "3 colour", "4 colour"]);
+  assert.deepEqual(tsx('const s = { color: "rgb(255, 0, 0)" };\n<a className="bg-[rgb(255,0,0)]" />'), ["1 colour", "2 colour"]);
+  assert.deepEqual(tsx('const W = "#ffffff";\nconst B = "#000000";\nconst p = { primary: "#fff", grid: "#222" };\nconst l = [\n  "#fff",\n];'), ["1 colour", "2 colour", "3 colour", "5 colour"]);
+  assert.deepEqual(css(".a { color: rgb(var(--accent-rgb) / 0.5); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); color: transparent; color: currentColor; }\n.red { grid-area: red; }"), []);
+  assert.deepEqual(tsx("const n = 'PR #1203ab'; const h = '/tx/' + hash + '#abc123'; root.querySelector('#fee'); $('#add');\nconst x = '#decade-list';"), []);
+  assert.deepEqual(found("i.html", '<meta name="theme-color" content="#06070a" />'), []);
+});
+test("comments: a self-closing tag, a template and a pattern do not put the reader out of step", () => {
+  assert.deepEqual(tsx("<Input value={v} /> {/* zIndex: 9999 */}"), []);
+  assert.deepEqual(tsx("render(<Row {...p} />); expect(x).toBe(`a/b`);\n// never say hurry\nconst s = { zIndex: 9999 };"), ["3 layers"]);
+  assert.deepEqual(tsx("const A = styled.div`\n  /* z-index: 9999; */\n  // z-index: 9999;\n  color: ${({ on }) => (on ? `a` : `b`)};\n  z-index: 9999;\n`;"), ["5 layers"]);
+  assert.deepEqual(tsx("const q = text.replace(/[`'\"]/g, '');\n// zIndex: 9999\nconst s = { zIndex: 9999 };"), ["3 layers"]);
+  assert.deepEqual(tsx("<p>See https://a.example/x</p>; const s = { zIndex: 9999 };"), ["1 layers"]);
+  assert.deepEqual(css(".a::before { content: 'it\\'s'; }\n.b { z-index: 9999; }"), ["2 layers"]);
+});
+test("numbers in props, short forms and sums", () => {
+  assert.deepEqual(tsx("<Text fontSize={10} />\n<Modal zIndex={1000} />\n<i className=\"outline-0\" />"), ["1 small text", "2 layers", "3 focus"]);
+  assert.deepEqual(css(".a { font: 600 10px/1.2 Inter, sans-serif; } .b { font: 600 14px/1.2 Inter; }"), ["1 small text"]);
+  assert.deepEqual(tsx("const s = { fontSize: 1.5 * base };"), []);
+});
+test("pressure: a plain warning that nothing is guaranteed is honest, not pressure", () => {
+  assert.deepEqual(tsx("<p>No guaranteed returns.</p>\n<p>We never promise guaranteed returns.</p>\n<p>There isn't a guaranteed yield.</p>"), []);
+  assert.deepEqual(tsx("<p>Guaranteed APY</p>"), ["1 pressure"]);
+});
+test("browser dialog: a key of that name is not a function of that name", () => {
+  assert.deepEqual(tsx("const words = { confirm: 'Yes' };\nif (confirm('Remove it?')) go();"), ["2 browser dialog"]);
+});
+test("a break that runs over lines counts when any of its lines is new, and its exception may sit on any", () => {
+  const [hit] = checkText("a.css", ".a {\n  transition:\n    color 1s,\n    all 1s; /* ux-ok: the vendor frame needs it */\n}", base);
+  assert.deepEqual([hit.line, hit.end, hit.ok], [2, 4, "the vendor frame needs it"]);
+});
+test("a very long line is read in a moment", () => {
+  const start = Date.now();
+  checkText("a.ts", 'var a={color:"#fff",b:"#e6007a",c:"x"};'.repeat(12000), base);
+  assert.ok(Date.now() - start < 5000, `${Date.now() - start} ms`);
+});
+test("verdict: names from a pull request cannot write GitHub commands", () => {
+  const hit = { path: "src/a,line=7::b%0A.css", line: 1, rule: "layers", found: "z-index: 9999", ok: null };
+  const out = (settings) => verdict([hit], settings, new Date("2027-01-01T00:00:00Z"), true).lines;
+  assert.ok(out({}).some((line) => line.startsWith("::error file=src/a%2Cline=7%3A%3Ab%250A.css,line=1::")), out({}).join("\n"));
+  assert.ok(out({ blockFrom: "2027-01-02" }).some((line) => line.startsWith("::warning file=")));
+  assert.ok(verdict([{ ...hit, path: "::error::x" }], {}, new Date(), true).lines.every((line) => !line.startsWith("::error::x")));
+});
+
 // The command itself, in a repository of its own.
 const here = dirname(fileURLToPath(import.meta.url));
 function repo(t) {
@@ -227,6 +282,31 @@ test("command: a base it cannot find is a failure, never a pass", (t) => {
   assert.match(r.check({ UX_BASE: "nowhere" }).out, /nowhere/);
   assert.equal(r.check({ UX_BASE: "nowhere" }).code, 1);
   assert.equal(r.check({ UX_BASE: "main" }).code, 0);
+});
+
+test("command: a pull request cannot hide a file from the check", (t) => {
+  const r = repo(t);
+  r.write(".gitattributes", "src/** -diff\n"); r.write("src/new.css", ".n { z-index: 9999; }\n");
+  r.write("src/nul.css", "/* \0 */\n.n { z-index: 9999; }\n"); r.git("add", "-A"); r.git("commit", "-qm", "hidden");
+  assert.equal(r.check().code, 1);
+  assert.match(r.check().out, /src\/new\.css:1/); assert.match(r.check().out, /src\/nul\.css:2/);
+});
+test("command: a moved file keeps its old lines; a special name is read", (t) => {
+  const r = repo(t);
+  r.git("mv", "src/old.css", "src/moved.css"); r.git("commit", "-qm", "move");
+  assert.equal(r.check().code, 0, r.check().out);
+  r.write("src/sp\u00e9 x.css", ".n { z-index: 9999; }\r\n.o { color: var(--a); }"); r.git("add", "-A"); r.git("commit", "-qm", "name");
+  assert.match(r.check().out, /src\/sp\u00e9 x\.css:1/);
+});
+test("command: a link is not followed", (t) => {
+  const r = repo(t);
+  symlinkSync("../../outside.css", join(r.dir, "src/link.css")); r.git("add", "-A"); r.git("commit", "-qm", "link");
+  assert.equal(r.check().code, 0, r.check().out);
+});
+test("command: a merge queue is checked too", (t) => {
+  const r = repo(t);
+  r.write("src/new.css", ".n { z-index: 9999; }\n"); r.git("add", "-A"); r.git("commit", "-qm", "break");
+  assert.equal(r.check({ GITHUB_EVENT_NAME: "merge_group" }).code, 1);
 });
 
 test("this app's settings: its screens are read, its token file is where colours live, no gradients", () => {
