@@ -224,6 +224,9 @@ for (const preference of ["reduce", "no-preference"] as const) {
       if (preference === "reduce") expect.soft(duration, "control transition").toBe(0);
       else expect.soft(duration).toBeGreaterThan(0);
     }
+    if (preference === "no-preference") {
+      await expect(sell).toHaveCSS("transition-property", "box-shadow", { timeout: 1000 });
+    }
     for (const name of [TERMS.setMyPrice, TERMS.connectWallet]) {
       const opener = main.getByRole("button", { name, exact: true });
       await opener.click();
