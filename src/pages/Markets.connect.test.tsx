@@ -8,7 +8,7 @@ import { TOUR } from "@/copy/tour";
 import { TOUR_STORAGE_KEY, loadPreferences } from "@/lib/onboarding/tourStorage";
 import { Markets } from "./Markets";
 
-const state = vi.hoisted(() => ({ account: "", open: vi.fn() }));
+const state = vi.hoisted(() => ({ account: "", api: undefined as unknown, open: vi.fn() }));
 vi.mock("@orderbook/core/hooks", () => ({
   useMarkets: () => ({ list: [], loading: false, isError: false, tickersRead: 0 }),
   useFunds: () => ({ balances: [] }),
@@ -20,7 +20,7 @@ vi.mock("@orderbook/core/providers/user/profile", () => ({
 vi.mock("@orderbook/core/providers/public/settings", () => ({
   useSettingsProvider: () => ({ onToogleConnectExtension: state.open }),
 }));
-vi.mock("@orderbook/core/providers/public/nativeApi", () => ({ useNativeApi: () => ({ api: null }) }));
+vi.mock("@orderbook/core/providers/public/nativeApi", () => ({ useNativeApi: () => ({ api: state.api }) }));
 
 const page = () => <MemoryRouter><Markets /></MemoryRouter>;
 const button = (name: string) => screen.getByRole("button", { name, exact: true });
@@ -28,6 +28,7 @@ const connect = () => button(TERMS.connectWallet);
 
 beforeEach(() => {
   state.open.mockClear();
+  state.api = undefined;
   state.account = "";
 });
 
@@ -89,7 +90,7 @@ it("can reopen the guide without opening a wallet or discarding saved progress",
   const view = render(page());
   expect(screen.queryByText(TOUR.connectTitle)).toBeNull();
   expect(connect()).not.toHaveFocus();
-  const show = screen.getByRole("button", { name: /show guide/i });
+  const show = screen.getByRole("button", { name: TOUR.show, exact: true });
   show.focus();
   await userEvent.keyboard("{Enter}");
   expect(screen.getByRole("heading", { name: TOUR.connectTitle })).toBeVisible();
@@ -108,10 +109,10 @@ it("keeps the reopened guide in this tab if storage rejects the change", async (
   render(page());
   const save = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("Storage unavailable"); });
   try {
-    await userEvent.click(screen.getByRole("button", { name: /show guide/i }));
+    await userEvent.click(screen.getByRole("button", { name: TOUR.show, exact: true }));
     expect(connect()).toHaveFocus();
     expect(screen.getByText(TOUR.connectTitle)).toBeVisible();
-    const notice = screen.getByText(/could not save your choice/i);
+    const notice = screen.getByText(TOUR.cannotSaveReopen);
     expect(notice).toHaveAttribute("role", "status");
     expect(notice).toBeVisible();
     expect(loadPreferences().dismissed).toBe(true);
@@ -135,3 +136,15 @@ it("leaves the guide and prompt out of the connected page even before setup", ()
   expect(screen.queryByRole("button", { name: TERMS.connectWallet })).toBeNull();
   expect(state.open).not.toHaveBeenCalled();
 });
+
+it.each([undefined, { tx: {} }, { tx: { utility: { batchAll: vi.fn() } } }])(
+  "does not infer how many confirmations a first visitor needs from the runtime alone (%#)",
+  api => {
+    state.api = api;
+    render(page());
+    const guidance = screen.getByText(TOUR.connectTitle).nextElementSibling!;
+    expect(guidance).not.toHaveTextContent(/once|twice/i);
+    expect(guidance).toHaveTextContent(/check.*wallet/i);
+    expect(state.open).not.toHaveBeenCalled();
+  },
+);

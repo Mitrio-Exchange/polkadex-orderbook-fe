@@ -970,7 +970,15 @@ for (const [width, size] of [[320, 100], [320, 200], [1280, 100], [1280, 200]] a
       const close = main.getByRole("button", { name: TOUR.close, exact: true });
       const dialog = page.getByRole("dialog", { name: CONNECT_WALLET.title });
       const retry = dialog.getByRole("button", { name: CONNECT_WALLET.recheck });
+      const checkFocus = async () => {
+        await expect(body).toBeFocused();
+        await expect.poll(() => body.evaluate(node => {
+          const { left, top, width, height } = node.getBoundingClientRect();
+          return node.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+        })).toBe(true);
+      };
       const inspect = async () => {
+        await expect(page.locator("html")).toHaveCSS("font-size", size === 200 ? "32px" : "16px");
         await expect(header).toHaveCSS("background-color", "rgb(230, 0, 122)");
         await expect(body).toHaveCount(1);
         await expect.soft(body).not.toHaveCSS("background-color", "rgb(230, 0, 122)", { timeout: 500 });
@@ -984,6 +992,8 @@ for (const [width, size] of [[320, 100], [320, 200], [1280, 100], [1280, 200]] a
         expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       };
       await expect(guide).toBeVisible();
+      await expect.soft(main).not.toContainText(TOUR.twice, { timeout: 500 });
+      await expect.soft(main).not.toContainText(TOUR.once, { timeout: 500 });
       await page.evaluate(() => document.fonts.ready);
       await inspect();
       for (const target of [dismiss, close]) {
@@ -993,7 +1003,7 @@ for (const [width, size] of [[320, 100], [320, 200], [1280, 100], [1280, 200]] a
       await body.focus();
       await page.keyboard.press("Shift+Tab");
       await page.keyboard.press("Tab");
-      await expect(body).toBeFocused();
+      await checkFocus();
       await expect.soft(body).toHaveCSS("outline-width", "2px", { timeout: 500 });
       await page.keyboard.press("Enter");
       await expect(page.getByRole("dialog")).toHaveCount(1);
@@ -1014,35 +1024,44 @@ for (const [width, size] of [[320, 100], [320, 200], [1280, 100], [1280, 200]] a
       await expect(page.locator("html")).not.toHaveAttribute("data-unexpected-wallet-request", "true");
       await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);
-      await expect(body).toBeFocused();
+      await checkFocus();
       await expect(guide).toBeVisible();
+      await expect.soft(main).not.toContainText(TOUR.twice, { timeout: 500 });
+      await expect.soft(main).not.toContainText(TOUR.once, { timeout: 500 });
       await dismiss.press("Enter");
       await expect(guide).toHaveCount(0);
       await expect.soft(body).toBeFocused({ timeout: 600 });
+      await checkFocus();
       await inspect();
       await body.click();
       await expect(dialog).toHaveCount(1);
       await page.keyboard.press("Escape");
-      await expect(body).toBeFocused();
+      await checkFocus();
       await header.press("Enter");
       await expect(dialog).toHaveCount(1);
       await page.keyboard.press("Escape");
       await expect(header).toBeFocused();
       await expect(page).toHaveURL(/\/markets$/);
       await page.reload();
+      await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+      await page.evaluate(() => document.fonts.ready);
+      await inspect();
       await expect(body).toBeVisible();
       await expect(guide).toHaveCount(0);
-      const show = main.getByRole("button", { name: /show guide/i });
+      const show = main.getByRole("button", { name: TOUR.show, exact: true });
       await expect(show).toBeVisible({ timeout: 800 });
       const showBox = (await show.boundingBox())!;
       expect.soft(Math.min(showBox.width, showBox.height)).toBeGreaterThanOrEqual(44);
       await show.press("Enter");
       await expect(guide).toBeVisible();
-      await expect(body).toBeFocused();
+      await expect.soft(main).not.toContainText(TOUR.twice, { timeout: 500 });
+      await expect.soft(main).not.toContainText(TOUR.once, { timeout: 500 });
+      await checkFocus();
       await expect(page.getByRole("dialog")).toHaveCount(0);
+      await inspect();
       await close.click();
       await expect(show).toBeVisible();
-      await expect(body).toBeFocused();
+      await checkFocus();
       await expect(page.getByRole("dialog")).toHaveCount(0);
     });
   }

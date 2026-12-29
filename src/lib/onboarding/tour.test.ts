@@ -127,6 +127,7 @@ describe("copy", () => {
     const texts = [
       ...TOUR_STEPS.flatMap((step) => Object.values(TOUR_COPY[step])),
       tourCopy("connect", true).body,
+      tourCopy("connect", null).body,
       tourCopy("connect", false).body,
     ];
     for (const text of texts) {
@@ -138,6 +139,15 @@ describe("copy", () => {
     // The sentences come from the copy deck, not from this module.
     expect(TOUR_COPY.fund.body).toBe(TOUR.fundBody);
     expect(TOUR_COPY.trade.body).toBe(TOUR.tradeBody);
+  });
+
+  it("asks for a wallet check without guessing the setup path", () => {
+    const guide = tourCopy("connect", null);
+    expect(guide.body).not.toMatch(/once|twice/i);
+    expect(guide.body).toMatch(/check.*wallet/i);
+    expect(guide.title).toBe(TOUR.connectTitle);
+    expect(guide.secondary).toBe(TOUR.lookAround);
+    for (const step of ["fund", "trade"] as const) expect(tourCopy(step, null)).toEqual(TOUR_COPY[step]);
   });
 
   it("covers every step", () => {

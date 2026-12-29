@@ -46,7 +46,7 @@ it("offers the prompt only on Markets and hands focus back to the guide without 
   expect(screen.getByText(SHELL.connectPrompt)).toBeVisible();
   const connect = () => screen.getByRole("button", { name: TERMS.connectWallet });
   expect(connect()).not.toHaveFocus();
-  await userEvent.click(screen.getByRole("button", { name: /show guide/i }));
+  await userEvent.click(screen.getByRole("button", { name: TOUR.show, exact: true }));
   expect(screen.getByText(TOUR.connectTitle)).toBeVisible();
   expect(screen.queryByText(SHELL.connectPrompt)).toBeNull();
   expect(connect()).toHaveFocus();
