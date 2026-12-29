@@ -792,6 +792,12 @@ for (const theme of ["light", "dark"]) {
           await new Promise(requestAnimationFrame);
           await new Promise(requestAnimationFrame);
         });
+        const selector = (await grouping.boundingBox())!;
+        const header = await page.locator("header").first().boundingBox();
+        const visibleTop = Math.max(0, header ? header.y + header.height : 0);
+        expect.soft(selector.y, "the grouping selector stays below the visible header after Tab").toBeGreaterThanOrEqual(visibleTop);
+        const captions = main.locator("[data-book-heading] + div");
+        await expect.soft(captions).toBeInViewport({ ratio: 1, timeout: 350 });
         for (const control of [grouping, retry, close, error, hint]) {
           const covered = await control.evaluate(el => {
             const box = el.getBoundingClientRect();
