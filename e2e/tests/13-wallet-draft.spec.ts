@@ -970,11 +970,12 @@ for (const [width, size] of [[320, 100], [320, 200], [1280, 100], [1280, 200]] a
       const close = main.getByRole("button", { name: TOUR.close, exact: true });
       const dialog = page.getByRole("dialog", { name: CONNECT_WALLET.title });
       const retry = dialog.getByRole("button", { name: CONNECT_WALLET.recheck });
-      const checkFocus = async () => {
-        await expect(body).toBeFocused();
-        await expect.poll(() => body.evaluate(node => {
+      const checkFocus = async (target = body) => {
+        await expect(target).toBeFocused();
+        await expect.poll(() => target.evaluate(node => {
           const { left, top, width, height } = node.getBoundingClientRect();
-          return node.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+          return [top + 1, top + height / 2, top + height - 1].every(y =>
+            node.contains(document.elementFromPoint(left + width / 2, y)));
         })).toBe(true);
       };
       const inspect = async () => {
@@ -1028,6 +1029,8 @@ for (const [width, size] of [[320, 100], [320, 200], [1280, 100], [1280, 200]] a
       await expect(guide).toBeVisible();
       await expect.soft(main).not.toContainText(TOUR.twice, { timeout: 500 });
       await expect.soft(main).not.toContainText(TOUR.once, { timeout: 500 });
+      await page.keyboard.press("Tab");
+      await checkFocus(dismiss);
       await dismiss.press("Enter");
       await expect(guide).toHaveCount(0);
       await expect.soft(body).toBeFocused({ timeout: 600 });
@@ -1052,6 +1055,9 @@ for (const [width, size] of [[320, 100], [320, 200], [1280, 100], [1280, 200]] a
       await expect(show).toBeVisible({ timeout: 800 });
       const showBox = (await show.boundingBox())!;
       expect.soft(Math.min(showBox.width, showBox.height)).toBeGreaterThanOrEqual(44);
+      await body.focus();
+      await page.keyboard.press("Tab");
+      await checkFocus(show);
       await show.press("Enter");
       await expect(guide).toBeVisible();
       await expect.soft(main).not.toContainText(TOUR.twice, { timeout: 500 });
