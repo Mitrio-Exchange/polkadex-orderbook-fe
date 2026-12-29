@@ -67,9 +67,15 @@ for (const theme of ["dark", "light"]) {
         await page.evaluate(selected => document.documentElement.setAttribute("data-theme", selected), theme);
         const main = page.getByRole("main");
         await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+        const choose = (side: string) => main.getByRole("button", { name: side, exact: true }).click();
+        if (width === 320) {
+          // The first switch to a new side carries the draft. Give both sides an empty draft before editing.
+          await choose(SIMPLE_TRADE.sell);
+          await choose(SIMPLE_TRADE.buy);
+        }
         for (const side of [TERMINAL.buyForm, TERMINAL.sellForm]) {
           if (width === 320 && side === TERMINAL.sellForm) {
-            await main.getByRole("button", { name: SIMPLE_TRADE.sell, exact: true }).click();
+            await choose(SIMPLE_TRADE.sell);
           }
           const form = main.getByRole("group", { name: side, exact: true });
           const price = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
@@ -107,6 +113,9 @@ for (const theme of ["dark", "light"]) {
           await checkField(amount, O.market);
           await expect(page.getByRole("dialog")).toHaveCount(0);
         }
+        if (width === 320) await choose(SIMPLE_TRADE.buy);
+        const buy = main.getByRole("group", { name: TERMINAL.buyForm, exact: true });
+        await expect(buy.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") })).toHaveValue("1.20");
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       });
     }
