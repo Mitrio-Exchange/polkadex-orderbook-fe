@@ -342,11 +342,19 @@ button.history-csv {
   .advanced-entry, .advanced-sizing-control, .markets-row button {
     scroll-margin-bottom: calc(40dvh + 5px);
   }
+  /* Keep a three-line unit label, its gap and the focus ring in view. */
+  input.advanced-entry {
+    scroll-margin-top: min(40dvh, calc(3.25rem + 5px));
+  }
 }
 @media (min-width: 768px) {
   /* The sticky desktop header can wrap to two rows at enlarged text sizes. */
   .advanced-entry, .advanced-sizing-control, .markets-row button {
     scroll-margin-top: min(40dvh, calc(6rem + 5px));
+  }
+  /* The connected header can take just over 7rem before the label. */
+  input.advanced-entry {
+    scroll-margin-top: min(70dvh, calc(7.25rem + 3.25rem + 5px));
   }
 }
 /* Leave enough room per preset for the longest percentage. Use the width of
