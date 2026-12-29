@@ -747,10 +747,34 @@ describe("the catalogue (api.md §8)", () => {
       expect(vi.getTimerCount()).toBe(0);
       const next = await venue.markets();
       expect(next.markets.map(m => m.name)).toEqual(["Unit/VQ"]);
+      const quote = venue.loadedAsset("local:7");
+      expect(quote?.ticker).toBe("VQ");
+      vi.mocked(chain.assetMeta).mockClear();
+      warn.mockClear();
       resume();
       await vi.advanceTimersByTimeAsync(1);
       expect(await venue.markets()).toBe(next);
+      expect(venue.loadedAsset("local:7")).toBe(quote);
+      expect(chain.assetMeta).not.toHaveBeenCalled();
+      expect(warn).not.toHaveBeenCalled();
       expect(called("GET", "/markets")).toHaveLength(2);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("cancels the pending public request immediately when the chain read fails first", async () => {
+    const chain = fakeChain();
+    const failure = new VenueError({ kind: "config", message: "Wrong chain" });
+    vi.mocked(chain.allowlist).mockRejectedValueOnce(failure);
+    fakeFetch.mockImplementationOnce(() => new Promise<Response>(() => {}));
+    const venue = service(undefined, undefined, chain);
+    vi.useFakeTimers();
+    try {
+      await expect(venue.markets()).rejects.toBe(failure);
+      expect(fakeFetch.mock.calls[0][1]?.signal?.aborted).toBe(true);
+      expect(vi.getTimerCount()).toBe(0);
+      expect((await venue.markets()).markets.map(m => m.name)).toEqual(["Unit/VQ"]);
+      expect(fakeFetch).toHaveBeenCalledTimes(2);
       expect(vi.getTimerCount()).toBe(0);
     } finally { vi.useRealTimers(); }
   });
