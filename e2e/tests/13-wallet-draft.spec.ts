@@ -42,6 +42,16 @@ for (const [width, size, theme] of [[1280, 100, "dark"], [320, 100, "light"], [3
         && box.y + box.height <= 720
         && (box.y >= button.y + button.height || box.y + box.height <= button.y);
     }, { timeout: 900 }).toBe(true);
+    // A normal click must not have to wait for the notice to expire.
+    if (size === 100) {
+      const advanced = main.getByRole("button", { name: TERMS.advanced, exact: true });
+      for (const action of [advanced, main.getByRole("combobox").first()]) {
+        expect.soft(await action.evaluate(node => {
+          const rect = node.getBoundingClientRect();
+          return node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+        })).toBe(true);
+      }
+    }
     const close = notice.locator("[data-close-button]");
     await close.focus();
     await expect(close).toBeFocused();
