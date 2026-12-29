@@ -98,6 +98,18 @@ for (const theme of ["dark", "light"]) {
             await expect(field).not.toHaveAttribute("aria-invalid", "true");
           }
           await checkField(expires, O.expires);
+          const menu = await expires.evaluate((el: HTMLSelectElement) => ({
+            scheme: getComputedStyle(el).colorScheme,
+            choices: Array.from(el.options, option => {
+              const style = getComputedStyle(option);
+              const fill = style.backgroundColor === "rgba(0, 0, 0, 0)" ? getComputedStyle(el).backgroundColor : style.backgroundColor;
+              return [style.color, fill];
+            }),
+          }));
+          expect.soft(menu.scheme).toBe(theme);
+          for (const [ink, fill] of menu.choices) {
+            expect.soft(contrast(ink, fill), "expiry choice").toBeGreaterThanOrEqual(4.5);
+          }
           await expires.click();
           await page.keyboard.press("Escape");
           await expires.selectOption("10m");

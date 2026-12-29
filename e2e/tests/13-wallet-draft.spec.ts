@@ -733,6 +733,47 @@ test("signed-out shortcut help describes price selection without offering review
   expect(await help.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= 320)).toBe(true);
 });
 
+for (const size of [100, 200]) {
+  test(`Advanced keyboard focus clears phone navigation at ${size}% text`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.goto("/trading/UnitVQ?view=simple");
+    await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "No connection" })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const price = main.getByRole("textbox", { name: /Price/ });
+    const amount = main.getByRole("textbox", { name: /Amount/ });
+    const expires = main.getByRole("combobox", { name: ORDER_OPTIONS.expires });
+    const duration = main.getByRole("combobox", { name: ORDER_OPTIONS.tif });
+    const post = main.getByRole("checkbox", { name: ORDER_OPTIONS.postOnly });
+    await price.evaluate(el => el.scrollIntoView({ block: "center" }));
+    await price.fill("0.80");
+    for (const [key, controls] of [
+      ["Tab", [duration, post, expires, amount]],
+      ["Shift+Tab", [expires, post, duration, price]],
+    ] as const) {
+      for (const control of controls) {
+        await page.keyboard.press(key);
+        await expect(control).toBeFocused();
+        if (control === post || control === duration) continue;
+        const clear = await control.evaluate(el => {
+          const box = el.getBoundingClientRect();
+          return [box.top + 1, box.bottom - 1].every(y =>
+            document.elementFromPoint(box.left + box.width / 2, y) === el);
+        });
+        expect.soft(clear, key + " reaches the whole field").toBe(true);
+      }
+    }
+    await expect(price).toHaveValue("0.80");
+    await expect(amount).toHaveValue("");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+}
+
 test("Advanced option targets fit at 320px and large text", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto("/trading/UnitVQ?view=simple");
