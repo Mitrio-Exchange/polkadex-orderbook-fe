@@ -193,7 +193,7 @@ export function ExitRecovery() {
             <dt className="text-muted">{T.request}</dt><dd>{result.hash}</dd>
             {result.state === "paid" && <><dt className="text-muted">{T.block}</dt><dd>{result.block}</dd></>}
           </dl>
-          <Button variant="secondary" onClick={refresh}>{T.again}</Button>
+          <Button variant="secondary" onClick={checkAgain}>{T.again}</Button>
         </>}
       </Card>
       <nav className="flex flex-wrap gap-3">

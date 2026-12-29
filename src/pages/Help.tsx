@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState, type MouseEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { HELP, HELP_TOPICS } from "@/copy/help";
 import { BRAND } from "@/config/brand";
@@ -22,6 +22,7 @@ const topics = Object.keys(HELP_TOPICS) as Topic[];
 export function Help({ ipfs }: { ipfs: boolean }) {
   const [params, setParams] = useSearchParams();
   const topic = topics.find(key => key === params.get("topic"));
+  const searchInput = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState("");
   const [report, setReport] = useState("");
   const [feedback, setFeedback] = useState("");
@@ -33,7 +34,10 @@ export function Help({ ipfs }: { ipfs: boolean }) {
     return words.every(word => text.includes(word));
   });
 
-  function showAll() {
+  function showAll(event: MouseEvent<HTMLButtonElement>) {
+    // The action disappears. Give keyboard users a place to continue without
+    // opening the touch keyboard for visitors who tapped the button.
+    if (event.detail === 0) searchInput.current?.focus();
     setSearch("");
     setParams({});
     setReport("");
@@ -60,8 +64,8 @@ export function Help({ ipfs }: { ipfs: boolean }) {
     <h1 className="text-2xl font-bold">{HELP.title}</h1>
     <label className="block space-y-2">
       <span className="text-sm font-semibold">{HELP.search}</span>
-      <input type="search" value={search} onChange={event => setSearch(event.target.value)}
-        className="block w-full rounded-lg border border-border bg-surface px-3 py-2" />
+      <input ref={searchInput} type="search" value={search} onChange={event => setSearch(event.target.value)}
+        className="block w-full rounded-lg border border-muted bg-surface px-3 py-2" />
     </label>
     {(topic || search) && <button type="button" onClick={showAll} className="text-text underline">{HELP.all}</button>}
     {!matching.length && <p role="status">{HELP.noMatch}</p>}
@@ -74,7 +78,7 @@ export function Help({ ipfs }: { ipfs: boolean }) {
           <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
             {key === "recovery" && <Link to={WALLET.accounts} className="text-text underline">{HELP.restore}</Link>}
             {key === "legacy"
-              ? <a href={destinations[key]} target="_blank" rel="noopener noreferrer" className="text-text underline">{answer.action} ({BRAND.domain})</a>
+              ? <a href={destinations[key]} target="_blank" rel="noopener noreferrer" className="text-text underline [overflow-wrap:anywhere]">{answer.action} ({BRAND.domain})</a>
               : <Link to={destinations[key]} className="text-text underline">{answer.action}</Link>}
           </div>
         </section>;
@@ -84,7 +88,7 @@ export function Help({ ipfs }: { ipfs: boolean }) {
       <button type="button" onClick={review} className="font-semibold text-text underline">{HELP.review}</button>
       {report && <>
         <p className="text-sm">{HELP.privacy}</p>
-        <pre aria-label={HELP.preview} className="overflow-x-auto rounded-lg bg-surface p-3 text-sm">{report}</pre>
+        <pre aria-label={HELP.preview} className="whitespace-pre-wrap [overflow-wrap:anywhere] rounded-lg bg-surface p-3 text-sm">{report}</pre>
         <button type="button" onClick={copy} className="text-text underline">{HELP.copy}</button>
         {feedback && <p role="status">{feedback}</p>}
       </>}
