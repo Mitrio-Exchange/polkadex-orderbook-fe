@@ -310,6 +310,26 @@ button.history-csv {
   white-space: normal;
   font-size: 0.8125rem;
 }
+.advanced-entry {
+  scroll-margin-block: 5px;
+}
+.advanced-entry:enabled {
+  border-color: var(--muted);
+}
+.advanced-entry::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.advanced-entry:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+@media (max-width: 767px) {
+  /* Leave space for the sticky navigation and the keyboard focus outline. */
+  .advanced-entry {
+    scroll-margin-bottom: calc(40dvh + 5px);
+  }
+}
 .waiting-table {
   container-type: inline-size;
 }
