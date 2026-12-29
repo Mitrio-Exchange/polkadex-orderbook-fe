@@ -222,6 +222,11 @@ test.describe("direct recovery targets", () => {
       await expect(help).toBeVisible();
       await expect(home).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
+      await help.focus();
+      await page.keyboard.press("Tab");
+      await expect(home).toBeFocused();
+      await page.keyboard.press("Shift+Tab");
+      await expect(help).toBeFocused();
       const a = (await help.boundingBox())!;
       const b = (await home.boundingBox())!;
       for (const box of [a, b]) {
