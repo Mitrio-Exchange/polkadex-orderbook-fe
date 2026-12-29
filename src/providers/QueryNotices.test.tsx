@@ -62,3 +62,22 @@ it("asks for a locked key in its own place, and shows no failure for it", async 
   await waitFor(() => expect(isLockedOut()).toBe(true));
   expect(toast.error).not.toHaveBeenCalled();
 });
+
+it("explains a failed market list read without exposing request details", async () => {
+  function CatalogueQuery() {
+    useQuery({
+      queryKey: ["venue", "catalogue"],
+      queryFn: async () => {
+        throw new VenueError({ kind: "network", endpoint: "GET /v1/markets", message: "GET /v1/markets got no answer" });
+      },
+      retry: false,
+    });
+    return null;
+  }
+  render(<MemoryRouter><Providers><CatalogueQuery /></Providers></MemoryRouter>);
+  await waitFor(() => expect(toast.error).toHaveBeenCalledWith(
+    "We could not load the list of markets.",
+    { description: "Check your connection and retry the list." },
+  ));
+  expect(toast.error).toHaveBeenCalledTimes(1);
+});

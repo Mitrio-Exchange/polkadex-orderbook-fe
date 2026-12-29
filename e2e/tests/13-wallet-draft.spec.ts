@@ -137,6 +137,18 @@ for (const size of [100, 200]) {
   });
 }
 
+test("market list notices give a plain recovery step on Advanced", async ({ page }) => {
+  await page.route("https://**/*", route => route.abort());
+  await page.routeWebSocket("wss://**/*", socket => socket.close());
+  await page.goto("/trading/UnitVQ?view=simple");
+  await page.getByRole("main").getByRole("button", { name: TERMS.advanced, exact: true }).click();
+  const notices = page.locator("[data-sonner-toast]");
+  await expect(notices.first()).toBeVisible();
+  await expect(notices.filter({ hasText: /GET \/v1\/markets|Failed to fetch/i })).toHaveCount(0, { timeout: 500 });
+  await expect(notices.filter({ hasText: "We could not load the list of markets." }).first())
+    .toContainText("Check your connection and retry the list.");
+});
+
 for (const side of ["Buy", "Sell"] as const) {
   test(`a ${side} draft survives a fresh wallet browser with the same market and units`, async ({ page, browser }) => {
     const exactAmount = "9007199254740993.000001";
