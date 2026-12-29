@@ -71,12 +71,22 @@ for (const theme of ["light", "dark"]) {
               outerGap: parseFloat(getComputedStyle(el.parentElement!).rowGap),
               room: parseFloat(getComputedStyle(el).gridTemplateColumns),
               needed: ctx.measureText(el.getAttribute("data-label")!).width,
+              spill: {
+                scroll: el.scrollWidth - el.clientWidth,
+                left: Math.max(...lines.map(r => box.left - r.left)),
+                right: Math.max(...lines.map(r => r.right - box.right)),
+                top: Math.max(...lines.map(r => box.top - r.top)),
+                bottom: Math.max(...lines.map(r => r.bottom - box.bottom)),
+              },
               fits: el.scrollWidth <= el.clientWidth + 1 && lines.every(r =>
                 r.left >= box.left - 1 && r.right <= box.right + 1 && r.top >= box.top - 1 && r.bottom <= box.bottom + 1),
               rows: new Set(lines.map(r => r.top)).size,
             };
           });
-          expect.soft(info.fits, headings[i] + " keeps every digit").toBe(true);
+          expect.soft(info.fits, headings[i] + " keeps every digit " + JSON.stringify(info.spill)).toBe(true);
+          for (const [edge, pixels] of Object.entries(info.spill)) {
+            expect.soft(pixels, headings[i] + " overflow at " + edge).toBeLessThanOrEqual(1);
+          }
           if (narrow) {
             expect.soft(info.content).toBe(JSON.stringify(headings[i]));
             expect.soft(info.room + 1, headings[i] + " fits in one line").toBeGreaterThanOrEqual(info.needed);
