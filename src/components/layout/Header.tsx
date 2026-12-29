@@ -153,9 +153,9 @@ function MenuItem({
   return (
     <button
       onClick={onClick}
-      className="flex items-center gap-3 w-full px-4 py-3 text-sm font-medium hover:bg-surface-2 transition text-left text-text"
+      className="flex items-center gap-3 w-full px-4 py-3 text-sm font-medium hover:bg-surface-2 transition text-left text-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-current"
     >
-      <span className="w-4 h-4 opacity-70">{icon}</span>
+      <span className="grid place-items-center shrink-0 w-6 h-6 opacity-70">{icon}</span>
       {label}
     </button>
   );
