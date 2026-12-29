@@ -1061,6 +1061,12 @@ for (const theme of ["light", "dark"]) {
         await expect(duration).toBeFocused({ timeout: 500 });
         await expect(close).toBeVisible();
 
+        // Scroll back while the duration has focus. At phone width the
+        // default notice position would cover the Price label on reconnect.
+        if (width === 320) {
+          await caption.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 72));
+          await clear();
+        }
         // The connection warning leaves the layout before the notice expires.
         await warning.evaluate(node => node.setAttribute("hidden", ""));
         await expect(warning).toBeHidden();
