@@ -58,7 +58,8 @@ function beforeTransferError(error: unknown, withdrawal: boolean): string {
   return remedies.find(text => text === message) ?? P.notSent;
 }
 
-export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false, onFundingBusy, onBroadcast, afterApplied }: {
+export function TransferForm({ draft, mainAddress, ignored, directionFocus, sendToWallet = false, onFundingBusy, onBroadcast, afterApplied }: {
+  directionFocus?: { current: string | null };
   draft: FundingDraft | null; mainAddress: string; ignored?: boolean; sendToWallet?: boolean; onFundingBusy?: (busy: boolean) => void; afterApplied?: ReactNode; onBroadcast?: (hash: string) => void;
 }) {
   const inTrade = !!onFundingBusy;
@@ -250,6 +251,24 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
   const canSubmit = !sendHeld && !savedDeposit && !(direction === "to-trading" && (fileReview || recovery.busy)) && !busy && readiness.ok && !!row && !missingFundingWallet && !wrongWallet && !unknownDetails && !imprecise &&
     !capacity?.blocked && !overCapacity && (!needsLocalLimit || !!localLimit) && !(direction === "to-trading" && quote.loading);
 
+  const directions = useRef<HTMLFieldSetElement>(null);
+  const waitingForCheck = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (!directionFocus) return;
+    const requested = directionFocus.current ?? waitingForCheck.current;
+    directionFocus.current = null;
+    const key = identity + ":" + direction;
+    waitingForCheck.current = null;
+    if (requested !== key || fixedDirection || document.activeElement !== document.body) return;
+    if (direction === "to-trading" && recovery.loading) {
+      waitingForCheck.current = key;
+      return;
+    }
+    // A saved deposit or a failed read replaces the direction buttons with a status.
+    const selected = directions.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
+    (selected ?? outcomeRef.current)?.focus();
+  }, [directionFocus, identity, direction, fixedDirection, recovery.loading]);
+
   const setDirection = (d: Direction) => {
     if (submitting.current || busy) return;
     // Direction lives in the URL so the form is linkable and the back button
@@ -257,6 +276,9 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
     const next = new URLSearchParams(params);
     next.set("direction", d);
     if (row) next.set("asset", row.id);
+    if (directionFocus && directions.current?.contains(document.activeElement)) {
+      directionFocus.current = identity + ":" + d;
+    }
     setParams(next, { replace: true });
     setAmount("");
     setSuggested(false);
@@ -368,8 +390,9 @@ export function TransferForm({ draft, mainAddress, ignored, sendToWallet = false
           {reset === "failed" && <p role="alert" className="text-sm">{S.resetFailed}</p>}
         </details>}
       </div>}
-      {!fixedDirection && <fieldset disabled={busy} className="contents">
+      {!fixedDirection && <fieldset ref={directions} disabled={busy} className="contents">
         <Segmented
+          besidePrimary
           value={direction}
           onChange={(v) => setDirection(v as Direction)}
           items={[

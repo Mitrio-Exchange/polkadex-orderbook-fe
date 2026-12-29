@@ -250,6 +250,7 @@ function BridgeForm({
     <Card className="p-[12px] sm:p-5 flex flex-col gap-3 [overflow-wrap:anywhere]">
       {isDeposit && draft && <TradeNeed draft={draft} />}
       <Segmented
+        besidePrimary={!preview}
         value={dir}
         onChange={(v) => setDir(v as "in" | "out")}
         items={[

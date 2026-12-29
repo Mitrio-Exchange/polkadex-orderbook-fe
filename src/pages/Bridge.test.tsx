@@ -122,6 +122,23 @@ it.each(["", "trader"])("shows a read-only route and fee preview with main walle
   expect(wallet.outbound).not.toHaveBeenCalled();
 });
 
+it.each([true, false])("uses a raised route only beside the bridge action (live %s)", live => {
+  wallet.live = live;
+  render(<Bridge />);
+  for (const target of [home, away]) {
+    if (target === away) swap();
+    const selected = screen.getByRole("button", { name: `To ${target}`, pressed: true });
+    if (live) {
+      expect(selected).toHaveClass("bg-surface-2", "text-text");
+      expect(selected).not.toHaveClass("bg-accent");
+    } else {
+      expect(selected).toHaveClass("bg-accent", "text-on-accent");
+    }
+  }
+  expect(wallet.inbound).not.toHaveBeenCalled();
+  expect(wallet.outbound).not.toHaveBeenCalled();
+});
+
 it("names both directions and explains the unavailable maximum", () => {
   render(<Bridge />);
   expect(screen.getByText("Move coins between two networks.")).toBeVisible();

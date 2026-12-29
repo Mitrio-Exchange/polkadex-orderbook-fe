@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { useLocation, useMatch, useSearchParams } from "react-router-dom";
 import { useProfile } from "@orderbook/core/providers/user/profile";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
@@ -29,6 +30,8 @@ import { Page, PageTitle, ConnectGate } from "./_shared";
  */
 export function Transfer() {
   const location = useLocation();
+  // The form resets on navigation. Carry only the explicit focus request across that reset.
+  const directionFocus = useRef<string | null>(null);
   const { selectedAddresses: { mainAddress } } = useProfile();
   const context = fundingContext(mainAddress, venueConfig.ok ? venueConfig.config : null);
   const sendToWallet = !!useMatch(WALLET.withdraw);
@@ -40,7 +43,7 @@ export function Transfer() {
       <PageTitle title={adding ? M.addTitle : M.sendTitle} subtitle={adding ? M.addSubtitle : M.sendSubtitle} />
       <ConnectGate label={sendToWallet ? SEND_TO_WALLET.connect : M.connect}>
         <ErrorBoundary label={P.title} key={`${location.key}:${JSON.stringify(context)}:${mainAddress}`}>
-          <TransferForm draft={draft} mainAddress={mainAddress} sendToWallet={sendToWallet}
+          <TransferForm directionFocus={directionFocus} draft={draft} mainAddress={mainAddress} sendToWallet={sendToWallet}
             ignored={!sendToWallet && !!location.state?.addFunds && !draft} />
         </ErrorBoundary>
       </ConnectGate>
