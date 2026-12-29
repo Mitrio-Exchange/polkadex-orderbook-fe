@@ -1399,6 +1399,65 @@ test("Advanced value labels fit with a long total at 320px and large text", asyn
   }
 });
 
+for (const [width, size] of [[320, 100], [320, 200], [320, 400], [767, 400], [768, 250], [1280, 400]]) {
+  test(`Markets keyboard reaches guide and Funds across the header breakpoint at ${width}px with ${size}% text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.goto("/markets");
+    await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+    const header = page.getByRole("banner");
+    const main = page.getByRole("main");
+    const guide = main.getByRole("button", { name: TOUR.close, exact: true });
+    const heading = main.getByRole("heading", { name: TERMS.markets, exact: true });
+    const opener = header.getByRole("button", { name: TERMS.connectWallet, exact: true });
+    await expect(guide).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    expect.soft(await heading.evaluate(el => el.getBoundingClientRect().right <= innerWidth && el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    const clearFocus = async (target: typeof guide) => {
+      await expect(target).toBeFocused();
+      expect.soft(await target.evaluate(async el => {
+        await new Promise(requestAnimationFrame);
+        const r = el.getBoundingClientRect();
+        return r.left >= 0 && r.right <= innerWidth && r.height >= 44 && r.width >= 44 &&
+          [r.top + 1, r.bottom - 1].every(y => el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+      }), await target.getAttribute("aria-label") ?? await target.innerText()).toBe(true);
+    };
+    await opener.focus();
+    await page.keyboard.press("Tab");
+    const menu = header.getByRole("button", { name: SHELL.openMenu });
+    if (width < 768) {
+      await clearFocus(menu);
+      await page.keyboard.press("Tab");
+    }
+    await clearFocus(guide);
+    await page.keyboard.press("Tab");
+    await clearFocus(main.getByRole("button", { name: TERMS.connectWallet, exact: true }));
+    await page.keyboard.press("Shift+Tab");
+    await clearFocus(guide);
+    await page.keyboard.press("Shift+Tab");
+    if (width >= 768) {
+      await clearFocus(opener);
+      await expect(header.getByRole("link", { name: TERMS.funds, exact: true })).toBeVisible();
+      await expect.soft(header).toHaveCSS("position", "sticky");
+    } else {
+      await clearFocus(menu);
+      await page.keyboard.press("Enter");
+      const close = page.getByRole("button", { name: SHELL.closeMenu });
+      await close.focus();
+      await clearFocus(close);
+      for (const name of [TERMS.home, TERMS.markets, TERMS.trade, TERMS.funds]) {
+        await page.keyboard.press("Tab");
+        const link = page.getByRole("link", { name, exact: true }).filter({ visible: true }).last();
+        await clearFocus(link);
+      }
+      await close.press("Enter");
+      await expect(close).toHaveCount(0);
+    }
+  });
+}
+
 for (const theme of ["light", "dark"]) {
   for (const [width, size] of [[320, 100], [320, 200], [320, 400], [1280, 100], [1280, 200], [1280, 400]]) {
     test(`Markets scales the header action and guide step in ${theme} at ${width}px with ${size}% text`, async ({ page }) => {
