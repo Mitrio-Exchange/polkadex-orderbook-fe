@@ -184,7 +184,7 @@ function Row({
         className={cn("w-1.5 h-1.5 rounded-full mt-1.5 shrink-0", TONE_DOT[entry.tone])}
       />
       <div className="min-w-0 flex-1">
-        <div className="flex items-baseline gap-2">
+        <div className="flex flex-wrap items-baseline gap-x-[8px]">
           <span className="text-xs font-semibold">{entry.message}</span>
           {/* The collapse is shown, not hidden - see notificationLog.ts. */}
           {entry.count > 1 && (

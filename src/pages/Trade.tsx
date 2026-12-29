@@ -562,7 +562,7 @@ function OrderbookPanel({
         </select>
         <span>{market?.quoteAsset?.ticker}</span>
       </div>
-      <div className="grid grid-cols-2 px-3 py-1.5 text-xs text-muted">
+      <div className="flex justify-between gap-[4px] px-[12px] py-1.5 text-xs text-muted">
         <span>{HISTORY.tradePrice}</span>
         <span className="text-right">{TERMINAL.size}</span>
       </div>
