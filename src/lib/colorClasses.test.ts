@@ -142,3 +142,9 @@ it("keeps figure and button roles separate when generating price utilities", asy
     expect(await rules("bg-" + side)).toContain("background-color: var(--" + side + "-fill)");
   }
 });
+
+it("keeps the retired link and focus pink out of Simple trade", () => {
+  const files = Object.keys(SOURCES).filter(name => name.startsWith("../features/simpleTrade/"));
+  expect(files).toContain("../features/simpleTrade/SimpleTrade.tsx");
+  expect(files.filter(name => SOURCES[name].includes("accent-2"))).toEqual([]);
+});

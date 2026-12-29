@@ -125,6 +125,30 @@ it.each(["buy", "sell"])("gives the %s price guard a full touch target without p
   expect(state.mutateAsync).not.toHaveBeenCalled();
 });
 
+it.each([["buy", "1"], ["sell", "1"], ["sell", "0.01"]])("distinguishes the %s minimum for %s from invalid input", async (side, amount) => {
+  const user = userEvent.setup();
+  open();
+  if (side === "sell") await user.click(screen.getByRole("tab", { name: T.sell }));
+  const field = screen.getByRole("textbox");
+  await user.type(field, amount);
+  const warning = screen.getByRole("alert");
+  expect(warning).toBeVisible();
+  expect(field).toHaveAccessibleDescription(expect.stringContaining(warning.textContent!));
+  expect(field).toHaveAttribute("aria-invalid", "true");
+  expect.soft(warning).toHaveClass("border-l-2", "border-attention", "text-text");
+  expect.soft(warning).not.toHaveClass("text-failure");
+  await user.clear(field);
+  await user.type(field, "abc");
+  const invalid = screen.getByText(T.typeANumber);
+  expect(invalid).toHaveClass("text-failure");
+  expect(invalid).not.toHaveClass("border-attention");
+  await user.clear(field);
+  await user.type(field, "30");
+  expect(field).toHaveAttribute("aria-invalid", "false");
+  expect(screen.queryByText(T.typeANumber)).toBeNull();
+  expect(state.mutateAsync).not.toHaveBeenCalled();
+});
+
 describe("Simple tab accessibility", () => {
   it("names the choice and links both tabs to the amount panel labelled by the selected tab", async () => {
     const user = userEvent.setup();
@@ -490,6 +514,7 @@ describe("buying with the Simple view", () => {
     const review = within(screen.getByRole("dialog"));
     expect(review.getByText(D.reason.missingKey)).toBeInTheDocument();
     expect(review.getByRole("link", { name: D.manage })).toBeInTheDocument();
+    expect.soft(review.getByRole("link", { name: D.manage })).toHaveClass("text-text", "underline");
     expect(review.getByRole("button", { name: T.buyButton("PDEX") })).toBeDisabled();
     expect(state.mutateAsync).not.toHaveBeenCalled();
   });

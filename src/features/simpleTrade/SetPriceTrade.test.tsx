@@ -66,6 +66,7 @@ it("reviews an exact buy and places it in Simple with GTC only after a second ac
   expect(state.send).toHaveBeenCalledOnce();
   expect(state.send).toHaveBeenCalledWith({ market, side: "Bid", type: "LIMIT", amount: "37.5", price: "0.8", tif: "gtc" });
   expect(screen.getByText(T.waitingBuy("37.5", "BASE"))).toBeInTheDocument();
+  expect.soft(screen.getByRole("link", { name: T.orders })).toHaveClass("text-text", "underline");
   expect(screen.getByRole("link", { name: T.orders })).toHaveAttribute("href", "/wallet/activity?tab=orders");
   expect(screen.queryByRole("button", { name: T.edit })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: S.done })); expect(done).toHaveBeenCalledOnce(); expect(apply).not.toHaveBeenCalled();
@@ -87,6 +88,7 @@ it("keeps draft handoff available without funds, but requires a wallet and funds
   fireEvent.click(screen.getByRole("button", { name: T.checkFunds })); expect(state.refresh).toHaveBeenCalledOnce();
   state.fundsState = "ready"; state.free = "29.999999"; refresh();
   expect(screen.getByText(T.short("29.999999", "QUOTE"))).toBeInTheDocument();
+  expect.soft(screen.getByRole("link", { name: T.addFunds })).toHaveClass("text-text", "underline");
   expect(screen.getByRole("link", { name: T.addFunds })).toHaveAttribute("href", "/wallet/deposit?asset=quote");
   state.free = "30"; refresh(); expect(screen.getByRole("button", { name: T.review })).toBeEnabled();
 });

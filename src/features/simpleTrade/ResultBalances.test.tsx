@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { RESULT_BALANCES } from "@/copy/resultBalances";
 import { ResultBalances } from "./ResultBalances";
 import { ResultBalanceError } from "@/lib/trade/resultBalances";
 
@@ -31,6 +32,7 @@ it("shows both coins with separate spendable and waiting amounts", async () => {
 it.each(["failed", "behind"] as const)("keeps %s separate from a zero balance", async (reason) => {
   mock.read.mockRejectedValue(new ResultBalanceError(reason)); mount();
   await screen.findByRole("button", { name: "Check funds again" });
+  expect.soft(screen.getByRole("button", { name: RESULT_BALANCES.retry })).toHaveClass("text-text", "underline");
   expect(screen.queryByText("0 USDT")).not.toBeInTheDocument(); expect(mock.read).toHaveBeenCalledTimes(1);
   mock.read.mockResolvedValue(funds); fireEvent.click(screen.getByRole("button", { name: "Check funds again" }));
   expect(await screen.findByText("70 USDT")).toBeInTheDocument(); expect(mock.gate).not.toHaveBeenCalled();
