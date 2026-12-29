@@ -352,9 +352,11 @@ button.history-csv {
   .advanced-entry, .advanced-sizing-control, .markets-row button {
     scroll-margin-top: min(40dvh, calc(6rem + 5px));
   }
-  /* The connected header can take just over 7rem before the label. */
+  /* Allow for the wrapped header and three label lines. In landscape,
+     reserve the input's line and padding (2.75rem), borders and outline. */
   input.advanced-entry {
-    scroll-margin-top: min(70dvh, calc(7.25rem + 3.25rem + 5px));
+    scroll-margin-bottom: 4px;
+    scroll-margin-top: clamp(5px, 100dvh - 2.75rem - 6px, 7.25rem + 3.25rem + 5px);
   }
 }
 /* Leave enough room per preset for the longest percentage. Use the width of
