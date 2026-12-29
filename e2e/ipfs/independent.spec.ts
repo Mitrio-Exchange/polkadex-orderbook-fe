@@ -239,3 +239,35 @@ test.describe("direct recovery targets", () => {
     });
   }
 });
+
+for (const [theme, width, size] of [["dark", 1280, 100], ["light", 320, 100], ["dark", 320, 200]] as const) {
+  test(`offline warning keeps recovery guidance readable in ${theme} at ${width}px and ${size}% text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+    await page.goto("./#/markets");
+    await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+    const warning = page.getByRole("alert").filter({ hasText: "No connection" });
+    await expect(warning).toContainText(/waiting trades.*History.*do not try again/i, { timeout: 25000 });
+    await page.evaluate(() => document.fonts.ready);
+    const painted = await warning.evaluate(el => {
+      const style = getComputedStyle(el);
+      const context = document.createElement("canvas").getContext("2d")!;
+      const alpha = (color: string) => {
+        context.clearRect(0, 0, 1, 1);
+        context.fillStyle = color;
+        context.fillRect(0, 0, 1, 1);
+        return context.getImageData(0, 0, 1, 1).data[3] / 255;
+      };
+      return {
+        tint: alpha(style.backgroundColor), edge: alpha(style.borderBottomColor),
+        text: style.color, overflow: el.scrollWidth - el.clientWidth,
+      };
+    });
+    expect.soft(painted.tint).toBeCloseTo(0.12, 2);
+    expect.soft(painted.edge).toBeCloseTo(0.45, 2);
+    expect.soft(painted.text).toBe(theme === "light" ? "rgb(13, 13, 16)" : "rgb(255, 255, 255)");
+    expect(painted.overflow).toBe(0);
+  });
+}

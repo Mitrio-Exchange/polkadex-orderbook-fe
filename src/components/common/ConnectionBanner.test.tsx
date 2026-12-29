@@ -44,7 +44,7 @@ describe("ConnectionBanner", () => {
   it("uses the approved failure tint and edge for a lost connection", () => {
     apiState = { connected: false, connecting: false };
     render(<ConnectionBanner />);
-    expect(screen.getByRole("alert")).toHaveClass("bg-failure/12", "border-b", "border-failure/45");
+    expect(screen.getByRole("alert")).toHaveClass("bg-failure/12", "border-b", "border-failure/45", "text-text");
   });
 
   it("explains the risk to waiting trades and where to check before retrying without a fallback", () => {
