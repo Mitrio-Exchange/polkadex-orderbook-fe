@@ -183,10 +183,12 @@
 
 /* Keep filled actions stable on hover so their labels retain at least 4.5:1 contrast. */
 .primary-action:enabled:not([aria-disabled="true"]):hover,
-.primary-action:focus-visible {
+.primary-action:focus-visible,
+.markets-row button:focus-visible {
   box-shadow: 0 0 0 4px var(--focus);
 }
-.primary-action:focus-visible {
+.primary-action:focus-visible,
+.markets-row button:focus-visible {
   outline: 2px solid var(--text);
   outline-offset: 2px;
 }
@@ -337,7 +339,7 @@ button.history-csv {
 }
 @media (max-width: 767px) {
   /* Leave space for the sticky navigation and the keyboard focus outline. */
-  .advanced-entry, .advanced-sizing-control {
+  .advanced-entry, .advanced-sizing-control, .markets-row button {
     scroll-margin-bottom: calc(40dvh + 5px);
   }
 }
@@ -410,6 +412,16 @@ button.history-csv {
   .markets-row > [data-label]::before {
     content: attr(data-label);
     @apply text-left text-muted font-sans;
+  }
+}
+
+/* When the columns would split a short label or value, keep the label
+   immediately above its own figure. Leave the row gap between figures. */
+@container (max-width: 14rem) {
+  .markets-row > [data-label] {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0;
+    text-align: left;
   }
 }
 
