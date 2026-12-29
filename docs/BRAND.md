@@ -106,8 +106,6 @@ The colour literals in `src/` are in two files. Neutral values are left out.
 | File | Line | Current colour and use | What the guidelines say |
 |---|---|---|---|
 | `src/components/common/ConnectionBanner.tsx` | 43 | Lost connection banner: `--failure` tint 0.15, line 0.30 | Role is right. Tint and line strengths differ (0.12; 0.35 to 0.55) |
-| `src/components/common/HelpLink.tsx` | 25 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
-| `src/components/layout/Maintenance.tsx` | 38 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
 | `src/components/layout/Header.tsx` | 91 | Wallet avatar: filled `--accent` circle | Pink is not decoration |
 | `src/components/layout/Header.tsx` | 147 | Disconnect in the wallet menu: `--failure` text | Red is never for calm exits |
 | `src/components/layout/AppShell.tsx` | 49 | Shade behind a dialog: black at 0.6 | The guidelines name no neutral colours: unclear |

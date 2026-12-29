@@ -22,7 +22,7 @@ export function HelpLink({ topic }: { topic?: Topic }) {
     current = "limits";
   }
   return <Link to={current ? `${HELP_PATH}?topic=${current}` : HELP_PATH}
-    target="_blank" rel="noopener noreferrer" className="text-sm text-accent-2 underline">
+    target="_blank" rel="noopener noreferrer" className="text-sm text-text underline">
     {HELP.entry}
   </Link>;
 }
