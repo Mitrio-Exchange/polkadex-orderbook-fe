@@ -38,6 +38,18 @@ describe("requests (api.md §3)", () => {
     expect(sent(fetch)).toEqual({ url: `${BASE}/v1/markets/native_local:7/book?depth=5`, method: "GET", headers: {}, body: undefined });
   });
 
+  it("forwards cancellation to the public market read without credentials", async () => {
+    const { fetch, rest } = client(answer(200, { seq: 1, markets: [] }));
+    const stop = new AbortController();
+    const read: (signal: AbortSignal) => Promise<unknown> = rest.markets;
+    await read(stop.signal);
+    expect(sent(fetch)).toEqual({ url: `${BASE}/v1/markets`, method: "GET", headers: {}, body: undefined });
+    expect(fetch.mock.calls[0][1]?.signal).toBe(stop.signal);
+    stop.abort();
+    await expect(read(stop.signal)).rejects.toBe(stop.signal.reason);
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
   it("does not forward a signed body to a redirected endpoint", async () => {
     const {rest, fetch} = client(answer(202, WRITE));
     await rest.cancelOrder({ order_id: 42, body: {main: ALICE, proxy: ALICE, nonce: 2, signature: "0x"} });

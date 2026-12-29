@@ -696,6 +696,111 @@ describe("the catalogue (api.md §8)", () => {
     expect(called("GET", "/markets")).toHaveLength(1);
   });
 
+  it("expires stalled market reads, shares each attempt and ignores late results after recovery", async () => {
+    const chain = fakeChain();
+    const venue = service(undefined, undefined, chain);
+    const sign = vi.spyOn(proxy, "sign");
+    const late: ((response: Response) => void)[] = [];
+    const stalled = () => new Promise<Response>(resolve => { late.push(resolve); });
+    fakeFetch.mockImplementationOnce(stalled).mockImplementationOnce(stalled);
+    vi.useFakeTimers();
+    try {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const result = venue.markets();
+        expect(venue.markets()).toBe(result);
+        const failed = vi.fn();
+        void result.catch(failed);
+        await vi.advanceTimersByTimeAsync(14_999);
+        expect(failed).not.toHaveBeenCalled();
+        expect(fakeFetch).toHaveBeenCalledTimes(attempt + 1);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(failed).toHaveBeenCalledWith(expect.objectContaining({ kind: "network", endpoint: "GET /v1/markets" }));
+        expect(fakeFetch.mock.calls[attempt][1]?.signal?.aborted).toBe(true);
+        expect(vi.getTimerCount()).toBe(0);
+      }
+
+      const recovered = await venue.markets();
+      expect(recovered.markets.map(m => m.name)).toEqual(["Unit/VQ"]);
+      for (const finish of late.reverse()) finish(new Response(JSON.stringify({ seq: 1, markets: [] })));
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await venue.markets()).toBe(recovered);
+      expect(chain.assetMeta).toHaveBeenCalledTimes(3);
+      expect(fakeFetch.mock.calls.map(([, init]) => init?.method)).toEqual(["GET", "GET", "GET"]);
+      expect(sign).not.toHaveBeenCalled();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it.each(["allowlist", "assetMeta"] as const)("bounds a pending %s in the same market read and releases the next caller", async stage => {
+    const chain = fakeChain();
+    let resume!: () => void;
+    const held = new Promise<void>(resolve => { resume = resolve; });
+    if (stage === "allowlist") vi.mocked(chain.allowlist).mockImplementationOnce(async () => { await held; return []; });
+    else vi.mocked(chain.assetMeta).mockImplementationOnce(async () => { await held; return null; });
+    const venue = service(undefined, undefined, chain);
+    vi.useFakeTimers();
+    try {
+      const failed = vi.fn();
+      void venue.markets().catch(failed);
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(failed).toHaveBeenCalledOnce();
+      expect(vi.getTimerCount()).toBe(0);
+      const next = await venue.markets();
+      expect(next.markets.map(m => m.name)).toEqual(["Unit/VQ"]);
+      const quote = venue.loadedAsset("local:7");
+      expect(quote?.ticker).toBe("VQ");
+      vi.mocked(chain.assetMeta).mockClear();
+      warn.mockClear();
+      resume();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await venue.markets()).toBe(next);
+      expect(venue.loadedAsset("local:7")).toBe(quote);
+      expect(chain.assetMeta).not.toHaveBeenCalled();
+      expect(warn).not.toHaveBeenCalled();
+      expect(called("GET", "/markets")).toHaveLength(2);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("cancels the pending public request immediately when the chain read fails first", async () => {
+    const chain = fakeChain();
+    const failure = new VenueError({ kind: "config", message: "Wrong chain" });
+    vi.mocked(chain.allowlist).mockRejectedValueOnce(failure);
+    fakeFetch.mockImplementationOnce(() => new Promise<Response>(() => {}));
+    const venue = service(undefined, undefined, chain);
+    vi.useFakeTimers();
+    try {
+      await expect(venue.markets()).rejects.toBe(failure);
+      expect(fakeFetch.mock.calls[0][1]?.signal?.aborted).toBe(true);
+      expect(vi.getTimerCount()).toBe(0);
+      expect((await venue.markets()).markets.map(m => m.name)).toEqual(["Unit/VQ"]);
+      expect(fakeFetch).toHaveBeenCalledTimes(2);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("keeps a slow successful market read and cancels its deadline", async () => {
+    const venue = service();
+    let resume!: () => void;
+    const held = new Promise<void>(resolve => { resume = resolve; });
+    fakeFetch.mockImplementationOnce(async (...args) => { await held; return answerFetch(...args); });
+    vi.useFakeTimers();
+    try {
+      const pending = venue.markets();
+      const signal = fakeFetch.mock.calls[0][1]?.signal;
+      expect(signal?.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(14_000);
+      resume();
+      const ready = await pending;
+      expect(ready.markets.map(m => m.name)).toEqual(["Unit/VQ"]);
+      expect(vi.getTimerCount()).toBe(0);
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(signal?.aborted).toBe(false);
+      expect(await venue.markets()).toBe(ready);
+      expect(fakeFetch).toHaveBeenCalledOnce();
+    } finally { vi.useRealTimers(); }
+  });
+
   it("asks again after a failed load instead of keeping the failure", async () => {
     const venue = service();
     const markets = routes["GET /markets"];

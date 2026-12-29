@@ -32,6 +32,7 @@ import { consistentRejection, makeOrderJournal, matchOrderAttempt, orderReplyKno
 import { makeCancelJournal, cancelObservation, leftTheBook, withBrowserCancelLock, type CancelAttempt, type CancelCheck, type CancelObservation } from "@/venue/cancelJournal";
 import { CANCEL_RECOVERY } from "@/copy/cancelRecovery";
 import { ORDER_RECOVERY } from "@/copy/orderRecovery";
+import { MARKET_SWITCH } from "@/copy/marketSwitch";
 import { HOME } from "@/copy/home";
 import { COLLECT } from "@/copy/collect";
 import { SEND_TO_WALLET } from "@/copy/sendToWallet";
@@ -208,12 +209,14 @@ export const createVenueService = (deps: {
 
   // api.md §8: the markets, and the assets the settlement pallet's registry takes, each with its
   // symbol and decimals from the chain's asset metadata, the native token's from settings.
-  const load = async (): Promise<Catalogue> => {
-    const [listed, allowed] = await Promise.all([rest.markets().then((m) => m.markets), chain.allowlist()]);
+  const load = async (signal: AbortSignal): Promise<Catalogue> => {
+    const [listed, allowed] = await Promise.all([rest.markets(signal).then((m) => m.markets), chain.allowlist()]);
+    signal.throwIfAborted();
     const ids = [...new Set([...allowed.map((a) => a.asset), ...listed.flatMap((m) => [m.base, m.quote])])];
     const found = await Promise.all(
       ids.map(async (id): Promise<Asset | null> => {
         const asset = await readAsset(id);
+        signal.throwIfAborted();
         if (!asset) console.warn(`[venue] ${id} has no metadata on chain, so it and its markets are left out`);
         return asset;
       })
@@ -234,11 +237,31 @@ export const createVenueService = (deps: {
     return { markets, assets: [...assets.values()], lookup };
   };
 
+  // Share one deadline across the gateway, allowlist and metadata. Only the
+  // winning result may populate the cache, even if a reader ignores abort.
+  const readCatalogue = async (): Promise<Catalogue> => {
+    const stop = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new VenueError({
+        kind: "network", endpoint: "GET /v1/markets", message: MARKET_SWITCH.failed,
+      })), 15_000);
+    });
+    try {
+      return await Promise.race([load(stop.signal), deadline]);
+    } catch (error) {
+      stop.abort(error);
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
   let catalogue: Promise<Catalogue> | null = null;
   let loaded: Catalogue | null = null;
   // Loaded once and shared; a failed load is asked again by the next caller.
   const markets = (): Promise<Catalogue> =>
-    (catalogue ??= load().then(
+    (catalogue ??= readCatalogue().then(
       (c) => (loaded = c),
       (error) => {
         catalogue = null;

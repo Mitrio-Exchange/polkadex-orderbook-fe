@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { DAY_FIGURES } from "../../src/copy/dayFigures";
+import { TERMS } from "../../src/copy/terms";
 import { MARKET_SWITCH } from "../../src/copy/marketSwitch";
 
 test("loads the demo and all seven font faces from a nested release directory with external services blocked", async ({ page, baseURL }) => {
@@ -393,5 +395,45 @@ for (const width of [320, 1280]) {
     await expect(selector).toHaveValue("UnitVQ");
     await expect(page.getByText(/GET \/v1\/markets|Failed to fetch/i)).toHaveCount(0);
     expect(await main.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}
+
+for (const width of [320, 1280]) {
+  test(`stalled market list offers a read-only retry at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await page.clock.install();
+    const methods: string[] = [];
+    await page.route("https://**/*", route => {
+      const request = route.request();
+      if (new URL(request.url()).pathname.endsWith("/v1/markets")) {
+        methods.push(request.method());
+        return; // Leave the response pending until the app aborts it.
+      }
+      if (request.method() !== "GET") methods.push(request.method());
+      return route.abort();
+    });
+    await page.routeWebSocket("wss://**/*", () => {});
+    await page.goto("./#/trading/UnitVQ?view=simple");
+    const main = page.getByRole("main");
+    const retry = main.getByRole("button", { name: MARKET_SWITCH.retry });
+    await expect(main.getByText(MARKET_SWITCH.loading)).toBeVisible();
+    await expect.poll(() => methods).toEqual(["GET"]);
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      await expect(main.getByText(MARKET_SWITCH.loading)).toBeVisible();
+      await page.clock.fastForward(15_001);
+      await expect(main.getByText(MARKET_SWITCH.failed)).toBeVisible({ timeout: 1500 });
+      await expect(main.getByText(MARKET_SWITCH.none)).toHaveCount(0);
+      await expect(main.getByRole("combobox", { name: MARKET_SWITCH.label })).toHaveValue("UnitVQ");
+      await expect(main.getByText(DAY_FIGURES.last, { exact: true }).locator("..")).toHaveText(`${DAY_FIGURES.last}-`);
+      await expect(retry).toBeEnabled();
+      if (attempt === 1) {
+        if (width === 320) await retry.click();
+        else await retry.press("Enter");
+        await expect.poll(() => methods).toEqual(["GET", "GET"]);
+      }
+    }
+    await expect(retry).toBeFocused();
+    expect(methods).toEqual(["GET", "GET"]);
   });
 }
