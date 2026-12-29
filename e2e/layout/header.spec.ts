@@ -237,7 +237,7 @@ for (const [width, size] of [[320, 400], [768, 200], [1024, 250], [1280, 400]]) 
         const badge = (await count.boundingBox())!;
         const icon = (await bell.locator("svg").boundingBox())!;
         expect.soft(badge.x >= icon.x + icon.width || badge.y + badge.height <= icon.y).toBe(true);
-        expect.soft(await count.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(10 * size / 100);
+        expect.soft(await count.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(12 * size / 100);
         expect.soft(badge.y >= 0 && badge.x + badge.width <= width).toBe(true);
       }
       await bell.press("Enter");
@@ -265,3 +265,77 @@ for (const [width, size] of [[320, 400], [768, 200], [1024, 250], [1280, 400]]) 
     });
   }
 }
+
+test.describe("grouped notices", () => {
+  test.use({ hasTouch: true });
+  for (const theme of ["light", "dark"]) {
+    for (const width of [320, 1280]) {
+      for (const size of [100, 200, 400]) {
+        test(`notice details and actions scale in ${theme} at ${width}px and ${size}% text`, async ({ page }) => {
+          await page.setViewportSize({ width, height: 720 });
+          await page.goto(`/e2e/layout/index.html?marketsList&groupedNotices&text=${size}`);
+          await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+          const bell = page.getByRole("button", { name: SHELL.noticesUnread(1) });
+          const panel = page.getByRole("dialog", { name: SHELL.notices });
+          const close = panel.getByRole("button", { name: SHELL.closeNotices });
+          await bell.press("Enter");
+          await expect(close).toBeFocused();
+          const rows = panel.getByRole("listitem");
+          await expect(rows).toHaveCount(2);
+          const current = rows.filter({ hasText: "Order filled" });
+          const read = rows.filter({ hasText: "Older notice" });
+          const title = current.getByText("Order filled", { exact: true });
+          await page.evaluate(() => document.fonts.ready);
+          const lineCount = await title.evaluate(el => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return range.getClientRects().length;
+          });
+          // Each word fits on the phone when the count can move below the message.
+          expect.soft(lineCount).toBeLessThanOrEqual(2);
+          await expect(read).not.toContainText(SHELL.noticeJustNow);
+          await expect(read.getByRole("button", { name: SHELL.readNotice })).toHaveCount(0);
+          const view = current.getByRole("link", { name: SHELL.openNotice });
+          await expect(view).toHaveAttribute("href", "/wallet/activity");
+          const mark = current.getByRole("button", { name: SHELL.readNotice });
+          const clear = panel.getByRole("button", { name: SHELL.clearNotices });
+          for (const part of [bell.getByText("1"), current.getByText("x2"), current.getByText(SHELL.noticeJustNow),
+            current.getByText(/0\.5 PDEX/), view, mark, clear]) {
+            const metrics = await part.evaluate(el => ({
+              size: parseFloat(getComputedStyle(el).fontSize), overflow: el.scrollWidth - el.clientWidth,
+            }));
+            expect.soft(metrics.size).toBeGreaterThanOrEqual(12 * size / 100);
+            expect.soft(metrics.overflow).toBeLessThanOrEqual(1);
+          }
+          expect.soft(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+          for (const action of [view, mark, current.getByRole("button", { name: SHELL.dismissNotice("Order filled") }),
+            read.getByRole("button"), clear]) {
+            await page.keyboard.press("Tab");
+            await expect(action).toBeFocused();
+            await expect.soft(action).toBeInViewport({ ratio: 0.99, timeout: 500 });
+            const box = (await action.boundingBox())!;
+            expect.soft(Math.min(box.height, box.width)).toBeGreaterThanOrEqual(44);
+          }
+          await page.keyboard.press("Escape");
+          await expect(bell).toBeFocused();
+          await bell.tap();
+          await expect(rows).toHaveCount(2);
+          await expect(mark).toBeVisible();
+          await close.tap();
+          await expect(panel).toHaveCount(0);
+          await expect(bell).toBeVisible();
+          expect(await page.locator("html").getAttribute("data-notice-action")).toBeNull();
+          await page.goto(`/e2e/layout/index.html?marketsList&text=${size}`);
+          await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+          const emptyBell = page.getByRole("button", { name: SHELL.noticesRead });
+          await emptyBell.tap();
+          await expect(panel.getByText(SHELL.noNotices)).toBeVisible();
+          await expect(clear).toHaveCount(0);
+          await expect(close).toBeFocused();
+          await page.keyboard.press("Escape");
+          await expect(emptyBell).toBeFocused();
+        });
+      }
+    }
+  }
+});

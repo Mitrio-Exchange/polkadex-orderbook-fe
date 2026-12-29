@@ -257,7 +257,7 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
         </div>
         {/* Quiet, because the chart is still right up to its last good bar. */}
         {view.state === "ready" && error && (
-          <span id={errorId} role="status" className="text-[11px] text-muted">{error === "busy" ? CHART_COPY.paused : CHART_COPY.stale}</span>
+          <span id={errorId} role="status" className="text-xs text-muted">{error === "busy" ? CHART_COPY.paused : CHART_COPY.stale}</span>
         )}
       </div>
 

@@ -89,7 +89,7 @@ export function TourCard({
   return (
     <Card className="mb-4 p-[16px] md:p-5">
       <div className="flex items-center justify-between gap-[8px]">
-        <div className="flex min-w-0 flex-wrap items-center gap-[8px] text-[0.6875rem] text-muted">
+        <div className="flex min-w-0 flex-wrap items-center gap-[8px] text-xs text-muted">
           <span>{TOUR.step(completed + 1, total)}</span>
           <span className="flex min-w-0 gap-[4px]" aria-hidden>
             {Array.from({ length: total }).map((_, i) => (

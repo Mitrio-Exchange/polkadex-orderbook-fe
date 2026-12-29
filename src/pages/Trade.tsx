@@ -457,7 +457,7 @@ function MarketBar({
         </select>
         {!busy && market && <MarketFinder switcher={switcher} choose={chooseMarket} toggle={onUserFavoriteMarketPush} />}
         </div>
-        {note && <span role="status" className="text-[0.6875rem] text-muted">{note}</span>}
+        {note && <span role="status" className="text-xs text-muted">{note}</span>}
         {(retryMarkets || requested) && (
           <button type="button" ref={retry} aria-disabled={!retryMarkets || loading}
             className="min-h-[44px] self-start text-sm font-semibold underline underline-offset-4 aria-disabled:no-underline aria-disabled:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-current"
@@ -484,7 +484,7 @@ function MarketBar({
           <Stat label={DAY_FIGURES.volume24h} value={tickerNumber(market?.volume, 0)} />
         </>}
         {day === "none" && (
-          <span className="flex-[1_1_12ch] max-w-48 text-[0.6875rem] text-muted">{DAY_FIGURES.notYet}</span>
+          <span className="flex-[1_1_12ch] max-w-48 text-xs text-muted">{DAY_FIGURES.notYet}</span>
         )}
       </div>
       <fieldset disabled={busy} aria-label={TRADE_VIEW.title} className="ml-auto min-w-0 max-w-full disabled:opacity-50">
@@ -506,7 +506,7 @@ function MarketBar({
 function Stat({ label, value, tone }: { label: string; value: string; tone?: "up" | "down" }) {
   return (
     <div className="flex flex-col min-w-0 max-w-full [overflow-wrap:anywhere]">
-      <span className="text-[0.6875rem] text-muted">{label}</span>
+      <span className="text-xs text-muted">{label}</span>
       <span className={cn("text-sm font-semibold mono", tone === "up" && "text-up", tone === "down" && "text-down")}>
         {value}
       </span>
@@ -545,11 +545,11 @@ function OrderbookPanel({
 
   return (
     <Card className="flex flex-col overflow-hidden">
-      <div data-book-heading className="px-3 py-2 text-xs font-semibold text-muted border-b border-border flex flex-wrap items-center justify-between gap-1">
+      <div data-book-heading className="px-[min(0.75rem,24px)] py-2 text-xs font-semibold text-muted border-b border-border flex flex-wrap items-center justify-between gap-1">
         <span>{ADVANCED_TERMS.book}</span>
         <select
           className={cn(
-            "min-h-[44px] min-w-[44px] max-w-full scroll-my-1 rounded-md border border-muted bg-surface-2 px-2 text-text",
+            "min-h-[44px] min-w-[44px] max-w-full scroll-my-1 rounded-md border border-muted bg-surface-2 px-[min(0.5rem,16px)] text-text",
             "[color-scheme:dark] [[data-theme=light]_&]:[color-scheme:light]",
             "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
           )}
@@ -562,7 +562,7 @@ function OrderbookPanel({
         </select>
         <span>{market?.quoteAsset?.ticker}</span>
       </div>
-      <div className="grid grid-cols-2 px-3 py-1.5 text-[11px] text-muted">
+      <div className="flex justify-between gap-[4px] px-[12px] py-[4px] text-xs text-muted">
         <span>{HISTORY.tradePrice}</span>
         <span className="text-right">{TERMINAL.size}</span>
       </div>
@@ -655,7 +655,7 @@ function GroupedBook({ market, multiple, pick, selector }: {
       }}
     >
       {loading || unavailable ? (
-        <div data-book-recovery className="px-3 py-3 text-sm [overflow-wrap:anywhere]">
+        <div data-book-recovery className="px-3 py-[12px] text-sm [overflow-wrap:anywhere]">
           {loading ? <p role="status">{TERMINAL.deepLoading}</p> : <p role="alert">{TERMINAL.deepError}</p>}
           <p className="mt-1 text-muted" id={hint}>{TERMINAL.deepHint}</p>
           {(!loading || offeredRetry.current) && (
@@ -869,7 +869,7 @@ function PlaceOrder({
             blocked={gate.blocked} readiness={readiness} canRefresh={!!current && readiness.ready}
             onBack={closeReview} onRefresh={() => begin(true)} onConfirm={() => void send(review)} />}
           {!review && gate.blocked && (
-            <p role="alert" className="text-[11px] text-failure">
+            <p role="alert" className="text-xs text-failure">
               {gate.blocked}
             </p>
           )}

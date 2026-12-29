@@ -32,7 +32,8 @@ export function Sheet({
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60" onClick={onClose}>
       <DialogPanel label={label} labelledBy={labelledBy} onClose={onClose}
         className={cn(
-          "w-full sm:max-w-md bg-surface border border-border shadow-2xl outline-none",
+          "w-full sm:max-w-md bg-surface border border-border shadow-2xl",
+          "focus-visible:outline focus-visible:outline-2 focus-visible:outline-text focus-visible:-outline-offset-4",
           "rounded-t-2xl sm:rounded-2xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]",
           scrollable && "max-h-[100dvh] overflow-y-auto overscroll-contain",
           "animate-sheet motion-reduce:animate-fade"

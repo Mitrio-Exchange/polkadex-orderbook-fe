@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { bridgeCosts } from "@/lib/bridge/feeBreakdown";
+import { BRIDGE } from "@/copy/bridge";
 import { BridgeFees, feeDescription } from "./BridgeFees";
 
 const show = (amount: number, relayerFeeRate: number) => {
@@ -28,4 +29,11 @@ it("never rounds a small fee that is taken down to zero", () => {
 it("points only at text that is there when nothing is taken", () => {
   for (const id of show(1, 0)) expect(document.getElementById(id), id).not.toBeNull();
   expect(screen.getByRole("button")).toHaveAccessibleDescription(/You receive 1 ETH/);
+});
+
+it("keeps the payer, fee review and unquoted cost as readable as the receipt", () => {
+  show(1, 0);
+  for (const label of [BRIDGE.walletPayer, BRIDGE.feeReview, BRIDGE.extraFee("ETH")]) {
+    expect.soft(screen.getByText(label)).toHaveClass("text-xs");
+  }
 });

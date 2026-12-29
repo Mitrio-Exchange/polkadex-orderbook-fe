@@ -481,6 +481,7 @@ describe("price feed recovery guidance", () => {
     expect(notice).toHaveTextContent(/paused/i);
     expect(screen.getByRole("img")).toHaveAccessibleDescription(/paused.*busy/i);
     expect(notice).toHaveTextContent(/we will try again for you/i);
+    expect.soft(notice).toHaveClass("text-xs");
     await act(async () => { await vi.advanceTimersByTimeAsync(120_000); });
     expect(notice).not.toBeInTheDocument();
     expect(setData.mock.lastCall?.[0]).toHaveLength(3);

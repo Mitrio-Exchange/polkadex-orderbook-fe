@@ -145,6 +145,9 @@ it("names both directions and explains the unavailable maximum", () => {
   expect(screen.getByRole("button", { name: `To ${home}` })).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByRole("button", { name: `To ${away}` })).toHaveAttribute("aria-pressed", "false");
   expect(screen.getByText(`Keep some ETH for fees on ${away}. We cannot tell how much, so Max is off.`)).toBeVisible();
+  for (const label of [B.from, B.to, B.maxUnknown("ETH", away)]) {
+    expect.soft(screen.getByText(label)).toHaveClass("text-xs");
+  }
   expect(screen.getByText(intoWallet)).toBeVisible();
   swap();
   expect(screen.getByText(toOtherWallet)).toBeVisible();
@@ -380,6 +383,7 @@ it("links a bad bridge amount to its remedy and clears it after correction", () 
   fireEvent.change(amount, { target: { value: "1..2" } });
   expect(amount).toHaveAttribute("aria-invalid", "true");
   expect(amount).toHaveAccessibleDescription(/digits.*0[.]5/i);
+  expect.soft(screen.getByRole("alert")).toHaveClass("text-xs");
   enterAmount();
   expect(amount).not.toHaveAttribute("aria-invalid", "true");
   expect(amount).not.toHaveAccessibleDescription(/digits/i);
@@ -423,6 +427,7 @@ it("describes an empty source balance on both the amount and Max", () => {
   const max = screen.getByRole("button", { name: "Max" });
   expect(max).toBeDisabled();
   expect(max).toHaveAccessibleDescription(warning.textContent!);
+  expect.soft(warning).toHaveClass("text-xs");
   expect(screen.getByRole("textbox", { name: "Amount" })).toHaveAccessibleDescription(warning.textContent!);
 });
 

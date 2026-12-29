@@ -1224,3 +1224,17 @@ describe("a key with a lock", () => {
     expect(screen.queryByRole("button", { name: K.openBackup })).toBeNull();
   });
 });
+
+it("keeps the chosen key label legible beside the local device name", async () => {
+  state.local = [{ address: state.proxy }];
+  open();
+  const selected = await screen.findByText(T.selected);
+  expect(selected).toBeVisible();
+  expect.soft(selected).toHaveClass("text-xs");
+  // A long device name and the chosen marker must be able to break before Back up.
+  const backup = screen.getByRole("button", { name: R.backUp });
+  expect.soft(selected.parentElement).toHaveClass("flex-wrap", "[overflow-wrap:anywhere]");
+  expect.soft(backup).toHaveClass("col-start-2", "sm:col-start-auto");
+  expect.soft(backup.parentElement).toHaveClass("grid", "grid-cols-[20px_minmax(0,1fr)]");
+  expect(state.remove).not.toHaveBeenCalled();
+});

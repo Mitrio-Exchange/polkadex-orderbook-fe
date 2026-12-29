@@ -244,17 +244,17 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
         const keyLabel = ambiguous.has(shortLabel) ? e.address : shortLabel;
         return (
           <Card key={e.address} className="p-4 flex flex-col gap-3">
-            <div className="flex items-start gap-3">
-              <RiShieldKeyholeLine className="w-5 h-5 text-accent-2 shrink-0 mt-0.5" />
+            <div className="grid grid-cols-[20px_minmax(0,1fr)] sm:grid-cols-[20px_minmax(0,1fr)_auto] items-start gap-[12px]">
+              <RiShieldKeyholeLine className="w-[20px] h-[20px] text-accent-2 mt-0.5" />
               <div className="flex-1 min-w-0">
                 <div
                   ref={removing?.address === e.address ? activeKeyName : undefined}
                   tabIndex={-1}
-                  className="font-semibold text-sm flex items-center gap-2"
+                  className="font-semibold text-sm flex flex-wrap items-center gap-2 [overflow-wrap:anywhere]"
                 >
                   {e.name || S.deviceKey}
                   {isSelected && (
-                    <span className="text-[10px] text-accent-2 border border-accent/40 rounded px-1.5 py-0.5">
+                    <span className="text-xs text-accent-2 border border-accent/40 rounded px-1.5 py-0.5">
                       {T.selected}
                     </span>
                   )}
@@ -267,7 +267,7 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
                   size="sm"
                   variant="secondary"
                   aria-expanded={exporting === e.address}
-                  className="min-h-[44px]"
+                  className="col-start-2 sm:col-start-auto justify-self-start min-h-[44px] max-w-full"
                   onClick={event => {
                     trigger.current = event.currentTarget;
                     setExporting(exporting === e.address ? null : e.address);

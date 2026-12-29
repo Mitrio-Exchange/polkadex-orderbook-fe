@@ -304,6 +304,7 @@ describe("canonical Send to wallet", () => {
   it.each(["0", "1..2", "0.0000000000001"])("describes the amount correction for %s", async raw => {
     render("/wallet/send");
     await typeAmount(raw);
+    expect.soft(screen.getByRole("alert")).toHaveClass("text-xs");
     const input = screen.getByPlaceholderText("0.00");
     expect(input).toHaveAttribute("aria-invalid", "true");
     expect(input).toHaveAccessibleDescription(expect.stringContaining(screen.getByRole("alert").textContent!));
@@ -886,4 +887,23 @@ describe("a damaged list of saved sends", () => {
     expect(await screen.findByText(SEND_TO_WALLET.resetFailed)).toBeVisible();
     expect(document.body).not.toHaveTextContent("private detail");
   });
+});
+
+it.each(["/wallet/send", "/wallet/transfer?direction=to-trading"])("allows Max to wrap before squeezing the amount at %s", async path => {
+  render(path);
+  const input = screen.getByPlaceholderText("0.00");
+  const max = screen.getByRole("button", { name: M.max });
+  await typeAmount("1..2");
+  expect(input).toHaveFocus();
+  expect(input).toHaveValue("1..2");
+  expect(input).toHaveAccessibleDescription(expect.stringContaining(screen.getByRole("alert").textContent!));
+  expect.soft(max.parentElement).toBe(input.parentElement);
+  expect.soft(input.parentElement).toHaveClass("flex-wrap");
+  expect.soft(input).toHaveClass("flex-[1_1_10rem]", "min-w-0");
+  await userEvent.tab();
+  expect(max).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  expect(input).not.toHaveAttribute("aria-invalid", "true");
+  expect(withdrawMutate).not.toHaveBeenCalled();
+  expect(depositMutate).not.toHaveBeenCalled();
 });

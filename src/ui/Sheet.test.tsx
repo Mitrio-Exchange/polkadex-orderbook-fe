@@ -69,6 +69,8 @@ describe("Sheet", () => {
 it("keeps both Tab directions inside a pending sheet with no enabled actions", async () => {
   render(<><button>Outside</button><Sheet open label="Pending"><button disabled>Wait</button></Sheet></>);
   const dialog = screen.getByRole("dialog");
+  expect(dialog).toHaveFocus();
+  expect(dialog).toHaveClass("focus-visible:outline", "focus-visible:outline-2", "focus-visible:outline-text", "focus-visible:-outline-offset-4");
   dialog.focus();
   await userEvent.tab();
   expect(dialog).toHaveFocus();
