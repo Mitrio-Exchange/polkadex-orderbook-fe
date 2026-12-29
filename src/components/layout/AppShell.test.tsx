@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { desktopNav } from "@/lib/routes/nav";
+import { HOME } from "@/copy/home";
 import { AppShell } from "./AppShell";
 
 vi.mock("./Header", () => ({ Header: () => null }));
@@ -250,7 +251,7 @@ it("keeps both grouped book actions clear across focus, retry and reconnection",
     rect(error, 168, 80);
     rect(hint, 256, 120);
     rect(retry, 384, 44);
-    const bar = rect(screen.getByRole("navigation"), 527, innerHeight - 527);
+    const bar = rect(screen.getByRole("navigation", { name: HOME.mainPages }), 527, innerHeight - 527);
     const top = () => parseFloat(host.style.getPropertyValue("--notice-top"));
     grouping.focus();
     const initial = top();
