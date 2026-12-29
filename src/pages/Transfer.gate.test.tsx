@@ -304,6 +304,7 @@ describe("canonical Send to wallet", () => {
   it.each(["0", "1..2", "0.0000000000001"])("describes the amount correction for %s", async raw => {
     render("/wallet/send");
     await typeAmount(raw);
+    expect.soft(screen.getByRole("alert")).toHaveClass("text-xs");
     const input = screen.getByPlaceholderText("0.00");
     expect(input).toHaveAttribute("aria-invalid", "true");
     expect(input).toHaveAccessibleDescription(expect.stringContaining(screen.getByRole("alert").textContent!));

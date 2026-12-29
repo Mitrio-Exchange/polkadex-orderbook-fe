@@ -1224,3 +1224,12 @@ describe("a key with a lock", () => {
     expect(screen.queryByRole("button", { name: K.openBackup })).toBeNull();
   });
 });
+
+it("keeps the chosen key label legible beside the local device name", async () => {
+  state.local = [{ address: state.proxy }];
+  open();
+  const selected = await screen.findByText(T.selected);
+  expect(selected).toBeVisible();
+  expect(selected).toHaveClass("text-xs");
+  expect(state.remove).not.toHaveBeenCalled();
+});
