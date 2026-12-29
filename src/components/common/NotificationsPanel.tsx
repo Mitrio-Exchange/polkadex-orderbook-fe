@@ -76,7 +76,7 @@ export function NotificationsPanel() {
         {badge && (
           <span
             aria-hidden="true"
-            className="min-w-4 min-h-4 px-[4px] grid place-items-center rounded-full bg-attention text-on-attention text-[0.625rem] font-bold"
+            className="min-w-4 min-h-4 px-[4px] grid place-items-center rounded-full bg-attention text-on-attention text-xs font-bold"
           >
             {badge}
           </span>
@@ -143,7 +143,7 @@ export function NotificationsPanel() {
                   ))}
                 </ul>
                 <div className="px-[16px] py-[12px] border-t border-border">
-                  <Button variant="ghost" size="sm" full onClick={onClearNotifications}>
+                  <Button variant="ghost" full className="min-h-[44px]" onClick={onClearNotifications}>
                     {SHELL.clearNotices}
                   </Button>
                 </div>
@@ -188,7 +188,7 @@ function Row({
           <span className="text-xs font-semibold">{entry.message}</span>
           {/* The collapse is shown, not hidden - see notificationLog.ts. */}
           {entry.count > 1 && (
-            <span className="text-[10px] text-muted shrink-0">x{entry.count}</span>
+            <span className="text-xs text-muted shrink-0">x{entry.count}</span>
           )}
         </div>
         {entry.description && (
@@ -197,7 +197,7 @@ function Row({
         <div className="flex flex-wrap items-center gap-[12px] mt-1">
           {/* No time at all when the timestamp did not survive storage, rather
               than a plausible wrong one. */}
-          {when && <span className="text-[10px] text-muted">{when}</span>}
+          {when && <span className="text-xs text-muted">{when}</span>}
           {entry.href && (
             <Link
               to={entry.href}
@@ -205,7 +205,7 @@ function Row({
                 onRead();
                 onNavigate();
               }}
-              className="text-[10px] text-text underline"
+              className="text-xs text-text underline"
             >
               {SHELL.openNotice}
             </Link>
@@ -214,7 +214,7 @@ function Row({
             <button
               type="button"
               onClick={onRead}
-              className="text-[10px] text-muted hover:text-text hover:underline"
+              className="text-xs text-muted hover:text-text hover:underline"
             >
               {SHELL.readNotice}
             </button>
