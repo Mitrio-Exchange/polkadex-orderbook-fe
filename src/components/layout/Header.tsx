@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import {
   RiArrowDownSLine,
@@ -27,7 +27,13 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
   const { selectedAddresses } = useProfile();
   const { onLogout } = useConnectWalletProvider();
   const walletButton = useRef<HTMLButtonElement>(null);
+  const walletId = useId();
+  const actionsId = useId();
   const [menu, setMenu] = useState(false);
+  const dismissWallet = () => {
+    setMenu(false);
+    walletButton.current?.focus();
+  };
   const connected = useIsConnected();
 
   return (
@@ -84,10 +90,7 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
           <div
             className="md:relative"
             onKeyDown={(event) => {
-              if (menu && event.key === "Escape") {
-                setMenu(false);
-                walletButton.current?.focus();
-              }
+              if (menu && event.key === "Escape") dismissWallet();
             }}
             onBlur={(event) => {
               // A pointer press can blur to nowhere before the item receives its click.
@@ -95,9 +98,10 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
             }}
           >
             <button
+              id={walletId}
               ref={walletButton}
               onClick={() => setMenu((v) => !v)}
-              aria-haspopup="menu"
+              aria-controls={menu ? actionsId : undefined}
               aria-expanded={menu}
               aria-label={SHELL.wallet(trunc(selectedAddresses.mainAddress))}
               className="flex items-center gap-2 pl-2 pr-2.5 py-1.5 rounded-xl bg-surface-2 border border-border text-sm font-semibold"
@@ -108,8 +112,13 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
             </button>
             {menu && (
               <>
-                <div className="fixed inset-0 z-10" onClick={() => setMenu(false)} />
-                <div className="absolute right-[16px] md:right-0 mt-2 w-56 max-w-[calc(100vw-32px)] z-20 bg-surface border border-border rounded-xl shadow-2xl overflow-hidden">
+                <div className="fixed inset-0 z-10" onClick={dismissWallet} />
+                <div
+                  id={actionsId}
+                  role="group"
+                  aria-labelledby={walletId}
+                  className="absolute right-[16px] md:right-0 mt-2 w-56 max-w-[calc(100vw-32px)] z-20 bg-surface border border-border rounded-xl shadow-2xl overflow-hidden"
+                >
                   {/*
                     docs/UX.md 1 names the account menu's items: Settings,
                     This device, Help, Status, Legal, Disconnect. "Wallet" went
