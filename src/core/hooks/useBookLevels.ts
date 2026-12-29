@@ -42,10 +42,16 @@ export function useBookLevels(marketId: string | undefined) {
 }
 
 /** The 20-level stream must never overwrite the 200-level display snapshot. */
-export function useDepthBook(marketId: string) {
+export function useDepthBook(marketId: string, multiple: 10 | 100 = 10) {
   return useQuery({
-    queryKey: [...QUERY_KEYS.orderBook(marketId), "depth-200"],
-    queryFn: () => venueService().book(marketId, 200),
+    queryKey: [...QUERY_KEYS.orderBook(marketId), "depth-200", multiple],
+    queryFn: ({ signal }) => venueService().book(marketId, 200, signal),
+    // A new selection gets a fresh snapshot. Let offline reads reach the
+    // inline recovery state instead of queuing them indefinitely.
+    gcTime: 0,
+    retry: false,
+    networkMode: "always",
+    meta: { errorShownInline: true },
     refetchInterval: 30_000,
   });
 }

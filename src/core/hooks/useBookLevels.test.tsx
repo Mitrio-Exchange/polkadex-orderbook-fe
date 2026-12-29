@@ -59,7 +59,7 @@ it("requests and refreshes the deep display separately from the executable top o
     <QueryClientProvider client={client}>{children}</QueryClientProvider> });
   try {
     await waitFor(() => expect(hook.result.current.data?.bids).toEqual([["2","55"]]));
-    expect(book).toHaveBeenCalledWith("m", 200);
+    expect(book).toHaveBeenCalledWith("m", 200, expect.any(AbortSignal));
     expect(client.getQueryData(QUERY_KEYS.orderBook("m"))).toEqual(top);
     const deep = client.getQueryCache().getAll().find(q => q.state.data !== top);
     expect(deep?.options.refetchInterval).toBe(30_000);
@@ -67,5 +67,44 @@ it("requests and refreshes the deep display separately from the executable top o
     book.mockRejectedValueOnce(new Error("offline"));
     await act(() => hook.result.current.refetch());
     await waitFor(() => expect(hook.result.current.isError).toBe(true));
+  } finally { hook.unmount(); client.clear(); spy.mockRestore(); }
+});
+
+it("cancels obsolete grouped display reads and keeps late data out of the selected book", async () => {
+  const service = await import("../utils/orderbookService/venue/service");
+  const late: ((value: { asks: string[][]; bids: string[][] }) => void)[] = [];
+  const book = vi.fn((_id: string, _depth: number, _signal?: AbortSignal) =>
+    new Promise<{ asks: string[][]; bids: string[][] }>(resolve => { late.push(resolve); }));
+  const spy = vi.spyOn(service, "venueService").mockReturnValue({ book } as never);
+  const client = new QueryClient();
+  const raw = { asks: [["1", "3"]], bids: [] };
+  client.setQueryData(QUERY_KEYS.orderBook("m"), raw);
+  const useDisplay: (market: string, multiple: 10 | 100) => ReturnType<typeof useDepthBook> = useDepthBook;
+  const hook = renderHook(({ id, multiple }: { id: string; multiple: 10 | 100 }) => useDisplay(id, multiple), {
+    initialProps: { id: "m", multiple: 10 as 10 | 100 },
+    wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+  });
+  try {
+    await waitFor(() => expect(book).toHaveBeenCalledOnce());
+    const first = client.getQueryCache().getAll().find(q => q.state.fetchStatus === "fetching");
+    expect(first?.meta?.errorShownInline).toBe(true);
+    expect(first?.options.retry).toBe(false);
+    expect(first?.options.networkMode).toBe("always");
+    expect(first?.options.gcTime).toBe(0);
+    expect(book.mock.calls[0][2]?.aborted).toBe(false);
+    hook.rerender({ id: "m", multiple: 100 });
+    await waitFor(() => expect(book).toHaveBeenCalledTimes(2));
+    expect(book.mock.calls[0][2]?.aborted).toBe(true);
+    hook.rerender({ id: "other", multiple: 100 });
+    await waitFor(() => expect(book).toHaveBeenCalledTimes(3));
+    expect(book.mock.calls[1][2]?.aborted).toBe(true);
+    expect(book.mock.calls[2].slice(0, 2)).toEqual(["other", 200]);
+    const fresh = { asks: [["100", "5"]], bids: [] };
+    await act(async () => { late[2](fresh); });
+    await waitFor(() => expect(hook.result.current.data).toEqual(fresh));
+    await act(async () => { late[1](raw); late[0](raw); });
+    expect(hook.result.current.data).toEqual(fresh);
+    expect(client.getQueryData(QUERY_KEYS.orderBook("m"))).toBe(raw);
+    expect(book).toHaveBeenCalledTimes(3);
   } finally { hook.unmount(); client.clear(); spy.mockRestore(); }
 });

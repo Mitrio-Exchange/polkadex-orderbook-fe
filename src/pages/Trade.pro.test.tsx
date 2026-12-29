@@ -5,6 +5,8 @@ import { beforeEach, describe, it, expect, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { SHELL } from "@/copy/shell";
+import { TERMS } from "@/copy/terms";
 import { TERMINAL } from "@/copy/terminal";
 import { SIMPLE_TRADE } from "@/copy/simpleTrade";
 import { MARKET_SWITCH } from "@/copy/marketSwitch";
@@ -52,7 +54,7 @@ const ORDER = {
 const OTHER = { ...MARKET, id: "local:1-local:7", name: "Other/VQ", baseAsset: { id: "local:1", ticker: "Other", name: "Coastal coin" } };
 const data = vi.hoisted(() => ({
   placing: false, markets: [] as unknown[],
-  deepError: false, deepLoading: false, readFailed: false, bulk: vi.fn(), marketsError: false, toggle: vi.fn(), place: vi.fn(),
+  deepEmpty: false, deepRefreshing: false, retryDepth: vi.fn(), deepError: false, deepLoading: false, readFailed: false, bulk: vi.fn(), marketsError: false, toggle: vi.fn(), place: vi.fn(),
   tickerLoading: false,
   tickersRead: 2,
   trades: [] as unknown[],
@@ -62,7 +64,9 @@ const data = vi.hoisted(() => ({
 const reset = () => {
   data.placing = false;
   data.markets = [MARKET, OTHER];
+  data.deepEmpty = data.deepRefreshing = false;
   data.deepError = data.deepLoading = data.readFailed = false;
+  data.retryDepth.mockReset().mockResolvedValue({});
   data.bulk.mockReset().mockResolvedValue(1);
   data.marketsError = false;
   data.tickerLoading = false;
@@ -86,7 +90,7 @@ vi.mock("@orderbook/core/hooks", () => ({
   useCreateOrder: () => ({ mutateAsync: data.place, isPending: data.placing }),
   useSimpleOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useBookLevels: () => ({ readCurrent: () => undefined, asks: [...ASKS.map(r => r.map(String)), ["9007199254740993.01", "1"]], bids: [["9007199254740993.01", "1"], ["9007199254740993.02", "2"]] }),
-  useDepthBook: () => ({ data: { asks: [["1","4"],["3","2"]], bids: [["23","1"]] }, isError: data.deepError, isPending: data.deepLoading }),
+  useDepthBook: () => ({ data: data.deepEmpty ? { asks: [], bids: [] } : { asks: [["1","4"],["3","2"]], bids: [["23","1"]] }, isError: data.deepError, isPending: data.deepLoading, isFetching: data.deepLoading || data.deepRefreshing, refetch: data.retryDepth }),
   useOrderHistory: () => ({orderHistory: [], isLoading: false, isError: false}),
   useTradeHistory: () => ({trades: [], isLoading: false, isError: false}),
   useFunds: () => ({ assetsState: "ready", walletBalanceState: "ready", tradingBalanceState: "ready",
@@ -193,6 +197,141 @@ describe("the Pro terminal", () => {
     expect(button("Buy")).toHaveAttribute("aria-pressed", "true");
     expect(button("Buy")).toHaveClass("bg-up", "text-on-action");
     expect(button("Buy")).toHaveFocus();
+  });
+
+  it.each(["failure", "empty", "other focus"])("keeps Enter on a safe control when grouped rows vanish on refresh (%s)", async state => {
+    const page = () => <MemoryRouter initialEntries={["/trading/UnitVQ"]}>
+      <Routes><Route path="/trading/:id" element={<Trade />} /></Routes>
+    </MemoryRouter>;
+    const view = render(page());
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: new RegExp(TERMS.advancedView, "i") }));
+    const price = screen.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+    const amount = screen.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+    await user.type(price, "3");
+    await user.type(amount, "2");
+    const group = screen.getByRole("combobox", { name: TERMINAL.grouping });
+    await user.selectOptions(group, "10");
+    const row = screen.getByRole("button", { name: TERMINAL.useAsk("10", "VQ") });
+    row.focus();
+    expect(row).toHaveFocus();
+    if (state === "other focus") amount.focus();
+    data.deepEmpty = state === "empty";
+    data.deepError = !data.deepEmpty;
+    view.rerender(page());
+    expect(row).not.toBeInTheDocument();
+    expect(screen.getByText(data.deepEmpty ? TERMINAL.deepEmpty : TERMINAL.deepError)).toBeVisible();
+    expect(state === "other focus" ? amount : group).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(price).toHaveValue("3");
+    expect(amount).toHaveValue("2");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(data.place).not.toHaveBeenCalled();
+  });
+
+  it.each(["keyboard", "pointer"])("recovers grouped prices by %s without touching the draft or trading", async method => {
+    data.deepError = true;
+    const user = userEvent.setup();
+    const page = () => <MemoryRouter initialEntries={["/trading/UnitVQ"]}>
+      <Routes><Route path="/trading/:id" element={<Trade />} /></Routes>
+    </MemoryRouter>;
+    const view = render(page());
+    const update = (failed: boolean, loading: boolean) => {
+      data.deepError = failed;
+      data.deepLoading = loading;
+      view.rerender(page());
+    };
+    await user.click(screen.getByRole("button", { name: new RegExp(TERMS.advancedView, "i") }));
+    await user.click(screen.getByRole("button", { name: SIMPLE_TRADE.sell, exact: true }));
+    const price = screen.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+    const amount = screen.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+    await user.type(price, "3");
+    await user.type(amount, "2");
+    const grouping = screen.getByRole("combobox", { name: TERMINAL.grouping });
+    await user.selectOptions(grouping, "10");
+    expect(screen.getByText(TERMINAL.deepError)).toBeVisible();
+    expect(screen.queryByRole("button", { name: TERMINAL.useAsk("10", "VQ") })).toBeNull();
+    const retry = screen.getByRole("button", { name: SHELL.tryAgain });
+    for (const attempt of [1, 2]) {
+      if (method === "keyboard") {
+        retry.focus();
+        await user.keyboard("{Enter}");
+      } else await user.click(retry);
+      expect(data.retryDepth).toHaveBeenCalledTimes(attempt);
+      expect(data.retryDepth).toHaveBeenLastCalledWith({ cancelRefetch: false });
+      update(false, true);
+      expect(screen.getByText(TERMINAL.deepLoading)).toBeVisible();
+      expect(retry).toHaveAttribute("aria-disabled", "true");
+      expect(retry).toHaveFocus();
+      await user.keyboard("{Enter} ");
+      await user.click(retry);
+      expect(data.retryDepth).toHaveBeenCalledTimes(attempt);
+      if (attempt === 1) {
+        update(true, false);
+        expect(screen.getByText(TERMINAL.deepError)).toBeVisible();
+        expect(retry).toHaveFocus();
+        expect(retry).not.toHaveAttribute("aria-disabled", "true");
+      }
+    }
+    if (method === "pointer") amount.focus();
+    const changes = new MutationObserver(() => {});
+    changes.observe(view.container, { childList: true, subtree: true, attributeFilter: ["role"], attributeOldValue: true });
+    update(false, false);
+    const falseAlarm = changes.takeRecords().some(change =>
+      change.oldValue === "alert" || (change.target instanceof Element && change.target.getAttribute("role") === "alert") || [...change.addedNodes, ...change.removedNodes].some(node =>
+        node instanceof Element && (node.matches('[role="alert"]') || node.querySelector('[role="alert"]'))));
+    changes.disconnect();
+    expect(falseAlarm).toBe(false);
+    expect(screen.getByRole("button", { name: TERMINAL.useAsk("10", "VQ") })).toBeVisible();
+    expect(screen.queryByRole("button", { name: SHELL.tryAgain })).toBeNull();
+    expect(method === "keyboard" ? grouping : amount).toHaveFocus();
+    expect(grouping).toHaveValue("10");
+    expect(screen.getByRole("combobox", { name: MARKET_SWITCH.label })).toHaveValue(MARKET.id);
+    expect(screen.getByRole("button", { name: SIMPLE_TRADE.sell, exact: true })).toHaveAttribute("aria-pressed", "true");
+    expect(price).toHaveValue("3");
+    expect(amount).toHaveValue("2");
+    await user.selectOptions(grouping, "1");
+    expect(screen.getByRole("button", { name: TERMINAL.useAsk("1", "VQ") })).toBeVisible();
+    expect(data.retryDepth).toHaveBeenCalledTimes(2);
+    expect(data.place).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("offers 1x when grouped prices fail and distinguishes a confirmed empty book", async () => {
+    data.deepError = true;
+    await renderPro();
+    const grouping = screen.getByRole("combobox", { name: TERMINAL.grouping });
+    await userEvent.selectOptions(grouping, "100");
+    expect(screen.getByText(TERMINAL.deepError)).toBeVisible();
+    expect(TERMINAL.deepHint).toContain("1x");
+    expect(screen.getByText(TERMINAL.deepHint)).toBeVisible();
+    expect(screen.queryByText(TERMINAL.deepEmpty)).toBeNull();
+    await userEvent.selectOptions(grouping, "1");
+    expect(screen.getByRole("button", { name: TERMINAL.useAsk("1", "VQ") })).toBeVisible();
+    data.deepError = false;
+    data.deepEmpty = true;
+    await userEvent.selectOptions(grouping, "10");
+    expect(screen.getByText(TERMINAL.deepEmpty)).toBeVisible();
+    expect(screen.queryByText(TERMINAL.deepError)).toBeNull();
+    expect(screen.queryByText(TERMINAL.deepLoading)).toBeNull();
+    expect(screen.queryByRole("button", { name: SHELL.tryAgain })).toBeNull();
+    expect(data.retryDepth).not.toHaveBeenCalled();
+    expect(data.place).not.toHaveBeenCalled();
+  });
+
+  it("keeps a failed snapshot unavailable while the next refresh is fetching", async () => {
+    data.deepError = true;
+    data.deepRefreshing = true;
+    await renderPro();
+    const grouping = screen.getByRole("combobox", { name: TERMINAL.grouping });
+    await userEvent.selectOptions(grouping, "10");
+    expect(screen.getByText(TERMINAL.deepLoading)).toBeVisible();
+    expect(screen.queryByText(TERMINAL.deepError)).toBeNull();
+    expect(screen.queryByRole("button", { name: TERMINAL.useAsk("10", "VQ") })).toBeNull();
+    await userEvent.selectOptions(grouping, "1");
+    expect(screen.getByRole("button", { name: TERMINAL.useAsk("1", "VQ") })).toBeVisible();
+    expect(data.retryDepth).not.toHaveBeenCalled();
+    expect(data.place).not.toHaveBeenCalled();
   });
 
   it("uses readable theme colours for native tick grouping without changing a sell draft", async () => {
