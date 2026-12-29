@@ -545,7 +545,7 @@ function OrderbookPanel({
 
   return (
     <Card className="flex flex-col overflow-hidden">
-      <div className="px-3 py-2 text-xs font-semibold text-muted border-b border-border flex flex-wrap items-center justify-between gap-1">
+      <div data-book-heading className="px-3 py-2 text-xs font-semibold text-muted border-b border-border flex flex-wrap items-center justify-between gap-1">
         <span>{ADVANCED_TERMS.book}</span>
         <select
           className={cn(
@@ -655,7 +655,7 @@ function GroupedBook({ market, multiple, pick, selector }: {
       }}
     >
       {loading || unavailable ? (
-        <div className="px-3 py-3 text-sm [overflow-wrap:anywhere]">
+        <div data-book-recovery className="px-3 py-3 text-sm [overflow-wrap:anywhere]">
           {loading ? <p role="status">{TERMINAL.deepLoading}</p> : <p role="alert">{TERMINAL.deepError}</p>}
           <p className="mt-1 text-muted" id={hint}>{TERMINAL.deepHint}</p>
           {(!loading || offeredRetry.current) && (

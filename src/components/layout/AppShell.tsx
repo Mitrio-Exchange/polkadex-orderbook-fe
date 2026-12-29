@@ -19,12 +19,11 @@ import { SHELL } from "@/copy/shell";
 // Start below the header. Try the space below each visible obstacle as well.
 // On a short screen keep the focused control and header clear first, then
 // trading controls and guidance. Never push Close below the phone navigation.
-function noticeTop(notice: DOMRect, start: number, preferred: number, limit: number, avoid: (Element | null | undefined)[]) {
+function noticeTop(notice: DOMRect, start: number, preferred: number, limit: number, avoid: (Element | null | undefined)[], gap: number) {
   const blocks = avoid.flatMap(node => {
     const rect = node?.getBoundingClientRect();
     return rect && rect.height && rect.right > notice.left && rect.left < notice.right ? [rect] : [];
   });
-  const gap = 16;
   const below = blocks.map(rect => Math.ceil(rect.bottom + gap)).filter(y => y >= start && y <= limit);
   let choices = [Math.max(start, Math.min(preferred, limit)), start, ...below.sort((a, b) => a - b)];
   for (const rect of blocks) {
@@ -59,11 +58,21 @@ function useWarningSpace() {
     const place = () => {
       const front = first();
       if (closePointer !== null || front?.getAttribute("data-removed") === "true") return;
-      if (!front || !region.getBoundingClientRect().height) return clear();
+      if (!front) return clear();
+      const heading = main?.querySelector("[data-book-heading]");
+      const recovery = main?.querySelector("[data-book-recovery]");
+      const inBook = [heading, recovery].some(node => {
+        const rect = node?.getBoundingClientRect();
+        return rect && rect.bottom > 0 && rect.top < window.innerHeight;
+      });
+      // A notice can outlast the connection warning while the reader retries.
+      if (!region.getBoundingClientRect().height && !inBook) return clear();
       host.setAttribute("data-warning", "");
       const advanced = main?.querySelector("fieldset[data-side]");
       host.toggleAttribute("data-advanced", !!advanced);
-      const gap = 16;
+      // At double text the strip between Try again and the phone navigation
+      // can fit the notice with 8px on each side, including the focus outline.
+      const gap = inBook ? 8 : 16;
       const notice = front.getBoundingClientRect();
       const bottom = window.innerHeight - (bar?.getBoundingClientRect().height ?? 0);
       const limit = bottom - notice.height - gap;
@@ -86,13 +95,17 @@ function useWarningSpace() {
       ];
       if (advanced && main) {
         avoid.push(
+          heading?.querySelector("select"),
+          recovery?.querySelector("button"),
+          heading,
+          ...Array.from(recovery?.querySelectorAll("p") ?? []),
           ...Array.from(main.querySelectorAll("[data-side] h2, .advanced-side")),
           main.querySelector(`[aria-label="${CHART_COPY.interval}"]`),
           main.querySelector(".trade-actions + .trade-actions"),
         );
       }
       avoid.push(market);
-      host.style.setProperty("--notice-top", noticeTop(notice, start, preferred, limit, avoid) + "px");
+      host.style.setProperty("--notice-top", noticeTop(notice, start, preferred, limit, avoid, gap) + "px");
     };
     const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
     sizes?.observe(region);
