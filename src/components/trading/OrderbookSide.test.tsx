@@ -175,3 +175,44 @@ describe("the figures in each row", () => {
     expect(screen.queryByText("0.000")).not.toBeInTheDocument();
   });
 });
+
+describe("exact book sizes", () => {
+  const size = "9007199254740993.000000000000000001";
+  const shown = "9,007,199,254,740,993.000000000000000001";
+
+  it.each(["up", "down"] as const)("keeps the %s size in the text and description without changing the action", async tone => {
+    const onPick = vi.fn();
+    const raw = ["1234.50", size];
+    render(<OrderbookSide rows={[raw]} tone={tone} quoteTicker="VQ" onPick={onPick} />);
+    const row = screen.getByRole("button", { name: `Use ${tone === "up" ? "bid" : "ask"} price 1234.50 VQ` });
+    expect(row.lastElementChild?.textContent).toBe(shown);
+    expect(row).toHaveAccessibleDescription(`Size ${shown}`);
+    row.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(onPick).toHaveBeenCalledExactlyOnceWith(raw);
+  });
+
+  it("exposes the exact size of a range without making the range selectable", () => {
+    render(<OrderbookSide rows={[{ below: "10", amount: size }]} tone="up" onPick={vi.fn()} sizePlaces={2} />);
+    const range = screen.getByRole("group", { name: "Bids below 10" });
+    expect(range).toHaveAccessibleDescription(`Size ${shown}`);
+    expect(range.lastElementChild?.textContent).toBe(shown);
+    expect(range.tabIndex).toBe(-1);
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("uses lot places as a minimum for tuples, quantities and unpriced rows", () => {
+    const { container } = render(<OrderbookSide rows={[
+      { price: "1", qty: " 1000.12300 " }, ["2", 1e-7], { price: null, amount: size }, ["3", "0"],
+      ["4", "1,234"], ["5", null], ["6", Number.NaN],
+    ]} tone="down" onPick={vi.fn()} sizePlaces={2} />);
+    const sizes = Array.from(container.querySelectorAll(".grid-cols-2"), row => row.lastElementChild?.textContent);
+    expect(sizes).toEqual(["1,000.12300", "0.0000001", shown, "0.00", UNKNOWN_FIGURE, UNKNOWN_FIGURE, UNKNOWN_FIGURE]);
+    expect(screen.getAllByRole("button")).toHaveLength(6);
+  });
+
+  it.each([NaN, -1, 1.5, 39])("ignores an invalid lot precision (%s) without falling back to a float", sizePlaces => {
+    render(<OrderbookSide rows={[["1", size]]} tone="up" sizePlaces={sizePlaces} onPick={vi.fn()} />);
+    expect(screen.getByRole("button").lastElementChild?.textContent).toBe(shown);
+  });
+});
