@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { CHART_COPY } from "../../src/copy/chart";
+import { TERMINAL } from "../../src/copy/terminal";
 import { TRADE_VIEW } from "../../src/copy/tradeView";
 import { PRICE_DRAFT } from "../../src/copy/priceDraft";
 import { PRICED_ORDER } from "../../src/copy/pricedOrder";
@@ -135,6 +137,72 @@ for (const size of [100, 200]) {
     await connect.click();
     await expect(page.getByRole("dialog")).toBeVisible();
   });
+}
+
+for (const theme of ["light", "dark"]) {
+  for (const [width, height, size] of [[1280, 720, 100], [1280, 720, 200], [320, 640, 100], [320, 640, 200]]) {
+    test(`Advanced notices keep order context readable in ${theme} at ${width}px and ${size}% text`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+      await page.goto("/trading/UnitVQ?view=simple");
+      await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+      const main = page.getByRole("main");
+      const connect = page.getByRole("banner").getByRole("button", { name: TERMS.connectWallet });
+      const notice = page.locator('[data-sonner-toast][data-front="true"]').first();
+      const close = notice.locator("[data-close-button]");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+      await expect(page.getByRole("alert").filter({ hasText: "No connection" })).toBeVisible();
+      await expect(notice).toBeVisible();
+      const sell = main.getByRole("button", { name: SIMPLE_TRADE.sell, exact: true });
+      if (width === 320) await sell.press("Enter");
+      const form = main.getByRole("group", { name: TERMINAL.sellForm, exact: true });
+      const amount = form.getByRole("textbox", { name: /Amount/ });
+      await amount.fill("8");
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        window.scrollTo(0, 0);
+      });
+      await connect.focus();
+      await expect(connect).toBeFocused();
+
+      // Check the actual rectangle while the notice is still there. Visibility
+      // alone can pass even if the notice completely covers the order heading.
+      const clear = async (target: typeof connect) => {
+        const box = (await notice.boundingBox())!;
+        const item = (await target.boundingBox())!;
+        return item.y >= 0 && item.y + item.height <= height &&
+          (item.x >= box.x + box.width || item.x + item.width <= box.x ||
+           item.y >= box.y + box.height || item.y + item.height <= box.y);
+      };
+      const reminder = main.getByText(TRADE_VIEW.drafts, { exact: true });
+      const intervals = main.getByRole("group", { name: CHART_COPY.interval });
+      const targets = width === 320 ? [reminder, intervals, sell] : [
+        main.getByRole("heading", { name: TERMINAL.buyForm }),
+        main.getByRole("heading", { name: TERMINAL.sellForm }),
+      ];
+      for (const target of targets) {
+        if (width === 320 && (size === 200 || target === sell))
+          await target.evaluate(node => node.scrollIntoView({ block: "center" }));
+        await expect.soft.poll(() => clear(target), { timeout: 450, intervals: [40] }).toBe(true);
+      }
+      await expect(close).toBeVisible();
+      if (theme === "light") await close.press("Enter");
+      else {
+        const box = (await close.boundingBox())!;
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.down();
+        expect((await close.boundingBox())!.y).toBeCloseTo(box.y, 0);
+        await page.mouse.up();
+      }
+      await expect(notice).toHaveCount(0, { timeout: 900 });
+      await expect(amount).toHaveValue("8");
+      if (width === 320) await expect(sell).toHaveAttribute("aria-pressed", "true");
+      else await expect(form.getByText(TERMINAL.active)).toBeVisible();
+    });
+  }
 }
 
 test("market list notices give a plain recovery step on Advanced", async ({ page }) => {
