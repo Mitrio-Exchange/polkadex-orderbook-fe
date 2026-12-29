@@ -103,7 +103,23 @@ for (const size of [100, 200]) {
     await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2);
     await page.mouse.down();
     expect.soft((await close.boundingBox())!.y).toBeCloseTo(target.y, 0);
+    // Inspect the removal frame itself, before the library unmounts the notice.
+    await notice.evaluate((node, button) => {
+      const top = node.getBoundingClientRect().top;
+      const leaving = new MutationObserver(() => {
+        if (node.getAttribute("data-removed") !== "true") return;
+        const hit = document.elementFromPoint(button.x + button.width / 2, button.y + button.height / 2);
+        document.documentElement.dataset.exitFrame = [
+          node.getBoundingClientRect().top === top,
+          !!hit?.closest("header button"),
+          getComputedStyle(node).pointerEvents === "none",
+        ].join(",");
+        leaving.disconnect();
+      });
+      leaving.observe(node, { attributes: true, attributeFilter: ["data-removed"] });
+    }, (await connect.boundingBox())!);
     await page.mouse.up();
+    await expect.soft(page.locator("html")).toHaveAttribute("data-exit-frame", "true,true,true", { timeout: 800 });
     await expect(notice).toHaveCount(0, { timeout: 900 });
     await expect(warning).toBeVisible();
     await connect.click();
