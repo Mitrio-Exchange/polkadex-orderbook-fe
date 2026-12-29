@@ -1,0 +1,98 @@
+import { expect, test } from "@playwright/test";
+import { HISTORY } from "../../src/copy/history";
+import { MARKET_SWITCH } from "../../src/copy/marketSwitch";
+import { SIMPLE_TRADE } from "../../src/copy/simpleTrade";
+import { TERMINAL } from "../../src/copy/terminal";
+import { TERMS } from "../../src/copy/terms";
+
+function contrast(foreground: string, background: string) {
+  const luminance = (colour: string) => {
+    const channels = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(colour);
+    if (!channels) throw new Error(`Expected an opaque RGB colour, got ${colour}`);
+    const [r, g, b] = channels.slice(1).map(value => {
+      const v = Number(value) / 255;
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const a = luminance(foreground), b = luminance(background);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+for (const theme of ["dark", "light"]) {
+  for (const [width, text] of [[320, 100], [320, 200], [1280, 100], [1280, 200]]) {
+    test(`Advanced grouping stays readable in ${theme} at ${width}px and ${text}% text`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      await page.goto(`/e2e/layout/index.html?connected&text=${text}`);
+      await page.evaluate(theme => document.documentElement.setAttribute("data-theme", theme), theme);
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+      const grouping = main.getByRole("combobox", { name: TERMINAL.grouping });
+      const pair = main.getByRole("combobox", { name: MARKET_SWITCH.label });
+      const sell = main.getByRole("button", { name: SIMPLE_TRADE.sell, exact: true });
+      if (width === 320) await sell.click();
+      const amount = (name: string) => main.getByRole("group", { name, exact: true })
+        .getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+      if (width === 1280) await amount(TERMINAL.buyForm).fill("1");
+      await amount(TERMINAL.sellForm).fill("2");
+      await expect(grouping).toHaveValue("1");
+      await expect(grouping.getByRole("option")).toHaveText(["1x", "10x", "100x"]);
+      await grouping.click();
+      await page.keyboard.press("Escape");
+      await grouping.selectOption({ label: "100x" });
+      await expect(grouping).toHaveValue("100");
+      // The layout market has no deep-book terms. Its failure must not lock
+      // the selector or discard the price stream when returning to 1x.
+      await expect(main.getByText(TERMINAL.deepError)).toBeVisible();
+      // Native arrow-key menus differ by platform. Use type-ahead and
+      // confirm the selected option before returning to the raw book.
+      await grouping.focus();
+      await page.keyboard.type("10x");
+      await expect(grouping).toHaveValue("10", { timeout: 1000 });
+      await grouping.selectOption({ label: "1x" });
+      await expect(grouping).toHaveValue("1");
+      await expect(main.getByText(TERMINAL.deepError)).toHaveCount(0);
+      if (width === 1280) {
+        await expect(main.getByRole("group", { name: TERMINAL.sellForm, exact: true }).getByText(TERMINAL.active)).toBeVisible();
+      }
+      await grouping.press("Tab");
+      await page.keyboard.press("Shift+Tab");
+      await expect(grouping).toBeFocused();
+      await expect(pair).toHaveValue("native-local:7");
+      await expect(amount(TERMINAL.sellForm)).toHaveValue("2");
+      if (width === 1280) await expect(amount(TERMINAL.buyForm)).toHaveValue("1");
+      else await expect(sell).toHaveAttribute("aria-pressed", "true");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      const info = await grouping.evaluate((select: HTMLSelectElement) => {
+        const style = getComputedStyle(select);
+        const box = select.getBoundingClientRect();
+        return {
+          text: style.color, fill: style.backgroundColor, scheme: style.colorScheme,
+          border: style.borderTopColor, outline: style.outlineColor,
+          outlineStyle: style.outlineStyle, outlineWidth: parseFloat(style.outlineWidth),
+          borderWidth: parseFloat(style.borderTopWidth), width: box.width, height: box.height,
+          outlineFits: box.top >= 4 && box.bottom <= innerHeight - 4,
+          fits: box.left >= 0 && box.right <= innerWidth && select.scrollWidth <= select.clientWidth + 1,
+          options: Array.from(select.options, option => {
+            const css = getComputedStyle(option);
+            return [css.color, css.backgroundColor];
+          }),
+        };
+      });
+      expect(info.fits).toBe(true);
+      expect.soft(info.outlineFits, "leave the full keyboard outline in view").toBe(true);
+      expect(Math.min(info.width, info.height)).toBeGreaterThanOrEqual(44);
+      expect.soft(contrast(info.text, info.fill)).toBeGreaterThanOrEqual(4.5);
+      expect.soft(info.scheme).toBe(theme);
+      expect.soft(info.outlineStyle).toBe("solid");
+      expect.soft(info.outlineWidth).toBeGreaterThanOrEqual(2);
+      expect.soft(info.borderWidth).toBeGreaterThanOrEqual(1);
+      const card = theme === "dark" ? "rgb(19, 20, 25)" : "rgb(255, 255, 255)";
+      expect.soft(contrast(info.outline, card)).toBeGreaterThanOrEqual(3);
+      expect.soft(contrast(info.border, card)).toBeGreaterThanOrEqual(3);
+      for (const [label, fill] of info.options) {
+        expect.soft(contrast(label, fill === "rgba(0, 0, 0, 0)" ? info.fill : fill)).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+  }
+}
