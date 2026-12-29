@@ -1399,6 +1399,58 @@ test("Advanced value labels fit with a long total at 320px and large text", asyn
   }
 });
 
+for (const theme of ["light", "dark"]) {
+  for (const [width, size] of [[320, 100], [320, 200], [320, 400], [1280, 100], [1280, 200], [1280, 400]]) {
+    test(`Markets scales the header action and guide step in ${theme} at ${width}px with ${size}% text`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+      await page.goto("/markets");
+      await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+      const main = page.getByRole("main");
+      const header = page.getByRole("banner");
+      const connect = header.getByRole("button", { name: TERMS.connectWallet, exact: true });
+      const progress = main.getByText(TOUR.step(1, 3), { exact: true });
+      const close = main.getByRole("button", { name: TOUR.close, exact: true });
+      await expect(main.getByRole("heading", { name: TOUR.connectTitle })).toBeVisible();
+      await expect(progress).toBeVisible();
+      await expect(connect).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+
+      for (const [target, base] of [[connect, 13], [progress, 11]] as const) {
+        const metrics = await target.evaluate(el => {
+          const box = el.getBoundingClientRect();
+          return {
+            font: parseFloat(getComputedStyle(el).fontSize),
+            fits: box.left >= 0 && box.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1 &&
+              el.scrollHeight <= el.clientHeight + 1,
+          };
+        });
+        expect.soft(metrics.font).toBeGreaterThanOrEqual(base * size / 100);
+        expect.soft(metrics.fits).toBe(true);
+      }
+      const step = (await progress.boundingBox())!;
+      const dismiss = (await close.boundingBox())!;
+      expect.soft(step.x + step.width <= dismiss.x || step.y + step.height <= dismiss.y).toBe(true);
+      for (const target of [connect, close]) {
+        const box = (await target.boundingBox())!;
+        expect.soft(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      }
+      expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await expect(connect).toHaveCSS("background-color", "rgb(230, 0, 122)");
+      await connect.press("Enter");
+      await expect(page.getByRole("dialog")).toHaveCount(1);
+      await expect(page.getByRole("dialog", { name: CONNECT_WALLET.title })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(connect).toBeFocused();
+      await expect(progress).toBeVisible();
+    });
+  }
+}
+
 for (const [width, size] of [[320, 100], [320, 200], [1280, 100], [1280, 200]] as const) {
   for (const theme of ["light", "dark"]) {
     test(`Markets first visit keeps one primary wallet action at ${width}px in ${theme} at ${size}% text`, async ({ page }) => {
