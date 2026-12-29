@@ -15,49 +15,83 @@ import { HOME } from "@/copy/home";
 import { SHELL } from "@/copy/shell";
 
 
-// Sonner is fixed to the viewport. The warning scrolls with the page and can
-// wrap onto several lines. Keep the stack below its visible part without
-// moving the trading form or remounting (and losing) the current notices.
+// The warning scrolls with the page. Sonner stays fixed, above the header
+// layer but below dialogs. Never remount it when the connection changes.
 function useWarningSpace() {
   const band = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const region = band.current;
     const host = document.querySelector<HTMLElement>("[data-notice-host]");
     if (!region || !host) return;
-    const clear = () => host.style.removeProperty("--notice-top");
+    const header = region.parentElement?.querySelector(":scope > header");
+    const bar = region.parentElement?.querySelector(":scope > nav");
+    const clear = () => {
+      if (!host.hasAttribute("data-warning")) return;
+      host.style.removeProperty("--notice-top");
+      host.removeAttribute("data-warning");
+      region.style.removeProperty("max-height");
+      for (const panel of region.children) panel.removeAttribute("tabindex");
+    };
+    const first = () => host.querySelector('[data-sonner-toast][data-front="true"]');
     const place = () => {
-      const warning = region.getBoundingClientRect();
-      if (!warning.height) return clear();
-
-      // Leave room for the close button, which extends above the notice.
+      const front = first();
+      if (!front || !region.getBoundingClientRect().height) return clear();
+      host.setAttribute("data-warning", "");
       const gap = 16;
-      let top = Math.max(0, warning.bottom) + gap;
+      const notice = front.getBoundingClientRect();
+      const bottom = window.innerHeight - (bar?.getBoundingClientRect().height ?? 0);
+      const limit = bottom - notice.height - gap;
+      // On short screens keep the entire warning reachable by keyboard and
+      // touch without pushing the current notice below the phone navigation.
+      const available = limit - (header?.getBoundingClientRect().height ?? 0) - gap;
+      region.style.maxHeight = Math.max(48, Math.floor(available)) + "px";
+      for (const panel of region.children) {
+        if (panel.scrollHeight > panel.clientHeight) panel.setAttribute("tabindex", "0");
+        else panel.removeAttribute("tabindex");
+      }
+      const start = Math.max(0, region.getBoundingClientRect().bottom) + gap;
+      const preferred = (header?.getBoundingClientRect().bottom ?? 0) + gap;
+      let top = Math.max(start, Math.min(preferred, limit));
       const focus = document.activeElement;
-      const front = host.querySelector('[data-sonner-toast][data-front="true"]');
-      if (front && focus && focus !== document.body && !host.contains(focus)) {
+      if (focus && focus !== document.body && !host.contains(focus)) {
         const control = focus.getBoundingClientRect();
-        const notice = front.getBoundingClientRect();
         if (control.right > notice.left - gap && control.bottom > top - gap &&
             control.top < top + notice.height + gap) {
-          top = control.bottom + gap;
+          if (control.bottom + gap <= limit) top = control.bottom + gap;
+          else if (control.top - notice.height - gap >= start) top = control.top - notice.height - gap;
         }
       }
       host.style.setProperty("--notice-top", Math.ceil(top) + "px");
     };
     const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
     sizes?.observe(region);
-    const messages = new MutationObserver(place);
-    messages.observe(host, { childList: true, subtree: true });
+    if (header) sizes?.observe(header);
+    if (bar) sizes?.observe(bar);
+    let current: Element | null = null;
+    const update = () => {
+      const next = first();
+      if (next !== current) {
+        if (current) sizes?.unobserve(current);
+        if (next) sizes?.observe(next);
+        current = next;
+      }
+      place();
+    };
+    const messages = new MutationObserver(update);
+    messages.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-front"] });
+    const onFocus = () => {
+      if (!host.contains(document.activeElement)) place();
+    };
     window.addEventListener("scroll", place, { passive: true });
     window.addEventListener("resize", place);
-    document.addEventListener("focusin", place);
-    place();
+    document.addEventListener("focusin", onFocus);
+    update();
     return () => {
       sizes?.disconnect();
       messages.disconnect();
       window.removeEventListener("scroll", place);
       window.removeEventListener("resize", place);
-      document.removeEventListener("focusin", place);
+      document.removeEventListener("focusin", onFocus);
       clear();
     };
   }, []);
@@ -71,7 +105,7 @@ export function AppShell() {
 
   return (
     <div className="flex flex-col min-h-screen">
-      <div ref={warnings}><ConnectionBanner /></div>
+      <div ref={warnings} className="flex flex-col [&>*]:overflow-y-auto"><ConnectionBanner /></div>
       <Header onOpenSettings={() => setSettings(true)} onOpenMobileNav={() => setDrawerOpen(true)} />
       <LockedNotice />
       <main className="flex-1 flex flex-col">
