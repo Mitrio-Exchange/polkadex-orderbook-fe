@@ -144,7 +144,7 @@ export function Markets() {
             isError={isError}
             count={rows.length}
             emptyText={emptyText}
-            className={isError || requested ? "flex justify-center text-center px-4 pt-6 pb-2 text-sm" : "text-center py-12 text-sm"}
+            className={`flex justify-center text-center text-sm ${isError || requested ? "px-4 pt-6 pb-2" : "py-12"}`}
           />
         </div>
         {(isError || requested) && (
@@ -153,7 +153,8 @@ export function Markets() {
               type="button"
               ref={retry}
               aria-disabled={loading || !isError}
-              className="min-h-[44px] min-w-[44px] max-w-full text-sm font-semibold underline underline-offset-4 aria-disabled:no-underline aria-disabled:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-current"
+              // Reserve the phone navigation's maximum height plus space for the focus outline.
+              className="min-h-[44px] min-w-[44px] max-w-full max-md:scroll-mb-[calc(40dvh+4px)] text-sm font-semibold underline underline-offset-4 aria-disabled:no-underline aria-disabled:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-current"
               onClick={() => {
                 if (loading || !isError) return;
                 setRequested(true);
