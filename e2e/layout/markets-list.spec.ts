@@ -155,6 +155,7 @@ for (const theme of ["light", "dark"]) {
       expect(reads).toEqual(["GET"]);
       const figures = main.getByRole("cell");
       await expect(figures).toHaveCount(4);
+      await expect(figures).toHaveText(["DOT/VQ", "-", "-", "-"]);
       await page.evaluate(() => document.fonts.ready.then(() => true));
       const headings = await main.getByRole("columnheader").allTextContents();
       const layout = await figures.evaluateAll(cells => cells.slice(1).map(cell => {

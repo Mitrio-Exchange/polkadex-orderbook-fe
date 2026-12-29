@@ -27,6 +27,7 @@ async function checkAction(control: Locator) {
   expect.soft(focus.ring).toBe("solid");
   expect.soft(focus.width).toBe("2px");
   expect.soft(focus.colour).toBe(focus.ink);
+  await expect.soft(control).toHaveCSS("box-shadow", "rgba(230, 0, 122, 0.2) 0px 0px 0px 4px", { timeout: 350 });
 }
 
 for (const theme of ["light", "dark"]) {
@@ -77,6 +78,7 @@ for (const theme of ["light", "dark"]) {
             expect.soft(info.content).toBe(JSON.stringify(headings[i]));
             expect.soft(info.room + 1, headings[i] + " fits in one line").toBeGreaterThanOrEqual(info.needed);
           } else expect.soft(info.content).toBe("none");
+          if (headings[i] === D.volume) expect.soft(info.rows, "sample volume fits without splitting digits").toBe(1);
           if (headings[i] === D.change) expect.soft(info.rows, "signed change stays together").toBe(1);
         }
         await page.keyboard.press("Tab");
