@@ -83,7 +83,7 @@ WCAG 2.1 levels A and AA are the minimum.
 - Choosing an asset, validator, amount or vote for the user without showing the choice, how it was made and how to change it. Never call one "best" or "recommended". Sorting by a stated measure is fine.
 - A default that costs the user more, adds risk or hides a cheaper way.
 - Promising returns, or showing a yield without how it is worked out and that it can change.
-- Following or profiling users. No new analytics or third party scripts without a decision by the project owner.
+- Following or profiling users. No new analytics, and no scripts, styles or fonts from another site, without a decision by the project owner.
 - AI features, names or labels in the product without a decision by the project owner.
 
 ## 9. Before you ask for a review

@@ -16,7 +16,7 @@ const tsx = (text, more) => found("a.tsx", text, more);
 
 test("transition: every property at once, or none named, is a break", () => {
   assert.deepEqual(css(".a { transition: all 0.2s ease; }"), ["1 transition"]);
-  assert.deepEqual(css(".a {\n  color: red;\n  transition: 0.2s ease-in-out;\n}"), ["3 transition"]);
+  assert.deepEqual(css(".a {\n  color: var(--a);\n  transition: 0.2s ease-in-out;\n}"), ["3 transition"]);
   assert.deepEqual(css(".a { transition: var(--fast); }"), ["1 transition"]);
   assert.deepEqual(css(".a { transition: color 0.2s, all 1s; }"), ["1 transition"]);
   assert.deepEqual(css(".a { transition-property: all; }"), ["1 transition"]);
@@ -28,7 +28,7 @@ test("transition: every property at once, or none named, is a break", () => {
 });
 test("transition: named properties, none and Tailwind's own set are fine", () => {
   assert.deepEqual(css(".a { transition: color 0.2s ease, border-color var(--fast) cubic-bezier(0.2, 0, 0, 1); }"), []);
-  assert.deepEqual(css(".a { transition: none !important; } .b { transition: inherit; } .all { color: red; }"), []);
+  assert.deepEqual(css(".a { transition: none !important; } .b { transition: inherit; } .all { color: var(--a); }"), []);
   assert.deepEqual(tsx('<a className="transition transition-colors duration-150" />'), []);
   assert.deepEqual(tsx("const A = styled.a`\n  transition: color 0.3s;\n`;"), []);
 });
@@ -114,7 +114,7 @@ test("browser dialog: the browser's own confirm, alert and prompt are breaks", (
 test("browser dialog: a function of the same name from the code is fine", () => {
   assert.deepEqual(tsx("import { confirm } from './dialog';\nawait confirm('Remove it?');"), []);
   assert.deepEqual(tsx("export async function submit(call, { confirm, sign }) {\n  if (await confirm(call)) sign();\n}"), []);
-  assert.deepEqual(tsx("const view = { async confirm(part) { return part; } };\nview.confirm(1); role.alert('x');"), []);
+  assert.deepEqual(tsx("const view = { async confirm(part) { return part; } };\nclass C { confirm(): Promise<void> { return this.go(); } }\nview.confirm(1); role.alert('x');"), []);
 });
 
 test("other site: a script, a style or a tracker from elsewhere is a break", () => {
@@ -187,11 +187,11 @@ test("transition: a value in code is read like one in a style sheet, and a varia
   assert.deepEqual(tsx("const A = styled.a`\n  transition: 500ms opacity, 500ms transform;\n  transition: ${theme.fast};\n`;\nconst t = { transition: { duration: 0.2 } };"), []);
 });
 test("colour: other ways to write a fixed colour", () => {
-  assert.deepEqual(css(".a { color: rgb(230, 0, 122); }\n.b { background: hsl(200 50% 50% / 0.5); }\n.c { color: red; }\n.d { border: 1px solid white; }"), ["1 colour", "2 colour", "3 colour", "4 colour"]);
+  assert.deepEqual(css(".a { color: rgb(230, 0, 122); }\n.b { background: hsl(200 50% 50%); }\n.c { color: red; }\n.d { border: 1px solid white; }"), ["1 colour", "2 colour", "3 colour", "4 colour"]);
   assert.deepEqual(tsx('const s = { color: "rgb(255, 0, 0)" };\n<a className="bg-[rgb(255,0,0)]" />'), ["1 colour", "2 colour"]);
   assert.deepEqual(tsx('const W = "#ffffff";\nconst B = "#000000";\nconst p = { primary: "#fff", grid: "#222" };\nconst l = [\n  "#fff",\n];'), ["1 colour", "2 colour", "3 colour", "5 colour"]);
-  assert.deepEqual(css(".a { color: rgb(var(--accent-rgb) / 0.5); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); color: transparent; color: currentColor; }\n.red { grid-area: red; }"), []);
-  assert.deepEqual(tsx("const n = 'PR #1203ab'; const h = '/tx/' + hash + '#abc123'; root.querySelector('#fee'); $('#add');\nconst x = '#decade-list';"), []);
+  assert.deepEqual(css(".a { color: rgb(var(--accent-rgb) / 0.5); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); background: rgba(230, 0, 122, 0.15); color: transparent; color: currentColor; }\n.red { grid-area: red; }"), []);
+  assert.deepEqual(tsx("const n = 'PR #1203ab'; const h = '/tx/' + hash + '#abc123'; root.querySelector('#fee'); $('#add');\nconst x = '#decade-list';\nconst color = '#dec-raw';"), []);
   assert.deepEqual(found("i.html", '<meta name="theme-color" content="#06070a" />'), []);
 });
 test("comments: a self-closing tag, a template and a pattern do not put the reader out of step", () => {
@@ -200,7 +200,9 @@ test("comments: a self-closing tag, a template and a pattern do not put the read
   assert.deepEqual(tsx("const A = styled.div`\n  /* z-index: 9999; */\n  // z-index: 9999;\n  color: ${({ on }) => (on ? `a` : `b`)};\n  z-index: 9999;\n`;"), ["5 layers"]);
   assert.deepEqual(tsx("const q = text.replace(/[`'\"]/g, '');\n// zIndex: 9999\nconst s = { zIndex: 9999 };"), ["3 layers"]);
   assert.deepEqual(tsx("<p>See https://a.example/x</p>; const s = { zIndex: 9999 };"), ["1 layers"]);
-  assert.deepEqual(css(".a::before { content: 'it\\'s'; }\n.b { z-index: 9999; }"), ["2 layers"]);
+  assert.deepEqual(css(".a::before { content: 'it\\'s'; } .b { z-index: 9999; }"), ["1 layers"]);
+  assert.deepEqual(tsx("const u = `a//b`; const s = { zIndex: 9999 };"), ["1 layers"]);
+  assert.deepEqual(tsx("const q = text.replace(/[`]/g, ''); // zIndex: 9999"), []);
 });
 test("numbers in props, short forms and sums", () => {
   assert.deepEqual(tsx("<Text fontSize={10} />\n<Modal zIndex={1000} />\n<i className=\"outline-0\" />"), ["1 small text", "2 layers", "3 focus"]);
@@ -228,7 +230,7 @@ test("verdict: names from a pull request cannot write GitHub commands", () => {
   const out = (settings) => verdict([hit], settings, new Date("2027-01-01T00:00:00Z"), true).lines;
   assert.ok(out({}).some((line) => line.startsWith("::error file=src/a%2Cline=7%3A%3Ab%250A.css,line=1::")), out({}).join("\n"));
   assert.ok(out({ blockFrom: "2027-01-02" }).some((line) => line.startsWith("::warning file=")));
-  assert.ok(verdict([{ ...hit, path: "::error::x" }], {}, new Date(), true).lines.every((line) => !line.startsWith("::error::x")));
+  assert.ok(verdict([{ ...hit, path: "::error::x" }], {}, new Date(), true).lines.every((line) => !/^\s*::error::x/.test(line)));
 });
 
 // The command itself, in a repository of its own.
@@ -260,6 +262,13 @@ test("command: old breaks pass, a new one fails, committed or not", (t) => {
   assert.equal(r.check().code, 1);
   assert.doesNotMatch(r.check().out, /old\.css/);
   assert.match(r.check({}, "--all").out, /old\.css:1/);
+});
+test("command: a rule over several lines is new when one of its lines is", (t) => {
+  const r = repo(t);
+  r.write("src/t.css", ".a {\n  transition:\n    color 1s,\n    opacity 1s;\n}\n"); r.git("add", "-A"); r.git("commit", "-qm", "fine");
+  r.git("branch", "-f", "main");
+  r.write("src/t.css", ".a {\n  transition:\n    color 1s,\n    all 1s;\n}\n");
+  assert.match(r.check().out, /src\/t\.css:2/); assert.equal(r.check().code, 1);
 });
 test("command: files outside the setting and tests are not read", (t) => {
   const r = repo(t);
