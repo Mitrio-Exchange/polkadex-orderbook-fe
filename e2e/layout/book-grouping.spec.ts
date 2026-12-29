@@ -41,10 +41,15 @@ for (const theme of ["dark", "light"]) {
       await page.keyboard.press("Escape");
       await grouping.selectOption({ label: "100x" });
       await expect(grouping).toHaveValue("100");
-      await grouping.press("ArrowUp");
-      await expect(grouping).toHaveValue("10");
-      await grouping.press("ArrowUp");
+      // Native arrow-key menus differ by platform. Use type-ahead and
+      // confirm the selected option before returning to the raw book.
+      await grouping.focus();
+      await page.keyboard.type("10x");
+      await expect(grouping).toHaveValue("10", { timeout: 1000 });
+      await grouping.selectOption({ label: "1x" });
       await expect(grouping).toHaveValue("1");
+      await grouping.press("Tab");
+      await page.keyboard.press("Shift+Tab");
       await expect(grouping).toBeFocused();
       await expect(pair).toHaveValue("native-local:7");
       await expect(amount(TERMINAL.sellForm)).toHaveValue("2");

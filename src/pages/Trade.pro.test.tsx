@@ -200,8 +200,8 @@ describe("the Pro terminal", () => {
     const user = userEvent.setup();
     const grouping = screen.getByRole("combobox", { name: TERMINAL.grouping });
     const pair = screen.getByRole("combobox", { name: MARKET_SWITCH.label });
-    const sell = screen.getByRole("button", { name: SIMPLE_TRADE.sell, exact: true });
-    await user.click(sell);
+    const sell = () => screen.getByRole("button", { name: SIMPLE_TRADE.sell, exact: true });
+    await user.click(sell());
     const price = screen.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
     const amount = screen.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
     await user.type(price, "3");
@@ -213,7 +213,7 @@ describe("the Pro terminal", () => {
       expect(grouping).toHaveValue(multiple);
       expect(screen.getByRole("button", { name: TERMINAL.useAsk(multiple, "VQ") })).toBeVisible();
       expect(pair).toHaveValue(MARKET.id);
-      expect(sell).toHaveAttribute("aria-pressed", "true");
+      expect(sell()).toHaveAttribute("aria-pressed", "true");
       expect(price).toHaveValue("3");
       expect(amount).toHaveValue("2");
       expect(screen.queryByRole("dialog")).toBeNull();
