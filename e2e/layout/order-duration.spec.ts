@@ -1,6 +1,7 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { HISTORY } from "../../src/copy/history";
 import { ORDER_OPTIONS as O } from "../../src/copy/orderOptions";
+import { SIMPLE_TRADE } from "../../src/copy/simpleTrade";
 import { TERMINAL } from "../../src/copy/terminal";
 import { TERMS } from "../../src/copy/terms";
 
@@ -48,6 +49,7 @@ async function checkDuration(control: Locator, duration: keyof typeof O.tifs) {
   const bounds = await control.evaluate((select, words) => {
     const box = select.getBoundingClientRect();
     const style = getComputedStyle(words);
+    const arrow = getComputedStyle(words.nextElementSibling!);
     const range = document.createRange();
     range.selectNodeContents(words);
     const lines = Array.from(range.getClientRects());
@@ -59,6 +61,8 @@ async function checkDuration(control: Locator, duration: keyof typeof O.tifs) {
           line.left >= box.left - 1 && line.right <= box.right + 1 && line.top >= box.top - 1 && line.bottom <= box.bottom + 1),
       visible: style.visibility === "visible" && parseFloat(style.opacity) > 0 &&
         parseFloat(style.fontSize) >= parseFloat(getComputedStyle(document.documentElement).fontSize) * 0.75,
+      indicator: arrow.borderBottomColor === style.color && arrow.borderRightColor === style.color &&
+        parseFloat(arrow.borderBottomWidth) >= 2 && parseFloat(arrow.borderRightWidth) >= 2,
       reachable: hit === select || select.contains(hit),
     };
   }, await painted.elementHandle());
@@ -66,6 +70,7 @@ async function checkDuration(control: Locator, duration: keyof typeof O.tifs) {
   expect(bounds.fits).toBe(true);
   expect(bounds.visible).toBe(true);
   expect(bounds.reachable).toBe(true);
+  expect.soft(bounds.indicator, "show the menu arrow in the same ink as the choice").toBe(true);
 }
 
 for (const theme of ["dark", "light"]) {
@@ -98,7 +103,7 @@ for (const theme of ["dark", "light"]) {
       await sell.click();
       await page.keyboard.press("Escape");
       await sell.focus();
-      await page.keyboard.type("Trade all");
+      await page.keyboard.type(O.tifs.fok.split(" ").slice(0, 2).join(" "));
       await expect(sell).toHaveValue("fok", { timeout: 1200 });
       await expect(sell).toBeFocused();
       await checkDuration(sell, "fok");
@@ -111,8 +116,18 @@ for (const theme of ["dark", "light"]) {
         await checkDuration(sell, choice);
         await expect(amount(TERMINAL.sellForm)).toHaveValue("2");
       }
+      await form(TERMINAL.sellForm).getByRole("button", { name: SIMPLE_TRADE.buy, exact: true }).click();
+      await expect(buy).toHaveValue("ioc");
+      for (const choice of ["gtc", "fok", "ioc"] as const) {
+        await buy.selectOption(choice);
+        await buy.evaluate(control => control.scrollIntoView({ block: "center" }));
+        await focusDuration(buy);
+        await checkDuration(buy, choice);
+        await expect(amount(TERMINAL.buyForm)).toHaveValue("1");
+      }
       await page.setViewportSize({ width: 1280, height: 720 });
       await expect(buy).toHaveValue("ioc");
+      await expect(sell).toHaveValue("ioc");
       await expect(amount(TERMINAL.buyForm)).toHaveValue("1");
       await expect(amount(TERMINAL.sellForm)).toHaveValue("2");
       await expect(page.getByRole("dialog")).toHaveCount(0);
