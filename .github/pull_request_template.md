@@ -1,8 +1,8 @@
 <!--
 Testing and review match risk (docs/HANDOVER.md section 7). Every pull request needs the Level line.
   MONEY   every section below. A change to a file in scripts/moneyPaths.mjs is always MONEY.
-  NORMAL  delete "Red run" and "Mutation probes". Keep the rest.
-  LIGHT   delete "Red run" and "Mutation probes". Say below which screens you looked at.
+  NORMAL  record test-first evidence for every behaviour change.
+  LIGHT   record test-first evidence for changed behaviour and identify screens reviewed.
 A test that goes, at any level: "Test-removed: <file> - <reason>" in a commit message, and say it here.
 scripts/check-pr-body.sh and scripts/check-tdd.sh read this. A comment or a placeholder does not count.
 -->
@@ -19,19 +19,20 @@ Level: <!-- MONEY, NORMAL or LIGHT, then " - " and one line that says why -->
 
 ## Red run
 
-<!-- MONEY only. The tests you wrote first, and how they failed before the change: the command and the
+<!-- The tests you wrote first, and how they failed before the change: the command and the
      observed failure for each behavior. Then one row for each source file (HANDOVER section 7.1):
 - TDD-red: <red commit SHA> | <test path> | <source path>
 -->
 
 ## Green run
 
-<!-- tsc, the full suite with .env.example sourced (files and tests passed), yarn guards, yarn build.
+<!-- Both typechecks, local unit and tooling tests, guards, build and targeted browser checks.
+     Before merge, verify the full hosted Layout workflow and all other required checks on this head.
      LIGHT: also the screens you looked at, at desktop and phone width. -->
 
 ## Mutation probes
 
-<!-- MONEY only. Each deliberate break of the new code, and the tests that failed because of it. Restore each one. -->
+<!-- Each deliberate break of the new code, and the tests that failed because of it. Restore each one. -->
 
 ## Review
 

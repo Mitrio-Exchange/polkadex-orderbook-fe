@@ -19,11 +19,10 @@ unsure, go one level up.
    request's "Red run", "Green run" and "Mutation probes" sections, with one
    TDD-red row for each source file. A Fable agent reviews it.
 2. **NORMAL**: other features, data display, server reads, navigation, state.
-   Tests in the same pull request for the main behaviour and the likely
-   failures, in any order. A bug fix gets a test that fails without the fix. One
+   Test the main behaviour and the likely failures before implementation. One
    review by a Sonnet agent that did not write the code.
 3. **LIGHT**: copy, styles, docs, images, and the markup or class names of a
-   `.tsx` file. No new tests. Existing checks pass, and you look at the screen at
+   `.tsx` file. Check the result and look at any affected screen at
    desktop and phone width. A changed `.ts` file outside `src/copy`, or a changed
    condition or handler, makes it NORMAL.
 
@@ -38,7 +37,18 @@ unsure, go one level up.
 - One agent call is one deliverable, under 200,000 tokens. Split anything larger.
 - Sonnet by default. Opus only for MONEY work. Fable for MONEY review,
   integration merges, releases, and UX or UI design.
-- Run the affected tests while you work and the full suite once at the end.
+- Use test-first development for every behaviour change at every level,
+  including tooling and UI fixes. Commit failing tests first, observe red
+  and green, run mutation probes, restore changes and record the evidence.
+- Run all local unit and tooling tests, both typechecks, guards and build.
+  Use only targeted local browser checks and visual reviews. Follow the
+  runner instructions in e2e/README.md. On macOS use the standard
+  ~/Library/Caches/ms-playwright cache. Never install or run browsers from
+  temporary directories. Keep full browser regression on GitHub-hosted
+  Actions. Verify all four suites and required checks on the exact PR head.
+- Keep Jamf active. Preserve alert evidence privately and ask Security to
+  review the specific rule through an authorised channel. No blanket
+  exclusions. Do not put incident details in the repository.
 - Give an agent a short brief with exact file paths. Search a long file, do not
   read it whole.
 - Test evidence goes in the pull request only.

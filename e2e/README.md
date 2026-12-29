@@ -1,5 +1,47 @@
 # End-to-end tests
 
+## Project browser policy
+
+Use test-first development for all behaviour changes. Commit a failing test,
+observe the failure, implement the change and verify the pass. Break the change
+deliberately, confirm the test catches it and restore the change. Run the full
+local unit and tooling suites, app and e2e typechecks, guards and build.
+Keep local browser work targeted to the affected flows, including visual review.
+
+From the repository root with Node 22 and the app dependencies installed:
+
+```sh
+npm ci --prefix e2e
+node e2e/scripts/browser.mjs install
+node e2e/scripts/browser.mjs layout "wallet menu stays on screen and closes with Escape at 320px and 200%"
+```
+
+Choose one of `layout`, `wallet-draft`, `ipfs` or `maintenance` and a specific
+literal test title or distinctive phrase. The runner selects the public fixture,
+uses the locked Playwright CLI and clears inherited browser overrides for the
+child process. Install once and repeat when the locked browser version changes.
+On macOS use `~/Library/Caches/ms-playwright`. Never install or run browser
+binaries in temporary directories. Temporary test reports and browser profiles
+are distinct from the executable cache.
+
+Full regression runs on GitHub-hosted Actions in the Layout workflow. Before
+merging, verify all four suite steps and every expected check succeeded on the
+exact PR head. A filtered, skipped, stale or incomplete run does not qualify.
+
+### Endpoint alerts
+
+Keep Jamf and other endpoint protection enabled. Preserve relevant timestamps
+with time zone, test titles, commit, executable path and installation source
+privately. Ask Security through an approved internal channel to correlate the
+specific rule and process tree with the test evidence and advise on the approved
+workflow. Do not publish incident details, bypass monitoring or request a blanket
+exclusion. Record any pending review privately.
+
+## Separate venue qualification
+
+The commands below require an authorised venue and accounts. They are separate
+from offline regression and must not be used as a local browser smoke test.
+
 Playwright drives the built app in headless Chromium against a running venue: its gateway, its chain and its market maker. Every signature is real. The page sees a wallet extension (`window.injectedWeb3["polkadot-js"]`) whose keys stay in the test process: extrinsics are signed against the chain's own registry and raw messages are wrapped in `<Bytes></Bytes>`, as an extension does. The app's own trading key is made by the app, in the page, and kept between specs in the browser storage the run saves.
 
 The specs find controls by the words the screens show, read from the app's own copy decks through `lib/words.ts`, so a word the app renames is renamed in the suite too. A word no deck holds is written in the spec, from the page that shows it.
@@ -12,7 +54,8 @@ On a host that reaches the gateway and the node on loopback (the private testnet
 cp .env.example .env                       # the build and the tests read the same VENUE_* values
 yarn install --frozen-lockfile && yarn build
 yarn vite preview --host 127.0.0.1 --port 5191 --strictPort &
-cd e2e && npm install && npx playwright install chromium
+node e2e/scripts/browser.mjs install
+cd e2e
 E2E_RUN_DIR=$PWD/.run npx playwright test
 node scripts/summary.mjs .run/results.json
 ```

@@ -145,7 +145,7 @@ line with details behind it.
   There is one fix round, and a second only for a blocker or a high finding.
   Other findings are fixed in that round or go to the backlog. Record findings,
   fixes, checks and remaining limits in the PR. Merge the exact passing head through normal
-  repository protections, preserve the test-first commits of MONEY work, verify the merge and
+  repository protections, preserve the test-first commits, verify the merge and
   start the next actionable item. Continue until the backlog acceptance
   criteria have evidence. Record independent reviews and operator or human
   qualifications separately. Deployment and account changes retain their
@@ -163,7 +163,7 @@ line with details behind it.
   each a short brief with exact file paths; it searches long files and does not
   read them whole.
 - Work is done when: `tsc` is clean, the full test suite passes once at the end
-  with `.env.example` sourced, `yarn guards` passes, `yarn build` succeeds, the
+  locally for unit and tooling tests and on GitHub-hosted Actions for browser regression, `yarn guards` passes, `yarn build` succeeds, the
   review its level asks for has been answered, the PR says what was done and
   what was not, and the project item is moved. For LIGHT work, someone also
   looked at the screen at desktop and phone width.
@@ -184,16 +184,16 @@ yarn build:ipfs && yarn verify:ipfs
 
 ## 7. Testing and review match risk
 
-CEO decision, 2026-12-24. It replaces strict test-driven development for every
-change. The highest level a change touches sets the level of the whole pull
+Use test-first development for every behaviour change, including UI and tooling.
+Risk determines the review level. The highest level a change touches sets the level of the whole pull
 request. Judge by what the code does, not by its folder or size. If unsure, go
 one level up.
 
 | Level | What it is | Tests | Review |
 |---|---|---|---|
 | MONEY | Anything that builds, signs, submits or interprets a transaction. Amounts, balances, fees, prices, limits. Keys, wallets, sessions, login. Bridge. Order handling. Data migrations. Release, deploy, CI and security checks | Strictly test-driven, as below, with failure and race cases | A separate Fable agent |
-| NORMAL | Other features, data display, server reads, navigation, state | In the same PR, for the main behaviour and the likely failures, in any order. A bug fix gets a test that fails without the fix | One, by a Sonnet agent that did not write the code |
-| LIGHT | Copy, styles, docs, images, and the markup or class names of a `.tsx` file | No new ones. The existing checks pass, and someone looks at the screen at desktop and phone width | The author's own look at the diff |
+| NORMAL | Other features, data display, server reads, navigation, state | Commit failing tests for the main behaviour and likely failures first | One, by a Sonnet agent that did not write the code |
+| LIGHT | Copy, styles, docs, images, and the markup or class names of a `.tsx` file | Test visible behaviour changes first and inspect affected screens at desktop and phone width | The author's own look at the diff |
 
 Every pull request states its level and a one-line reason:
 `Level: NORMAL - the list shows one more column of server data`. The reviewer
@@ -202,9 +202,17 @@ weaken one to get a change through. A real removal has a line for each file in a
 commit message, `Test-removed: e2e/tests/40-old.spec.ts - the page it tested is
 gone`. The check prints it for the reviewer, and for a file on the MONEY list the
 Fable reviewer must accept it. Moving a test unchanged is fine. Run the affected
-tests while you work and the full suite once at the end.
+tests while you work. Before opening a PR, run the full local unit and tooling
+suites, both typechecks, guards and build. Run targeted local browser tests and
+visual checks using [the browser runner](../e2e/README.md). On macOS the cache
+is `~/Library/Caches/ms-playwright`. Never install or run a browser from a
+temporary directory. Full browser regression runs on GitHub-hosted Actions.
+Verify the layout, wallet-draft, IPFS and maintenance steps and all required
+checks on the exact PR head before merging. A partial run is insufficient.
+Keep Jamf enabled. Handle alerts privately with Security as described in
+the browser guide. Venue qualification remains a separate authorised exercise.
 
-**MONEY work is strictly test-driven:** no production code is written
+**All behaviour changes are strictly test-driven:** no production code is written
 without a test that failed first. It is how increments 3 to 32 were built
 (their write-ups record the red runs, for example `UX-IMPLEMENTATION-23.md`
 and `-25.md`), and it is how your team's PR #33 was checked (five mutation
@@ -267,7 +275,7 @@ every exemption. It frees a file from `check-tdd` only: MONEY work still needs
 the rows below. A MONEY pull request that changes documents only writes "No code
 changed (docs only)." in the red and mutation sections.
 
-For each changed MONEY behavior, commit the failing regression before
+For each changed behavior, commit the failing regression before
 implementing the fix. Keep both commits on the review branch. Put the failing
 assertion or observed value, the passing command and the deliberate break in the
 pull request. Use one evidence line per implementation path for that behavior,
@@ -277,7 +285,7 @@ under "Red run":
 - TDD-red: <red commit SHA> | <regression test path> | <implementation path>
 ```
 
-CI reads these lines from the description and checks them against the PR's base
+For MONEY changes CI reads these lines from the description and checks them against the PR's base
 and head SHAs. After a rebase, write the new red commit into them.
 It verifies a branch commit added lines to the named unit or browser test, that
 the test is still present, and that the named implementation changed later.
