@@ -127,11 +127,13 @@ Binance parity), `UX.md` (flows, states, the plain-language word list),
 chain through the indexer), `ROADMAP.md`. Everything under `docs/archive/` is
 history.
 
-Three rules from it that apply to every change:
+Four rules that apply to every change:
 
 - **Words come from `src/copy/`.** No sentence typed in a component. Simple-view
   sentences are at most 15 words and pass the copy checks.
 - **Names and colours come from one place each** (`docs/REBRANDING.md`).
+- **Screens follow `docs/UX-RULES.md`**, the rules shared by every Polkadex product.
+  `PRODUCT.md`, `UX.md` and `BRAND.md` win where they differ.
 - **History never comes from a server of ours.** Live data from the gateway,
   history from the indexer, labelled when it is only the recent window.
 
