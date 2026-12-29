@@ -41,6 +41,11 @@ for (const theme of ["light", "dark"]) {
         await direction.press("Enter");
         await expect(direction).toHaveAttribute("aria-pressed", "true");
         await expect.soft(direction).toBeFocused({ timeout: 900 });
+        await expect.soft(direction).toHaveCSS("outline-width", "2px", { timeout: 500 });
+        expect.soft(await direction.evaluate(el => {
+          const box = el.getBoundingClientRect();
+          return [box.top + 1, box.bottom - 1].every(y => el.contains(document.elementFromPoint(box.left + box.width / 2, y)));
+        })).toBe(true);
         const style = await direction.evaluate(el => {
           const css = getComputedStyle(el);
           return [css.backgroundColor, css.color, css.borderBottomColor, css.borderBottomWidth];

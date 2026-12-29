@@ -8,7 +8,11 @@ import { TRANSFER_PROGRESS } from "@/copy/transferProgress";
 import { SEND_TO_WALLET } from "@/copy/sendToWallet";
 import { MOVE_FUNDS as M } from "@/copy/moveFunds";
 import { render as rtlRender, screen, within } from "@testing-library/react";
-vi.mock("@orderbook/core/hooks/useDepositRecovery", () => ({ useDepositRecovery: () => ({ attempt: null, loading: false, failed: false }) }));
+let recoveryLoading = false;
+let recoveryFailed = false;
+vi.mock("@orderbook/core/hooks/useDepositRecovery", () => ({
+  useDepositRecovery: () => ({ attempt: null, loading: recoveryLoading, failed: recoveryFailed }),
+}));
 vi.mock("@orderbook/core/hooks/useLocalDepositLimit", () => ({ useLocalDepositLimit: () => ({ limit: null, loading: false, failed: false }) }));
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -107,6 +111,7 @@ const render = (path: string) =>
   );
 
 beforeEach(() => {
+  recoveryLoading = recoveryFailed = false;
   transferError.mockClear();
   funds = [nativeFunds];
   savedRequests = []; savedFailed = false; savedReading = false; retrySaved.mockReset(); resetSaved.mockReset().mockResolvedValue(undefined);
@@ -202,6 +207,31 @@ describe("transfer", () => {
     await user.keyboard("{Enter}");
     expect(screen.getByRole("button", { name: M.toWallet, pressed: true })).toHaveFocus();
     expect(screen.getByRole("heading", { name: M.sendTitle })).toBeVisible();
+    expect(depositMutate).not.toHaveBeenCalled();
+    expect(withdrawMutate).not.toHaveBeenCalled();
+  });
+
+  it.each(["ready", "failed", "moved", "changed wallet"])("follows a keyboard switch through a deposit check (%s)", async outcome => {
+    const page = () => <MemoryRouter initialEntries={["/wallet/transfer?direction=to-funding"]}>
+      <button>Outside</button><Transfer />
+    </MemoryRouter>;
+    recoveryLoading = true;
+    const view = rtlRender(page());
+    const add = () => screen.getByRole("button", { name: M.toTrading });
+    expect(document.body).toHaveFocus();
+    add().focus();
+    await userEvent.keyboard(" ");
+    expect(screen.getByText(DEPOSIT_RECOVERY.loading)).toBeVisible();
+    const outside = screen.getByRole("button", { name: "Outside" });
+    if (outcome === "moved") outside.focus();
+    if (outcome === "changed wallet") addresses = { mainAddress: "5Other", tradeAddress: "5Trade" };
+    recoveryLoading = false;
+    recoveryFailed = outcome === "failed";
+    view.rerender(page());
+    if (outcome === "ready") expect(add()).toHaveFocus();
+    if (outcome === "failed") expect(screen.getByText(DEPOSIT_RECOVERY.readFailed)).toHaveFocus();
+    if (outcome === "moved") expect(outside).toHaveFocus();
+    if (outcome === "changed wallet") expect(add()).not.toHaveFocus();
     expect(depositMutate).not.toHaveBeenCalled();
     expect(withdrawMutate).not.toHaveBeenCalled();
   });
