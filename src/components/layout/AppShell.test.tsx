@@ -253,6 +253,15 @@ it("keeps both grouped book actions clear across focus, retry and reconnection",
     rect(retry, 384, 44);
     const bar = rect(screen.getByRole("navigation", { name: HOME.mainPages }), 527, innerHeight - 527);
     const top = () => parseFloat(host.style.getPropertyValue("--notice-top"));
+    const band = main.parentElement!.firstElementChild! as HTMLElement;
+    heading.remove();
+    guidance.remove();
+    window.dispatchEvent(new Event("scroll"));
+    const cap = band.style.maxHeight;
+    expect(cap).not.toBe("");
+    main.append(heading, guidance);
+    window.dispatchEvent(new Event("scroll"));
+    expect.soft(band.style.maxHeight, "scrolling the book into view cannot resize the warning").toBe(cap);
     grouping.focus();
     const initial = top();
     expect.soft(initial).toBeGreaterThanOrEqual(432);

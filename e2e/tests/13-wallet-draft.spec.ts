@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { CHART_COPY } from "../../src/copy/chart";
+import { ADVANCED_TERMS } from "../../src/copy/advancedTerms";
 import { HISTORY } from "../../src/copy/history";
 import { MARKET_SWITCH } from "../../src/copy/marketSwitch";
 import { SHELL } from "../../src/copy/shell";
@@ -719,7 +720,7 @@ for (const theme of ["light", "dark"]) {
     const main = page.getByRole("main");
     await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
     const notice = page.locator('[data-sonner-toast][data-front="true"]').first();
-    await expect(page.getByRole("alert").filter({ hasText: "No connection" })).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: SHELL.connectionLabels.unavailable })).toBeVisible();
     await expect(notice).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     const grouping = main.getByRole("combobox", { name: TERMINAL.grouping });
@@ -827,6 +828,12 @@ for (const theme of ["light", "dark"]) {
       await page.keyboard.press("Shift+Tab");
       await expect(grouping).toBeFocused();
       await expect(grouping).toHaveCSS("outline-width", "2px");
+      for (const item of [grouping, main.getByText(ADVANCED_TERMS.book, { exact: true })]) {
+        expect.soft(await item.evaluate(el => {
+          const r = el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+        }), "Shift+Tab leaves the book title and selector clear").toBe(true);
+      }
       await page.keyboard.press("Tab");
       await expect(retry).toBeFocused();
 
@@ -853,6 +860,55 @@ for (const theme of ["light", "dark"]) {
     });
   }
 }
+
+test("Advanced grouping keeps both actions reachable when a second notice expands", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("https://**/*", route => route.abort());
+  await page.routeWebSocket("wss://**/*", socket => socket.close());
+  await page.goto("/trading/UnitVQ?view=simple");
+  await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+  const warning = page.getByRole("alert").filter({ hasText: SHELL.connectionLabels.unavailable });
+  await expect(warning).toBeVisible();
+  const grouping = main.getByRole("combobox", { name: TERMINAL.grouping });
+  await grouping.selectOption("100");
+  await expect(main.getByText(TERMINAL.deepError)).toBeVisible();
+  await grouping.press("Tab");
+  const retry = main.getByRole("button", { name: SHELL.tryAgain, exact: true });
+  await expect(retry).toBeFocused();
+
+  // Keep the chart notice open while the catalogue finishes its automatic retries.
+  const stack = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+  const front = stack.first().locator("[data-close-button]");
+  await front.hover();
+  await expect(stack.filter({ hasText: MARKET_SWITCH.failed })).toBeVisible({ timeout: 15000 });
+  await expect(stack).toHaveCount(2);
+  await page.mouse.move(1, 1);
+  await expect(stack.first()).toHaveAttribute("data-expanded", "false");
+  const before = (await front.boundingBox())!;
+  await front.hover();
+  await expect(stack.last()).toHaveAttribute("data-expanded", "true");
+  await expect(page.getByText(MARKET_SWITCH.retryHint)).toBeVisible();
+  expect(await front.boundingBox()).toEqual(before);
+  const bar = (await page.locator("nav.sticky").boundingBox())!;
+  for (const control of [retry, grouping, ...await stack.locator("[data-close-button]").all()]) {
+    const clear = await control.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return [r.top + 1, r.bottom - 1].every(y => el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+    });
+    expect.soft(clear, control.toString() + " is clear of the full stack").toBe(true);
+    const box = (await control.boundingBox())!;
+    expect.soft(box.y + box.height).toBeLessThanOrEqual(bar.y);
+  }
+  await expect(retry).toBeFocused();
+  await front.click();
+  await expect(stack).toHaveCount(1);
+  await front.click();
+  await expect(stack).toHaveCount(0);
+  await expect(grouping).toHaveValue("100");
+});
 
 test("Advanced book grouping stays reachable at 320px and large text", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
