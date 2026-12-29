@@ -348,6 +348,9 @@ describe("the Pro terminal", () => {
     expect(range).toBeVisible();
     expect(screen.queryByRole("button", { name: /^Use bid price/ })).toBeNull();
     await user.click(range);
+    expect(screen.getByRole("group", { name: "Bids below 100 VQ" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(screen.queryByRole("dialog")).toBeNull();
     const ask = screen.getByRole("button", { name: TERMINAL.useAsk("100", "VQ") });
     ask.focus();
     await user.keyboard("{ArrowDown}");

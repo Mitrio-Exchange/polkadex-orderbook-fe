@@ -30,6 +30,18 @@ describe("clicking a row", () => {
     }
   });
 
+  it("gives an exact range a bid label and readable size even without display precision", () => {
+    const bound = "0." + "0".repeat(36) + "1";
+    render(<OrderbookSide rows={[{ below: bound, amount: "9007199254740993.25" }]}
+      tone="up" onPick={vi.fn()} quoteTicker="VQ" />);
+    const range = screen.getByRole("group", { name: `Bids below ${bound} VQ` });
+    expect(range).toHaveTextContent(`Below ${bound} VQ`);
+    expect(range).toHaveTextContent("9,007,199,254,740,993.25");
+    expect(range).not.toHaveAttribute("data-book-price");
+    expect(range.tabIndex).toBe(-1);
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   it("describes a bid range without a price action and leaves normal bids selectable", async () => {
     const onPick = vi.fn();
     const boundary = ["0.4", "1.25"];

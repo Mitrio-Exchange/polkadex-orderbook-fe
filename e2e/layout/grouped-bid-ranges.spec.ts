@@ -50,7 +50,12 @@ for (const [width, theme, text] of [[320, "dark", 100], [320, "light", 200], [12
         };
       });
       expect(info).toEqual({ inert: true, fits: true, size: multiple === "10" ? "5" : "7" });
+      const range = main.getByRole("group", { name: `Bids below ${multiple} VQ` });
+      await expect(range).toBeVisible();
       await bound.click();
+      await expect(range).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
       const last = main.getByRole("button", { name: TERMINAL.useBid(multiple === "10" ? "20" : "100", "VQ") });
       await last.focus();
       await page.keyboard.press("ArrowDown");
