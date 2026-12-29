@@ -51,6 +51,8 @@ describe("clicking a row", () => {
     />);
     const label = screen.getByText("Below 0.4 VQ");
     expect(label).toBeVisible();
+    expect(label).toHaveClass("text-up");
+    expect(label.className).toEqual(screen.getByRole("button", { name: "Use bid price 0.4 VQ" }).firstElementChild?.className);
     expect(label.closest("button,[data-book-price]")).toBeNull();
     expect(screen.getByText("9,007,199,254,740,993.50")).toBeVisible();
     expect(screen.queryByText("0.00")).toBeNull();
