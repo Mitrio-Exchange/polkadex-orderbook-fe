@@ -1,11 +1,16 @@
+import { TERMINAL } from "@/copy/terminal";
+import type { BidRange } from "@/lib/trade/advancedSizing";
 import { cn } from "@/ui";
 import { stepped } from "@/lib/format";
 import { fillLabel, fillablePrice, type BookRow } from "@/lib/trading/clickToFill";
 
+type Figure = string | number | null | undefined;
+type Row = Figure[] | { price?: Figure; amount?: Figure; qty?: Figure } | BidRange;
+
 /**
  * One side of the book, clickable.
  *
- * EACH ROW IS A REAL `<button>`, not a div with an onClick. That buys keyboard
+ * Each selectable row is a real `<button>`, not a div with an onClick. That buys keyboard
  * reachability, Enter and Space, and a role screen readers announce - none of
  * which a clickable div has, and all of which a trading control needs.
  *
@@ -20,7 +25,7 @@ export function OrderbookSide({
   pricePlaces,
   sizePlaces,
 }: {
-  rows: any[];
+  rows: Row[];
   tone: "up" | "down";
   onPick: (row: BookRow) => void;
   quoteTicker?: string | null;
@@ -34,6 +39,18 @@ export function OrderbookSide({
     <div className={cn("max-h-[264px] overflow-y-auto", tone === "down" && "flex flex-col-reverse")}>
       <div className="grid shrink-0">
         {rows.map((r, i) => {
+          const grid = "grid grid-cols-2 gap-x-2 items-center px-3 py-0.5 text-xs w-full [overflow-wrap:anywhere]";
+          if ("below" in r) {
+            // A pointer can rest focus here without activating the order
+            // shortcut on Enter. Tab and price navigation skip this group.
+            const places = Math.max(sizePlaces ?? 0, r.amount.split(".")[1]?.length ?? 0);
+            return (
+              <div key={i} role="group" aria-label={TERMINAL.bidsBelow(r.below, quoteTicker)} tabIndex={-1} className={grid}>
+                <span aria-hidden="true" className="mono text-up">{TERMINAL.belowPrice(r.below, quoteTicker)}</span>
+                <span className="text-right mono text-muted">{stepped(r.amount, places)}</span>
+              </div>
+            );
+          }
           const price = Array.isArray(r) ? r[0] : r.price;
           const size = Array.isArray(r) ? r[1] : r.amount ?? r.qty;
           /*
@@ -49,8 +66,6 @@ export function OrderbookSide({
               <span className="text-right mono text-muted">{stepped(size, sizePlaces)}</span>
             </>
           );
-          const grid = "grid grid-cols-2 gap-x-2 items-center px-3 py-0.5 text-xs w-full [overflow-wrap:anywhere]";
-
           if (fillablePrice(r) === null) {
             return (
               <div key={i} className={grid}>

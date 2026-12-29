@@ -27,6 +27,9 @@ function readTerms(market: Market) {
     ? { lot, tick, minimum, baseDecimals, quoteDecimals } : null;
 }
 
+export type BidRange = { below: string; amount: string };
+export type DisplayLevel = string[] | BidRange;
+
 /** Group a display snapshot in integral venue ticks before limiting the visible rows. */
 export function groupLevels(market: Market, rows: string[][], side: "Bid" | "Ask", multiple: 10 | 100) {
   const terms = readTerms(market);
@@ -40,8 +43,19 @@ export function groupLevels(market: Market, rows: string[][], side: "Bid" | "Ask
     const boundary = (side === "Ask" ? price + step - 1n : price) / step * step;
     buckets.set(boundary, (buckets.get(boundary) ?? 0n) + size);
   }
-  return bestLevels(Array.from(buckets, ([price, size]) =>
+  // Only positive bids can fall below the first full step. Keep their
+  // total after the priced bids, without providing a price to select.
+  const low = buckets.get(0n);
+  buckets.delete(0n);
+  const levels: DisplayLevel[] = bestLevels(Array.from(buckets, ([price, size]) =>
     [priceText(price, terms), unitsText(size, terms.baseDecimals)]), side);
+  if (low !== undefined) {
+    const below = priceText(step, terms);
+    // priceText can truncate a repeating fraction. Never state a false bound.
+    if (perLotPrice(below, terms) !== step) return null;
+    levels.push({ below, amount: unitsText(low, terms.baseDecimals) });
+  }
+  return levels;
 }
 
 function fillAtBook(levels: Level[], maxLots: bigint, budget: bigint) {

@@ -34,7 +34,7 @@ import { orderStatusText } from "@/lib/trading/orderStatus";
 import { MARKET_SWITCH } from "@/copy/marketSwitch";
 import { canSubmitAmount, describeAmountProblem, describePriceProblem } from "@/lib/amount/amountInput";
 import { OrderSizingControls } from "@/components/trading/OrderSizingControls";
-import { bestLevels, groupLevels } from "@/lib/trade/advancedSizing";
+import { bestLevels, groupLevels, type DisplayLevel } from "@/lib/trade/advancedSizing";
 import { MarketFinder } from "@/components/trading/MarketFinder";
 import { useSigningGate } from "@/lib/account/useSigningGate";
 import { UnlockModal } from "@/components/account/UnlockModal";
@@ -679,7 +679,7 @@ function GroupedBook({ market, multiple, pick, selector }: {
   );
 }
 
-function BookRows({ market, asks, bids, pick }: { market: Market & { last?: string | number | null }; asks: string[][]; bids: string[][]; pick: (row: BookRow) => void }) {
+function BookRows({ market, asks, bids, pick }: { market: Market & { last?: string | number | null }; asks: DisplayLevel[]; bids: DisplayLevel[]; pick: (row: BookRow) => void }) {
   const props = { onPick: pick, quoteTicker: market.quoteAsset.ticker, pricePlaces: market.quotePrecision, sizePlaces: market.basePrecision };
   return <>
     <OrderbookSide rows={asks} tone="down" {...props} />
