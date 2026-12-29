@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { DAY_FIGURES } from "../../src/copy/dayFigures";
+import { TERMS } from "../../src/copy/terms";
 import { MARKET_SWITCH } from "../../src/copy/marketSwitch";
 
 test("loads the demo and all seven font faces from a nested release directory with external services blocked", async ({ page, baseURL }) => {
@@ -416,14 +418,14 @@ for (const width of [320, 1280]) {
     const retry = main.getByRole("button", { name: MARKET_SWITCH.retry });
     await expect(main.getByText(MARKET_SWITCH.loading)).toBeVisible();
     await expect.poll(() => methods).toEqual(["GET"]);
-    await main.getByRole("button", { name: "Advanced", exact: true }).click();
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
     for (let attempt = 1; attempt <= 2; attempt++) {
       await expect(main.getByText(MARKET_SWITCH.loading)).toBeVisible();
       await page.clock.fastForward(15_001);
       await expect(main.getByText(MARKET_SWITCH.failed)).toBeVisible({ timeout: 1500 });
       await expect(main.getByText(MARKET_SWITCH.none)).toHaveCount(0);
       await expect(main.getByRole("combobox", { name: MARKET_SWITCH.label })).toHaveValue("UnitVQ");
-      await expect(main.getByText("Last", { exact: true }).locator("..")).toHaveText("Last-");
+      await expect(main.getByText(DAY_FIGURES.last, { exact: true }).locator("..")).toHaveText(`${DAY_FIGURES.last}-`);
       await expect(retry).toBeEnabled();
       if (attempt === 1) {
         if (width === 320) await retry.click();
