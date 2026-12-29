@@ -623,16 +623,25 @@ test("Advanced option targets fit at 320px and large text", async ({ page }) => 
       // Compare each pair in one layout, both now and after the resize observer.
       const caption = page.getByText(ORDER_OPTIONS.tif, { exact: true });
       const samples = await tif.evaluate(async (control, label) => {
-        const measure = () => ({
-          top: control.getBoundingClientRect().top,
-          bottom: label.getBoundingClientRect().bottom,
-        });
+        const measure = () => {
+          const box = label.getBoundingClientRect();
+          return {
+            top: control.getBoundingClientRect().top, bottom: box.bottom,
+            width: box.width, height: box.height,
+            visible: label.isConnected && getComputedStyle(label).visibility === "visible",
+          };
+        };
         const first = measure();
         await new Promise(requestAnimationFrame);
         await new Promise(requestAnimationFrame);
         return [first, measure()];
       }, await caption.elementHandle());
-      for (const sample of samples) expect.soft(sample.top).toBeGreaterThanOrEqual(sample.bottom);
+      for (const sample of samples) {
+        expect.soft(sample.visible).toBe(true);
+        expect.soft(sample.width).toBeGreaterThan(0);
+        expect.soft(sample.height).toBeGreaterThan(0);
+        expect.soft(sample.top).toBeGreaterThanOrEqual(sample.bottom);
+      }
     }
     for (const target of [tif, expiry, label]) {
       const box = (await target.boundingBox())!;
