@@ -28,6 +28,26 @@ for (const [width, size, theme] of [[1280, 100, "dark"], [320, 100, "light"], [3
     expect.soft(message.x + message.width).toBeLessThanOrEqual(width);
     expect.soft(message.y + message.height).toBeLessThanOrEqual(720);
     await expect(warning).toContainText(/waiting trades.*History/i);
+    // Clicking Advanced may have scrolled the warning out of view at large text.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const connect = page.getByRole("banner").getByRole("button", { name: TERMS.connectWallet });
+    await connect.focus();
+    await expect(connect).toBeFocused();
+    await expect.soft.poll(async () => {
+      const band = (await warning.boundingBox())!;
+      const button = (await connect.boundingBox())!;
+      const box = (await notice.boundingBox())!;
+      const close = (await notice.locator("[data-close-button]").boundingBox())!;
+      return Math.min(box.y, close.y) >= band.y + band.height
+        && box.y + box.height <= 720
+        && (box.y >= button.y + button.height || box.y + box.height <= button.y);
+    }, { timeout: 900 }).toBe(true);
+    const close = notice.locator("[data-close-button]");
+    await close.focus();
+    await expect(close).toBeFocused();
+    await close.press("Enter");
+    await expect(notice).toHaveCount(0);
+    await expect(warning).toBeVisible();
   });
 }
 
