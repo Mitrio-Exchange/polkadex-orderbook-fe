@@ -733,6 +733,63 @@ test("signed-out shortcut help describes price selection without offering review
   expect(await help.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= 320)).toBe(true);
 });
 
+for (const [width, size] of [[320, 100], [320, 200], [1280, 100], [1280, 200]] as const) {
+  test(`Advanced keyboard focus clears navigation at ${width}px and ${size}% text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.goto("/trading/UnitVQ?view=simple");
+    await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "No connection" })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const form = main.getByRole("group", { name: TERMINAL.buyForm, exact: true });
+    const price = form.getByRole("textbox", { name: /Price/ });
+    const amount = form.getByRole("textbox", { name: /Amount/ });
+    const expires = form.getByRole("combobox", { name: ORDER_OPTIONS.expires });
+    const duration = form.getByRole("combobox", { name: ORDER_OPTIONS.tif });
+    const post = form.getByRole("checkbox", { name: ORDER_OPTIONS.postOnly });
+    await price.evaluate(el => el.scrollIntoView({ block: "center" }));
+    await price.fill("0.80");
+    for (const [key, controls] of [
+      ["Tab", [duration, post, expires, amount]],
+      ["Shift+Tab", [expires, post, duration, price]],
+    ] as const) {
+      for (const control of controls) {
+        await page.keyboard.press(key);
+        await expect(control).toBeFocused();
+        if (control === post || control === duration) continue;
+        const field = control === price ? "Price" : control === amount ? "Amount" : ORDER_OPTIONS.expires;
+        const clear = await control.evaluate(async el => {
+          // Let the sticky header and the notice respond to keyboard scrolling.
+          await new Promise(requestAnimationFrame);
+          await new Promise(requestAnimationFrame);
+          const box = el.getBoundingClientRect();
+          return box.top >= 4 && box.bottom <= innerHeight - 4 && [box.top + 1, box.bottom - 1].every(y =>
+            document.elementFromPoint(box.left + box.width / 2, y) === el);
+        });
+        expect.soft(clear, key + " reaches the whole " + field + " field").toBe(true);
+      }
+    }
+    // A trader can scroll the price up under the sticky header while reading the duration.
+    await duration.focus();
+    await price.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 2));
+    await page.keyboard.press("Shift+Tab");
+    await expect(price).toBeFocused();
+    await expect.poll(() => price.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      const header = document.querySelector("header")!.getBoundingClientRect();
+      return box.top >= Math.max(0, header.bottom) + 4 &&
+        document.elementFromPoint(box.left + box.width / 2, box.top + 1) === el;
+    }), { timeout: 800 }).toBe(true);
+    await expect(price).toHaveValue("0.80");
+    await expect(amount).toHaveValue("");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+}
+
 test("Advanced option targets fit at 320px and large text", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto("/trading/UnitVQ?view=simple");

@@ -38,8 +38,8 @@ export function OrderOptions({ value, onChange }: { value: Partial<Options>; onC
         <span className="text-muted">{O.expires}</span>
         <select aria-label={O.expires} aria-describedby={o.expiry !== "never" ? expiryHelp : undefined}
           value={o.expiry} disabled={o.tif !== "gtc"} onChange={(e) => set({ expiry: e.target.value as Options["expiry"] })}
-          className="min-h-[44px] max-w-full bg-surface-2 border border-border rounded-lg px-2 py-1.5 text-xs disabled:opacity-50">
-          {EXPIRIES.map((x) => <option key={x} value={x}>{O.expiries[x]}</option>)}
+          className="advanced-entry min-h-[44px] max-w-full bg-surface-2 border border-border rounded-lg px-2 py-1.5 text-xs text-text disabled:opacity-50 [color-scheme:dark] [[data-theme=light]_&]:[color-scheme:light]">
+          {EXPIRIES.map((x) => <option key={x} value={x} className="bg-surface-2 text-text">{O.expiries[x]}</option>)}
         </select>
       </label>
       {o.expiry !== "never" && <p id={expiryHelp} className="text-muted">{O.expiresHelp}</p>}

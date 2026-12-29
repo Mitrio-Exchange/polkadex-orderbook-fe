@@ -3,6 +3,7 @@ import { scopedKey } from "@/config/activeNetwork";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { AMOUNT_INPUT } from "@/copy/amountInput";
 import { TERMS } from "@/copy/terms";
 import { ORDER_OPTIONS as O } from "@/copy/orderOptions";
 import { MARKET_SWITCH } from "@/copy/marketSwitch";
@@ -567,6 +568,38 @@ describe("an Advanced limit order's options", () => {
     expect(review.getByText(O.tifs[choice])).toBeVisible();
     expect(review.queryByText(O.expiries.never)).not.toBeInTheDocument();
     expect(review.queryByText(O.expires)).not.toBeInTheDocument();
+    expect(state.place).not.toHaveBeenCalled();
+  });
+
+  it("keeps decimal corrections and expiry selection in the draft even with quick placement enabled", async () => {
+    openQuick(); await toPro();
+    const price = screen.getByRole("textbox", { name: /Price/ });
+    const amount = screen.getByRole("textbox", { name: /Amount/ });
+    const expiry = screen.getByRole("combobox", { name: O.expires });
+    for (const [field, value, error] of [
+      [price, "0.8000", AMOUNT_INPUT.price.format],
+      [amount, "12.30", AMOUNT_INPUT.amount.format],
+    ] as const) {
+      expect(field).toHaveValue("");
+      expect(field).toHaveAttribute("inputmode", "decimal");
+      await userEvent.type(field, "1..2");
+      expect(field).toHaveAttribute("aria-invalid", "true");
+      expect(field).toHaveAccessibleDescription(error);
+      await userEvent.clear(field);
+      await userEvent.type(field, value);
+      expect(field).toHaveFocus();
+      expect(field).not.toHaveAttribute("aria-invalid");
+      expect(field).toHaveValue(value);
+    }
+    await userEvent.selectOptions(expiry, "10m");
+    await userEvent.tab();
+    expect(amount).toHaveFocus();
+    expect(expiry).toHaveValue("10m");
+    expect(expiry).toHaveAccessibleDescription(O.expiresHelp);
+    expect(price).toHaveValue("0.8000");
+    expect(amount).toHaveValue("12.30");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(state.unlock).not.toHaveBeenCalled();
     expect(state.place).not.toHaveBeenCalled();
   });
 

@@ -915,7 +915,7 @@ function LabeledInput({
   return (
     <div>
       <label htmlFor={id} className="block text-xs [overflow-wrap:anywhere] text-muted mb-1">{label}</label>
-      <Input id={id} aria-invalid={problem ? true : undefined} aria-describedby={problem ? errorId : undefined}
+      <Input id={id} className="advanced-entry" aria-invalid={problem ? true : undefined} aria-describedby={problem ? errorId : undefined}
         inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} placeholder="0.00" autoFocus={autoFocus} />
       {problem && (
         <p id={errorId} role="alert" className="text-xs [overflow-wrap:anywhere] text-failure mt-1">
