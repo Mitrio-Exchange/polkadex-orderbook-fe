@@ -180,6 +180,7 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
 
   const line =
     fieldLine(quote, side, coins) ?? (tried && quote.kind === "empty" ? { text: T.typeANumber, blocks: true } : null);
+  const belowMinimum = quote.kind === "below-min" || quote.kind === "below-lot";
   const ready = quote.kind === "ok" && !line?.blocks;
   // People write amounts their own way; when we had to read separators, say how we read it.
   const readBack = amount && /[,\s]/.test(typed) ? T.readAs(amountText(amount, payPlaces, "nearest")) : null;
@@ -322,7 +323,7 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
                 placeholder="0"
                 aria-invalid={Boolean(line?.blocks)}
                 aria-describedby={`${sideId}-amount-line`}
-                className="flex-[1_1_5ch] min-w-0 max-w-full bg-transparent text-3xl font-bold mono outline-none focus-visible:outline-accent-2 placeholder:text-muted"
+                className="flex-[1_1_5ch] min-w-0 max-w-full bg-transparent text-3xl font-bold mono simple-amount placeholder:text-muted"
               />
               <span className="text-lg font-semibold">{payCoin}</span>
             </span>
@@ -356,7 +357,9 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
         <div id={`${sideId}-amount-line`} className="text-sm min-h-[1.25rem] flex flex-col gap-1">
           {readBack && <span className="text-muted">{readBack}</span>}
           {line && (
-            <span role={line.blocks ? "alert" : undefined} className={line.blocks ? "text-failure" : "text-muted"}>
+            <span role={line.blocks ? "alert" : undefined} className={belowMinimum
+              ? "border-l-2 border-attention/45 pl-2 text-text"
+              : line.blocks ? "text-failure" : "text-muted"}>
               {line.text}
             </span>
           )}
@@ -518,7 +521,7 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
   );
 }
 
-const resultLink = "inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-sm text-accent-2 underline";
+const resultLink = "inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-sm text-text underline";
 
 export function Result({
   result,
@@ -541,7 +544,7 @@ export function Result({
       <div
         className={cn(
           "w-14 h-14 rounded-full grid place-items-center text-2xl font-bold",
-          v.tone === "good" ? "bg-success/15 text-success" : v.tone === "warn" ? "bg-accent/15 text-accent-2" : "bg-failure/15 text-failure"
+          v.tone === "good" ? "bg-success/12 text-success" : v.tone === "warn" ? "bg-attention/12 text-text" : "bg-failure/12 text-failure"
         )}
         aria-hidden
       >

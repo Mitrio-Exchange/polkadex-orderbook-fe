@@ -125,6 +125,32 @@ it.each(["buy", "sell"])("gives the %s price guard a full touch target without p
   expect(state.mutateAsync).not.toHaveBeenCalled();
 });
 
+it.each([["buy", "1"], ["sell", "1"], ["sell", "0.01"]])("distinguishes the %s minimum for %s from invalid input", async (side, amount) => {
+  const user = userEvent.setup();
+  open();
+  if (side === "sell") await user.click(screen.getByRole("tab", { name: T.sell }));
+  const field = screen.getByRole("textbox");
+  await user.type(field, amount);
+  const warning = screen.getByRole("alert");
+  expect(warning).toBeVisible();
+  expect(field).toHaveAccessibleDescription(expect.stringContaining(warning.textContent!));
+  expect(field).toHaveAttribute("aria-invalid", "true");
+  expect.soft(warning).toHaveClass("border-l-2", "border-attention/45", "text-text");
+  expect.soft(warning).not.toHaveClass("border-attention");
+  expect.soft(warning).not.toHaveClass("text-failure");
+  await user.clear(field);
+  await user.type(field, "abc");
+  const invalid = screen.getByText(T.typeANumber);
+  expect(invalid).toHaveClass("text-failure");
+  expect(invalid).not.toHaveClass("border-attention");
+  expect(invalid).not.toHaveClass("border-attention/45");
+  await user.clear(field);
+  await user.type(field, "30");
+  expect(field).toHaveAttribute("aria-invalid", "false");
+  expect(screen.queryByText(T.typeANumber)).toBeNull();
+  expect(state.mutateAsync).not.toHaveBeenCalled();
+});
+
 describe("Simple tab accessibility", () => {
   it("names the choice and links both tabs to the amount panel labelled by the selected tab", async () => {
     const user = userEvent.setup();
@@ -277,6 +303,9 @@ describe("buying with the Simple view", () => {
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: T.buyButton("PDEX") }));
     expect(await screen.findByText("You bought 37.0258 PDEX for 29.68 USDT.")).toBeInTheDocument();
     expect(screen.getByText(/We could not read your funds/)).toBeInTheDocument();
+    const result = within(screen.getByRole("dialog"));
+    expect.soft(result.getByText("✓")).toHaveClass("bg-success/12", "text-success");
+    expect(result.getByText("✓")).toHaveAttribute("aria-hidden", "true");
     await userEvent.click(screen.getByRole("button", { name: T.done }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument(); expect(state.mutateAsync).toHaveBeenCalledTimes(1);
   });
@@ -303,6 +332,10 @@ describe("buying with the Simple view", () => {
     await userEvent.click(screen.getByRole("button", { name: label }));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: label }));
     expect(await screen.findByText(T.unknownResult)).toBeInTheDocument();
+    const result = within(screen.getByText(T.unknownResult).closest('[role="status"]') as HTMLElement);
+    expect.soft(result.getByText("!")).toHaveClass("bg-attention/12", "text-text");
+    expect(result.getByText("!")).toHaveAttribute("aria-hidden", "true");
+    expect.soft(result.getByRole("link", { name: T.viewHistory })).toHaveClass("text-text", "underline");
     expect(screen.queryByText(side === "buy" ? T.failedBuy : T.failedSell)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: T.tryAgain })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: D.manage })).not.toBeInTheDocument();
@@ -325,6 +358,9 @@ describe("buying with the Simple view", () => {
     await userEvent.click(screen.getByRole("button", { name: label }));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: label }));
     const result = within((await screen.findByText(side === "buy" ? T.failedBuy : T.failedSell)).closest('[role="status"]') as HTMLElement);
+    expect.soft(result.getByText("×")).toHaveClass("bg-failure/12", "text-failure");
+    expect(result.getByText("×")).toHaveAttribute("aria-hidden", "true");
+    expect.soft(result.getByRole("link", { name: new RegExp(destination) })).toHaveClass("text-text", "underline");
     expect(result.getByRole("link", { name: new RegExp(destination) })).toHaveAttribute("href", href);
     expect(result.getByRole("link", { name: new RegExp(destination) })).toHaveClass("min-h-[44px]", "min-w-[44px]");
     expect(result.queryByText(/still updating|internal detail/i)).toBeNull();
@@ -480,6 +516,7 @@ describe("buying with the Simple view", () => {
     const review = within(screen.getByRole("dialog"));
     expect(review.getByText(D.reason.missingKey)).toBeInTheDocument();
     expect(review.getByRole("link", { name: D.manage })).toBeInTheDocument();
+    expect.soft(review.getByRole("link", { name: D.manage })).toHaveClass("text-text", "underline");
     expect(review.getByRole("button", { name: T.buyButton("PDEX") })).toBeDisabled();
     expect(state.mutateAsync).not.toHaveBeenCalled();
   });

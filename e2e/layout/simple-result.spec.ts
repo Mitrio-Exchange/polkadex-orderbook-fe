@@ -36,3 +36,50 @@ for (const [width, text] of [[320, 100], [390, 200]]) {
     });
   }
 }
+
+for (const theme of ["dark", "light"]) {
+  for (const [width, size] of [[320, 200], [1280, 100]]) {
+    test(`Simple outcome colours and recovery links in ${theme} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      for (const [reason, icon, token, link] of [
+        ["traded", "✓", "success", null],
+        ["lost", "!", "attention", SIMPLE_TRADE.viewHistory],
+        ["InsufficientFunds", "×", "failure", TERMS.funds],
+        ["OutOfScopeMarket", "×", "failure", DEVICE_TRADE.manage],
+      ] as const) {
+        await page.goto(`/e2e/layout/index.html?result=${reason}&text=${size}`);
+        await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+        const dialog = page.getByRole("dialog");
+        const done = dialog.getByRole("button", { name: SIMPLE_TRADE.done });
+        await expect(done).toBeFocused();
+        await page.evaluate(() => document.fonts.ready);
+        const mark = dialog.getByText(icon, { exact: true });
+        await expect(mark).toBeVisible();
+        const colors = await mark.evaluate((el, name) => {
+          const style = getComputedStyle(el);
+          const sample = document.createElement("span");
+          sample.style.backgroundColor = `color-mix(in srgb, var(--${name}) 12%, transparent)`;
+          sample.style.color = name === "attention" ? "var(--text)" : `var(--${name})`;
+          el.append(sample);
+          const expected = getComputedStyle(sample);
+          const pair = { actual: [style.backgroundColor, style.color], expected: [expected.backgroundColor, expected.color] };
+          sample.remove();
+          return pair;
+        }, token);
+        expect.soft(colors.actual, reason).toEqual(colors.expected);
+        if (link) {
+          const action = dialog.getByRole("link", { name: link, exact: true });
+          const text = await dialog.evaluate(el => getComputedStyle(el).color);
+          await expect.soft(action).toHaveCSS("color", text, { timeout: 500 });
+          await expect(action).toHaveCSS("text-decoration-line", "underline");
+          if (reason === "lost") {
+            await page.keyboard.press("Tab");
+            await expect(action).toBeFocused();
+            await expect(dialog.getByRole("button", { name: SIMPLE_TRADE.tryAgain })).toHaveCount(0);
+          }
+        }
+        expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      }
+    });
+  }
+}

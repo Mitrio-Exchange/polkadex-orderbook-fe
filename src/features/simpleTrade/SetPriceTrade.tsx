@@ -89,7 +89,7 @@ export function SetPriceTrade({ market, source, replaces, onClose, onDone, onApp
     {!deviceProblem && problem(quote) && <p role="alert" className="text-sm text-failure">{problem(quote)}</p>}
     {!connected ? <Button full onClick={() => onToogleConnectExtension(true)}>{T.connect}</Button> : !deviceProblem && <>
       {problem(quote) && <Button full variant="secondary" onClick={checkFunds}>{T.checkFunds}</Button>}
-      {quote && pricedFundsProblem(quote.pay, free) === "short" && <Link className="text-accent-2 underline" to={depositLink(asset?.id)}>{T.addFunds}</Link>}
+      {quote && pricedFundsProblem(quote.pay, free) === "short" && <Link className="text-text underline" to={depositLink(asset?.id)}>{T.addFunds}</Link>}
     </>}
     <OrderReadinessStatus readiness={readiness} />
   </>;
@@ -148,7 +148,7 @@ function PricedResult({ stage, side, onDone, onEdit }: {
     </div>
     <DeviceTradeHelp issue={deviceProblem} fromNode showMessage={false} />
     {!("error" in result) && !uncertain && result.balanceTarget && <ResultBalances target={result.balanceTarget} />}
-    <Link className="text-accent-2 underline" to={historyLink(HISTORY_TAB.orders, { check: uncertain })}>{T.orders}</Link>
+    <Link className="text-text underline" to={historyLink(HISTORY_TAB.orders, { check: uncertain })}>{T.orders}</Link>
     <Button full onClick={onDone}>{S.done}</Button>
     {view.tone === "bad" && (!deviceProblem || canEditDeviceFailure(deviceProblem)) && <Button full variant="secondary" onClick={onEdit}>{T.edit}</Button>}
   </>;

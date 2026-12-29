@@ -4,7 +4,7 @@ import type { DeviceProblem } from "@/lib/trade/deviceProblem";
 import { WALLET } from "@/lib/routes/wallet";
 import { Button } from "@/ui";
 
-const helpLink = "flex min-h-[44px] min-w-[44px] items-center justify-center text-accent-2 underline";
+const helpLink = "flex min-h-[44px] min-w-[44px] items-center justify-center text-text underline";
 
 /** Navigation and explicit reads only. Never sets up, expands or replaces a key. */
 export function DeviceTradeHelp({ issue, fromNode = false, showMessage = true, onCheckFunds }: {

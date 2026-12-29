@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { HashRouter, MemoryRouter } from "react-router-dom";
 import FileSaver from "file-saver";
 import { describe, expect, it, vi } from "vitest";
+import { TRADE_VIEW } from "@/copy/tradeView";
 import { WalletDraftFile } from "./WalletDraftFile";
 
 vi.mock("file-saver", () => ({ default: { saveAs: vi.fn() } }));
@@ -28,6 +29,7 @@ describe("restoring an unsigned draft", () => {
       render(<HashRouter><WalletDraftFile venue={venue} market={market} draft={{ side: "sell", typed: "123.45" }}
         onApply={vi.fn()} /></HashRouter>);
       await userEvent.click(screen.getByText("Move a draft to your wallet browser"));
+      expect.soft(screen.getByText(TRADE_VIEW.file.title)).toHaveClass("text-text", "underline");
       const link = screen.getByRole("link", { name: /market link/i }) as HTMLAnchorElement;
       expect(link.href).toBe(window.location.origin + "/release/index.html#/trading/base-quote?view=simple");
       expect(link.target).toBe("_blank");

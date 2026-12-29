@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { WAITING_TRADES } from "../../src/copy/waitingTrades";
 import { DEFAULTNOTIFICATIONNAME } from "../../src/core/providers/public/settings/constants";
 import { HISTORY_TAB, historyLink } from "../../src/lib/routes/history";
 import { readFile } from "node:fs/promises";
@@ -1737,6 +1738,48 @@ test.describe("grouped notices in storage", () => {
         await page.keyboard.press("Escape");
         await expect(bell(0)).toBeFocused();
         expect(await stored()).toEqual([]);
+      });
+    }
+  }
+});
+
+test.describe("Simple amount and waiting controls", () => {
+  test.use({ hasTouch: true, reducedMotion: "reduce" });
+  for (const theme of ["light", "dark"]) {
+    for (const [width, size] of [[320, 200], [1280, 100]]) {
+      test(`Simple amount focus and waiting actions in ${theme} at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 820 });
+        await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+        await page.goto("/trading/UnitVQ?view=simple");
+        const main = page.getByRole("main");
+        const amount = main.getByRole("textbox").first();
+        await expect(amount).toBeVisible();
+        await page.evaluate(async value => {
+          document.documentElement.style.fontSize = value + "%";
+          await document.fonts.ready;
+        }, size);
+        const buy = main.getByRole("tab", { name: SIMPLE_TRADE.buy, exact: true });
+        await buy.focus();
+        await page.keyboard.press("Tab");
+        await expect(amount).toBeFocused();
+        await page.keyboard.type("12.3");
+        const ring = await amount.evaluate(el => {
+          const css = getComputedStyle(el);
+          return { outline: css.outline, color: css.color, shadow: css.boxShadow };
+        });
+        expect.soft(ring.outline).toBe(`2px solid ${ring.color}`);
+        expect.soft(ring.shadow).toContain("rgba(230, 0, 122, 0.2)");
+        const show = main.getByRole("button", { name: WAITING_TRADES.show });
+        const text = await main.evaluate(el => getComputedStyle(el).color);
+        await expect.soft(show).toHaveCSS("color", text, { timeout: 500 });
+        await expect(show).toHaveCSS("text-decoration-line", "underline");
+        await show.tap();
+        const hide = main.getByRole("button", { name: WAITING_TRADES.hide });
+        await expect.soft(hide).toHaveCSS("color", text, { timeout: 500 });
+        await hide.tap();
+        await expect(amount).toHaveValue("12.3");
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       });
     }
   }

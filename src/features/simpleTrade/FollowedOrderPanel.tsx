@@ -65,7 +65,7 @@ function ScopedPanel({ storageKey, scope, account, genesis, market, visible, onF
         ? <PastOrderLookup url={indexerSetting.url} genesis={genesis} account={account} market={market} choice={choice} />
         : <>
           {!reference.unreadable && <p>{T.pastNoIndex}</p>}
-          <Link className="text-accent-2 underline" to={historyLink(HISTORY_TAB.orders)}>{T.history}</Link>
+          <Link className="text-text underline" to={historyLink(HISTORY_TAB.orders)}>{T.history}</Link>
         </>}
     </div>}
     {children(storageKey ? follow : undefined)}

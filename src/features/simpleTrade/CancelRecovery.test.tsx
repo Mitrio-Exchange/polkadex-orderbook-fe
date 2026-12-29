@@ -107,6 +107,7 @@ it("offers device recovery when every remaining check is blocked", async () => {
   close.focus();
   fireEvent.click(close);
   await waitFor(() => expect(close).not.toBeInTheDocument());
+  expect.soft(screen.getByRole("link")).toHaveClass("text-text", "underline");
   expect(screen.getByRole("link")).toHaveFocus();
 });
 

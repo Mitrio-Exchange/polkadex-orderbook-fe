@@ -354,6 +354,8 @@ describe("waiting trades inside Simple", () => {
           fireEvent.click(await screen.findByRole("button", { name: "Follow order 14" }));
           expect(screen.getByText("Order reference file")).toHaveFocus();
           expect(screen.getByText("Followed order 14")).toBeVisible();
+          expect.soft(screen.getByText(T.reference.title)).toHaveClass("text-text", "underline");
+          expect.soft(screen.getByRole("link", { name: T.history })).toHaveClass("text-text", "underline");
           expect(screen.getByRole("link", { name: T.history })).toHaveAttribute("href", "/wallet/activity?tab=orders");
           vi.mocked(FileSaver.saveAs).mockImplementationOnce(() => { throw Error("disk"); });
           fireEvent.click(screen.getByRole("button", { name: "Save order reference" }));
@@ -981,6 +983,7 @@ describe("waiting trades inside Simple", () => {
     expect(screen.getByText(T.source)).toBeInTheDocument();
     expect(screen.getByText(T.missing)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: T.manage })).toHaveAttribute("href", "/wallet/activity?tab=open");
+    expect.soft(screen.getByRole("link", { name: T.manage })).toHaveClass("text-text", "underline");
     expect(screen.getByText(T.draft)).toBeInTheDocument(); expect(mock.gate).not.toHaveBeenCalled();
   });
   it("has distinct loading, failed and complete-empty states, with explicit retry", async () => {
