@@ -194,3 +194,42 @@ for (const theme of ["light", "dark"]) {
     }
   }
 }
+
+for (const [width, theme] of [[320, "light"], [1280, "dark"]] as const) {
+  test(`Advanced book overflow reveals hidden bids and ranges at ${width}px with double text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await page.route("**/layout-depth", route => route.fulfill({ json: {
+      asks: [["201", "3"]], bids: [["100", "9007199254740993.000000000000000001"], ["3", "0.125"]],
+    } }));
+    await page.goto("/e2e/layout/index.html?connected&longBook&recoverDepth&sizingBalance=long&text=200");
+    await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    const grouping = main.getByRole("combobox", { name: TERMINAL.grouping });
+    const best = main.getByRole("button", { name: TERMINAL.useBid("100", "VQ"), exact: true });
+    const below = main.getByText(/more bids below/i);
+    const above = main.getByText(/more bids above/i);
+    for (const step of ["1", "10", "100"]) {
+      if (step !== "1") {
+        await grouping.selectOption(step);
+        await main.getByRole("button", { name: SHELL.tryAgain, exact: true }).click();
+      }
+      const next = step === "1"
+        ? main.getByRole("button", { name: TERMINAL.useBid("3", "VQ"), exact: true })
+        : main.getByRole("group", { name: TERMINAL.bidsBelow(step, "VQ") });
+      await expect(next).toBeAttached();
+      await page.evaluate(() => document.fonts.ready);
+      await best.focus();
+      await expect(best).toBeInViewport();
+      await expect(next).not.toBeInViewport();
+      await expect.soft(below, step + "x hides a bid or range below the best bid").toBeVisible({ timeout: 500 });
+      await expect(above).toHaveCount(0);
+      await expect(main.getByText(/more asks (above|below)/i)).toHaveCount(0);
+      await next.scrollIntoViewIfNeeded();
+      await expect(next).toBeInViewport();
+      await expect.soft(above, step + "x now hides the top of the best bid").toBeVisible({ timeout: 500 });
+      await expect(below).toHaveCount(0);
+      if (step !== "1") await expect(next).not.toHaveAttribute("data-book-price");
+    }
+  });
+}
