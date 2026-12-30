@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { HELP } from "@/copy/help";
@@ -148,4 +148,78 @@ it("does not open the keyboard when Show all topics is clicked with a pointer", 
   await userEvent.click(screen.getByRole("button", { name: HELP.all }));
   expect(screen.getByRole("link", { name: HELP.restore })).toBeVisible();
   expect(screen.getByRole("searchbox", { name: HELP.search })).not.toHaveFocus();
+});
+
+it.each([
+  ["production", "/help?topic=constructor", "general", "General help", "web", "Website", false],
+  ["ipfs", "/nested/#/help?topic=funds", "funds", "Coins held for trades", "ipfs", "IPFS copy", true],
+] as const)("explains the reviewed values before copying in %s", async (mode, path, topic, title, hosting, site, online) => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  const browser = { ...navigator, clipboard: { writeText }, onLine: online as boolean };
+  vi.stubGlobal("navigator", browser);
+  window.history.replaceState(null, "", path);
+  render(<AppRouter mode={mode}><p>Live exchange</p></AppRouter>);
+  expect(screen.queryByRole("term")).toBeNull();
+  expect(screen.queryByRole("button", { name: HELP.copy })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: HELP.review }));
+  expect(writeText).not.toHaveBeenCalled();
+  const report = JSON.stringify({ topic, hosting, browserOnline: online }, null, 2);
+  expect(screen.getByLabelText(HELP.preview).textContent).toBe(report);
+  const checkValues = () => {
+    const terms = screen.getAllByRole("term");
+    expect(terms.map(term => term.textContent)).toEqual(["Help topic", "Site type", "Browser connection"]);
+    expect(terms.map(term => term.nextElementSibling?.textContent)).toEqual([title, site, online ? "Online" : "Offline"]);
+    for (const term of terms) expect(term.nextElementSibling?.tagName).toBe("DD");
+  };
+  checkValues();
+  browser.onLine = !online;
+  fireEvent.click(screen.getByRole("button", { name: HELP.copy }));
+  expect(await screen.findByText(HELP.copied)).toBeVisible();
+  expect(writeText).toHaveBeenCalledExactlyOnceWith(report);
+  checkValues();
+});
+
+it("offers manual selection of the exact text on refusal and clears the review with its topic", async () => {
+  vi.stubGlobal("navigator", { ...navigator, onLine: true, clipboard: undefined });
+  openHelp("?topic=waits");
+  fireEvent.click(screen.getByRole("button", { name: HELP.review }));
+  expect(screen.getByRole("heading", { name: "Support details" })).toHaveFocus();
+  const text = screen.getByLabelText(HELP.preview);
+  expect(text).not.toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: HELP.copy }));
+  expect(await screen.findByText(HELP.copyFailed)).toBeVisible();
+  expect(text).toBeVisible();
+  expect(text).toHaveAttribute("readonly");
+  fireEvent.click(screen.getByText("Exact text to copy"));
+  expect(text).not.toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: HELP.copy }));
+  expect(text).toBeVisible();
+  expect(text).toHaveValue(JSON.stringify({ topic: "waits", hosting: "web", browserOnline: true }, null, 2));
+  fireEvent.click(screen.getByRole("button", { name: HELP.all }));
+  expect(screen.queryByLabelText(HELP.preview)).toBeNull();
+  expect(screen.queryByRole("term")).toBeNull();
+  expect(screen.queryByText(HELP.copyFailed)).toBeNull();
+});
+
+it("ignores duplicate Copy and a late completion after reviewing a changed browser connection", async () => {
+  let finish!: () => void;
+  const writeText = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
+  const browser = { ...navigator, onLine: true, clipboard: { writeText } };
+  vi.stubGlobal("navigator", browser);
+  openHelp("?topic=setup");
+  const review = screen.getByRole("button", { name: HELP.review });
+  fireEvent.click(review);
+  const copy = screen.getByRole("button", { name: HELP.copy });
+  fireEvent.click(copy);
+  fireEvent.click(copy);
+  expect.soft(writeText).toHaveBeenCalledTimes(1);
+  expect.soft(copy).toHaveAttribute("aria-disabled", "true");
+  expect.soft(screen.queryByText("Copying details...")).toBeInTheDocument();
+  browser.onLine = false;
+  fireEvent.click(review);
+  await act(async () => finish());
+  expect(screen.queryByText(HELP.copied)).toBeNull();
+  expect(screen.getByText("Offline")).toBeVisible();
+  expect(screen.getByLabelText(HELP.preview).textContent).toContain('"browserOnline": false');
+  expect(screen.getByRole("button", { name: HELP.copy })).not.toHaveAttribute("aria-disabled", "true");
 });

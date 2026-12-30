@@ -121,11 +121,14 @@ for (const width of [320, 1280]) {
             await expect.soft(search).toBeFocused({ timeout: 500 });
             await expect(search).toHaveValue("");
             await page.getByRole("button", { name: HELP.review }).click();
+            await page.getByText(HELP.exact, { exact: true }).click();
             const preview = page.getByLabel(HELP.preview);
+            await expect(preview).toBeVisible();
             const details = await preview.textContent();
             await page.addStyleTag({ content: "html { font-size: 200% !important }" });
             await page.evaluate(() => document.fonts.ready);
             await expect(preview).toHaveText(details!);
+            expect(await preview.evaluate(node => node.clientWidth)).toBeGreaterThan(0);
             expect.soft(await preview.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
             expect.soft(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
             const externalLink = page.locator('main a[href^="https://"]').first();
