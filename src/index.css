@@ -308,6 +308,24 @@ body {
 /* At very large text sizes keep the first sentence above Done.
    Use the available line width when the title fits only a few words. */
 @container (max-width: 7rem) {
+  /* A short sheet at very large text needs the full refusal and the
+     History instruction. Reuse Done's padding for the cue, including
+     when the content just fits, so measuring never changes overflow. */
+  .simple-result > .result-mark,
+  .simple-result[data-overflow] > .result-mark {
+    width: 64px;
+    font-size: 48px;
+  }
+  .simple-result > .result-footer {
+    padding-block: 24px 8px;
+  }
+  .simple-result .result-footer .primary-action {
+    min-height: 44px;
+    padding-block: 4px;
+  }
+  .simple-result > a {
+    line-height: 1.2;
+  }
   .simple-result > p:first-of-type {
     font-size: clamp(0.8125rem, 19cqi, 1.125rem);
     line-height: 1.15;
