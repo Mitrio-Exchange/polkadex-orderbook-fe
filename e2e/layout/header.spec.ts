@@ -397,7 +397,7 @@ for (const theme of ["light", "dark"]) {
 for (const theme of ["light", "dark"]) {
   for (const [width, height, size] of [
     [320, 720, 100], [320, 720, 200], [320, 360, 400], [375, 540, 400],
-    [768, 360, 200], [768, 540, 400], [1280, 720, 100], [1280, 720, 200], [1280, 720, 400],
+    [768, 360, 200], [768, 360, 400], [768, 540, 400], [1280, 720, 100], [1280, 720, 200], [1280, 720, 400],
   ]) {
     test(`Wallet disclosure keeps each action clear in ${theme} at ${width}x${height}px and ${size}%`, async ({ page }) => {
       await page.setViewportSize({ width, height });
@@ -451,3 +451,50 @@ for (const theme of ["light", "dark"]) {
     });
   }
 }
+
+test("Wallet disclosure uses the available width on a fractional phone viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 750 });
+  const path = "/e2e/layout/index.html?connected&text=400";
+  await page.goto(path);
+  await page.evaluate(src => {
+    const frame = document.createElement("iframe");
+    frame.src = src;
+    frame.style.cssText = "position:fixed;inset:0;width:767.5px;height:720px;border:0";
+    document.body.append(frame);
+  }, path);
+  const frame = page.frameLocator("iframe");
+  const wallet = frame.getByRole("button", { name: new RegExp("^" + SHELL.wallet("")) });
+  await wallet.press("Enter");
+  const menu = frame.getByRole("banner").getByRole("group");
+  await expect(menu).toBeVisible();
+  const within = await menu.evaluate(el => {
+    const box = el.getBoundingClientRect();
+    const parent = el.closest("header")!.getBoundingClientRect();
+    return box.left >= parent.left && box.right <= parent.right;
+  });
+  expect(within).toBe(true);
+});
+
+test("Wallet disclosure uses the available width beside a reserved scrollbar", async ({ page }) => {
+  await page.setViewportSize({ width: 335, height: 720 });
+  await page.goto("/e2e/layout/index.html?connected&text=400");
+  // Reserve the same space as a classic scrollbar on overlay-scrollbar systems.
+  await page.addStyleTag({ content: "header { width: calc(100vw - 15px); }" });
+  const header = page.getByRole("banner");
+  const wallet = header.getByRole("button", { name: new RegExp("^" + SHELL.wallet("")) });
+  await wallet.press("Enter");
+  const menu = header.getByRole("group");
+  await expect(menu).toBeVisible();
+  const bounds = (await menu.boundingBox())!;
+  expect.soft(bounds.x).toBeGreaterThanOrEqual(0);
+  expect.soft(bounds.x + bounds.width).toBeLessThanOrEqual(320);
+  await page.evaluate(() => document.fonts.ready);
+  for (const name of [SHELL.thisDevice, SHELL.settings, SHELL.disconnect]) {
+    await page.keyboard.press("Tab");
+    const action = header.getByRole("button", { name, exact: true });
+    await expect(action).toBeFocused();
+    await expect.soft(action).toBeInViewport({ ratio: 1, timeout: 500 });
+  }
+  await page.keyboard.press("Escape");
+  await expect(wallet).toBeFocused();
+});
