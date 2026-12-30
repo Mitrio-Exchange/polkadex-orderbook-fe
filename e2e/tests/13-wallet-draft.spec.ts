@@ -2088,7 +2088,7 @@ for (const [width, theme] of [[320, "dark"], [375, "light"], [1280, "light"]] as
         if (await cue.count()) expect.soft(await cue.evaluate(clear), key + " cue").toBe(true);
       } else await expect(main.getByText(/More bids/)).toHaveCount(0);
     }
-    await scale.evaluate(el => el.remove());
+    await scale.evaluate(el => { el.textContent = ""; });
     await expect(main.getByText(/More bids/)).toHaveCount(0);
     await expect(best).toBeFocused();
     await expect(page.getByRole("dialog")).toHaveCount(0);
