@@ -837,6 +837,22 @@ for (const theme of ["light", "dark"]) {
         }, message);
         expect.soft(overlap, (await item.innerText()) + " is clear of the market notice").toBe(false);
       }
+      if (width === 320) {
+        const previous = await page.evaluate(() => scrollY);
+        const title = trades.getByRole("heading");
+        await title.evaluate(el => el.scrollIntoView({ block: "start" }));
+        await page.evaluate(() => new Promise(requestAnimationFrame));
+        for (const line of [title, reading]) {
+          const unobscured = await line.evaluate(el => {
+            const r = el.getBoundingClientRect();
+            return [r.top + 1, r.bottom - 1].every(y => el.contains(document.elementFromPoint(r.x + r.width / 2, y)));
+          });
+          expect.soft(unobscured, (await line.innerText()) + " is readable on scroll").toBe(true);
+        }
+        await page.evaluate(y => window.scrollTo(0, y), previous);
+        await page.evaluate(() => new Promise(requestAnimationFrame));
+        await expect(retry).toBeFocused();
+      }
       await expect(notice).not.toHaveAttribute("data-removed", "true");
       await page.keyboard.press("Enter");
       await expect(error).toBeVisible();
@@ -944,7 +960,8 @@ test("Advanced grouping keeps both actions reachable when a second notice expand
   await page.evaluate(() => new Promise(requestAnimationFrame));
   await front.hover();
   await expect(stack.last()).toHaveAttribute("data-expanded", "true");
-  for (const item of [title, failed, check]) {
+  const side = main.locator(".advanced-side");
+  for (const item of [title, failed, check, side]) {
     const clear = await item.evaluate(el => {
       const r = el.getBoundingClientRect();
       return [r.top + 1, r.top + r.height / 2, r.bottom - 1].every(y =>
