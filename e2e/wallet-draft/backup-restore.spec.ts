@@ -1,3 +1,4 @@
+import { DEVICE_ACCESS as device } from "../../src/copy/deviceAccess";
 import { DEVICE_REMOVAL as copy } from "../../src/copy/deviceRemoval";
 import { expect, test } from "@playwright/test";
 import { ACTIVE_ACCOUNT_KEY } from "../../src/core/providers/user/profile/constants";
@@ -75,5 +76,72 @@ for (const theme of ["light", "dark"]) {
       await main.getByRole("button", { name: copy.fileCancel, exact: true }).press("Enter");
       await expect(start).toBeFocused();
     });
+  }
+}
+
+for (const theme of ["light", "dark"]) {
+  for (const status of ["loading", "unavailable", "ready"]) {
+    for (const width of [320, 375, 768, 1280]) {
+      test(`This device keeps backup and restore readable in ${theme} at ${width}px while ${status}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 720 });
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await page.addInitScript(({ key, theme }) => {
+          localStorage.setItem("nova-theme", theme);
+          localStorage.setItem(key, JSON.stringify({
+            mainAddress: "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+            tradeAddress: "0x" + "22".repeat(32),
+          }));
+        }, { key: savedAccountKey, theme });
+        await page.routeWebSocket(/^wss?:/, () => {});
+        await page.route("https://**/*", route => route.abort());
+        const name = status === "loading" ? "Desk" : "MyLongDeviceNameWithNoSpacesForThisKey";
+        await page.goto(`/wallet/accounts?deviceFixture=${status}`);
+        const main = page.getByRole("main");
+        const selected = main.getByText(device.selected, { exact: true });
+        const backup = main.getByRole("button", { name: copy.backUp, exact: true });
+        const restore = main.getByRole("button", { name: copy.restore, exact: true });
+        await expect(selected).toBeVisible();
+        await expect(main.getByText(status === "loading" ? device.loading :
+          status === "ready" ? device.noCaps : device.failed)).toBeVisible();
+        await expect(main.getByText(name, { exact: true })).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        for (const size of [100, 200, 400]) {
+          await page.evaluate(percent => document.documentElement.style.setProperty("font-size", percent + "%", "important"), size);
+          const label = await selected.boundingBox();
+          const target = await backup.boundingBox();
+          expect.soft(label!.x + label!.width <= target!.x || label!.y + label!.height <= target!.y, "separate chosen key").toBe(true);
+          for (const control of [backup, restore]) {
+            await control.focus();
+            await expect(control).toBeFocused();
+            const layout = await control.evaluate(el => {
+              const r = el.getBoundingClientRect();
+              const icon = el.querySelector("svg")!.getBoundingClientRect();
+              return {
+                text: parseFloat(getComputedStyle(el).fontSize),
+                target: Math.min(r.width, r.height),
+                icon: Math.min(icon.width, icon.height),
+                fits: r.left >= 0 && r.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1 &&
+                  el.scrollHeight <= el.clientHeight + 1,
+              };
+            });
+            expect.soft(layout.text, `scale at ${size}%`).toBeGreaterThanOrEqual(13 * size / 100);
+            expect.soft(layout.target).toBeGreaterThanOrEqual(44);
+            expect.soft(layout.icon, `visible icon at ${size}%`).toBeGreaterThanOrEqual(14);
+            expect.soft(layout.fits, `action fits at ${size}%`).toBe(true);
+          }
+          expect.soft(await main.evaluate(el => el.scrollWidth - el.clientWidth), `page at ${size}%`).toBeLessThanOrEqual(1);
+        }
+        await backup.press("Enter");
+        await expect(backup).toHaveAttribute("aria-expanded", "true");
+        await expect(main.getByLabel(copy.backupPassword, { exact: true })).toBeVisible();
+        await main.getByRole("button", { name: copy.fileCancel, exact: true }).press("Enter");
+        await expect(backup).toBeFocused();
+        await expect(backup).toHaveAttribute("aria-expanded", "false");
+        await restore.press("Enter");
+        await expect(main.getByLabel(copy.restoreFile, { exact: true })).toBeFocused();
+        await main.getByRole("button", { name: copy.fileCancel, exact: true }).press("Enter");
+        await expect(restore).toBeFocused();
+      });
+    }
   }
 }
