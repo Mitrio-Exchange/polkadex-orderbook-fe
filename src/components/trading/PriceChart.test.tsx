@@ -542,3 +542,21 @@ it("preserves repeated refusal backoff across interval changes", async () => {
   await act(async () => { await vi.advanceTimersByTimeAsync(1); });
   expect(fetchHistory).toHaveBeenCalledTimes(3);
 });
+
+it("identifies the current chart read, retry panel and price coverage for notice placement", async () => {
+  fetchHistory.mockResolvedValueOnce({ kind: "error", status: 503, message: "offline" });
+  fetchHistory.mockResolvedValueOnce({ kind: "bars", bars: bars(2), dropped: 0, status: 200 });
+  render(<PriceChart marketName="Unit/VQ" />);
+  const chart = screen.getByText(CHART_COPY.loading).closest("[data-price-chart]");
+  expect.soft(chart).toHaveAttribute("data-price-chart", "loading");
+  await flush();
+  const retry = screen.getByRole("button", { name: CHART_COPY.retry });
+  expect.soft(chart).toHaveAttribute("data-price-chart", "failed");
+  expect.soft(retry.closest("[data-chart-retry]")).toContainElement(screen.getByRole("alert"));
+  await userEvent.click(retry);
+  await flush();
+  expect.soft(chart).toHaveAttribute("data-price-chart", "ready");
+  expect.soft(document.querySelector("[data-chart-coverage]")).toContainElement(document.querySelector("time"));
+  expect(screen.getByRole("img")).toBeVisible();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
