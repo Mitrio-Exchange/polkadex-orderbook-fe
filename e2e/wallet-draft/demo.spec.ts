@@ -73,7 +73,7 @@ for (const theme of ["dark", "light"]) {
       await page.routeWebSocket("wss://**/*", socket => socket.close());
       const open = async (path: string) => {
         await page.goto(path);
-        await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       };
       const check = async (link: Locator) => {
         await expect(link).toBeFocused();
@@ -92,6 +92,9 @@ for (const theme of ["dark", "light"]) {
       await expect(market).toHaveValue("native-local:7");
       await page.keyboard.press("Tab");
       await check(page.getByRole("link", { name: "Buy Unit" }));
+      const terms = page.locator('footer a[href="/terms"]');
+      await terms.focus();
+      await check(terms);
 
       await open("/terms");
       const article = page.getByRole("article");

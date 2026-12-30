@@ -17,6 +17,7 @@ describe("LegalLinks", () => {
     render(<LegalLinks />);
     const links = screen.getAllByRole("link");
     expect(links).toHaveLength(Object.keys(LEGAL_DOCS).length);
+    for (const link of links) expect.soft(link).toHaveClass("text-text", "underline", "trade-focus");
 
     const hrefs = links.map((a) => a.getAttribute("href")).sort();
     expect(hrefs).toEqual(["/privacy", "/risks", "/terms"]);

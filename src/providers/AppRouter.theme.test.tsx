@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { LEGAL_COPY } from "@/copy/legal";
+import { DEMO } from "@/copy/demo";
 import { HELP } from "@/copy/help";
 import { EXIT_RECOVERY } from "@/copy/exitRecovery";
 import { EXIT_STATUS } from "@/copy/exitStatus";
@@ -20,7 +21,7 @@ afterEach(() => {
 });
 
 for (const [mode, prefix] of [["production", ""], ["ipfs", "/nested/#"]] as const) {
-  for (const route of ["/help?topic=waits", "/exit"]) {
+  for (const route of ["/help?topic=waits", "/exit", "/demo"]) {
     it.each(["light", "dark", "other", null, "blocked"])(
       `reads the theme before opening ${prefix}${route} without the live exchange, preference %s`,
       async saved => {
@@ -44,7 +45,7 @@ for (const [mode, prefix] of [["production", ""], ["ipfs", "/nested/#"]] as cons
         };
         const view = open();
         const recovery = route === "/exit";
-        const title = recovery ? EXIT_RECOVERY.title : HELP.title;
+        const title = recovery ? EXIT_RECOVERY.title : route === "/demo" ? DEMO.title : HELP.title;
         if (recovery) expect(screen.getByText(EXIT_RECOVERY.checking)).toBeVisible();
         check();
         expect(await screen.findByRole("heading", { name: title, level: 1 }, { timeout: 5000 })).toBeVisible();
@@ -56,6 +57,9 @@ for (const [mode, prefix] of [["production", ""], ["ipfs", "/nested/#"]] as cons
           check();
           expect(await screen.findByText(EXIT_STATUS.unreadable)).toBeVisible();
           expect(read).toHaveBeenCalledTimes(2);
+        } else if (route === "/demo") {
+          expect(screen.getByText(DEMO.label)).toBeVisible();
+          expect(read).not.toHaveBeenCalled();
         } else {
           expect(screen.getByRole("searchbox", { name: HELP.search })).toBeVisible();
           expect(read).not.toHaveBeenCalled();
