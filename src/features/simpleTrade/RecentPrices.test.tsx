@@ -40,7 +40,7 @@ describe("Simple recent prices with a real query lifecycle", () => {
     render(tree(market));
     const status = screen.getByRole("status");
     const retry = await screen.findByRole("button", { name: T.refresh });
-    expect.soft(status).toHaveTextContent(/market/i);
+    expect.soft(status).toHaveTextContent(/could not read the market details/i);
     expect.soft(status).toHaveTextContent(T.refresh);
     expect(status).not.toHaveTextContent(/choose a loaded market/i);
     expect(status).not.toHaveTextContent(T.failed);
