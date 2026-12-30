@@ -48,6 +48,10 @@ vi.mock("@orderbook/core/hooks", () => ({
   }),
   useFunds: () => ({ balances: [{ asset: market.quoteAsset, free: 120, freeText: state.freeQuote }, { asset: market.baseAsset, free: 50, freeText: "50" }],
     tradingBalanceState: state.balanceState, refreshTradingBalance: vi.fn() }),
+  useSimpleBook: () => {
+    const readCurrent = () => state.bookReady ? { asks: [[state.ask, "1000"]], bids: [["0.79", "1000"]] } : null;
+    return { levels: readCurrent(), readCurrent, failed: !state.bookReady };
+  },
   useBookLevels: () => ({ asks: [[state.ask, "1000"]], bids: [["0.79", "1000"]],
     readCurrent: () => state.bookReady ? { asks: [[state.ask, "1000"]], bids: [["0.79", "1000"]] } : null }),
   useOrderbook: () => ({ asks: [[0.8, 1000]], bids: [[0.79, 1000]] }),

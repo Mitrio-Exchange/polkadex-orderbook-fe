@@ -81,7 +81,11 @@ vi.mock("./RecentPrices", () => ({ RecentPrices: ({ marketId, base, quote }: { m
 vi.mock("@orderbook/core/hooks", () => ({
   useFunds: () => ({ balances: state.balances, tradingBalanceState: state.balanceError ? "failed" : state.balanceState,
     tradingBalanceError: state.balanceError, refreshTradingBalance: state.refresh }),
-  useBookLevels: () => state.bookReady ? { asks: [["0.8000", "1000"]], bids: [["0.7900", "1000"]] } : null,
+  useSimpleBook: () => {
+    const readCurrent = () => !state.bookReady || state.bookFailed ? null : state.emptyBook
+      ? { asks: [], bids: [] } : { asks: [["0.8000", "1000"]], bids: [["0.7900", "1000"]] };
+    return { levels: readCurrent(), readCurrent, failed: state.bookFailed, retry: state.retryBook };
+  },
   useSimpleOrder: () => ({ mutateAsync: state.mutateAsync, isPending: false }),
 }));
 vi.mock("@/lib/account/useIsConnected", () => ({ useIsConnected: () => state.connected }));
