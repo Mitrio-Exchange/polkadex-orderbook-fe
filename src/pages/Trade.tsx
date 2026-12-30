@@ -967,8 +967,8 @@ function LabeledInput({
 
   return (
     <div>
-      <div className="flex items-start gap-2 text-xs [overflow-wrap:anywhere] text-muted mb-1">
-        <label htmlFor={id} className="min-w-0 flex-1">{label}</label>
+      <div className="flex flex-wrap items-start gap-x-2 text-xs [overflow-wrap:anywhere] text-muted mb-1">
+        <label htmlFor={id} className="min-w-0 flex-[1_1_6em]">{label}</label>
         {/* Repeat the group direction beside the field, keeping the visible
             label identical to the name used for voice input. */}
         {amountSide && (
