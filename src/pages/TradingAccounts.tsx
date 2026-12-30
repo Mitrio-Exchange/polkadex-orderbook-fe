@@ -245,7 +245,7 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
         return (
           <Card key={e.address} className="p-4 flex flex-col gap-3">
             <div className="grid grid-cols-[20px_minmax(0,1fr)] sm:grid-cols-[20px_minmax(0,1fr)_auto] items-start gap-[12px]">
-              <RiShieldKeyholeLine className="w-[20px] h-[20px] text-accent-2 mt-0.5" />
+              <RiShieldKeyholeLine className="w-[20px] h-[20px] text-muted mt-0.5" />
               <div className="flex-1 min-w-0">
                 <div
                   ref={removing?.address === e.address ? activeKeyName : undefined}
@@ -254,7 +254,7 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
                 >
                   {e.name || S.deviceKey}
                   {isSelected && (
-                    <span className="text-xs text-accent-2 border border-accent/40 rounded px-1.5 py-0.5">
+                    <span className="text-xs text-text border border-structure rounded px-1.5 py-0.5">
                       {T.selected}
                     </span>
                   )}
@@ -401,7 +401,7 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
                     aria-invalid={weak} aria-describedby={helpId} value={backupPassword}
                     onChange={(ev) => { setBackupPassword(ev.target.value); if (!unlockFailed) setError(null); }} />
                 </Field>
-                <p id={helpId} role={weak ? "alert" : undefined} className={weak ? "text-xs text-failure" : "text-xs text-muted"}>{R.backupPasswordHelp}</p>
+                <p id={helpId} role={weak ? "alert" : undefined} className={weak ? "text-xs text-text border-l-2 border-attention/45 pl-2" : "text-xs text-muted"}>{R.backupPasswordHelp}</p>
                 <Field label={R.backupConfirm}>
                   <Input id={confirmId} className="min-h-[44px]" type="password" autoComplete="new-password"
                     aria-invalid={mismatch} aria-describedby={mismatch ? alertId : undefined} value={backupConfirm}

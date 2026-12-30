@@ -287,10 +287,10 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
               <li>{C.accountStep}</li>
               <li>{mobile ? C.mobileStep : C.returnStep}</li>
             </ol>
-            <div className="flex flex-wrap gap-4 text-accent-2 underline">
-              <a className="inline-flex items-center min-h-[44px]" href={mobile ? WALLET_DOWNLOADS.nova : WALLET_DOWNLOADS.talisman} target="_blank" rel="noopener noreferrer">{mobile ? WALLET_NAMES.nova : WALLET_NAMES.talisman}</a>
-              <a className="inline-flex items-center min-h-[44px]" href={WALLET_DOWNLOADS.subwallet} target="_blank" rel="noopener noreferrer">{WALLET_NAMES.subwallet}</a>
-              {!mobile && <a className="inline-flex items-center min-h-[44px]" href={WALLET_DOWNLOADS.polkadotJs} target="_blank" rel="noopener noreferrer">{WALLET_NAMES.polkadotJs}</a>}
+            <div className="flex flex-wrap gap-4">
+              <a className="inline-flex items-center min-h-[44px] text-text underline trade-focus" href={mobile ? WALLET_DOWNLOADS.nova : WALLET_DOWNLOADS.talisman} target="_blank" rel="noopener noreferrer">{mobile ? WALLET_NAMES.nova : WALLET_NAMES.talisman}</a>
+              <a className="inline-flex items-center min-h-[44px] text-text underline trade-focus" href={WALLET_DOWNLOADS.subwallet} target="_blank" rel="noopener noreferrer">{WALLET_NAMES.subwallet}</a>
+              {!mobile && <a className="inline-flex items-center min-h-[44px] text-text underline trade-focus" href={WALLET_DOWNLOADS.polkadotJs} target="_blank" rel="noopener noreferrer">{WALLET_NAMES.polkadotJs}</a>}
             </div>
             {mobile && <p>{C.mobileNote}</p>}
             {mobile && market && <WalletMarketLink key={market} market={market} />}
@@ -319,10 +319,10 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
             onClick={() => {
               if (ext.usable && !busy) void chooseExtension(ext);
             }}
-            className="flex items-center min-h-[44px] min-w-0 gap-[10px] p-[12px] border border-border rounded-xl enabled:hover:border-accent enabled:hover:bg-surface-2 transition text-left disabled:opacity-50"
+            className="flex items-center min-h-[44px] min-w-0 gap-[10px] p-[12px] border border-border rounded-xl enabled:hover:border-accent enabled:hover:bg-surface-2 transition text-left trade-focus disabled:opacity-50"
           >
             <div className="grid place-items-center w-[36px] h-[36px] shrink-0 rounded-lg bg-surface-2">
-              <RiWallet3Line className="w-[20px] h-[20px] text-accent-2" />
+              <RiWallet3Line className="w-[20px] h-[20px] text-muted" />
             </div>
             <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
               {/* The wallet's name, not its slug. Nobody installed
@@ -336,7 +336,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
           </button>
         ))}
         {importNext ? <p className="text-xs text-muted mt-1">{S.importAfterWallet}</p> : <button
-          className="min-h-[44px] text-xs text-accent-2 font-semibold mt-1"
+          className="min-h-[44px] text-xs text-text underline trade-focus font-semibold mt-1"
           onClick={() => setImportNext(true)}
         >
           {S.advanced}
@@ -385,9 +385,9 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
                 setBusy(false);
               }
             }}
-            className="flex items-center min-h-[44px] min-w-0 gap-[10px] p-[12px] border border-border rounded-xl hover:border-accent hover:bg-surface-2 transition text-left"
+            className="flex items-center min-h-[44px] min-w-0 gap-[10px] p-[12px] border border-border rounded-xl hover:border-accent hover:bg-surface-2 transition text-left trade-focus"
           >
-            <div className="grid place-items-center w-[36px] h-[36px] shrink-0 rounded-full bg-accent" />
+            <div className="grid place-items-center w-[36px] h-[36px] shrink-0 rounded-full bg-muted" />
             <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
               <div id={`${choiceId}-address-${index}`} className="font-semibold text-sm">{typeof a.name === "string" && a.name.trim() ? a.name : C.walletAddress}</div>
               <div id={`${choiceId}-address-detail-${index}`} className="text-xs text-muted mono">{a.address}</div>
@@ -442,9 +442,9 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
                 onSelectTradingAccount?.(pair);
                 finish();
               }}
-              className="flex items-center min-h-[44px] min-w-0 [overflow-wrap:anywhere] gap-3 p-3.5 border border-border rounded-xl enabled:hover:border-accent enabled:hover:bg-surface-2 transition text-left disabled:opacity-60"
+              className="flex items-center min-h-[44px] min-w-0 [overflow-wrap:anywhere] gap-3 p-3.5 border border-border rounded-xl enabled:hover:border-accent enabled:hover:bg-surface-2 transition text-left trade-focus disabled:opacity-60"
             >
-              <RiShieldKeyholeLine className="w-5 h-5 text-accent-2 shrink-0" />
+              <RiShieldKeyholeLine className="w-5 h-5 text-muted shrink-0" />
               <div className="flex-1 min-w-0">
                 <div id={id} className="font-semibold text-sm">
                   {e.name || S.deviceKey}
@@ -460,7 +460,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
         {entries.some((e) => e.state === "elsewhere") && (
           <button
             data-key-choice
-            className="min-h-[44px] text-xs text-accent-2 font-semibold"
+            className="min-h-[44px] text-xs text-text underline trade-focus font-semibold"
             onClick={() => setStep("advanced")}
           >
             {C.restoreOtherKey}

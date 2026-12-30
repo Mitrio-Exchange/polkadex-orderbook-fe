@@ -101,21 +101,6 @@ The colour literals in `src/` are in two files. Neutral values are left out.
 
 The remaining shared colour work is the two `--accent-2` values above and their uses below. The approved design keeps the 60% black shade behind dialogs and the pink selection on standalone switches. Transfer and Bridge use a raised selection with a text-coloured label and underline when the form has a pink primary action. Bridge preview keeps the standalone selection.
 
-### Wallet connection and device keys
-
-| File | Line | Current colour and use | What the guidelines say |
-|---|---|---|---|
-| `src/components/account/DevicePermissions.tsx` | 23, 31 | Caution text (no limits set, access expired): `--accent-2` | A caution is amber; the hover pink is not a palette value |
-| `src/features/connect/ConnectWallet.tsx` | 289, 337, 461 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
-| `src/features/connect/DeviceSetup.tsx` | 156 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
-| `src/features/connect/WalletMarketLink.tsx` | 19 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
-| `src/features/connect/ConnectWallet.tsx` | 323, 445 | Icon: `--accent-2` | Pink is not decoration; the hover pink is not a palette value |
-| `src/pages/TradingAccounts.tsx` | 230 | Icon: `--accent-2` | Pink is not decoration; the hover pink is not a palette value |
-| `src/features/connect/ConnectWallet.tsx` | 388 | Wallet avatar: filled `--accent` circle | Pink is not decoration |
-| `src/pages/TradingAccounts.tsx` | 239 | Selected key label: pink outline and text | "You are here" is violet (never as text) |
-| `src/pages/TradingAccounts.tsx` | 378 | Weak password notice: `--failure` text | A caution is amber; invalid input is red: unclear |
-| `src/pages/TradingAccounts.tsx` | 670 | Confirm removal: danger button | Red is for failure or loss. Unclear whether a destructive action counts |
-
 ### Home, History, Help, Legal and Demo
 
 | File | Line | Current colour and use | What the guidelines say |

@@ -138,7 +138,7 @@ export function DeviceSetup({ markets, facts, sponsorEnabled, native, quote, onC
     } finally { inFlight.current = false; setBusy(false); }
   };
 
-  const changeLimits = <button type="button" className={`${target} text-sm text-accent-2 font-semibold self-start`} disabled={busy}
+  const changeLimits = <button type="button" className={`${target} text-sm text-text underline trade-focus font-semibold self-start`} disabled={busy}
     onClick={() => { setReview(null); setError(null); setFeeFailed(false); setEditing(true); }}>{S.changeLimits}</button>;
   const marketNames = (ids: string[]) => ids.map((id) => markets.find((m) => m.id.replace("-", "_") === id)?.name ?? id).join(", ");
   const planProblem = plan.state === "no_markets" ? S.noMarkets : plan.state === "unknown_quote" ? S.unknownQuote
