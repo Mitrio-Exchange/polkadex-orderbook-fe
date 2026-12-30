@@ -358,6 +358,25 @@ body {
     transform: rotate(360deg);
   }
 }
+/* At high text zoom, give network names and symbols the full form width.
+   The arrow sits in the top padding, clear of the wrapped value. */
+@container (max-width: 5rem) {
+  .test-coin-fields {
+    padding-inline: 0;
+    background: transparent;
+    border-color: transparent;
+  }
+  .test-coin-choice {
+    padding-inline: 4px;
+    border-radius: 12px;
+  }
+  .test-coin-arrow {
+    position: absolute;
+    right: 12px;
+    top: 8px;
+  }
+}
+
 .mono {
   font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }

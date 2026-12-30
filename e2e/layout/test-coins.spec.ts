@@ -106,3 +106,168 @@ for (const same of [true, false]) {
     }
   });
 }
+
+for (const theme of ["light", "dark"]) {
+  for (const [width, text] of [[320, 200], [320, 400], [1280, 100], [1280, 200]]) {
+    test(`Test coins closed selections in ${theme} at ${width}px and ${text}% text`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      let requests = 0;
+      await page.route("**/faucet-api/**", route => {
+        requests++;
+        return route.abort();
+      });
+      await page.goto(`/e2e/layout/index.html?testCoins&text=${text}`);
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      const main = page.getByRole("main");
+      const network = main.getByRole("combobox", { name: FAUCET.network });
+      const coin = main.getByRole("combobox", { name: FAUCET.coin });
+      await expect(coin).toHaveValue("");
+      await page.evaluate(() => document.fonts.ready);
+      for (const [chain, asset] of [["sepolia", "USDC"], ["polkadex", "WSTETH"]]) {
+        await network.selectOption(chain);
+        await expect(coin).toHaveValue("");
+        await coin.selectOption(asset);
+        await coin.press("Tab");
+        for (const field of [network, coin]) {
+          // Native options remain in the accessibility tree even when the
+          // field is transparent. Check the painted value at every width.
+          const { label, size } = await field.evaluate((el: HTMLSelectElement) => ({
+            label: el.selectedOptions[0].label, size: parseFloat(getComputedStyle(el).fontSize),
+          }));
+          const full = main.getByText(label, { exact: true }).and(main.locator(":not(option)"));
+          await expect.soft(full, label + " readable with the menu closed").toBeVisible({ timeout: 500 });
+          if (await full.isVisible()) {
+            expect(await full.evaluate(el => el.checkVisibility({ checkOpacity: true }))).toBe(true);
+            expect(await full.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(size);
+            expect(await full.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+          }
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        expect(requests).toBe(0);
+      }
+    });
+  }
+}
+
+test.describe("Test coins native selection", () => {
+  test.use({ hasTouch: true });
+  for (const theme of ["dark", "light"]) {
+    for (const [width, text] of [[320, 100], [320, 200], [320, 400], [1280, 100], [1280, 200]]) {
+      test(`Test coins touch and keyboard in ${theme} at ${width}px and ${text}% text`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 720 });
+        let requests = 0;
+        await page.route("**/faucet-api/**", route => {
+          requests++;
+          return route.abort();
+        });
+        await page.goto(`/e2e/layout/index.html?testCoins&text=${text}`);
+        await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+        const main = page.getByRole("main");
+        const network = main.getByRole("combobox", { name: FAUCET.network, exact: true });
+        const coin = main.getByRole("combobox", { name: FAUCET.coin, exact: true });
+        await page.evaluate(() => document.fonts.ready);
+        const check = async (field: typeof coin) => {
+          const label = await field.locator("option:checked").innerText();
+          const shown = field.locator("..").getByText(label, { exact: true }).and(main.locator("span"));
+          await expect(shown).toBeVisible({ timeout: 1000 });
+          await expect(shown).toHaveAttribute("aria-hidden", "true");
+          const box = (await field.boundingBox())!;
+          expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+          const lines = await shown.evaluate(el => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return Array.from(range.getClientRects(), rect => rect.toJSON());
+          });
+          expect(lines.length).toBeGreaterThan(0);
+          for (const line of lines) {
+            expect(line.left).toBeGreaterThanOrEqual(box.x - 1);
+            expect(line.right).toBeLessThanOrEqual(box.x + box.width + 1);
+            expect(line.top).toBeGreaterThanOrEqual(box.y - 1);
+            expect(line.bottom).toBeLessThanOrEqual(box.y + box.height + 1);
+          }
+          expect(await shown.evaluate(el => parseFloat(getComputedStyle(el).fontSize) >=
+            parseFloat(getComputedStyle(document.documentElement).fontSize) * 0.875)).toBe(true);
+        };
+        await check(network);
+        await check(coin);
+        await network.tap();
+        await page.keyboard.press("Escape");
+        await expect(network).toBeFocused();
+        await network.press("s");
+        await expect(network).toHaveValue("sepolia");
+        await expect(network.locator("..")).toHaveCSS("outline-width", "2px");
+        await page.keyboard.press("Tab");
+        await expect(coin).toBeFocused();
+        await coin.tap();
+        await page.keyboard.press("Escape");
+        await coin.press("u");
+        await expect(coin).toHaveValue("USDC");
+        await expect(coin.locator("..")).toHaveCSS("outline-width", "2px");
+        await check(network);
+        await check(coin);
+        await coin.selectOption("WSTETH");
+        await check(coin);
+        await network.selectOption("polkadex");
+        await expect(coin).toHaveValue("");
+        await check(network);
+        await check(coin);
+        await expect(main.getByRole("button", { name: FAUCET.chooseCoin })).toBeEnabled();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        expect(requests).toBe(0);
+      });
+    }
+  }
+});
+
+for (const theme of ["dark", "light"]) {
+  test(`Test coins selection stability and whole symbols in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    await page.route("**/faucet-api/**", async route => {
+      await pending;
+      await route.fulfill({ status: 400, json: { success: false } });
+    });
+    await page.goto("/e2e/layout/index.html?testCoins&text=400");
+    await page.evaluate(t => document.documentElement.dataset.theme = t, theme);
+    const main = page.getByRole("main");
+    const network = main.getByRole("combobox", { name: FAUCET.network });
+    const coin = main.getByRole("combobox", { name: FAUCET.coin });
+    await coin.selectOption("WSTETH");
+    await page.evaluate(() => document.fonts.ready);
+    const checkWords = async (field: typeof coin) => {
+      const label = await field.locator("option:checked").innerText();
+      const value = field.locator("..").getByText(label, { exact: true }).and(main.locator("span"));
+      const split = await value.evaluate(el => {
+        const range = document.createRange();
+        return Array.from(el.textContent!.matchAll(/\S+/g)).filter(match => {
+          range.setStart(el.firstChild!, match.index);
+          range.setEnd(el.firstChild!, match.index + match[0].length);
+          return range.getClientRects().length > 1;
+        }).map(match => match[0]);
+      });
+      expect.soft(split, label).toEqual([]);
+    };
+    await checkWords(network);
+    await checkWords(coin);
+    await network.selectOption("sepolia");
+    await checkWords(network);
+    await page.evaluate(() => document.documentElement.style.fontSize = "200%");
+    await coin.selectOption("USDC");
+    await main.getByRole("textbox").fill("0x" + "c".repeat(40));
+    const bounds = () => main.getByRole("combobox").evaluateAll(fields =>
+      fields.map(el => [el.clientWidth, el.clientHeight]));
+    const before = await bounds();
+    await main.getByRole("button").press("Enter");
+    try {
+      await expect(network).toBeDisabled();
+      await expect(coin).toBeDisabled();
+      expect.soft(await bounds(), "request lock keeps both selections in place").toEqual(before);
+    } finally {
+      release();
+    }
+    await expect(main.getByRole("alert")).toBeVisible();
+    await expect(coin).toBeEnabled();
+    expect(await bounds()).toEqual(before);
+  });
+}
