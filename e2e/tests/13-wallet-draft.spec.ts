@@ -1884,14 +1884,12 @@ test.describe("Grouping guidance with a second failure during retry", () => {
         await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
         let finish!: () => void;
         const pending = new Promise<void>(resolve => { finish = resolve; });
-        let grouped = false;
         let requests = 0;
-        await page.route("**/fixture-simple-book", async route => {
-          if (!grouped) return route.fulfill({ json: { asks: [], bids: [] } });
+        await page.route("**/fixture-grouped-book", async route => {
           if (++requests === 2) await pending;
           await route.fulfill({ status: 503 });
         });
-        await page.goto("/trading/UnitVQ?view=simple&bookFixture=1");
+        await page.goto("/trading/UnitVQ?view=simple&bookFixture=depth");
         await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
         const main = page.getByRole("main");
         await main.getByRole("button", { name: TERMS.advanced, exact: true }).tap();
@@ -1903,7 +1901,6 @@ test.describe("Grouping guidance with a second failure during retry", () => {
         await price.fill("3");
         await amount.fill("8");
         const group = main.getByRole("combobox", { name: TERMINAL.grouping });
-        grouped = true;
         await group.selectOption("100");
         const error = main.getByText(TERMINAL.deepError);
         const hint = main.getByText(TERMINAL.deepHint);
@@ -1918,6 +1915,7 @@ test.describe("Grouping guidance with a second failure during retry", () => {
         await expect(retry).toBeDisabled();
         const loading = main.getByText(TERMINAL.deepLoading);
         await expect(loading).toBeVisible();
+        await expect.poll(() => requests).toBe(2);
         const before = await retry.boundingBox();
         await expect(stack.filter({ hasText: MARKET_SWITCH.failed })).toBeVisible({ timeout: 15000 });
         await expect(stack).toHaveCount(2);
