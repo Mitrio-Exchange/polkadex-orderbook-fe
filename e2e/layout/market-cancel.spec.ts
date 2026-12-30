@@ -59,3 +59,42 @@ test("long market cancellation labels scale and wrap inside a phone", async ({ p
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
 });
+
+for (const theme of ["light", "dark"]) {
+  test(`Market cancellation keeps the short pair intact above the phone warning at 400% in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto("/e2e/layout/index.html?marketCancel&blockedCancel&connected&text=400");
+    await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+    const label = TERMINAL.marketCancel("Unit/VQ");
+    const action = page.getByRole("button", { name: label, exact: true });
+    const warning = page.getByRole("alert");
+    await expect(warning).toBeVisible();
+    await expect(action).toHaveAccessibleDescription(await warning.innerText());
+    await page.evaluate(() => document.fonts.ready);
+    const view = await action.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      const rows: number[] = [];
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        for (let i = 0; i < node.textContent!.length; i++) {
+          range.setStart(node, i);
+          range.setEnd(node, i + 1);
+          rows.push(Math.round(range.getBoundingClientRect().top));
+        }
+      }
+      const lines = Array.from(el.textContent!.matchAll(/\S+/g), word => [
+        word[0], new Set(rows.slice(word.index, word.index + word[0].length)).size,
+      ]);
+      return {
+        lines, font: parseFloat(getComputedStyle(el).fontSize),
+        fits: box.left >= 0 && box.right <= innerWidth && el.scrollWidth <= el.clientWidth &&
+          document.documentElement.scrollWidth <= innerWidth,
+      };
+    });
+    expect.soft(view.lines).toEqual(label.split(" ").map(word => [word, 1]));
+    expect.soft(view.font).toBeGreaterThanOrEqual(56);
+    expect.soft(view.fits).toBe(true);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+}
