@@ -1,5 +1,5 @@
 import { FAUCET } from "@/copy/faucet";
-import { useEffect, useId, useMemo, useRef, useState, type SelectHTMLAttributes } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type SelectHTMLAttributes } from "react";
 import { Link } from "react-router-dom";
 import { useProfile } from "@orderbook/core/providers/user/profile";
 import { RiExternalLinkLine } from "@remixicon/react";
@@ -115,6 +115,33 @@ function FaucetSelect({ current, disabled, ...props }: SelectHTMLAttributes<HTML
       <select {...props} disabled={disabled}
         className="absolute inset-0 h-full w-full min-w-0 cursor-pointer text-sm opacity-0 disabled:cursor-default [color-scheme:dark] [[data-theme=light]_&]:[color-scheme:light]" />
     </span>
+  );
+}
+
+// The single-line field owns the accessible value and editing. Repeat only
+// a clipped destination, with the same outer whitespace removed as on send.
+function DestinationReview({ address }: { address: string }) {
+  const [clipped, setClipped] = useState(false);
+  useLayoutEffect(() => {
+    const field = document.getElementById(ADDRESS_FIELD_ID);
+    if (!field) return;
+    const measure = () => setClipped(field.scrollWidth > field.clientWidth);
+    measure();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(field);
+    document.fonts?.addEventListener("loadingdone", measure);
+    return () => {
+      observer?.disconnect();
+      document.fonts?.removeEventListener("loadingdone", measure);
+    };
+  }, [address]);
+
+  if (!clipped) return null;
+  return (
+    <p aria-hidden="true" className="mb-3.5 text-sm">
+      <span className="block text-xs font-semibold text-muted mb-1">{FAUCET.fullAddress}</span>
+      <bdi data-full-address dir="ltr" className="block mono break-all whitespace-pre-wrap">{address.trim()}</bdi>
+    </p>
   );
 }
 
@@ -353,6 +380,7 @@ function FaucetForm() {
           />
         </Field>
 
+        {!addressError && <DestinationReview address={address} />}
         {showWalletHint && <p id={walletHintId} className="text-xs text-muted">{FAUCET.walletHint}</p>}
         {/* Shown only once there is something in the box. Validating an empty
             field while someone is still typing reads as though the form is
