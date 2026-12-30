@@ -1819,7 +1819,7 @@ test.describe("grouped notices in storage", () => {
         for (const action of [
           row.getByRole("link", { name: SHELL.openNotice }),
           row.getByRole("button", { name: SHELL.readNotice }),
-          row.getByRole("button", { name: "Dismiss: Order filled", exact: true }),
+          row.getByRole("button", { name: SHELL.noticeAction(SHELL.dismissNotice, "Order filled", 1, 1), exact: true }),
           panel.getByRole("button", { name: SHELL.clearNotices }),
         ]) {
           await page.keyboard.press("Tab");
@@ -1880,8 +1880,8 @@ test.describe("grouped notices in storage", () => {
         for (const [row, title] of [[first, "Order filled"], [next, "Another trade"]] as const) {
           const view = row.getByRole("link", { name: SHELL.openNotice });
           const mark = row.getByRole("button", { name: SHELL.readNotice });
-          await expect.soft(view).toHaveAccessibleName(new RegExp("^View\\b.*" + title), { timeout: 500 });
-          await expect.soft(mark).toHaveAccessibleName(new RegExp("^Mark read\\b.*" + title), { timeout: 500 });
+          await expect.soft(view).toHaveAccessibleName(new RegExp("^" + SHELL.openNotice + "\\b.*" + title), { timeout: 500 });
+          await expect.soft(mark).toHaveAccessibleName(new RegExp("^" + SHELL.readNotice + "\\b.*" + title), { timeout: 500 });
           await expect(view).toHaveText(SHELL.openNotice);
           await expect(mark).toHaveText(SHELL.readNotice);
         }
@@ -1905,7 +1905,7 @@ test.describe("grouped notices in storage", () => {
         await scale();
         await bell(1).tap();
         await expect(next.getByRole("button", { name: SHELL.readNotice })).toHaveCount(0);
-        await next.getByRole("button", { name: "Dismiss: Another trade, notice 1 of 2", exact: true }).tap();
+        await next.getByRole("button", { name: SHELL.noticeAction(SHELL.dismissNotice, "Another trade", 1, 2), exact: true }).tap();
         await expect(rows).toHaveCount(1);
         await expect(first.getByText("x2")).toBeVisible();
         await expect(panel).toBeFocused();
