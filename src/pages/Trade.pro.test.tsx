@@ -1,6 +1,8 @@
 import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
 import { WAITING_TRADES } from "@/copy/waitingTrades";
 import { ADVANCED_TERMS } from "@/copy/advancedTerms";
+import { AMOUNT_INPUT } from "@/copy/amountInput";
+import { ORDER_OPTIONS } from "@/copy/orderOptions";
 import { HISTORY } from "@/copy/history";
 import { beforeEach, describe, it, expect, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
@@ -493,6 +495,41 @@ describe("the Pro terminal", () => {
     expect(input).toHaveFocus();
     expect(input).not.toHaveAttribute("aria-invalid", "true");
     expect(input).not.toHaveAttribute("aria-describedby");
+  });
+
+  it.each([
+    [SIMPLE_TRADE.buy, TERMINAL.buyForm, "text-up"],
+    [SIMPLE_TRADE.sell, TERMINAL.sellForm, "text-down"],
+  ])("keeps %s beside Amount on both order types without changing the field name or sending", async (side, group, tone) => {
+    await renderPro();
+    if (side === SIMPLE_TRADE.sell) await userEvent.click(screen.getByRole("button", { name: side }));
+    const form = within(screen.getByRole("group", { name: group }));
+    for (const type of [ORDER_OPTIONS.limit, ORDER_OPTIONS.market]) {
+      const mode = form.getByRole("button", { name: type });
+      await userEvent.click(mode);
+      const name = TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit");
+      const amount = form.getByRole("textbox", { name }) as HTMLInputElement;
+      await userEvent.clear(amount);
+      await userEvent.type(amount, "0");
+      const label = amount.labels![0];
+      expect.soft(label).toHaveTextContent(side);
+      const word = within(label).queryByText(side);
+      expect.soft(word).toHaveClass(tone);
+      await userEvent.tab();
+      await userEvent.click(label);
+      expect(amount).toHaveFocus();
+      expect(amount).toHaveAccessibleName(name);
+      expect(amount).toHaveAccessibleDescription(AMOUNT_INPUT.amount.zero);
+      expect(amount).toHaveValue("0");
+      expect(mode).toHaveAttribute("aria-pressed", "true");
+      await userEvent.clear(amount);
+      await userEvent.type(amount, "1.200");
+      expect(amount).not.toHaveAttribute("aria-invalid", "true");
+      expect(amount).toHaveValue("1.200");
+      expect.soft(label).toHaveTextContent(side);
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(data.place).not.toHaveBeenCalled();
+    }
   });
 
   it("describes each invalid Advanced field separately and clears only the corrected error", async () => {

@@ -200,3 +200,69 @@ for (const [width, theme] of [[320, "light"], [1280, "dark"]] as const) {
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 }
+
+for (const theme of ["light", "dark"]) {
+  for (const [width, text] of [[320, 100], [320, 200], [375, 200], [768, 200], [1280, 100], [1280, 200]]) {
+    test(`Advanced correction identifies both directions in ${theme} at ${width}px and ${text}%`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      await page.goto(`/e2e/layout/index.html?connected&longTradeUnits&sizingBalance=long&text=${text}`);
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+      await page.evaluate(() => document.fonts.ready);
+      for (const buy of [true, false]) {
+        const word = buy ? SIMPLE_TRADE.buy : SIMPLE_TRADE.sell;
+        const side = main.getByRole("button", { name: word, exact: true });
+        if (width < 1280 && !buy) await side.click();
+        const form = main.getByRole("group", { name: buy ? TERMINAL.buyForm : TERMINAL.sellForm, exact: true });
+        const price = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ"), exact: true });
+        const label = TERMINAL.tradeColumn(HISTORY.orderAmount, "WWWWWWWWWWWW");
+        const amount = form.getByRole("textbox", { name: label, exact: true });
+        const rate = buy ? "2.000" : "3.00";
+        await price.fill(rate);
+        await amount.fill("0");
+        await page.keyboard.press("Tab");
+        await expect(form.getByRole("button", { name: "25%", exact: true })).toBeFocused();
+        await amount.evaluate(el => {
+          const header = document.querySelector("header")!;
+          const top = getComputedStyle(header).position === "sticky" ? header.getBoundingClientRect().bottom : 0;
+          window.scrollBy(0, el.getBoundingClientRect().top - top - 2);
+        });
+        await page.keyboard.press("Shift+Tab");
+        await expect(amount).toBeFocused();
+        await expect(amount).toHaveAccessibleDescription(AMOUNT_INPUT.amount.zero);
+        const view = await amount.evaluate(async (el: HTMLInputElement, side) => {
+          await new Promise(requestAnimationFrame);
+          await new Promise(requestAnimationFrame);
+          const caption = el.labels![0];
+          const error = document.getElementById(el.getAttribute("aria-describedby")!)!;
+          const input = el.getBoundingClientRect();
+          const onTop = (part: Element) => {
+            const r = part.getBoundingClientRect();
+            return r.left >= 0 && r.right <= innerWidth && part.scrollWidth <= part.clientWidth &&
+              [r.top + 1, r.bottom - 1].every(y => part.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+          };
+          const style = getComputedStyle(el);
+          const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+          return {
+            direction: caption.innerText.includes(side),
+            caption: onTop(caption) && caption.getBoundingClientRect().bottom <= input.top - ring,
+            focus: onTop(el) && style.outlineStyle === "solid" && ring >= 4,
+            error: onTop(error) && error.getBoundingClientRect().top >= input.bottom + ring,
+            fits: document.documentElement.scrollWidth <= innerWidth,
+          };
+        }, word);
+        expect.soft(view, word + " correction").toEqual({ direction: true, caption: true, focus: true, error: true, fits: true });
+        await expect(amount).toHaveValue("0");
+        await expect(price).toHaveValue(rate);
+        await expect(form.getByRole("button", { name: ORDER_OPTIONS.limit, exact: true })).toHaveAttribute("aria-pressed", "true");
+        if (width < 1280) await expect(side).toHaveAttribute("aria-pressed", "true");
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await amount.fill(buy ? "1.200" : "2.30");
+        await expect(amount).not.toHaveAttribute("aria-invalid", "true");
+        await expect(amount).toHaveValue(buy ? "1.200" : "2.30");
+        await expect(form.getByText(AMOUNT_INPUT.amount.zero, { exact: true })).toHaveCount(0);
+      }
+    });
+  }
+}
