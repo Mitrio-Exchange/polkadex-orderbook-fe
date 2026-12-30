@@ -12,6 +12,8 @@ export default defineConfig(env => {
       name: "wallet-draft-market-fixture",
       enforce: "pre" as const,
       resolveId(id, importer) {
+        if (id.endsWith("/src/lib/chart/datafeed") && importer?.endsWith("/src/components/trading/PriceChart.tsx"))
+          return fileURLToPath(new URL("./chart-feed.ts", import.meta.url));
         if (id.endsWith("/src/components/trading/OrderSizingControls") && importer?.endsWith("/src/pages/Trade.tsx"))
           return fileURLToPath(new URL("./sizing.tsx", import.meta.url));
         if (id.endsWith("/src/core/hooks") && importer?.endsWith("/src/components/trading/OrderSizingControls.tsx"))
