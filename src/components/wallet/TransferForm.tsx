@@ -418,7 +418,7 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
 
       <Field label={M.coin}>
         {/* Size the native picker to its full, wrapping value, including the ID for a shared ticker. */}
-        <span className="relative flex min-h-[46px] items-center justify-between gap-2 rounded-xl border border-muted bg-surface-2 px-3.5 py-3 text-sm font-semibold text-text focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-current focus-within:shadow-[0_0_0_4px_var(--focus)]">
+        <span className="relative flex min-h-[46px] items-center justify-between gap-[8px] rounded-xl border border-muted bg-surface-2 px-[12px] py-3 text-sm font-semibold text-text focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-current focus-within:shadow-[0_0_0_4px_var(--focus)]">
           <span aria-hidden="true" className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">
             {row ? coinLabel(row) : placeholder}
           </span>
