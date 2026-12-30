@@ -13,18 +13,22 @@ import { CHART_COPY, INITIAL_BARS, type Bar } from "@/lib/chart/udf";
  * data handed to it, which is the part this component owns.
  */
 
+const chartOptions = vi.fn<(options: { layout: { fontSize?: number } }) => void>();
 const setData = vi.fn();
 const applySeries = vi.fn();
 const fitContent = vi.fn();
 const remove = vi.fn();
 
 vi.mock("lightweight-charts", () => ({
-  createChart: () => ({
-    addCandlestickSeries: () => ({ setData, applyOptions: applySeries }),
-    applyOptions: vi.fn(),
-    timeScale: () => ({ fitContent }),
-    remove,
-  }),
+  createChart: (_container: HTMLElement, options: Parameters<typeof chartOptions>[0]) => {
+    chartOptions(options);
+    return {
+      addCandlestickSeries: () => ({ setData, applyOptions: applySeries }),
+      applyOptions: vi.fn(),
+      timeScale: () => ({ fitContent }),
+      remove,
+    };
+  },
 }));
 
 type Reply =
@@ -72,6 +76,23 @@ describe("first load", () => {
     expect(last).toHaveLength(3);
     // Seconds go to the library unchanged - it takes UTC seconds.
     expect(last[0]).toMatchObject({ time: T, open: 1, high: 3, low: 0.5, close: 2 });
+  });
+
+  it("enlarges the price and time axes at double text without changing the candles", async () => {
+    const root = document.documentElement;
+    const originalSize = root.style.fontSize;
+    try {
+      root.style.fontSize = "32px";
+      fetchHistory.mockResolvedValueOnce({ kind: "bars", bars: bars(3, 2.125), dropped: 0, status: 200 });
+      render(<PriceChart marketName="WETH/USDT" />);
+      await flush();
+      expect(setData.mock.calls.at(-1)?.[0][2]).toMatchObject({ time: T + 7200, close: 2.125 });
+      // Both axes use the same canvas font. The library defaults to 12px.
+      const { layout } = chartOptions.mock.calls[0][0];
+      expect(layout.fontSize ?? 12).toBeGreaterThanOrEqual(24);
+    } finally {
+      root.style.fontSize = originalSize;
+    }
   });
 
   it("sets a price precision that shows a low-priced pair moving", async () => {
