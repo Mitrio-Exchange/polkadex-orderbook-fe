@@ -196,8 +196,8 @@ test.describe("Market cancellation review", () => {
         bar.style.cssText = "position:sticky;bottom:0;z-index:20;height:40dvh;flex-shrink:0;background:var(--bg)";
         el.after(bar);
       });
-      for (const width of [320, 1024, 1280]) {
-        await page.setViewportSize({ width, height: 720 });
+      for (const [width, height] of [[320, 720], [320, 568], [1024, 720], [1024, 600], [1280, 720], [1280, 400]]) {
+        await page.setViewportSize({ width, height });
         await all.focus();
         await page.keyboard.press("Shift+Tab");
         await expect(trigger).toBeFocused();
@@ -208,7 +208,7 @@ test.describe("Market cancellation review", () => {
           return css.outlineStyle === "solid" && parseFloat(css.outlineWidth) >= 2 &&
             [r.top + 2, r.bottom - 2].every(y => el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
         });
-        expect.soft(focus, String(width)).toBe(true);
+        expect.soft(focus, `${width}x${height}`).toBe(true);
         await expect(page.getByRole("dialog")).toHaveCount(0);
         await page.keyboard.press("Enter");
         const dialog = page.getByRole("dialog", { name: TRADE_VIEW.cancelWaiting });
