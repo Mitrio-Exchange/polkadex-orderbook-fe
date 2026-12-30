@@ -858,6 +858,31 @@ describe("market reads (api.md §8)", () => {
     expect((await venue.book("native-local:7", 200)).bids).toEqual(empty ? [] : [["0.9", "0.005"]]);
   });
 
+  it("bounds a stalled Simple book and ignores a late reply after a successful retry", async () => {
+    const venue = service();
+    await venue.markets();
+    let resume!: (response: Response) => void;
+    fakeFetch.mockClear().mockImplementationOnce(() => new Promise<Response>(resolve => { resume = resolve; }));
+    vi.useFakeTimers();
+    try {
+      const failed = vi.fn(), received = vi.fn();
+      void venue.book("native-local:7").then(received, failed);
+      await vi.advanceTimersByTimeAsync(14_999);
+      expect(failed).not.toHaveBeenCalled();
+      expect(fakeFetch).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(failed).toHaveBeenCalledWith(expect.objectContaining({ kind: "network" }));
+      expect(fakeFetch.mock.calls[0][1]?.signal?.aborted).toBe(true);
+      expect((await venue.book("native-local:7")).asks).toEqual([["1.5", "0.001"]]);
+      resume(new Response(JSON.stringify({ seq: 1, market: M, depth: 20, bids: [], asks: [] })));
+      await vi.advanceTimersByTimeAsync(1);
+      expect(received).not.toHaveBeenCalled();
+      expect(failed).toHaveBeenCalledOnce();
+      expect(fakeFetch).toHaveBeenCalledTimes(2);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally { vi.useRealTimers(); }
+  });
+
   it("bounds repeated stalled display books and accepts a slow recovery without asking for a signature", async () => {
     const venue = service();
     await venue.markets();

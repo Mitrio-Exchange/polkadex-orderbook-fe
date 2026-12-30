@@ -1245,3 +1245,13 @@ it.each([false, true])("retires a Simple approval across a price outage, with pe
   expect(within(screen.getByRole("dialog")).getByText(S.about("29.6", "USDT"))).toBeVisible();
   expect(state.simple).not.toHaveBeenCalled();
 });
+
+it("reviews the latest Simple quote when the price changes before the next render", async () => {
+  open("?view=simple");
+  await userEvent.type(screen.getByRole("textbox"), "30");
+  const buy = screen.getByRole("button", { name: S.buyButton("PDEX") });
+  state.ask = "2";
+  await userEvent.click(buy);
+  expect(within(screen.getByRole("dialog")).getByText(S.about("29.6", "USDT"))).toBeVisible();
+  expect(state.simple).not.toHaveBeenCalled();
+});
