@@ -73,17 +73,19 @@ export function OrderSizingControls({ market, draft, book, connected, onAmount }
   };
   const fee = (text: string | null) => text === null ? O.unknown : amountText(text, receive.decimal) + " " + receive.ticker;
   return <>
-    <Figure label={O.available} value={available === null ? O.unknown : amountText(available, pay.decimal) + " " + pay.ticker} />
-    <div role="group" aria-label={O.share} className="advanced-shares grid grid-cols-4 gap-1">
-      {[25, 50, 75, 100].map(p => <button type="button" key={p} disabled={sizing.quantityFor(p) === null} onClick={() => pick(p)}
-        className={`min-h-[44px] min-w-[44px] whitespace-nowrap rounded border border-border py-1 text-xs enabled:border-muted enabled:hover:border-text disabled:opacity-40 ${sizingFocus}`}>{p}%</button>)}
+    <div data-order-sizing className="flex flex-col gap-2 max-lg:mb-[var(--sizing-notice-space,0px)]">
+      <Figure label={O.available} value={available === null ? O.unknown : amountText(available, pay.decimal) + " " + pay.ticker} />
+      <div role="group" aria-label={O.share} className="advanced-shares grid grid-cols-4 gap-1">
+        {[25, 50, 75, 100].map(p => <button type="button" key={p} disabled={sizing.quantityFor(p) === null} onClick={() => pick(p)}
+          className={`min-h-[44px] min-w-[44px] whitespace-nowrap rounded border border-border py-1 text-xs enabled:border-muted enabled:hover:border-text disabled:opacity-40 ${sizingFocus}`}>{p}%</button>)}
+      </div>
+      <input type="range" min={0} max={100} step={1} aria-label={O.share} aria-valuetext={(current?.percent ?? sizing.percent) + "%"}
+        value={current?.percent ?? sizing.percent} disabled={!canSize}
+        aria-describedby={tooSmall ? warningId : undefined}
+        onChange={e => pick(e.currentTarget.valueAsNumber)}
+        className={`min-h-[44px] w-full order-share ${sizingFocus}`} />
+      {tooSmall && <p id={warningId} role="status" className="text-xs text-muted">{O.smallShare}</p>}
     </div>
-    <input type="range" min={0} max={100} step={1} aria-label={O.share} aria-valuetext={(current?.percent ?? sizing.percent) + "%"}
-      value={current?.percent ?? sizing.percent} disabled={!canSize}
-      aria-describedby={tooSmall ? warningId : undefined}
-      onChange={e => pick(e.currentTarget.valueAsNumber)}
-      className={`min-h-[44px] w-full order-share ${sizingFocus}`} />
-    {tooSmall && <p id={warningId} role="status" className="text-xs text-muted">{O.smallShare}</p>}
     <Figure label={limit ? O.limitValue : O.estimatedValue}
       value={total === null ? missingValue : amountText(total, 38) + " " + market.quoteAsset.ticker} />
     {!limit && <p className="text-xs text-muted">{O.bookEstimate}</p>}

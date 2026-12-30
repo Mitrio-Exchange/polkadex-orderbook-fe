@@ -51,6 +51,7 @@ function useWarningSpace() {
     const clear = () => {
       if (!host.hasAttribute("data-warning")) return;
       main?.style.removeProperty("--book-notice-space");
+      main?.style.removeProperty("--sizing-notice-space");
       host.style.removeProperty("--notice-top");
       host.removeAttribute("data-warning");
       host.removeAttribute("data-advanced");
@@ -69,7 +70,8 @@ function useWarningSpace() {
       // wrap their controls. Measure both kinds so a label can still be
       // tapped while a different field has focus.
       const fields = Array.from(main?.querySelectorAll("[data-side] label, [data-side] input.advanced-entry, [data-side] select") ?? []);
-      const editing = [heading, recovery, trades, ...fields].some(node => {
+      const sizing = Array.from(main?.querySelectorAll("[data-order-sizing]") ?? []);
+      const editing = [heading, recovery, trades, ...fields, ...sizing].some(node => {
         const rect = node?.getBoundingClientRect();
         return rect && rect.bottom > 0 && rect.top < window.innerHeight;
       });
@@ -110,6 +112,10 @@ function useWarningSpace() {
       // expanded stack after Retry without moving the grouping controls.
       if (recovery) main?.style.setProperty("--book-notice-space", Math.ceil(notice.height + 4) + "px");
       else main?.style.removeProperty("--book-notice-space");
+      // Leave a strip beneath the slider on narrow screens so moving the
+      // stack past the balance does not hide the total or the fee figures.
+      if (sizing.length) main?.style.setProperty("--sizing-notice-space", Math.ceil(notice.height + 4) + "px");
+      else main?.style.removeProperty("--sizing-notice-space");
       const limit = bottom - notice.height - gap;
       const market = main?.querySelector(".trade-actions");
       const focus = document.activeElement;
@@ -126,6 +132,7 @@ function useWarningSpace() {
           ...Array.from(recovery?.querySelectorAll("p") ?? []),
           ...Array.from(main.querySelectorAll("[data-side] h2, .advanced-side")),
           ...fields,
+          ...sizing,
           ...Array.from(trades?.querySelectorAll("h2, p, button") ?? []),
           main.querySelector(`[aria-label="${CHART_COPY.interval}"]`),
           main.querySelector(".trade-actions + .trade-actions"),

@@ -870,6 +870,16 @@ describe("Advanced order form essentials", () => {
     expect(state.place).not.toHaveBeenCalled();
   });
 
+  it("keeps the available figure, presets and slider together above the notice space", async () => {
+    openQuick(); await toPro();
+    const sizing = screen.getByText(O.available).closest("[data-order-sizing]");
+    expect(sizing).not.toBeNull();
+    expect(sizing).toContainElement(screen.getByRole("group", { name: O.share }));
+    expect(sizing).toContainElement(screen.getByRole("slider", { name: O.share }));
+    expect(sizing).not.toContainElement(screen.getByText(O.limitValue));
+    expect(sizing).toHaveClass("gap-2", "max-lg:mb-[var(--sizing-notice-space,0px)]");
+  });
+
   it("groups share choices and supports keyboard sizing without sending", async () => {
     openQuick(); await toPro();
     await userEvent.type(screen.getByRole("textbox", { name: /Price/ }), "2");
