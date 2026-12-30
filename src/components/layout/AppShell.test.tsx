@@ -821,3 +821,50 @@ it("keeps chart spacing stable when it pushes the book below the viewport after 
     host.remove();
   }
 });
+
+it("reserves the live heights of all visible messages after text and width changes", () => {
+  const host = document.createElement("div");
+  host.dataset.noticeHost = "";
+  const list = document.createElement("ol");
+  list.style.setProperty("--gap", "14px");
+  host.append(list);
+  const add = (front: boolean) => {
+    const item = document.createElement("li");
+    Object.assign(item.dataset, { sonnerToast: "", front: String(front), visible: "true", removed: "false" });
+    item.style.setProperty("--initial-height", "62px");
+    item.style.setProperty("--offset", front ? "0px" : "76px");
+    list.append(item);
+    return vi.spyOn(item, "offsetHeight", "get");
+  };
+  const first = add(true);
+  const older = add(false);
+  const hidden = add(false);
+  list.lastElementChild!.setAttribute("data-visible", "false");
+  hidden.mockReturnValue(500);
+  document.body.append(host);
+  try {
+    render(<MemoryRouter><AppShell /></MemoryRouter>);
+    const main = screen.getByRole("main");
+    const chart = document.createElement("div");
+    chart.dataset.priceChart = "ready";
+    const side = document.createElement("fieldset");
+    side.dataset.side = "Bid";
+    main.append(chart, side);
+    const reserve = () => {
+      window.dispatchEvent(new Event("resize"));
+      return parseFloat(main.style.getPropertyValue("--chart-notice-space"));
+    };
+    first.mockReturnValue(102);
+    older.mockReturnValue(82);
+    expect.soft(reserve()).toBe(102 + 14 + 82 + 8);
+    older.mockReturnValue(134);
+    expect.soft(reserve()).toBe(102 + 14 + 134 + 8);
+    first.mockReturnValue(62);
+    older.mockReturnValue(62);
+    expect.soft(reserve()).toBe(62 + 14 + 62 + 8);
+    list.children[1].setAttribute("data-removed", "true");
+    expect.soft(reserve()).toBe(62 + 8);
+  } finally {
+    host.remove();
+  }
+});

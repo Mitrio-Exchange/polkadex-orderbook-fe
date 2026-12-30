@@ -2750,8 +2750,51 @@ for (const [width, theme] of [[320, "light"], [1280, "dark"]] as const) {
       for (const [index, item] of [title, failure, hint].entries()) {
         expect.soft(await font(item), item.toString() + " at " + scale + "x").toBeCloseTo(sizes[index] * scale, 1);
       }
+      await close.hover();
+      await expect(stack.last()).toHaveAttribute("data-expanded", "true");
+      const bar = page.locator("nav.sticky");
+      const bottom = (await bar.boundingBox())?.y ?? 720;
+      const top = (await stack.first().boundingBox())!;
+      const older = (await stack.last().boundingBox())!;
+      expect.soft(older.y).toBeGreaterThanOrEqual(top.y + top.height);
+      expect.soft(older.y + older.height).toBeLessThanOrEqual(bottom);
+      for (const item of await stack.all()) {
+        const box = (await item.boundingBox())!;
+        const text = item.locator("[data-content]");
+        const area = (await text.boundingBox())!;
+        expect.soft(area.y).toBeGreaterThanOrEqual(box.y);
+        expect.soft(area.y + area.height).toBeLessThanOrEqual(box.y + box.height);
+        expect.soft(await text.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+        const button = item.locator("[data-close-button]");
+        expect.soft(await button.evaluate(el => {
+          const r = el.getBoundingClientRect();
+          return r.width >= 44 && r.height >= 44 && [r.top + 1, r.bottom - 1].every(y =>
+            el.contains(document.elementFromPoint(r.left + 22, y)));
+        })).toBe(true);
+        if (await text.evaluate(el => el.scrollHeight > el.clientHeight)) {
+          await button.focus();
+          await page.keyboard.press("Tab");
+          await expect(text).toBeFocused({ timeout: 800 });
+          expect.soft(await text.evaluate(el => getComputedStyle(el).outlineStyle)).not.toBe("none");
+          await page.keyboard.press("End");
+          await expect.poll(() => text.evaluate(el => el.scrollTop + el.clientHeight >= el.scrollHeight - 1)).toBe(true);
+          await page.keyboard.press("Home");
+          await expect.poll(() => text.evaluate(el => el.scrollTop)).toBe(0);
+          expect.soft(await text.evaluate(el => getComputedStyle(el.closest("[data-sonner-toast]")!).touchAction)).toMatch(/pan-y|auto/);
+        }
+      }
     }
-    await close.click();
+    await expect(page.locator('[data-notice-host] [aria-live="polite"]')).toHaveCount(1);
+    await close.hover();
+    const before = await close.boundingBox();
+    await page.mouse.down();
+    await page.evaluate(async () => {
+      document.documentElement.style.setProperty("font-size", "200%", "important");
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+    });
+    expect.soft(await close.boundingBox()).toEqual(before);
+    await page.mouse.up();
     await expect(stack).toHaveCount(1);
     await close.press("Enter");
     await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
