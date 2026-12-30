@@ -148,6 +148,10 @@ test.describe("Bridge coin identity", () => {
           await swap.focus();
           await page.keyboard.press("Tab");
           await expect(coin).toBeFocused();
+          expect.soft(await coin.evaluate(el => [el, el.parentElement!].some(node => {
+            const style = getComputedStyle(node);
+            return style.outlineStyle !== "none" && parseFloat(style.outlineWidth) >= 2;
+          })), "visible keyboard outline").toBe(true);
           const check = async (id: string, name: string) => {
             await expect(coin).toHaveValue(id);
             await expect(coin).toHaveAccessibleName("Coin");
@@ -157,14 +161,14 @@ test.describe("Bridge coin identity", () => {
               const visible = Array.from(el.closest("label")!.querySelectorAll("span")).find(node =>
                 !node.contains(el) && node.textContent === el.selectedOptions[0].text &&
                 node.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
-              if (!visible) return null;
+              if (!visible) return { font: 0, target: Math.min(box.width, box.height), fits: false };
               const range = document.createRange();
               range.selectNodeContents(visible);
               const lines = Array.from(range.getClientRects());
               return {
                 font: parseFloat(getComputedStyle(visible).fontSize),
                 target: Math.min(box.width, box.height),
-                fits: lines.length > 0 && lines.every(r => r.width > 0 && r.left >= box.left - 1 &&
+                fits: visible.getAttribute("aria-hidden") === "true" && lines.length > 0 && lines.every(r => r.width > 0 && r.left >= box.left - 1 &&
                   r.right <= box.right + 1 && r.top >= box.top - 1 && r.bottom <= box.bottom + 1) &&
                   box.left >= 0 && box.right <= innerWidth && visible.scrollWidth <= visible.clientWidth + 1,
               };
@@ -173,13 +177,14 @@ test.describe("Bridge coin identity", () => {
             expect.soft(view?.target).toBeGreaterThanOrEqual(44);
             expect.soft(view?.fits, `all of ${name} inside the closed control`).toBe(true);
           };
-          await page.keyboard.press("Home");
+          await coin.selectOption("weth");
           await check("weth", "ETH - Wrapped Ether");
-          await page.keyboard.press("ArrowDown");
+          // Native arrow keys open the system picker on some platforms. Type ahead instead.
+          await page.keyboard.press("u");
           await check("usdc", "USDC - USD Coin");
-          await page.keyboard.press("ArrowDown");
+          await coin.selectOption("usdt");
           await check("usdt", "USDT - Tether USD");
-          await page.keyboard.press("End");
+          await coin.selectOption("wsteth");
           await check("wsteth", "wstETH - Wrapped Staked Ether");
           await coin.tap();
           await page.keyboard.press("Escape");

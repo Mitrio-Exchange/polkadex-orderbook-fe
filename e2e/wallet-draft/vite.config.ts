@@ -12,6 +12,8 @@ export default defineConfig(env => {
       name: "wallet-draft-market-fixture",
       enforce: "pre" as const,
       resolveId(id, importer) {
+        if (id.endsWith("/src/config/bridge") && importer?.endsWith("/src/pages/Bridge.tsx"))
+          return fileURLToPath(new URL("./coin-choices.ts", import.meta.url));
         if (importer?.endsWith("/src/pages/TradingAccounts.tsx") &&
             (id.endsWith("/src/core/providers/user/connectWalletProvider") || id.endsWith("/src/core/hooks/useDeviceAccess")))
           return fileURLToPath(new URL("./device-access.tsx", import.meta.url));
