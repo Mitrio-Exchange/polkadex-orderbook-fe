@@ -254,6 +254,7 @@ function ProGate({
 }
 
 type Side = AdvancedDraft["side"];
+const sideTone = (side: unknown) => side === "Bid" ? "text-up" : side === "Ask" ? "text-down" : "text-muted";
 type Drafts = Partial<Record<Side, AdvancedDraft>>;
 const emptyDraft = (side: Side): AdvancedDraft => ({ side, price: "", amount: "", type: "LIMIT" });
 
@@ -842,7 +843,7 @@ function PlaceOrder({
         <LabeledInput label={TERMINAL.tradeColumn(HISTORY.tradePrice, market?.quoteAsset?.ticker)} value={price} onChange={(price) => patch({ price })} problem={priceProblem} />
       )}
       {type === "LIMIT" && <OrderOptions value={draft} onChange={patch} />}
-      <LabeledInput amountUnit={coin} label={TERMINAL.tradeColumn(HISTORY.orderAmount, coin)} value={amount} onChange={(amount) => patch({ amount })} problem={amountProblem} autoFocus={focusAmount} />
+      <LabeledInput amountSide={side} amountUnit={coin} label={TERMINAL.tradeColumn(HISTORY.orderAmount, coin)} value={amount} onChange={(amount) => patch({ amount })} problem={amountProblem} autoFocus={focusAmount} />
       <OrderSizingControls market={market} draft={draft} book={type === "MARKET" ? book?.readCurrent() ?? null : book} connected={connected} onAmount={amount => patch({ amount })} />
       </fieldset>
       {type === "MARKET" && canSubmitAmount(amount) && !current && <p role="status" className="text-xs text-muted">{ORDER_OPTIONS.noQuote}</p>}
@@ -918,6 +919,7 @@ function draftQuantity(value: string, unit: string) {
  * show it, since there is nowhere else for it to go.
  */
 function LabeledInput({
+  amountSide,
   amountUnit,
   label,
   value,
@@ -925,6 +927,7 @@ function LabeledInput({
   problem,
   autoFocus,
 }: {
+  amountSide?: Side;
   amountUnit?: string;
   label: string;
   value: string;
@@ -964,7 +967,16 @@ function LabeledInput({
 
   return (
     <div>
-      <label htmlFor={id} className="block text-xs [overflow-wrap:anywhere] text-muted mb-1">{label}</label>
+      <label htmlFor={id} className="block text-xs [overflow-wrap:anywhere] text-muted mb-1">
+        {amountSide ? (
+          <>
+            {/* The fieldset already names the side. Repeat it for sighted readers
+                who have scrolled past the heading or the side switch. */}
+            <span aria-hidden="true" className={cn("font-semibold", sideTone(amountSide))}>{tradeSide(amountSide)} </span>
+            <span>{label}</span>
+          </>
+        ) : label}
+      </label>
       <Input id={id} className={cn("advanced-entry", showFull && "text-ellipsis focus:text-clip")}
         aria-invalid={problem ? true : undefined} aria-describedby={problem ? errorId : showFull ? fullId : undefined}
         inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} placeholder="0.00" autoFocus={autoFocus} />
@@ -1057,7 +1069,7 @@ function OrdersPanel({ market }: { market: any }) {
                       child" and blanked the app.
                     */}
                     <span role="cell" data-label={waitingColumns[0]}>{marketLabel(o.market)}</span>
-                    <span role="cell" data-label={waitingColumns[1]} className={o.side === "Bid" ? "text-up" : o.side === "Ask" ? "text-down" : "text-muted"}>{tradeSide(o.side) ?? UNKNOWN_FIGURE}</span>
+                    <span role="cell" data-label={waitingColumns[1]} className={sideTone(o.side)}>{tradeSide(o.side) ?? UNKNOWN_FIGURE}</span>
                     <span role="cell" data-label={waitingColumns[2]} className="text-right mono [overflow-wrap:anywhere]">{displayHistoryDecimal(historyPrice(o), o.market?.quotePrecision)}</span>
                     <span role="cell" data-label={waitingColumns[3]} className="text-right mono [overflow-wrap:anywhere]">{displayHistoryDecimal(remainingAmount(o), o.market?.basePrecision)}</span>
                     <span role="cell" data-label={waitingColumns[4]} className="text-right text-muted">{orderStatusText(o.status)}</span>
