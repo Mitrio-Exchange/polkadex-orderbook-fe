@@ -106,3 +106,49 @@ for (const same of [true, false]) {
     }
   });
 }
+
+for (const theme of ["light", "dark"]) {
+  for (const [width, text] of [[320, 200], [320, 400], [1280, 100], [1280, 200]]) {
+    test(`Test coins closed selections in ${theme} at ${width}px and ${text}% text`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      let requests = 0;
+      await page.route("**/faucet-api/**", route => {
+        requests++;
+        return route.abort();
+      });
+      await page.goto(`/e2e/layout/index.html?testCoins&text=${text}`);
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      const main = page.getByRole("main");
+      const network = main.getByRole("combobox", { name: FAUCET.network });
+      const coin = main.getByRole("combobox", { name: FAUCET.coin });
+      await expect(coin).toHaveValue("");
+      await page.evaluate(() => document.fonts.ready);
+      for (const [chain, asset] of [["sepolia", "USDC"], ["polkadex", "WSTETH"]]) {
+        await network.selectOption(chain);
+        await expect(coin).toHaveValue("");
+        await coin.selectOption(asset);
+        await coin.press("Tab");
+        for (const field of [network, coin]) {
+          // A native menu can expose the whole name while the closed field clips it.
+          const { label, fits, size } = await field.evaluate((el: HTMLSelectElement) => {
+            const label = el.selectedOptions[0].label;
+            const style = getComputedStyle(el);
+            const context = document.createElement("canvas").getContext("2d")!;
+            context.font = style.font;
+            const space = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+            return { label, fits: context.measureText(label).width <= space - 18, size: parseFloat(style.fontSize) };
+          });
+          if (fits) continue;
+          const full = main.getByText(label, { exact: true }).and(main.locator(":not(option)"));
+          await expect.soft(full, label + " readable with the menu closed").toBeVisible({ timeout: 500 });
+          if (await full.isVisible()) {
+            expect(await full.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(size);
+            expect(await full.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+          }
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        expect(requests).toBe(0);
+      }
+    });
+  }
+}
