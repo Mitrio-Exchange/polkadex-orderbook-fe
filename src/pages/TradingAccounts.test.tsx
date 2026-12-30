@@ -105,6 +105,7 @@ describe("linked keys page with its real query hook", () => {
     expect(state.estimate).toHaveBeenCalledWith(state.main, state.proxy);
     expect(state.remove).not.toHaveBeenCalled();
     expect(review.getByRole("textbox")).toHaveAttribute("placeholder", R.removeWord);
+    expect(review.getByRole("button", { name: T.removeExchange })).toHaveClass("bg-failure");
     // Case does not matter; the word does.
     await userEvent.type(review.getByRole("textbox"), " Remove ");
     await userEvent.click(review.getByRole("button", { name: "Remove from the exchange" }));
@@ -591,10 +592,13 @@ describe("linked keys page with its real query hook", () => {
     await userEvent.click(await screen.findByRole("button", { name: /back up/i }));
     await userEvent.click(screen.getByRole("button", { name: "Download backup" }));
     expect(screen.getByRole("alert")).toHaveTextContent(R.backupPasswordHelp);
+    expect.soft(screen.getByRole("alert")).toHaveClass("text-text", "border-l-2", "border-attention/45");
+    expect.soft(screen.getByRole("alert")).not.toHaveClass("text-failure");
     await userEvent.type(screen.getByLabelText(R.backupPassword), "my backup file phrase");
     await userEvent.type(screen.getByLabelText(R.backupConfirm), "a different phrase");
     await userEvent.click(screen.getByRole("button", { name: "Download backup" }));
     expect(screen.getByRole("alert")).toHaveTextContent(R.backupMismatch);
+    expect(screen.getByRole("alert")).toHaveClass("text-failure");
     expect(state.export).not.toHaveBeenCalled();
   });
 });
@@ -1231,10 +1235,12 @@ it("keeps the chosen key label legible beside the local device name", async () =
   const selected = await screen.findByText(T.selected);
   expect(selected).toBeVisible();
   expect.soft(selected).toHaveClass("text-xs");
+  expect.soft(selected).toHaveClass("text-text", "border", "border-structure");
   // A long device name and the chosen marker must be able to break before Back up.
   const backup = screen.getByRole("button", { name: R.backUp });
   expect.soft(selected.parentElement).toHaveClass("flex-wrap", "[overflow-wrap:anywhere]");
   expect.soft(backup).toHaveClass("col-start-2", "sm:col-start-auto");
+  expect.soft(backup.parentElement?.querySelector("svg")).toHaveClass("text-muted");
   expect.soft(backup.parentElement).toHaveClass("grid", "grid-cols-[20px_minmax(0,1fr)]");
   expect(state.remove).not.toHaveBeenCalled();
 });
