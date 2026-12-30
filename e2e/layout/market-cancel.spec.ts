@@ -206,6 +206,7 @@ test.describe("Market cancellation review", () => {
           const css = getComputedStyle(el);
           const r = el.getBoundingClientRect();
           return css.outlineStyle === "solid" && parseFloat(css.outlineWidth) >= 2 &&
+            css.outlineColor === getComputedStyle(document.body).color && parseFloat(css.outlineOffset) >= 2 &&
             [r.top + 2, r.bottom - 2].every(y => el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
         });
         expect.soft(focus, `${width}x${height}`).toBe(true);
