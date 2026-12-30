@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { AMOUNT_INPUT } from "../../src/copy/amountInput";
 import { HISTORY } from "../../src/copy/history";
 import { ORDER_OPTIONS } from "../../src/copy/orderOptions";
@@ -63,6 +63,17 @@ test("a pending Advanced order keeps its full name inside the phone at large tex
   expect(await action.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 
+async function expectSideInView(form: Locator) {
+  const side = form.locator("h2, .advanced-side button[aria-pressed=true]");
+  expect.soft(await side.evaluate(el => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const word = range.getClientRects()[0];
+    return [word.top + 2, word.bottom - 2].every(y =>
+      el.contains(document.elementFromPoint(word.left + word.width / 2, y)));
+  }), await side.innerText()).toBe(true);
+}
+
 for (const theme of ["light", "dark"]) {
   test(`Advanced order types keep whole words on both sides at 1280px and 400% in ${theme}`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
@@ -80,6 +91,7 @@ for (const theme of ["light", "dark"]) {
       for (const choice of [limit, market]) {
         if (choice === market) await page.keyboard.press("Tab");
         await expect(choice).toBeFocused();
+        await expectSideInView(form);
         const view = await choice.evaluate(el => {
           const range = document.createRange();
           range.selectNodeContents(el);
@@ -159,10 +171,12 @@ test.describe("Advanced order types with touch", () => {
                 focus: style.outlineStyle === "solid" && parseFloat(style.outlineWidth) >= 2 &&
                   style.outlineColor !== "rgba(0, 0, 0, 0)" && style.outlineColor !== style.backgroundColor,
                 selected: (style.borderTopColor === style.color) === (el.getAttribute("aria-pressed") === "true"),
+                underline: (style.textDecorationLine === "underline") === (el.getAttribute("aria-pressed") === "true"),
               };
             });
+            await expectSideInView(buy);
             expect.soft(state, `${width}px ${size}% ${await choice.innerText()}`).toEqual({
-              whole: true, target: true, visible: true, fits: true, focus: true, selected: true,
+              whole: true, target: true, visible: true, fits: true, focus: true, selected: true, underline: true,
             });
           }
           await expect(limit).toHaveAttribute("aria-pressed", "true");
