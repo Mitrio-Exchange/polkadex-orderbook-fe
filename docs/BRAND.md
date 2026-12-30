@@ -101,25 +101,6 @@ The colour literals in `src/` are in two files. Neutral values are left out.
 
 The remaining shared colour work is the two `--accent-2` values above and their uses below. The approved design keeps the 60% black shade behind dialogs and the pink selection on standalone switches. Transfer and Bridge use a raised selection with a text-coloured label and underline when the form has a pink primary action. Bridge preview keeps the standalone selection.
 
-### Markets and Advanced
-
-| File | Line | Current colour and use | What the guidelines say |
-|---|---|---|---|
-| `src/components/trading/OrderbookSide.tsx` | 69 | Focus or active ring: `--accent-2` | The focus ring is rgba(230, 0, 122, 0.2) |
-| `src/pages/Swap.tsx` | 43 | Focus or active ring: `--accent-2` | The focus ring is rgba(230, 0, 122, 0.2) |
-| `src/pages/Trade.tsx` | 369, 436, 553 | Focus or active ring: `--accent-2` | The focus ring is rgba(230, 0, 122, 0.2) |
-| `src/components/trading/OrderSizingControls.tsx` | 68 | Amount slider: `--accent` | Pink is for the one primary action; progress fill is violet: unclear |
-| `src/components/trading/MarketFinder.tsx` | 26, 37 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
-| `src/components/trading/OrderReadinessStatus.tsx` | 8 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
-| `src/components/trading/OrderRecovery.tsx` | 94 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
-| `src/pages/Markets.tsx` | 114, 172, 183 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
-| `src/pages/Swap.tsx` | 54, 55 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
-| `src/pages/Trade.tsx` | 206 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
-| `src/components/trading/OrderReadinessStatus.tsx` | 7 | Not ready to trade: `--accent-2` text | Attention is amber; the hover pink is not a palette value |
-| `src/components/trading/CancelOrderButton.tsx` | 74 | Stop link, hover: `--failure` | Red is for failure or loss: unclear for a stop |
-| `src/pages/Trade.tsx` | 748 | Buy and sell buttons: green and red | Green is never a button; red is for failure or loss; one pink primary action per view |
-| `src/pages/Markets.tsx` | 175 | Icon: `--accent-2` | Pink is not decoration; the hover pink is not a palette value |
-
 ### Funds and transfers
 
 | File | Line | Current colour and use | What the guidelines say |

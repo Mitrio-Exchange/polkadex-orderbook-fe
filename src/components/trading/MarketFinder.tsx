@@ -23,7 +23,7 @@ export function MarketFinder({ switcher, choose, toggle }: {
     }
   }}>
     <button ref={trigger} type="button" aria-label={M.find} title={M.find} aria-expanded={open}
-      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center p-1 text-muted hover:text-accent-2" onClick={() => setOpen(!open)}>
+      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center p-1 text-muted hover:text-text trade-focus" onClick={() => setOpen(!open)}>
       <RiSearchLine size={18} />
     </button>
     {open && <fieldset aria-label={M.find} className="absolute z-20 left-0 top-full grid gap-2 p-3 rounded-lg border border-border bg-surface shadow-lg w-64 max-w-[90vw] text-sm">
@@ -34,7 +34,7 @@ export function MarketFinder({ switcher, choose, toggle }: {
       <div className="max-h-60 overflow-auto">
         {matches.map(o => <div key={o.value} className="flex items-center gap-2">
           <button type="button" className="min-h-[44px] flex-1 text-left py-1 break-all" onClick={() => { setOpen(false); choose(o.value); }}>{o.label}</button>
-          <button type="button" className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center p-1 text-accent-2" aria-pressed={o.favourite} aria-label={favouriteLabel(o.favourite, o.label)}
+          <button type="button" className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center p-1 text-muted hover:text-text trade-focus-inset" aria-pressed={o.favourite} aria-label={favouriteLabel(o.favourite, o.label)}
             onClick={() => toggle(o.value)}>{o.favourite ? <RiStarFill size={16} /> : <RiStarLine size={16} />}</button>
         </div>)}
         {matches.length === 0 && <p role="status">{switcher.note === M.none ? M.noMatch : switcher.note ?? M.noMatch}</p>}

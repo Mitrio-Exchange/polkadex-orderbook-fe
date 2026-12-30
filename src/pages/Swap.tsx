@@ -40,7 +40,7 @@ export function Swap() {
           : <ul className="space-y-2">
               {rows.map(market => <li key={market.id}>
                 <Link to={TRADE.buy(market.id)}
-                  className="flex flex-wrap items-center justify-between gap-2 min-h-12 p-3 rounded-lg border border-border hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-2">
+                  className="flex flex-wrap items-center justify-between gap-2 min-h-12 p-3 rounded-lg border border-border hover:bg-surface-2 trade-focus">
                   <span className="font-semibold text-sm">{T.buy(market.baseAsset.ticker)}</span>
                   <span className="text-sm text-muted">{T.spend(market.quoteAsset.ticker)}</span>
                 </Link>
@@ -51,8 +51,8 @@ export function Swap() {
         <p>{T.funds}</p>
         <p>{T.network}</p>
         <div className="flex flex-wrap gap-4">
-          <Link to={WALLET.deposit} className="text-accent-2 underline py-2">{T.add}</Link>
-          <Link to={TRADE.markets} className="text-accent-2 underline py-2">{T.browse}</Link>
+          <Link to={WALLET.deposit} className="inline-flex items-center min-h-[44px] text-text underline trade-focus">{T.add}</Link>
+          <Link to={TRADE.markets} className="inline-flex items-center min-h-[44px] text-text underline trade-focus">{T.browse}</Link>
         </div>
       </div>
     </Page>

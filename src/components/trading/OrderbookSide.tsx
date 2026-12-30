@@ -117,7 +117,7 @@ export function OrderbookSide({
               aria-label={fillLabel(r, tone, quoteTicker)}
               aria-description={description}
               className={cn(grid, "min-h-[44px] text-left hover:bg-price-highlight focus:bg-price-highlight",
-                "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-2")}
+                "focus-visible:outline trade-focus-inset")}
             >
               {cells}
             </button>
