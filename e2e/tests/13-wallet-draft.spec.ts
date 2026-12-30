@@ -1917,7 +1917,9 @@ test.describe("Grouping guidance with a second failure during retry", () => {
         await expect(loading).toBeVisible();
         await expect.poll(() => requests).toBe(2);
         const before = await retry.boundingBox();
-        await expect(stack.filter({ hasText: MARKET_SWITCH.failed })).toBeVisible({ timeout: 15000 });
+        // Keep the repeated matrix within the browser job budget. The
+        // separate grouping smoke case also runs the real retry delays.
+        await expect(stack.filter({ hasText: MARKET_SWITCH.failed })).toBeVisible({ timeout: 5000 });
         await expect(stack).toHaveCount(2);
         await close.hover();
         await expect(stack.last()).toHaveAttribute("data-expanded", "true");
