@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { TERMINAL } from "../../src/copy/terminal";
+import { MARKET_SWITCH } from "../../src/copy/marketSwitch";
+import { SIMPLE_TRADE } from "../../src/copy/simpleTrade";
+import { HISTORY } from "../../src/copy/history";
 import { TERMS } from "../../src/copy/terms";
 
 test.use({ reducedMotion: "reduce" });
@@ -64,6 +67,12 @@ for (const theme of ["light", "dark"]) {
         await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
         const main = page.getByRole("main");
         await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+        if (width === 320) await main.getByRole("button", { name: SIMPLE_TRADE.sell, exact: true }).click();
+        const sell = main.getByRole("group", { name: TERMINAL.sellForm });
+        const price = sell.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+        const amount = sell.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+        await price.fill("17");
+        await amount.fill("2");
         const table = main.getByRole("table", { name: TERMINAL.recentTrades });
         await table.scrollIntoViewIfNeeded();
         await table.focus();
@@ -103,6 +112,32 @@ for (const theme of ["light", "dark"]) {
             expect.soft(line, value + " split as " + layout.lines.join(" / ")).toMatch(/^(?:\d{3}[,.])*(?:\d{1,2})?$/);
           }
         }
+        const headings = table.getByRole("columnheader");
+        await expect(headings).toHaveText([
+          TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ"), TERMINAL.tradeColumn(TERMINAL.size, "Unit"),
+        ]);
+        for (const key of ["End", "Home"]) {
+          await page.keyboard.press(key);
+          await expect.poll(() => table.evaluate((el, first) =>
+            first ? el.scrollTop : el.scrollHeight - el.clientHeight - el.scrollTop, key === "Home"))
+            .toBeLessThanOrEqual(1);
+          await expect(table).toBeFocused();
+          await expect(table).toHaveCSS("outline-width", "2px");
+          await expect(table).toHaveCSS("outline-offset", "-2px");
+          const pair = table.getByRole("row").nth(key === "Home" ? 1 : 20).getByRole("cell");
+          for (const i of [0, 1]) {
+            await expect(pair.nth(i)).toBeInViewport({ ratio: 0.99 });
+            const label = (await headings.nth(i).boundingBox())!;
+            const box = (await pair.nth(i).boundingBox())!;
+            expect(box.y).toBeGreaterThanOrEqual(label.y + label.height - 1);
+            expect(Math.abs(box.x - label.x)).toBeLessThan(1);
+          }
+        }
+        await expect(main.getByRole("combobox", { name: MARKET_SWITCH.label })).toHaveValue("native-local:7");
+        await expect(sell).toBeVisible();
+        await expect(price).toHaveValue("17");
+        await expect(amount).toHaveValue("2");
+        await expect(page.getByRole("dialog")).toHaveCount(0);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       });
     }
