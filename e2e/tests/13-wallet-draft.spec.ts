@@ -1755,6 +1755,72 @@ test.describe("grouped notices in storage", () => {
   test.use({ hasTouch: true, reducedMotion: "reduce" });
   const key = [DEFAULTNOTIFICATIONNAME, process.env.VENUE_GENESIS_HASH?.toLowerCase(), process.env.VENUE_ID, ""].join(":");
   for (const theme of ["light", "dark"]) {
+    for (const width of [320, 1280]) {
+      test(`Long notice quantities keep digit groups in ${theme} at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 720 });
+        await page.route("https://**/*", route => route.abort());
+        await page.routeWebSocket("wss://**/*", socket => socket.close());
+        const description = "12345678901234567890.125 PDEX at 1.20 USDT";
+        const path = historyLink(HISTORY_TAB.orders);
+        await page.addInitScript(({ key, path, theme, description }) => {
+          localStorage.setItem("nova-theme", theme);
+          const event = {
+            id: "first", message: "Order filled", description, active: true,
+            date: Date.now(), type: "Success", category: "General", href: path,
+          };
+          localStorage.setItem(key, JSON.stringify([event, { ...event, id: "copy" }]));
+        }, { key, path, theme, description });
+        await page.goto("/markets");
+        await page.getByRole("button", { name: SHELL.noticesUnread(1) }).press("Enter");
+        const panel = page.getByRole("dialog", { name: SHELL.notices });
+        const row = panel.getByRole("listitem");
+        await expect(row.getByText("x2")).toBeVisible();
+        await expect(row.getByRole("link", { name: SHELL.openNotice })).toHaveAttribute("href", path);
+        const details = row.locator("p");
+        for (const scale of [100, 200, 400]) {
+          await page.evaluate(async scale => {
+            document.documentElement.style.setProperty("font-size", scale + "%", "important");
+            await document.fonts.ready;
+          }, scale);
+          await expect(details).toHaveText(description);
+          const result = await details.evaluate(el => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const selection = window.getSelection()!;
+            selection.removeAllRanges();
+            selection.addRange(range);
+            const selected = selection.toString();
+            selection.removeAllRanges();
+            const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+            const lines: number[] = [];
+            while (text.nextNode()) {
+              const node = text.currentNode;
+              for (let i = 0; i < node.textContent!.length; i++) {
+                range.setStart(node, i);
+                range.setEnd(node, i + 1);
+                lines.push(range.getBoundingClientRect().top);
+              }
+            }
+            const breaks = lines.flatMap((top, i) => i && lines[i - 1] !== top && i < 24 ? [i] : []);
+            return { selected, breaks, text: el.textContent, size: parseFloat(getComputedStyle(el).fontSize),
+              overflow: el.scrollWidth - el.clientWidth };
+          });
+          expect(result.selected).toBe(description);
+          expect(result.text).toBe(description);
+          expect(result.size).toBeGreaterThanOrEqual(12 * scale / 100);
+          // Count integer triples from the decimal point. Keep the point on the integer.
+          const allowed = [2, 5, 8, 11, 14, 17, 21];
+          expect.soft(result.breaks.filter(i => !allowed.includes(i)), scale + "% quantity breaks").toEqual([]);
+          expect(result.overflow).toBeLessThanOrEqual(1);
+          expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        }
+        expect(await page.evaluate(k => JSON.parse(localStorage.getItem(k)!).map(
+          (n: { description: string; active: boolean }) => [n.description, n.active]), key))
+          .toEqual([[description, true], [description, true]]);
+      });
+    }
+
     for (const [width, size] of [[320, 200], [375, 100], [768, 200], [1280, 100]]) {
       test(`grouped notice actions persist in ${theme} at ${width}px and ${size}% text`, async ({ page }) => {
         await page.setViewportSize({ width, height: 720 });
