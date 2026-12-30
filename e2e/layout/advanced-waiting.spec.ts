@@ -108,6 +108,14 @@ test.describe("Advanced history tabs on touch screens", () => {
       const main = page.getByRole("main");
       await main.getByRole("button", { name: TERMS.advanced, exact: true }).tap();
       await page.evaluate(() => document.fonts.ready);
+      // The fixture has a real header but no AppShell. Reserve the maximum
+      // sticky navigation height on phones, as in advanced-sizing.spec.ts.
+      await main.evaluate(el => {
+        const bar = document.createElement("nav");
+        bar.className = "md:hidden";
+        bar.style.cssText = "position:sticky;bottom:0;z-index:20;height:40dvh;flex-shrink:0;background:var(--bg)";
+        el.after(bar);
+      });
       const buy = main.getByRole("group", { name: TERMINAL.buyForm });
       const price = buy.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
       const amount = buy.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
@@ -123,6 +131,11 @@ test.describe("Advanced history tabs on touch screens", () => {
           await page.evaluate(size => document.documentElement.style.fontSize = size + "%", text);
           await expect(tab(active)).toHaveAttribute("aria-pressed", "true");
           await tab(names[1]).focus();
+          // Return to the first choice when the second is just below the header.
+          if (width >= 768) await tab(names[1]).evaluate(el => {
+            const edge = document.querySelector("header")!.getBoundingClientRect().bottom;
+            window.scrollBy(0, el.getBoundingClientRect().top - edge - 4);
+          });
           await page.keyboard.press("Shift+Tab");
           for (const name of names) {
             if (name !== names[0]) await page.keyboard.press("Tab");
