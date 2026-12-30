@@ -33,7 +33,6 @@ function CandleCloses({ bars, market, interval, quote, warning }: {
   bars: Bar[]; market: string; interval: string; quote: string; warning?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const heading = useId();
   return (
     <details onToggle={event => setOpen(event.currentTarget.open)}
       className="border-t border-border text-xs [overflow-wrap:anywhere]">
@@ -41,9 +40,11 @@ function CandleCloses({ bars, market, interval, quote, warning }: {
         {CHART_COPY.closes}
       </summary>
       {open && (
-        <div role="region" tabIndex={0} aria-labelledby={heading} aria-describedby={warning}
+        <div role="region" tabIndex={0} aria-label={`${CHART_COPY.closes} ${market} ${interval}`} aria-describedby={warning}
           className="trade-focus-inset max-h-[50dvh] overflow-y-auto px-[8px] pb-1 tabular-nums">
-          <div id={heading} className="font-semibold">{market} {interval}</div>
+          <div className="font-semibold">
+            {market.trim().slice(0, -quote.length)}<wbr />{quote} {interval}
+          </div>
           <div className="text-muted">{CHART_COPY.start}</div>
           <dl>
             {bars.slice().reverse().map(bar => {
@@ -213,6 +214,7 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
 
     // Canvas text does not inherit rem sizes. Reserve plot space for long
     // prices on narrow cards, with full-size values available under the chart.
+    // Eleven em covers the long fractional scale and an HH:MM tick.
     const axisSize = () => {
       const root = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
       const room = el.clientWidth ? Math.floor(el.clientWidth / 11) : Infinity;
@@ -223,9 +225,14 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
     const chart = createChart(el, {
       autoSize: true,
       ...theme,
+      rightPriceScale: { ...theme.rightPriceScale, scaleMargins: { top: 0.2, bottom: 0.25 } },
       layout: { ...theme.layout, fontSize, fontFamily: '"IBM Plex Sans", sans-serif' },
-      // Align the last tick inside the plot instead of clipping its minutes.
-      timeScale: { ...theme.timeScale, timeVisible: true, secondsVisible: false, fixRightEdge: true },
+      // Leave room after the latest candle for its time. Keep the chosen
+      // window as the price axis grows without restricting horizontal panning.
+      timeScale: {
+        ...theme.timeScale, timeVisible: true, secondsVisible: false,
+        lockVisibleTimeRangeOnResize: true, rightOffset: 2,
+      },
       crosshair: { mode: 0 },
     });
     const series = chart.addCandlestickSeries(candleColors(colors));
