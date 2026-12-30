@@ -819,6 +819,25 @@ for (const theme of ["light", "dark"]) {
         await expect(grouping).toHaveValue("100");
       };
       await checkTargets();
+
+      // After Tab the notice can miss Retry but hide the next heading and
+      // its loading line. Visibility alone does not detect a fixed overlay.
+      const trades = main.getByRole("region", { name: TERMINAL.recentTrades });
+      const reading = trades.getByRole("status");
+      await expect(reading).toHaveText(TERMINAL.tradesLoading);
+      const message = (await notice.boundingBox())!;
+      for (const item of [trades.getByRole("heading", { name: TERMINAL.recentTrades }), reading]) {
+        if (width === 320 && size === 100) await expect(item).toBeInViewport({ ratio: 1 });
+        const overlap = await item.evaluate((el, toast) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return Array.from(range.getClientRects()).some(line =>
+            line.left < toast.x + toast.width && line.right > toast.x &&
+            line.top < toast.y + toast.height && line.bottom > toast.y);
+        }, message);
+        expect.soft(overlap, (await item.innerText()) + " is clear of the market notice").toBe(false);
+      }
+      await expect(notice).not.toHaveAttribute("data-removed", "true");
       await page.keyboard.press("Enter");
       await expect(error).toBeVisible();
       await expect(retry).toHaveAttribute("aria-disabled", "false");
