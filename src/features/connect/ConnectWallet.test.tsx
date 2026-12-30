@@ -133,6 +133,26 @@ const reachSetup = async (from = "/") => {
 };
 
 describe("connecting through a reviewed device setup", () => {
+  it("gives the chooser a heading and room for Close without starting wallet access", async () => {
+    const user = userEvent.setup();
+    render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+    const dialog = screen.getByRole("dialog", { name: C.title });
+    const close = within(dialog).getByRole("button", { name: "Close" });
+    const title = document.getElementById(dialog.getAttribute("aria-labelledby")!)!;
+    expect.soft(within(dialog).queryByRole("heading", { name: C.title, level: 2 })).toBeVisible();
+    expect.soft(title.parentElement).toHaveClass("flex-wrap-reverse");
+    expect.soft(close).toHaveClass("shrink-0");
+    expect(title.compareDocumentPosition(close) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    close.focus();
+    await user.tab({ shift: true });
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    await user.tab();
+    expect(close).toHaveFocus();
+    expect(wallet.connect).not.toHaveBeenCalled();
+    expect(provider.onSelectExtension).not.toHaveBeenCalled();
+    expect(provider.onRegisterTradeAccount).not.toHaveBeenCalled();
+  });
+
   it("names the wallet list destination separately from the address choice", async () => {
     render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
     const extension = screen.getByRole("button", { name: /Talisman/ });
