@@ -206,6 +206,7 @@ it("announces the market review and never sends on focus, resize or dismissal", 
   expect(screen.queryByRole("dialog")).toBeNull();
   await userEvent.keyboard("{Enter}");
   const dialog = screen.getByRole("dialog", { name: TRADE_VIEW.cancelWaiting });
+  expect(within(dialog).getByRole("heading", { name: TRADE_VIEW.cancelWaiting })).toBeVisible();
   const approve = within(dialog).getByRole("button", { name });
   expect(approve).toHaveAccessibleDescription(
     [TERMINAL.marketCount(1, market), TERMINAL.marketScope, TRADE_VIEW.losePlace].join(" "),

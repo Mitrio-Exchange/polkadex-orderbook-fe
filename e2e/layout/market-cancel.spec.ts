@@ -160,6 +160,9 @@ test.describe("Market cancellation review", () => {
               else await page.keyboard.press("Enter");
               const review = page.getByRole("dialog", { name: TRADE_VIEW.cancelWaiting });
               await expect(review).toBeFocused();
+              if (width === 320 && text === 400) {
+                await checkAction(review.getByText(TRADE_VIEW.cancelWaiting, { exact: true }), text, true);
+              }
               const confirm = review.getByRole("button", action);
               await expect(confirm).toHaveAccessibleDescription(
                 [TERMINAL.marketCount(1, pair), TERMINAL.marketScope, TRADE_VIEW.losePlace].join(" "),
@@ -186,6 +189,13 @@ test.describe("Market cancellation review", () => {
       const trigger = main.getByRole("button", { name: TERMINAL.marketCancel("Unit/VQ"), exact: true });
       const all = main.getByRole("button", { name: TERMINAL.bulk(1), exact: true });
       await page.evaluate(() => document.fonts.ready);
+      // Match the maximum sticky phone navigation height missing from this fixture.
+      await main.evaluate(el => {
+        const bar = document.createElement("nav");
+        bar.className = "md:hidden";
+        bar.style.cssText = "position:sticky;bottom:0;z-index:20;height:40dvh;flex-shrink:0;background:var(--bg)";
+        el.after(bar);
+      });
       for (const width of [320, 1024, 1280]) {
         await page.setViewportSize({ width, height: 720 });
         await all.focus();
