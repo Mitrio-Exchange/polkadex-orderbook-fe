@@ -27,13 +27,13 @@ export function OrderOptions({ value, onChange }: { value: Partial<Options>; onC
           </select>
         </span>
       </label>
-      <p id={tifHelp} className="text-muted">{O.tifHelp[o.tif]}</p>
+      <p id={tifHelp} data-order-help="duration" className="text-muted max-lg:mb-[var(--duration-notice-space,0px)]">{O.tifHelp[o.tif]}</p>
       <label className="flex min-h-[44px] items-center gap-2">
         <input type="checkbox" aria-describedby={o.postOnly ? postHelp : undefined}
           checked={o.postOnly} disabled={o.tif !== "gtc"} onChange={(e) => set({ postOnly: e.target.checked })} />
         <span>{O.postOnly}</span>
       </label>
-      {o.postOnly && <p id={postHelp} className="text-muted">{O.postOnlyHelp}</p>}
+      {o.postOnly && <p id={postHelp} data-order-help="post" className="text-muted">{O.postOnlyHelp}</p>}
       <label className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-muted">{O.expires}</span>
         <select aria-label={O.expires} aria-describedby={o.expiry !== "never" ? expiryHelp : undefined}
@@ -42,7 +42,7 @@ export function OrderOptions({ value, onChange }: { value: Partial<Options>; onC
           {EXPIRIES.map((x) => <option key={x} value={x} className="bg-surface-2 text-text">{O.expiries[x]}</option>)}
         </select>
       </label>
-      {o.expiry !== "never" && <p id={expiryHelp} className="text-muted">{O.expiresHelp}</p>}
+      {o.expiry !== "never" && <p id={expiryHelp} data-order-help="expiry" className="text-muted">{O.expiresHelp}</p>}
     </div>
   );
 }
