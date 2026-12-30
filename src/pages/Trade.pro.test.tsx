@@ -3,6 +3,7 @@ import { WAITING_TRADES } from "@/copy/waitingTrades";
 import { ADVANCED_TERMS } from "@/copy/advancedTerms";
 import { AMOUNT_INPUT } from "@/copy/amountInput";
 import { ORDER_OPTIONS } from "@/copy/orderOptions";
+import { LIST_STATE } from "@/copy/listState";
 import { HISTORY } from "@/copy/history";
 import { beforeEach, describe, it, expect, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
@@ -63,13 +64,14 @@ const data = vi.hoisted(() => ({
   tickersRead: 2,
   trades: [] as unknown[],
   tradesPaused: false, tradesLoading: false, tradesFailed: false, tradesFetching: false, refreshTrades: vi.fn(),
-  orders: [] as unknown[],
+  ordersLoading: false, orders: [] as unknown[],
 }));
 const reset = () => {
   data.placing = false;
   data.markets = [MARKET, OTHER];
   data.deepSnapshot = undefined;
   data.deepEmpty = data.deepRefreshing = false;
+  data.ordersLoading = false;
   data.deepError = data.deepLoading = data.readFailed = false;
   data.retryDepth.mockReset().mockResolvedValue({});
   data.bulk.mockReset().mockResolvedValue(1);
@@ -92,7 +94,7 @@ vi.mock("@orderbook/core/hooks", () => ({
     list: data.trades, isPaused: data.tradesPaused, loading: data.tradesLoading, isError: data.tradesFailed,
     isFetching: data.tradesFetching, refetch: data.refreshTrades,
   }),
-  useOpenOrders: () => ({ openOrders: data.orders, isLoading: false, isError: data.readFailed }),
+  useOpenOrders: () => ({ openOrders: data.orders, isLoading: data.ordersLoading, isError: data.readFailed }),
   useCreateOrder: () => ({ mutateAsync: data.place, isPending: data.placing }),
   useSimpleOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useSimpleBook: () => {
@@ -979,6 +981,52 @@ it("keeps exact waiting prices and partial fills beyond the market's display pre
     [UNKNOWN_FIGURE, UNKNOWN_FIGURE],
     [UNKNOWN_FIGURE, "0.00"],
   ]);
+});
+
+it("keeps the four history choices and the unsent draft through waiting list changes", async () => {
+  data.ordersLoading = true;
+  const page = () => <MemoryRouter initialEntries={["/trading/UnitVQ"]}>
+    <Routes><Route path="/trading/:id" element={<Trade />} /></Routes>
+  </MemoryRouter>;
+  const view = render(page());
+  await userEvent.click(screen.getByRole("button", { name: TERMS.advanced }));
+  const price = screen.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+  await userEvent.type(price, "2.50");
+  const tabs = within(screen.getByRole("group", { name: HISTORY.lists }));
+  const waiting = tabs.getByRole("button", { name: TERMINAL.waitingTrades });
+  const table = screen.getByRole("table", { name: TERMINAL.waitingTrades });
+  const list = within(table.parentElement!);
+  const check = () => {
+    expect(tabs.getAllByRole("button").map(button => button.textContent)).toEqual([
+      TERMINAL.waitingTrades, TERMINAL.orderHistory, TERMINAL.tradeHistory, TERMS.funds,
+    ]);
+    expect(waiting).toHaveAttribute("aria-pressed", "true");
+    expect(price).toHaveValue("2.50");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(data.place).not.toHaveBeenCalled();
+    expect(data.bulk).not.toHaveBeenCalled();
+  };
+  check();
+  expect(list.getByRole("status", { name: SHELL.loading })).toBeVisible();
+  expect(list.queryByRole("button", { name: TERMINAL.cancel })).toBeNull();
+  data.ordersLoading = false;
+  data.readFailed = true;
+  view.rerender(page());
+  check();
+  expect(list.getByRole("alert")).toHaveTextContent(LIST_STATE.failed);
+  expect(list.queryByText(HISTORY.noWaiting)).toBeNull();
+  expect(list.queryByRole("button", { name: TERMINAL.cancel })).toBeNull();
+  data.readFailed = false;
+  data.orders = [];
+  view.rerender(page());
+  check();
+  expect(list.getByText(HISTORY.noWaiting)).toBeVisible();
+  expect(list.queryByRole("alert")).toBeNull();
+  data.orders = [ORDER];
+  view.rerender(page());
+  check();
+  expect(list.getByRole("button", { name: TERMINAL.cancel })).toBeEnabled();
+  expect(list.queryByText(HISTORY.noWaiting)).toBeNull();
 });
 
 it("exposes the selected Advanced order list as the keyboard moves between lists", async () => {
