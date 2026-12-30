@@ -298,6 +298,8 @@ test.describe("grouped notices", () => {
           const view = current.getByRole("link", { name: SHELL.openNotice });
           await expect(view).toHaveAttribute("href", "/wallet/activity");
           const mark = current.getByRole("button", { name: SHELL.readNotice });
+          await expect.soft(view).toHaveAccessibleName("View: Order filled, notice 1 of 2", { timeout: 500 });
+          await expect.soft(mark).toHaveAccessibleName("Mark read: Order filled, notice 1 of 2", { timeout: 500 });
           const clear = panel.getByRole("button", { name: SHELL.clearNotices });
           for (const part of [bell.getByText("1"), current.getByText("x2"), current.getByText(SHELL.noticeJustNow),
             current.getByText(/0\.5 PDEX/), view, mark, clear]) {
