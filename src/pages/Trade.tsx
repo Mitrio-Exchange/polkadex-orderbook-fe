@@ -819,7 +819,7 @@ function PlaceOrder({
   }
 
   return (
-    <Card className="flex flex-col p-3 gap-3 h-fit">
+    <Card className="flex flex-col py-3 px-[min(0.75rem,20px)] gap-3 h-fit">
       <fieldset disabled={busy} className="flex flex-col gap-3 min-w-0">
       {wide ? <h2 className="text-sm font-semibold">{side === "Bid" ? TERMINAL.buyForm : TERMINAL.sellForm}</h2> : <Segmented
         className="advanced-choices advanced-side"
@@ -830,15 +830,17 @@ function PlaceOrder({
           { value: "Ask", label: SIMPLE_TRADE.sell, side: "sell" },
         ]}
       />}
-      <Tabs
-        className="advanced-choices"
-        value={type}
-        onChange={(v) => patch({ type: v as OrderType })}
-        items={[
-          { value: "LIMIT", label: ORDER_OPTIONS.limit },
-          { value: "MARKET", label: ORDER_OPTIONS.market },
-        ]}
-      />
+      <div role="group" aria-label={ORDER_OPTIONS.type}>
+        <Tabs
+          className="advanced-choices advanced-order-types"
+          value={type}
+          onChange={(v) => patch({ type: v as OrderType })}
+          items={[
+            { value: "LIMIT", label: ORDER_OPTIONS.limit },
+            { value: "MARKET", label: ORDER_OPTIONS.market },
+          ]}
+        />
+      </div>
       {type === "LIMIT" && (
         <LabeledInput label={TERMINAL.tradeColumn(HISTORY.tradePrice, market?.quoteAsset?.ticker)} value={price} onChange={(price) => patch({ price })} problem={priceProblem} />
       )}
