@@ -931,6 +931,30 @@ test("Advanced grouping keeps both actions reachable when a second notice expand
     expect.soft(box.y + box.height).toBeLessThanOrEqual(bar.y);
   }
   await expect(retry).toBeFocused();
+  // The enlarged phone cannot fit both panels at once. Scroll the read
+  // into view without dismissing a notice or changing the active control.
+  const trades = main.getByRole("region", { name: TERMINAL.recentTrades });
+  const title = trades.getByRole("heading");
+  const failed = trades.getByRole("alert");
+  await expect(failed).toHaveText(TERMINAL.tradesFailed, { timeout: 5000 });
+  await expect(trades.getByText(TERMINAL.tradesEmpty)).toHaveCount(0);
+  const check = trades.getByRole("button", { name: TERMINAL.checkTrades });
+  const previous = await page.evaluate(() => scrollY);
+  await title.evaluate(el => el.scrollIntoView({ block: "start" }));
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  await front.hover();
+  await expect(stack.last()).toHaveAttribute("data-expanded", "true");
+  for (const item of [title, failed, check]) {
+    const clear = await item.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return [r.top + 1, r.top + r.height / 2, r.bottom - 1].every(y =>
+        el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+    });
+    expect.soft(clear, (await item.innerText()) + " stays readable with both notices").toBe(true);
+  }
+  await expect(retry).toBeFocused();
+  await page.evaluate(y => window.scrollTo(0, y), previous);
+  await page.evaluate(() => new Promise(requestAnimationFrame));
   await front.click();
   await expect(stack).toHaveCount(1);
   await front.click();
