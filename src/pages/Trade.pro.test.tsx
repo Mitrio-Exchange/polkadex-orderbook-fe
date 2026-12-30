@@ -535,6 +535,27 @@ describe("the Pro terminal", () => {
     }
   });
 
+  it("names the order type choices within each side and distinguishes focus from activation", async () => {
+    await renderPro();
+    for (const side of [TERMINAL.buyForm, TERMINAL.sellForm]) {
+      if (side === TERMINAL.sellForm) await userEvent.click(screen.getByRole("button", { name: SIMPLE_TRADE.sell }));
+      const form = within(screen.getByRole("group", { name: side }));
+      const types = within(form.getByRole("group", { name: ORDER_OPTIONS.type }));
+      const limit = types.getByRole("button", { name: ORDER_OPTIONS.limit });
+      const market = types.getByRole("button", { name: ORDER_OPTIONS.market });
+      await userEvent.click(limit);
+      await userEvent.tab();
+      expect(market).toHaveFocus();
+      expect(limit).toHaveAttribute("aria-pressed", "true");
+      expect(market).toHaveAttribute("aria-pressed", "false");
+      await userEvent.keyboard("{Enter}");
+      expect(market).toHaveAttribute("aria-pressed", "true");
+      expect(form.queryByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") })).toBeNull();
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(data.place).not.toHaveBeenCalled();
+    }
+  });
+
   it("describes each invalid Advanced field separately and clears only the corrected error", async () => {
     await renderPro();
     const price = screen.getByRole("textbox", { name: /Price/ });
