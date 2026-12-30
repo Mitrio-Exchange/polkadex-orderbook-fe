@@ -312,3 +312,27 @@ it("applies one dismissal only once under StrictMode if an identical copy arrive
   expect(screen.getByText(newest.message)).toBeVisible();
   expect(screen.queryByText("x2")).toBeNull();
 });
+
+it("offers optional breaks inside the stored fill and transfer without rewriting their text", async () => {
+  const description = "12345678901234567890.125 PDEX at 1.20 USDT";
+  const message = "Add funds: 123456789.000001 PDEX";
+  // Storage drops an empty string. Legacy whitespace survives until log normalization.
+  const notices = [{ ...newest, description }, { ...earlier, description }, { ...unrelated, message, description: " " }];
+  setNotifications(notices, owner);
+  mountPanel();
+  await userEvent.click(await screen.findByRole("button", { name: SHELL.noticesUnread(2) }));
+  const grouped = screen.getByText("x2").closest("li")!;
+  const detail = grouped.querySelector("p")!;
+  const transfer = screen.getAllByRole("listitem").find(row => row !== grouped)!;
+  const title = within(transfer).getByText(message);
+  for (const [element, text, breaks] of [[detail, description, 7], [title, message, 4]] as const) {
+    expect(element.textContent).toBe(text);
+    expect(element.querySelectorAll("wbr")).toHaveLength(breaks);
+    expect(element.querySelector("[aria-hidden]")).toBeNull();
+    expect(element).not.toHaveAttribute("aria-hidden");
+    expect(element).not.toHaveAttribute("aria-label");
+  }
+  expect(transfer.querySelector("p")).toBeNull();
+  expect(within(grouped).getByRole("link")).toHaveAttribute("href", newest.href);
+  expect(getNotifications(owner)).toEqual(notices);
+});

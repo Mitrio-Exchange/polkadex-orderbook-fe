@@ -1,5 +1,6 @@
 import { SHELL } from "@/copy/shell";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
+import { noticeParts } from "@/lib/notify/noticeParts";
 import { Link } from "react-router-dom";
 import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
 import {
@@ -171,6 +172,12 @@ const TONE_DOT: Record<LogTone, string> = {
   Information: "bg-info",
 };
 
+function noticeText(text: string) {
+  return noticeParts(text).map((part, index) => (
+    <Fragment key={index}>{index > 0 && <wbr />}{part}</Fragment>
+  ));
+}
+
 function Row({
   entry,
   onRead,
@@ -192,14 +199,14 @@ function Row({
       />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline gap-x-[8px]">
-          <span className="text-xs font-semibold">{entry.message}</span>
+          <span className="text-xs font-semibold">{noticeText(entry.message)}</span>
           {/* The collapse is shown, not hidden - see notificationLog.ts. */}
           {entry.count > 1 && (
             <span className="text-xs text-muted shrink-0">x{entry.count}</span>
           )}
         </div>
         {entry.description && (
-          <p className="text-xs text-muted mt-0.5 break-words">{entry.description}</p>
+          <p className="text-xs text-muted mt-0.5 break-words [text-wrap:pretty]">{noticeText(entry.description)}</p>
         )}
         <div className="flex flex-wrap items-center gap-[12px] mt-1">
           {/* No time at all when the timestamp did not survive storage, rather

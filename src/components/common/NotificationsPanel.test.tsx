@@ -307,3 +307,16 @@ it("keeps the count, time and actions as readable as the grouped notice", async 
   expect(onReadNotification).not.toHaveBeenCalled();
   expect(onRemoveNotification).not.toHaveBeenCalled();
 });
+
+it("groups a fill quantity even when the chain supplies a lowercase ticker", async () => {
+  const quantity = "12345678901234567890.125";
+  const closed = NOTIFICATIONS.filledOrder({
+    type: "LIMIT", side: "Ask", quantity, filledQuantity: quantity,
+    market: { baseAsset: { ticker: "native" }, quoteAsset: { ticker: "USDT" } },
+  } as never);
+  notifications = [entry(closed)];
+  await open();
+  const detail = screen.getByText(quantity + " native traded in native/USDT.");
+  expect(detail.textContent).toBe(closed.description);
+  expect(detail.querySelectorAll("wbr")).toHaveLength(7);
+});
