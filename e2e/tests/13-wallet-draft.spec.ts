@@ -2865,6 +2865,19 @@ test.describe("Advanced market messages scale for touch", () => {
     const band = (await warning.boundingBox())!;
     expect.soft(area.y).toBeGreaterThanOrEqual(band.y + band.height);
     expect.soft(area.y + area.height).toBeLessThanOrEqual(bar.y);
+    const line = await warning.evaluate(el => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const first = range.getClientRects()[0];
+      const bounds = el.getBoundingClientRect();
+      return first.top >= bounds.top && first.bottom <= bounds.bottom && el.scrollWidth <= el.clientWidth;
+    });
+    expect.soft(line, "the connection warning starts with a readable line").toBe(true);
+    await warning.focus();
+    await page.keyboard.press("End");
+    await expect.poll(() => warning.evaluate(el => el.scrollTop + el.clientHeight >= el.scrollHeight - 1)).toBe(true);
+    await page.keyboard.press("Home");
+    await expect.poll(() => warning.evaluate(el => el.scrollTop)).toBe(0);
     const session = await page.context().newCDPSession(page);
     const x = area.x + area.width / 2;
     const y = area.y + area.height - 8;
@@ -2876,6 +2889,13 @@ test.describe("Advanced market messages scale for touch", () => {
     await expect.poll(() => copy.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
     await expect(card).toHaveAttribute("data-removed", "false");
     expect(await close.boundingBox()).toEqual(start);
+    const connect = page.getByRole("banner").getByRole("button", { name: TERMS.connectWallet });
+    await connect.focus();
+    await expect.soft.poll(() => connect.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return [box.top + 2, box.bottom - 2].every(y => el.contains(document.elementFromPoint(box.left + box.width / 2, y)));
+    }), { timeout: 600 }).toBe(true);
+    await expect(connect).toBeFocused();
     await close.tap();
     await expect(card).toHaveCount(0, { timeout: 1000 });
     await expect(warning).toBeVisible();
