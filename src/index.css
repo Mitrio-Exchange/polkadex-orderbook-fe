@@ -514,8 +514,12 @@ button.history-csv {
   .advanced-order-types > button {
     scroll-margin-top: clamp(5px, 100dvh - 1.5rem - 20px, 9rem);
   }
+  /* At quadruple text the header can occupy three rows. Leave room for
+     a two-line history choice, including its padding and border. */
+  .advanced-history > button {
+    scroll-margin-top: clamp(5px, 100dvh - 2.5rem - 20px, 6rem + 5px);
+  }
   /* The sticky desktop header can wrap to two rows at enlarged text sizes. */
-  .advanced-history > button,
   .advanced-entry, .advanced-sizing-control, .markets-row button {
     scroll-margin-top: min(40dvh, calc(6rem + 5px));
   }
