@@ -1,5 +1,7 @@
 export const CHART_COPY = {
   interval: "Candle interval",
+  closes: "Candle closes",
+  start: "Start (UTC)",
   unconfigured: "We cannot show price history here.",
   unsupported: "We cannot show price history for this market.",
   loading: "Loading price history...",
