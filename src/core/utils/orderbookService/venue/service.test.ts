@@ -812,6 +812,15 @@ describe("the catalogue (api.md §8)", () => {
 });
 
 describe("market reads (api.md §8)", () => {
+  it("reports missing price terms without instructing the reader to change markets", async () => {
+    const venue = service();
+    const unavailable = { kind: "invalid", message: expect.stringMatching(/market details/i) };
+    await expect.soft(venue.recentPrices("native-local:7")).rejects.toMatchObject(unavailable);
+    expect(calls).toHaveLength(0);
+    await venue.markets();
+    await expect.soft(venue.recentPrices("native-local:99")).rejects.toMatchObject(unavailable);
+    expect(calls.some(call => call.path.endsWith("/trades"))).toBe(false);
+  });
   it("reads chart prices with trusted market terms and no account session", async () => {
     const venue = service();
     await expect(venue.recentPrices("native-local:7")).rejects.toMatchObject({ kind: "invalid" });

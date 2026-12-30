@@ -4,6 +4,7 @@ import { DEFAULTNOTIFICATIONNAME } from "../../src/core/providers/public/setting
 import { HISTORY_TAB, historyLink } from "../../src/lib/routes/history";
 import { readFile } from "node:fs/promises";
 import { CHART_COPY } from "../../src/copy/chart";
+import { RECENT_PRICES } from "../../src/copy/recentPrices";
 import { ADVANCED_TERMS } from "../../src/copy/advancedTerms";
 import { HISTORY } from "../../src/copy/history";
 import { MARKET_SWITCH } from "../../src/copy/marketSwitch";
@@ -22,7 +23,7 @@ for (const [width, size, theme] of [[1280, 100, "dark"], [320, 100, "light"], [3
     await page.route("https://**/*", route => route.abort());
     await page.routeWebSocket("wss://**/*", socket => socket.close());
     await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
-    await page.goto("/trading/UnitVQ?view=simple");
+    await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
     await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
     const main = page.getByRole("main");
     await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
@@ -76,7 +77,7 @@ for (const size of [100, 200]) {
     await page.setViewportSize({ width: 320, height: 640 });
     await page.route("https://**/*", route => route.abort());
     await page.routeWebSocket("wss://**/*", socket => socket.close());
-    await page.goto("/trading/UnitVQ?view=simple");
+    await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
     await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
     await page.getByRole("main").getByRole("button", { name: TERMS.advanced, exact: true }).click();
     const warning = page.getByRole("alert").filter({ hasText: "No connection" });
@@ -155,7 +156,7 @@ for (const theme of ["light", "dark"]) {
       await page.route("https://**/*", route => route.abort());
       await page.routeWebSocket("wss://**/*", socket => socket.close());
       await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
-      await page.goto("/trading/UnitVQ?view=simple");
+      await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
       await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
       const main = page.getByRole("main");
       const connect = page.getByRole("banner").getByRole("button", { name: TERMS.connectWallet });
@@ -234,7 +235,7 @@ test("Advanced notices keep order context when the warning clears during dismiss
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.route("https://**/*", route => route.abort());
   await page.routeWebSocket("wss://**/*", socket => socket.close());
-  await page.goto("/trading/UnitVQ?view=simple");
+  await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
   const main = page.getByRole("main");
   await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
   const warning = page.getByRole("alert").filter({ hasText: "No connection" });
@@ -258,11 +259,11 @@ test("Advanced notices keep order context when the warning clears during dismiss
 test("market list notices give a plain recovery step on Advanced", async ({ page }) => {
   await page.route("https://**/*", route => route.abort());
   await page.routeWebSocket("wss://**/*", socket => socket.close());
-  await page.goto("/trading/UnitVQ?view=simple");
+  await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
   await page.getByRole("main").getByRole("button", { name: TERMS.advanced, exact: true }).click();
   const notices = page.locator("[data-sonner-toast]");
   await expect(notices.first()).toBeVisible();
-  // The chart can raise an earlier notice. Wait for the catalogue query's
+  // The fixture supplies an earlier chart notice. Wait for the catalogue query's
   // own result after the automatic read retries, including a raw failure.
   await expect(notices.filter({ hasText: /GET \/v1\/markets|We could not load the list of markets/i }).first())
     .toBeVisible({ timeout: 15000 });
@@ -718,7 +719,7 @@ for (const theme of ["light", "dark"]) {
     await page.route("https://**/*", route => route.abort());
     await page.routeWebSocket("wss://**/*", socket => socket.close());
     await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
-    await page.goto("/trading/UnitVQ?view=simple");
+    await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
     await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
     const main = page.getByRole("main");
     await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
@@ -763,7 +764,7 @@ for (const theme of ["light", "dark"]) {
       await page.route("https://**/*", route => route.abort());
       await page.routeWebSocket("wss://**/*", socket => socket.close());
       await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
-      await page.goto("/trading/UnitVQ?view=simple");
+      await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
       await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
       const main = page.getByRole("main");
       await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
@@ -910,7 +911,7 @@ test("Advanced grouping keeps both actions reachable when a second notice expand
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.route("https://**/*", route => route.abort());
   await page.routeWebSocket("wss://**/*", socket => socket.close());
-  await page.goto("/trading/UnitVQ?view=simple");
+  await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
   await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
   const main = page.getByRole("main");
   await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
@@ -923,7 +924,7 @@ test("Advanced grouping keeps both actions reachable when a second notice expand
   const retry = main.getByRole("button", { name: SHELL.tryAgain, exact: true });
   await expect(retry).toBeFocused();
 
-  // Keep the chart notice open while the catalogue finishes its automatic retries.
+  // Keep the fixture chart notice open while the catalogue finishes its automatic retries.
   const stack = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
   const front = stack.first().locator("[data-close-button]");
   await front.hover();
@@ -1045,7 +1046,7 @@ for (const theme of ["light", "dark"]) {
     await page.route("https://**/*", route => route.abort());
     await page.routeWebSocket("wss://**/*", socket => socket.close());
     await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
-    await page.goto("/trading/UnitVQ?view=simple");
+    await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
     const main = page.getByRole("main");
     await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
     const warning = page.getByRole("alert").filter({ hasText: SHELL.connectionLabels.unavailable });
@@ -1096,7 +1097,7 @@ test("Advanced duration and Price label remain clear while two notices expand", 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.route("https://**/*", route => route.abort());
   await page.routeWebSocket("wss://**/*", socket => socket.close());
-  await page.goto("/trading/UnitVQ?view=simple");
+  await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
   await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
   const main = page.getByRole("main");
   await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
@@ -1148,7 +1149,7 @@ for (const theme of ["light", "dark"]) {
         await page.route("https://**/*", route => route.abort());
         await page.routeWebSocket("wss://**/*", socket => socket.close());
         await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
-        await page.goto("/trading/UnitVQ?view=simple");
+        await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
         await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
         const main = page.getByRole("main");
         await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
@@ -1890,7 +1891,7 @@ test.describe("Grouping guidance with a second failure during retry", () => {
           await route.fulfill({ status: 503 });
         });
         await page.clock.install();
-        await page.goto("/trading/UnitVQ?view=simple&bookFixture=depth");
+        await page.goto("/trading/UnitVQ?view=simple&marketNotice=1&bookFixture=depth");
         await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
         const main = page.getByRole("main");
         await main.getByRole("button", { name: TERMS.advanced, exact: true }).tap();
@@ -1977,4 +1978,75 @@ test.describe("Grouping guidance with a second failure during retry", () => {
       });
     }
   }
+});
+
+test.describe("Recent price recovery", () => {
+  test.use({ reducedMotion: "reduce" });
+
+  for (const theme of ["light", "dark"]) {
+    for (const [width, size] of [[320, 100], [320, 200], [1280, 100], [1280, 200]]) {
+      const pairs = theme === "light" ? (size === 100 ? 1 : 2) : (size === 100 ? 2 : 1);
+      test(`missing terms stay inline with ${pairs} market options in ${theme} at ${width}px and ${size}% text`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 720 });
+        await page.route("https://**/*", route => route.abort());
+        await page.routeWebSocket("wss://**/*", socket => socket.close());
+        await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+        await page.goto("/trading/UnitVQ?view=simple" + (pairs === 2 ? "&pairs=2" : ""));
+        await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+        const main = page.getByRole("main");
+        const market = main.getByRole("combobox", { name: MARKET_SWITCH.label });
+        await expect.soft(market.getByRole("option")).toHaveCount(pairs, { timeout: 700 });
+        const chart = main.getByRole("region", { name: RECENT_PRICES.title });
+        const retry = chart.getByRole("button", { name: RECENT_PRICES.refresh });
+        const status = chart.getByRole("status");
+        const notice = page.locator("[data-sonner-toast]");
+        await expect(retry).toBeEnabled();
+        await expect.soft(status).toHaveText(/market details.*Check prices/i, { timeout: 500 });
+        await expect.soft(notice).toHaveCount(0, { timeout: 300 });
+        const sell = main.getByRole("tab", { name: SIMPLE_TRADE.sell });
+        await sell.click();
+        const amount = main.getByRole("textbox").first();
+        await amount.fill("8");
+        await page.keyboard.press("Shift+Tab"); // Sell
+        await page.keyboard.press("Shift+Tab"); // About these prices
+        await page.keyboard.press("Shift+Tab"); // Check prices
+        await expect(retry).toBeFocused();
+        await expect.soft(retry).toHaveCSS("outline-width", "2px", { timeout: 400 });
+        expect.soft(await retry.evaluate(el => {
+          const rect = el.getBoundingClientRect();
+          const x = rect.left + rect.width / 2;
+          return [rect.top + 1, rect.bottom - 1].every(y => el.contains(document.elementFromPoint(x, y)));
+        })).toBe(true);
+        await page.keyboard.press("Enter");
+        await expect(retry).toBeEnabled();
+        await expect(retry).toBeFocused();
+        await expect.soft(retry).toHaveAccessibleDescription(/market details.*Check prices/i, { timeout: 500 });
+        await expect(status).not.toHaveText(RECENT_PRICES.empty);
+        await expect(chart.getByRole("img")).toHaveCount(0);
+        await expect(market).toHaveValue("native-local:7");
+        await expect(amount).toHaveValue("8");
+        await expect(sell).toHaveAttribute("aria-selected", "true");
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+        await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+        await expect(chart).toHaveCount(0);
+        await expect.soft(notice).toHaveCount(0, { timeout: 300 });
+        await expect(market).toHaveValue("native-local:7");
+        await main.getByRole("button", { name: TERMS.simple, exact: true }).click();
+        await expect(amount).toHaveValue("8");
+        await expect(sell).toHaveAttribute("aria-selected", "true");
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+      });
+    }
+  }
+
+  test("can exercise an independent temporary notice without relying on the missing terms error", async ({ page }) => {
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+    const message = page.locator("[data-sonner-toast]").filter({ hasText: CHART_COPY.unsupported });
+    await expect(message).toBeVisible({ timeout: 1500 });
+    await message.locator("[data-close-button]").press("Enter");
+    await expect(message).toHaveCount(0);
+  });
 });

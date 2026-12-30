@@ -15,6 +15,9 @@ export function useRecentPrices(marketId: string) {
   const query = useQuery({
     queryKey: ["venue", "recentPrices", config?.gatewayUrl, config?.genesisHash, config?.venueId, marketId],
     queryFn: ({ signal }) => venueService().recentPrices(marketId, signal),
+    // The chart owns the explanation and the retry. A global notice would
+    // follow readers into Advanced even after the Simple chart unmounts.
+    meta: { errorShownInline: true },
     enabled: !!marketId, retry: false, gcTime: 0, staleTime: 0, networkMode: "always",
     refetchInterval: (query) => busyFeed(query.state.error)
       ? retryDelay : RECENT_PRICES_REFRESH_MS,
@@ -32,6 +35,9 @@ export function useRecentPrices(marketId: string) {
   const state = query.isPending ? "loading" : query.data?.points.length ? "ready"
     : stale ? "failed" : "empty";
   const busy = busyFeed(query.error);
-  return { state, busy, data: query.data, stale, checking: query.isFetching,
+  // This read rejects an invalid market before it can request trades.
+  // A bad response is a different failure (malformed).
+  const missingMarket = query.error instanceof VenueError && query.error.kind === "invalid";
+  return { state, busy, missingMarket, data: query.data, stale, checking: query.isFetching,
     refresh: () => { if (marketId && !busy && !query.isFetching) void query.refetch({ cancelRefetch: false }); } } as const;
 }

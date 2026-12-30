@@ -32,6 +32,58 @@ describe("Simple recent prices with a real query lifecycle", () => {
     expect(screen.getByRole("table", { name: T.table })).toBeVisible();
   });
 
+  it("keeps missing market details inline and lets the reader check the same pair again", async () => {
+    const market = "native-local:7";
+    read.mockRejectedValueOnce(new VenueError({
+      kind: "invalid", message: "Choose a loaded market to read its prices.",
+    })).mockResolvedValueOnce(sample());
+    render(tree(market));
+    const status = screen.getByRole("status");
+    const retry = await screen.findByRole("button", { name: T.refresh });
+    expect.soft(status).toHaveTextContent(/could not read the market details/i);
+    expect.soft(status).toHaveTextContent(T.refresh);
+    expect(status).not.toHaveTextContent(/choose a loaded market/i);
+    expect(status).not.toHaveTextContent(T.failed);
+    expect(status).not.toHaveTextContent(T.empty);
+    expect(retry).toHaveAccessibleDescription(status.textContent!);
+    // The global query handler otherwise repeats the service error in a
+    // notice that can outlive Simple after the reader switches views.
+    const query = client.getQueryCache().find({ queryKey: ["venue", "recentPrices"], exact: false });
+    expect.soft(query?.meta?.errorShownInline).toBe(true);
+    retry.focus();
+    fireEvent.click(retry);
+    expect(await screen.findByRole("img", { name: T.chart })).toBeVisible();
+    expect(status).toBeEmptyDOMElement();
+    expect(retry).toHaveFocus();
+    expect(read.mock.calls.map(([id]) => id)).toEqual([market, market]);
+  });
+
+  it("preserves a stale chart when market details go missing and clears the warning after recovery", async () => {
+    read.mockResolvedValueOnce(sample())
+      .mockRejectedValueOnce(new VenueError({ kind: "invalid", message: "No terms" }))
+      .mockResolvedValueOnce({ ...sample(), points: [sample().points[1]] });
+    render(tree());
+    const chart = await screen.findByRole("img");
+    const retry = screen.getByRole("button", { name: T.refresh });
+    fireEvent.click(retry);
+    await screen.findByText(T.stale);
+    expect.soft(chart).toHaveAccessibleDescription(/old.*market details/i);
+    expect.soft(retry).toHaveAccessibleDescription(/market details.*Check prices/i);
+    expect(screen.queryByText(T.empty)).toBeNull();
+    fireEvent.click(retry);
+    await screen.findByText(T.single);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(retry).not.toHaveAttribute("aria-describedby");
+  });
+
+  it("keeps unrelated chart failures inline without suggesting missing market details", async () => {
+    read.mockRejectedValue(new VenueError({ kind: "malformed", message: "Malformed row" }));
+    render(tree());
+    await screen.findByText(T.failed);
+    expect(screen.getByRole("status")).not.toHaveTextContent(/market details|Malformed row/i);
+    expect(client.getQueryCache().getAll()[0].meta?.errorShownInline).toBe(true);
+  });
+
   it("provides a full touch target for retry after a price failure", async () => {
     read.mockRejectedValue(Error("offline"));
     render(tree());
