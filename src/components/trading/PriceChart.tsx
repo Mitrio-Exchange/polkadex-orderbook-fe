@@ -219,11 +219,13 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
       return Math.max(12, Math.min(Math.round(root * 0.75), room));
     };
     let fontSize = axisSize();
+    const theme = chartThemeOptions(colors);
     const chart = createChart(el, {
       autoSize: true,
-      ...chartThemeOptions(colors),
-      layout: { ...chartThemeOptions(colors).layout, fontSize },
-      timeScale: { ...chartThemeOptions(colors).timeScale, timeVisible: true, secondsVisible: false },
+      ...theme,
+      layout: { ...theme.layout, fontSize, fontFamily: '"IBM Plex Sans", sans-serif' },
+      // Align the last tick inside the plot instead of clipping its minutes.
+      timeScale: { ...theme.timeScale, timeVisible: true, secondsVisible: false, fixRightEdge: true },
       crosshair: { mode: 0 },
     });
     const series = chart.addCandlestickSeries(candleColors(colors));
@@ -299,7 +301,7 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
   return (
     <Card data-price-chart={view.state === "ready" && error ? "ready-" + error : error ?? view.state}
       className="relative min-h-[340px] overflow-hidden flex flex-col mb-[var(--chart-notice-space,0px)]">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-border">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-[8px] py-2 border-b border-border [overflow-wrap:anywhere]">
         <div role="group" aria-label={CHART_COPY.interval} className="flex flex-wrap gap-1">
           {RESOLUTIONS.map((r) => (
             <button
@@ -324,13 +326,13 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
       </div>
 
       {view.state === "ready" && firstPrice && (
-        <div data-chart-coverage className="flex flex-wrap gap-x-2 px-3 py-1 text-xs text-muted">
+        <div data-chart-coverage className="flex flex-wrap gap-x-2 px-[8px] py-1 text-xs text-muted [overflow-wrap:anywhere]">
           <span>{TRADE_VIEW.firstPrice}</span>
           <time dateTime={firstPrice}>{firstPrice.slice(0, 19).replace("T", " ")}</time>
           {candleRows.length > bars.length && <span>{TRADE_VIEW.gaps}</span>}
         </div>
       )}
-      <div className="relative flex-1 min-h-[max(180px,6rem)] grid">
+      <div className="relative flex-1 min-h-[max(180px,8rem)] grid">
         <div ref={textMeasure} aria-hidden="true" className="absolute inset-x-0 h-4 invisible" />
         <div
           ref={containerRef}
