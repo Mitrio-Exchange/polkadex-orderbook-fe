@@ -55,6 +55,7 @@ it("shows public prices and opens Simple Buy for the selected pair only", async 
   expect(buy.queryByRole("link")).toBeNull();
   await userEvent.selectOptions(buy.getByRole("combobox", { name: "Market" }), "native-local:9");
   expect(buy.getByRole("link", { name: "Buy Unit" })).toHaveAttribute("href", "/trading/native-local%3A9?view=simple");
+  for (const link of screen.getAllByRole("link")) expect.soft(link).toHaveClass("text-text", "underline", "trade-focus");
   markets.list.pop();
   view.rerender(ui());
   expect(buy.queryByRole("link")).toBeNull();
@@ -109,6 +110,7 @@ it("keeps failed sources unknown while independent successful reads stay visible
 it("offers device setup for unavailable private reads and shows only confirmed empty lists", () => {
   wallet.mainAddress = "main"; txs.deposits = []; const view = render(ui());
   expect(section("Your coins").getByRole("link", { name: "This device" })).toHaveAttribute("href", "/wallet/accounts");
+  expect(section("Your coins").getByRole("link", { name: "This device" })).toHaveClass("text-text", "underline", "trade-focus");
   expect(section("Your coins").getByText("9007199254740993.1")).toBeVisible();
   expect(section("In progress").queryByText("No waiting trades.")).toBeNull();
   expect(section("In progress").queryByRole("link", { name: /UNIT\/VQ/ })).toBeNull();

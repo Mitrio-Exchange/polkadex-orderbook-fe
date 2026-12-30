@@ -17,7 +17,6 @@ export default {
         "on-attention": "var(--on-attention)",
         info: "var(--info)",
         accent: "var(--accent)",
-        "accent-2": "var(--accent-2)",
         /*
           Label colour for a filled accent surface. Exists because the answer
           flips between themes - black on the dark gold, white on the light one -

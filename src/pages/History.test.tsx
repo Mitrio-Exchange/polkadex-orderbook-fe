@@ -447,6 +447,8 @@ describe("History access with no trading key selected", () => {
       expect(screen.queryByText(empty)).toBeNull();
       expect(screen.queryByRole("alert")).toBeNull();
       expect(screen.getByText(prompt)).toBeVisible();
+      expect.soft(screen.getByRole("link", { name: "This device" })).toHaveClass("text-text", "underline", "trade-focus");
+      expect.soft(screen.getByRole("link", { name: "This device" })).toHaveClass("inline-flex", "max-w-full", "min-h-11");
       expect(screen.getByRole("link", { name: "This device" })).toHaveAttribute("href", "/wallet/accounts");
       expect(screen.queryByText("Last read from the exchange")).toBeNull();
       wallet.trade = "5Trade";

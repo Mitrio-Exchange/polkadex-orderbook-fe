@@ -18,7 +18,7 @@ import { transferStatusKind, type TransferDirection } from "@/lib/wallet/transfe
 import { Card } from "@/ui";
 import { Page, PageTitle } from "./_shared";
 
-const linkStyle = "text-sm font-semibold text-accent-2 underline underline-offset-2";
+const linkStyle = "text-sm font-semibold text-text underline underline-offset-2 trade-focus";
 const amountStyle = "font-mono tabular-nums break-all";
 
 function Panel({ title, children }: { title: string; children: ReactNode }) {

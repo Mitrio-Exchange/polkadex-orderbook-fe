@@ -110,8 +110,8 @@ export function Demo() {
   return <div className="min-h-screen bg-bg text-text">
     <header className="sticky top-0 z-10 border-b border-border bg-surface">
       <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3">
-        <span className="rounded-md bg-accent/15 px-3 py-1 font-semibold text-text">{T.label}</span>
-        <Link to={TRADE.markets} className="text-sm font-semibold underline">{T.leave}</Link>
+        <span className="rounded-md bg-info/15 px-3 py-1 font-semibold text-text">{T.label}</span>
+        <Link to={TRADE.markets} className="text-sm font-semibold text-text underline trade-focus">{T.leave}</Link>
       </div>
     </header>
     <main className="mx-auto flex max-w-4xl flex-col gap-5 px-4 py-6">
@@ -126,7 +126,8 @@ export function Demo() {
           <form ref={form} hidden={!!review || session.state.pending} onSubmit={e => { e.preventDefault(); preview(); }}>
             <div role="group" aria-label={T.actionGroup} className="mb-4 flex flex-wrap gap-2">
               {(["add", "buy", "sell", "send"] as const).map(item =>
-                <Button type="button" size="sm" variant={action === item ? "primary" : "secondary"} key={item}
+                <Button type="button" size="sm" variant={action === item ? "secondary" : "ghost"} key={item}
+                  className={action === item ? "trade-focus underline" : "trade-focus"}
                   aria-pressed={action === item} onClick={() => choose(item)}>{T.actions[item]}</Button>)}
             </div>
             {!isTrade(action) && <Field label={T.coin}><Select value={coin} onChange={e => {

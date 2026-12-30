@@ -180,7 +180,7 @@ function HistoryList({ tab, transferRange = null, indexedRange }: {
   if (tab !== HISTORY_TAB.deposits && selectedAddresses?.mainAddress && !selectedAddresses.tradeAddress) {
     const prompt = <p className="px-4 py-6 text-sm text-muted">
       {HISTORY.keyNeeded}{" "}
-      <Link className="font-semibold text-accent-2 underline" to={WALLET.accounts}>{TERMS.thisDevice}</Link>
+      <Link className="inline-flex items-center max-w-full min-h-11 font-semibold text-text underline trade-focus" to={WALLET.accounts}>{TERMS.thisDevice}</Link>
     </p>;
     if (tab === HISTORY_TAB.withdrawals && indexerSetting.state === "ready" && venueConfig.ok) return <>
       {prompt}

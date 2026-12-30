@@ -8,24 +8,19 @@
    decoration. They are kept apart so a rebrand cannot reach the
    semantics.
 
-   THE ORIGINAL POLKADEX PALETTE
-   Taken from the original app's own theme (Orderbook-Frontend
-   themeConfig.ts), not re-derived: primary #E6007A with its hover
-   #EA268E and pressed #9F005F, the near-black levels #06070A,
-   #131419, #1F2229, #2B303A, text #FFFFFF and #A8ADB7, success
-   #0CA564. The agreed failure red is #FF4D4D. Ratios below are
-   measured against --surface.
+   THE POLKADEX PALETTE
+   The original app supplied the near-black levels #06070A, #131419,
+   #1F2229 and #2B303A, text #FFFFFF and #A8ADB7 and success #0CA564.
+   The agreed failure red is #FF4D4D. Ratios below use --surface.
 
-   WHERE THE PINK IS TEXT, IT IS THE HOVER PINK
-   #E6007A on #131419 is 4.07, under the 4.5 floor for body text,
-   so text-accent is for the mark and for fills (white on #E6007A is
-   4.52) and links read --accent-2, #EA268E, at 4.52.
+   LINKS AND FILLS
+   #E6007A on #131419 is 4.07, under the 4.5 floor for body text.
+   Use it for the mark and fills (white on #E6007A is 4.52).
+   Underlined links use --text in both themes.
 
-   LIGHT THEME IS NOT THE SAME COLOURS
-   The original had no light theme. On white, #E6007A itself passes
-   (4.52) and the pressed #9F005F (7.96) is the darker hover; the
-   P&L pair uses the original pressed shades, because the dark-theme
-   figure pair is 1.67 and 3.27 on white.
+   LIGHT THEME
+   The dark theme's green and red figures have contrast ratios of
+   1.67 and 3.27 on white. The light theme uses darker shades.
    ============================================================ */
 
 @font-face {
@@ -116,8 +111,7 @@
   --on-attention: #06070a; /* 10.20 on amber in both themes */
   --info: #148fe8;
 
-  --accent: #e6007a; /* fills and the mark; 4.07 as text, so links use --accent-2 */
-  --accent-2: #ea268e; /* 4.52 AA, hover and link text */
+  --accent: #e6007a; /* fills and the mark; 4.07 as text, so links use --text */
 
   /*
     Label colour for a filled accent surface. A token because the answer
@@ -149,7 +143,6 @@
   --info: #148fe8;
 
   --accent: #e6007a; /* 4.52 AA on white */
-  --accent-2: #9f005f; /* 7.96 AAA, hover - darker raises contrast on light */
 
   /* White on #e6007a is 4.52. */
   --on-accent: #ffffff;

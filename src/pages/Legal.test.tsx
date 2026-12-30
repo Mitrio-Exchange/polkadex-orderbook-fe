@@ -15,9 +15,16 @@ it("lists the risk disclosure and gives each document links to its siblings and 
   const tree = (Page: typeof Legal) => <MemoryRouter><Page /></MemoryRouter>;
   const index = render(tree(Legal));
   expect(screen.getByRole("link", { name: /trading risks/i })).toHaveAttribute("href", "/risks");
+  for (const card of screen.getAllByRole("link")) {
+    expect.soft(card).toHaveClass("trade-focus");
+    expect.soft(card.querySelector(".font-semibold")).toHaveClass("text-text", "underline");
+  }
   for (const [Page, own] of [[Terms, "/terms"], [Privacy, "/privacy"], [Risks, "/risks"]] as const) {
     index.rerender(tree(Page));
     expect(screen.getByText(/interim wording/i)).toBeVisible();
+    for (const link of screen.getAllByRole("link")) {
+      expect.soft(link).toHaveClass("text-text", "underline", "trade-focus");
+    }
     for (const path of ["/terms", "/privacy", "/risks", "/help"].filter(path => path !== own)) {
       expect(screen.getAllByRole("link").some(link => link.getAttribute("href") === path)).toBe(true);
     }
@@ -33,6 +40,7 @@ it("lets readers check current US sanctions programs and listed parties from the
     const reference = screen.getByRole("link", { name });
     expect(reference).toHaveAttribute("href", href);
     expect(reference).toHaveAttribute("target", "_blank");
+    expect.soft(reference).toHaveClass("text-text", "underline", "trade-focus");
     expect(reference.getAttribute("rel")).toContain("noreferrer");
   }
 });
