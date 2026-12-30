@@ -2279,6 +2279,10 @@ for (const [side, theme, size] of [["buy", "dark", 100], ["sell", "light", 200]]
       }
     };
     await check();
+    const total = form.getByText(ORDER_OPTIONS.limitValue, { exact: true });
+    const footer = (await stack.last().boundingBox())!;
+    expect.soft((await total.boundingBox())!.y, "expanded notices end before the total").toBeGreaterThanOrEqual(footer.y + footer.height);
+    await expect(total.locator("..")).toContainText("6.4 VQ");
     const half = choices.getByRole("button", { name: "50%" });
     const target = (await half.boundingBox())!;
     await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2);
@@ -2295,6 +2299,10 @@ for (const [side, theme, size] of [["buy", "dark", 100], ["sell", "light", 200]]
     await expect(stack).toHaveCount(1);
     await front.press("Enter");
     await expect(stack).toHaveCount(0);
+    await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+    const lastY = (await slider.boundingBox())!;
+    const totalY = (await total.boundingBox())!.y;
+    expect.soft(totalY - lastY.y - lastY.height, "release the reserved space").toBeLessThanOrEqual(12 * size / 100 + 1);
     await expect(sideButton).toHaveAttribute("aria-pressed", "true");
     await expect(price).toHaveValue("0.80");
     await expect(expiry).toHaveValue("1h");
