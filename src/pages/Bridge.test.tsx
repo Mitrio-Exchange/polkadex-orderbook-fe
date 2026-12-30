@@ -932,3 +932,31 @@ it.each([["changed", B.stopped.changed], ["closed", B.stopped.closed]] as const)
   await waitFor(() => expect(wallet.error).toHaveBeenCalledWith("No coins were sent.", { description: words }));
   expect(wallet.refresh).toHaveBeenCalledOnce();
 });
+
+it("keeps the visible Bridge coin name in sync with the selected option before entering an amount", async () => {
+  const user = userEvent.setup();
+  render(<Bridge />);
+  const coin = screen.getByRole("combobox", { name: B.coin });
+  const field = within(coin.closest("label")!);
+  function check(id: string, label: string) {
+    expect(coin).toHaveValue(id);
+    expect(coin).toHaveDisplayValue(label);
+    expect(coin).toHaveAccessibleName(B.coin);
+    // Native option text alone cannot wrap in a closed picker.
+    const visible = field.queryByText(label, { selector: ":not(option)" });
+    expect.soft(visible).toBeVisible();
+    if (visible) expect(visible).toHaveTextContent(label);
+  }
+  check("weth", "ETH - Wrapped Ether");
+  await user.selectOptions(coin, "usdc");
+  check("usdc", "USDC - USD Coin");
+  await user.selectOptions(coin, "usdt");
+  check("usdt", "USDT - Tether USD");
+  swap();
+  check("usdt", "USDT - Tether USD");
+  expect(field.queryByText("ETH - Wrapped Ether", { selector: ":not(option)" })).toBeNull();
+  expect(field.queryByText("USDC - USD Coin", { selector: ":not(option)" })).toBeNull();
+  expect(wallet.inbound).not.toHaveBeenCalled();
+  expect(wallet.outbound).not.toHaveBeenCalled();
+  expect(wallet.open).not.toHaveBeenCalled();
+});

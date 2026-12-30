@@ -5,6 +5,7 @@ import { BridgePrecisionError, fitsScale } from "@/lib/bridge/units";
 import { AMOUNT_INPUT } from "@/copy/amountInput";
 import { useEffect, useId, useRef, useState } from "react";
 import {
+  RiArrowDownSLine,
   RiArrowLeftRightLine,
   RiInformationLine,
   RiWallet3Line,
@@ -69,6 +70,8 @@ const AUTOSWAP_PDEX = 1.5; // min PDEX kept tradable; below this we auto-swap a 
 */
 const display = (ticker: string) =>
   displaySymbol(ticker === "WETH" ? "ETH" : ticker);
+
+const coinLabel = (token: BridgeTokenConfig) => `${display(token.ticker)} - ${token.name}`;
 
 const EVM = EVM_NETWORK;
 const SUBSTRATE = BRIDGE_CHAINS.polkadex;
@@ -287,13 +290,17 @@ function BridgeForm({
       )}
 
       <Field label={B.coin}>
-        <Select className="min-h-[44px] px-[12px]" value={tokenId} onChange={(e) => setTokenId(e.target.value)}>
-          {TOKENS.map((t) => (
-            <option key={t.id} value={t.id}>
-              {display(t.ticker)} - {t.name}
-            </option>
-          ))}
-        </Select>
+        {/* A native select keeps the platform picker but cannot wrap its closed value. */}
+        <span className="relative flex items-center gap-[4px] min-h-[46px] pl-[6px] pr-[2px] sm:px-[12px] py-[10px] bg-surface-2 border border-border rounded-xl focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-text">
+          <span aria-hidden="true" className="min-w-0 flex-1 text-sm leading-[1.25] font-semibold [overflow-wrap:anywhere]">
+            {coinLabel(token)}
+          </span>
+          <RiArrowDownSLine aria-hidden="true" className="w-[16px] h-[16px] shrink-0" />
+          <Select className="absolute inset-0 h-full !p-0 opacity-0 cursor-pointer scroll-mt-[1.75rem] scroll-mb-[calc(40dvh+1.5rem+6px)] md:scroll-mb-[6px] md:scroll-mt-[min(45dvh,calc(6rem+6px))]"
+            value={tokenId} onChange={(e) => setTokenId(e.target.value)}>
+            {TOKENS.map((t) => <option key={t.id} value={t.id}>{coinLabel(t)}</option>)}
+          </Select>
+        </span>
       </Field>
 
       <Field label={B.amount}>

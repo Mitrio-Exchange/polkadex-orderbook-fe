@@ -1,3 +1,4 @@
+import { BRIDGE as B } from "../../src/copy/bridge";
 import { expect, test } from "@playwright/test";
 
 test("a signed-out trader can check both bridge routes without connecting or sending", async ({ page }) => {
@@ -77,4 +78,158 @@ test("bridge fees take nothing from the amount, both ways", async ({ page }) => 
   await expect(receives).toBeVisible();
   await expect(deducted).toHaveCount(0);
   await expect(main.getByRole("button", { name: "Send USDT" })).toHaveCount(0);
+});
+
+for (const theme of ["light", "dark"]) {
+  test(`closed Bridge coin keeps its ticker and full name at double text on a narrow phone in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket(/^wss?:/, () => {});
+    await page.goto("/wallet/bridge");
+    const main = page.getByRole("main");
+    const coin = main.getByRole("combobox", { name: B.coin, exact: true });
+    await expect(coin).toBeVisible();
+    await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    await page.evaluate(() => document.fonts.ready);
+    await coin.focus();
+    await expect(coin).toBeFocused();
+    await expect(coin).toHaveValue("usdt");
+    expect.soft((await coin.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(coin.getByRole("option", { selected: true })).toHaveText("USDT - Tether USD");
+    const view = await coin.evaluate((el: HTMLSelectElement) => {
+      const option = el.selectedOptions[0].text;
+      const copy = Array.from(el.closest("label")!.querySelectorAll("span")).find(node =>
+        node.textContent === option && !node.contains(el) && node.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+      if (!copy) {
+        // Measure the native arrow, borders and padding as well as the option text.
+        const probe = el.cloneNode(false) as HTMLSelectElement;
+        probe.append(el.selectedOptions[0].cloneNode(true));
+        Object.assign(probe.style, { position: "fixed", visibility: "hidden", width: "max-content", maxWidth: "none" });
+        el.after(probe);
+        const required = probe.getBoundingClientRect().width;
+        probe.remove();
+        return { required, available: el.getBoundingClientRect().width };
+      }
+      const range = document.createRange();
+      range.selectNodeContents(copy);
+      const label = copy.getBoundingClientRect();
+      const lines = Array.from(range.getClientRects());
+      const fits = lines.length > 0 && lines.every(r =>
+        r.left >= Math.max(0, label.left) - 1 && r.right <= Math.min(innerWidth, label.right) + 1 &&
+        r.top >= label.top - 1 && r.bottom <= label.bottom + 1);
+      return { required: Math.max(...lines.map(r => r.width)), available: fits ? label.width : 0 };
+    });
+    expect.soft(view.required, "full selected name fits without opening the list").toBeLessThanOrEqual(view.available + 1);
+    await page.keyboard.press("Tab");
+    await expect(main.getByRole("textbox", { name: B.amount })).toBeFocused();
+    await expect(main.getByRole("status").filter({ hasText: B.preview })).toBeVisible();
+  });
+}
+
+test.describe("Bridge coin identity", () => {
+  test.use({ hasTouch: true, reducedMotion: "reduce" });
+  for (const theme of ["light", "dark"]) {
+    for (const width of [320, 375, 768, 1280]) {
+      test(`follows keyboard and touch choices at ${width}px in ${theme}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 720 });
+        await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+        await page.route("https://**/*", route => route.abort());
+        await page.routeWebSocket(/^wss?:/, () => {});
+        await page.goto("/wallet/bridge?coinChoices=1");
+        const main = page.getByRole("main");
+        const swap = main.getByRole("button", { name: B.swap });
+        const coin = main.getByRole("combobox", { name: B.coin, exact: true });
+        const amount = main.getByRole("textbox", { name: B.amount });
+        await expect(main.getByRole("status").filter({ hasText: B.preview })).toBeVisible();
+        await expect(coin).toHaveValue("weth");
+        await page.evaluate(() => document.fonts.ready);
+        for (const size of [100, 200, 400]) {
+          await page.evaluate(scale => document.documentElement.style.setProperty("font-size", scale + "%", "important"), size);
+          await swap.focus();
+          await page.keyboard.press("Tab");
+          await expect(coin).toBeFocused();
+          expect.soft(await coin.evaluate(el => [el, el.parentElement!].some(node => {
+            const style = getComputedStyle(node);
+            return node.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+              style.outlineStyle === "solid" && style.outlineColor === style.color &&
+              style.outlineColor !== "rgba(0, 0, 0, 0)" && parseFloat(style.outlineWidth) >= 2 &&
+              parseFloat(style.outlineOffset) >= 2;
+          })), "visible keyboard outline").toBe(true);
+          const caption = main.getByText(B.coin, { exact: true });
+          expect.soft(await caption.evaluate(el => {
+            const r = el.getBoundingClientRect();
+            return el.contains(document.elementFromPoint(r.x + 1, r.top + 1));
+          }), `Coin caption visible at ${size}%`).toBe(true);
+          const check = async (id: string, name: string) => {
+            await expect(coin).toHaveValue(id);
+            await expect(coin).toHaveAccessibleName(B.coin);
+            await expect(coin.getByRole("option", { selected: true })).toHaveText(name);
+            const edges = await coin.evaluate(el => {
+              if (document.activeElement !== el) return "inactive";
+              const box = el.getBoundingClientRect();
+              const hit = (y: number) => el.contains(document.elementFromPoint(box.x + box.width / 2, y));
+              return [hit(box.top + 1), hit(box.bottom - 1)];
+            });
+            if (edges !== "inactive") {
+              expect.soft(edges, `focused ${id} clear of navigation at ${size}%`).toEqual([true, true]);
+            }
+            const view = await coin.evaluate((el: HTMLSelectElement) => {
+              const box = el.getBoundingClientRect();
+              const visible = Array.from(el.closest("label")!.querySelectorAll("span")).find(node =>
+                !node.contains(el) && node.textContent === el.selectedOptions[0].text &&
+                node.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+              if (!visible) return { font: 0, target: Math.min(box.width, box.height), fits: false };
+              const range = document.createRange();
+              range.selectNodeContents(visible);
+              const lines = Array.from(range.getClientRects());
+              return {
+                font: parseFloat(getComputedStyle(visible).fontSize),
+                target: Math.min(box.width, box.height),
+                fits: visible.getAttribute("aria-hidden") === "true" && lines.length > 0 && lines.every(r => r.width > 0 && r.left >= box.left - 1 &&
+                  r.right <= box.right + 1 && r.top >= box.top - 1 && r.bottom <= box.bottom + 1) &&
+                  box.left >= 0 && box.right <= innerWidth && visible.scrollWidth <= visible.clientWidth + 1,
+              };
+            });
+            expect.soft(view?.font, `selected text at ${size}%`).toBeGreaterThanOrEqual(14 * size / 100);
+            expect.soft(view?.target).toBeGreaterThanOrEqual(44);
+            expect.soft(view?.fits, `all of ${name} inside the closed control`).toBe(true);
+          };
+          await coin.selectOption("weth");
+          await check("weth", "ETH - Wrapped Ether");
+          // Native arrow keys open the system picker on some platforms. Type ahead instead.
+          await page.keyboard.press("u");
+          await check("usdc", "USDC - USD Coin");
+          await coin.selectOption("usdt");
+          await check("usdt", "USDT - Tether USD");
+          await coin.selectOption("wsteth");
+          await check("wsteth", "wstETH - Wrapped Staked Ether");
+          const words = await coin.evaluate(el => {
+            const node = el.closest("label")!.querySelector('span[aria-hidden="true"]')!.firstChild!;
+            const text = node.textContent!;
+            const range = document.createRange();
+            return text.split(" ").filter(word => {
+              const start = text.indexOf(word);
+              range.setStart(node, start);
+              range.setEnd(node, start + word.length);
+              return range.getClientRects().length > 1;
+            });
+          });
+          expect.soft(words, "keep the sample coin words together").toEqual([]);
+          await coin.tap();
+          await page.keyboard.press("Escape");
+          await expect(coin).toBeFocused();
+          await coin.selectOption("weth");
+          await swap.tap();
+          await check("weth", "ETH - Wrapped Ether");
+          await coin.focus();
+          await page.keyboard.press("Tab");
+          await expect(amount).toBeFocused();
+          await expect(amount).toHaveValue("");
+          await expect(main.getByRole("button", { name: /connect|send |withdraw /i })).toHaveCount(0);
+        }
+      });
+    }
+  }
 });
