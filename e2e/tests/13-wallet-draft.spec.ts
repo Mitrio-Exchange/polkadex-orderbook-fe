@@ -2371,3 +2371,106 @@ for (const [side, theme] of [["buy", "light"], ["sell", "dark"]]) {
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 }
+
+test.describe("Advanced duration guidance under a market notice", () => {
+  test.use({ reducedMotion: "reduce" });
+  for (const [side, theme, width, size, stacked] of [
+    ["buy", "dark", 320, 100, true], ["sell", "light", 320, 200, true],
+    ["buy", "dark", 320, 200, false], ["sell", "light", 320, 100, false],
+    ["buy", "light", 1280, 100, false], ["sell", "dark", 1280, 200, true],
+    ["sell", "dark", 1280, 100, false], ["buy", "light", 1280, 200, false],
+  ] as const) {
+    test(`${side} in ${theme} at ${width}px and ${size}% with ${stacked ? "two notices" : "one notice"}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+      await page.clock.install();
+      await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+      await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+      const warning = page.getByRole("alert").filter({ hasText: SHELL.connectionLabels.unavailable });
+      await expect(warning).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const buy = side === "buy";
+      const choice = main.getByRole("button", { name: buy ? SIMPLE_TRADE.buy : SIMPLE_TRADE.sell, exact: true });
+      if (!buy && width === 320) await choice.click();
+      const form = main.getByRole("group", { name: buy ? TERMINAL.buyForm : TERMINAL.sellForm, exact: true });
+      const price = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+      const amount = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+      const duration = form.getByRole("combobox", { name: ORDER_OPTIONS.tif });
+      const post = form.getByRole("checkbox", { name: ORDER_OPTIONS.postOnly });
+      const expiry = form.getByRole("combobox", { name: ORDER_OPTIONS.expires });
+      await price.fill("0.80");
+      await amount.fill("8");
+      const notices = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+      const close = notices.first().locator("[data-close-button]");
+      await close.hover();
+      if (stacked) {
+        for (let tick = 0; tick < 12 && await notices.count() === 1; tick++) await page.clock.runFor(1000);
+        await expect(notices.filter({ hasText: MARKET_SWITCH.failed })).toBeVisible();
+      }
+      // Read each option with its own explanation, including when the full
+      // form is taller than the space between the header and navigation.
+      const read = async (control: typeof duration, help: string) => {
+        await expect(control).toHaveAccessibleDescription(help);
+        const label = control.locator("xpath=ancestor::label");
+        await label.evaluate(el => {
+          const top = Math.max(72, document.querySelector("header")!.getBoundingClientRect().bottom + 12);
+          window.scrollBy(0, el.getBoundingClientRect().top - top);
+        });
+        await close.hover();
+        await expect(notices).toHaveCount(stacked ? 2 : 1);
+        if (stacked) await expect(notices.last()).toHaveAttribute("data-expanded", "true");
+        await page.evaluate(async () => {
+          await new Promise(requestAnimationFrame);
+          await new Promise(requestAnimationFrame);
+        });
+        const clear = (el: Element) => {
+          const r = el.getBoundingClientRect();
+          return [r.top + 1, r.top + r.height / 2, r.bottom - 1].every(y =>
+            el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+        };
+        for (const target of [label, control, form.getByText(help, { exact: true }), ...await notices.locator("[data-close-button]").all()]) {
+          expect.soft(await target.evaluate(clear), target.toString() + " clear when reading " + help).toBe(true);
+        }
+      };
+      for (const key of ["ioc", "fok", "gtc"] as const) {
+        await duration.selectOption(key);
+        await duration.focus();
+        await read(duration, ORDER_OPTIONS.tifHelp[key]);
+        await expect(duration).toBeFocused();
+        await expect(duration.locator("..")).toHaveCSS("outline-style", "solid");
+        await expect(post).toBeEnabled({ enabled: key === "gtc" });
+        await expect(expiry).toBeEnabled({ enabled: key === "gtc" });
+      }
+      await duration.press("Tab");
+      await expect(post).toBeFocused();
+      await page.keyboard.press("Space");
+      await read(post, ORDER_OPTIONS.postOnlyHelp);
+      await expiry.selectOption("1h");
+      await expiry.focus();
+      await read(expiry, ORDER_OPTIONS.expiresHelp);
+      const target = (await close.boundingBox())!;
+      const nav = await page.locator("nav.sticky").boundingBox();
+      const last = (await notices.last().boundingBox())!;
+      expect(last.y + last.height).toBeLessThanOrEqual(nav?.y ?? 720);
+      await page.mouse.down();
+      await warning.evaluate(el => el.setAttribute("hidden", ""));
+      await expect(warning).toBeHidden();
+      expect(await close.boundingBox()).toEqual(target);
+      await page.mouse.up();
+      await expect(notices).toHaveCount(stacked ? 1 : 0);
+      if (stacked) await close.press("Enter");
+      await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+      await expect(price).toHaveValue("0.80");
+      await expect(amount).toHaveValue("8");
+      await expect(duration).toHaveValue("gtc");
+      await expect(post).toBeChecked();
+      await expect(expiry).toHaveValue("1h");
+      if (width === 320) await expect(choice).toHaveAttribute("aria-pressed", "true");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    });
+  }
+});
