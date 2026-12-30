@@ -108,9 +108,10 @@ const coinOption = (coin: FaucetToken) => `${tokenLabel(coin)} - ${coin.name}`;
 // the accessible value, keyboard interaction and touch menu.
 function FaucetSelect({ current, disabled, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { current: string }) {
   return (
-    <span className="relative flex min-h-[46px] items-center justify-between gap-[8px] rounded-xl border border-muted bg-surface-2 px-[12px] py-3 text-sm font-semibold text-text focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-current focus-within:shadow-[0_0_0_4px_var(--focus)]">
+    <span className="test-coin-choice relative flex min-h-[46px] items-center justify-between gap-[8px] rounded-xl border border-muted bg-surface-2 px-[12px] py-3 text-sm font-semibold text-text focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-current focus-within:shadow-[0_0_0_4px_var(--focus)]">
       <span aria-hidden="true" className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{current}</span>
-      {!disabled && <span aria-hidden="true" className="mb-[4px] h-[8px] w-[8px] shrink-0 rotate-45 border-b-2 border-r-2 border-current" />}
+      <span aria-hidden="true" className="test-coin-arrow mb-[4px] h-[8px] w-[8px] shrink-0 rotate-45 border-b-2 border-r-2 border-current"
+        style={{ visibility: disabled ? "hidden" : "visible" }} />
       <select {...props} disabled={disabled}
         className="absolute inset-0 h-full w-full min-w-0 cursor-pointer text-sm opacity-0 disabled:cursor-default [color-scheme:dark] [[data-theme=light]_&]:[color-scheme:light]" />
     </span>
@@ -276,8 +277,8 @@ function FaucetForm() {
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      <Card className="p-[16px]">
+    <div className="flex flex-col gap-4 [container-type:inline-size]">
+      <Card className="test-coin-fields p-[16px]">
         <Field label={FAUCET.network}>
           <FaucetSelect
             current={network.name}
