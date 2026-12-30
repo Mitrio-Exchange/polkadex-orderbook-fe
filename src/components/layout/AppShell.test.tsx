@@ -669,3 +669,155 @@ it("protects option help through recovery and leaves room after long duration gu
     host.remove();
   }
 });
+
+it("repositions on chart status changes without a page resize and holds a pressed retry", async () => {
+  const host = document.createElement("div");
+  host.dataset.noticeHost = "";
+  const notice = document.createElement("li");
+  notice.dataset.sonnerToast = "";
+  notice.dataset.front = "true";
+  host.append(notice);
+  document.body.append(host);
+  try {
+    const { unmount } = render(<MemoryRouter><AppShell /></MemoryRouter>);
+    const main = screen.getByRole("main");
+    const chart = document.createElement("div");
+    chart.dataset.priceChart = "loading";
+    const status = document.createElement("p");
+    status.setAttribute("role", "status");
+    const side = document.createElement("fieldset");
+    side.dataset.side = "Ask";
+    chart.append(status);
+    main.append(chart, side);
+    const rect = (el: Element, top: number, height: number) =>
+      vi.spyOn(el, "getBoundingClientRect").mockReturnValue(new DOMRect(16, top, 288, height));
+    rect(notice, 16, 78);
+    const message = rect(status, 42, 40);
+    const top = () => parseFloat(host.style.getPropertyValue("--notice-top"));
+    window.dispatchEvent(new Event("scroll"));
+    expect.soft(top()).toBe(90);
+    const panel = document.createElement("div");
+    panel.dataset.chartRetry = "";
+    const retry = document.createElement("button");
+    panel.append(retry);
+    rect(panel, 110, 100);
+    status.setAttribute("role", "alert");
+    message.mockReturnValue(new DOMRect(16, 42, 288, 60));
+    chart.append(panel);
+    chart.dataset.priceChart = "failed";
+    await Promise.resolve();
+    expect.soft(top()).toBe(218);
+    fireEvent.pointerDown(retry);
+    panel.remove();
+    chart.dataset.priceChart = "loading";
+    message.mockReturnValue(new DOMRect(16, 42, 288, 40));
+    await Promise.resolve();
+    expect.soft(top()).toBe(218);
+    fireEvent.pointerCancel(window);
+    expect.soft(top()).toBe(90);
+    const coverage = document.createElement("div");
+    coverage.dataset.chartCoverage = "";
+    rect(coverage, 105, 50);
+    chart.append(coverage);
+    chart.dataset.priceChart = "ready-busy";
+    await Promise.resolve();
+    expect.soft(top()).toBe(163);
+    status.remove();
+    chart.dataset.priceChart = "ready";
+    await Promise.resolve();
+    expect.soft(top()).toBe(16);
+    unmount();
+    expect(host.style.getPropertyValue("--notice-top")).toBe("");
+  } finally {
+    host.remove();
+  }
+});
+
+it("makes space for messages before history and holds it while a history tab is pressed", () => {
+  const host = document.createElement("div");
+  host.dataset.noticeHost = "";
+  const notice = document.createElement("li");
+  notice.dataset.sonnerToast = "";
+  notice.dataset.front = "true";
+  host.append(notice);
+  document.body.append(host);
+  try {
+    render(<MemoryRouter><AppShell /></MemoryRouter>);
+    const main = screen.getByRole("main");
+    const chart = document.createElement("div");
+    chart.dataset.priceChart = "ready";
+    const coverage = document.createElement("div");
+    coverage.dataset.chartCoverage = "";
+    const side = document.createElement("fieldset");
+    side.dataset.side = "Bid";
+    const tab = document.createElement("button");
+    chart.append(coverage);
+    main.append(chart, tab, side);
+    const box = (top: number, height: number) => new DOMRect(16, top, 288, height);
+    const size = vi.spyOn(notice, "getBoundingClientRect").mockReturnValue(box(16, 62));
+    vi.spyOn(chart, "getBoundingClientRect").mockReturnValue(box(8, 340));
+    vi.spyOn(coverage, "getBoundingClientRect").mockReturnValue(box(64, 22));
+    const space = () => parseFloat(main.style.getPropertyValue("--chart-notice-space"));
+    window.dispatchEvent(new Event("scroll"));
+    expect.soft(parseFloat(host.style.getPropertyValue("--notice-top"))).toBe(356);
+    expect.soft(space()).toBeGreaterThanOrEqual(70);
+    const before = space();
+    fireEvent.pointerDown(tab);
+    size.mockReturnValue(box(16, 118));
+    window.dispatchEvent(new Event("resize"));
+    expect(space()).toBe(before);
+    fireEvent.pointerCancel(window);
+    expect.soft(space()).toBeGreaterThanOrEqual(126);
+    chart.remove();
+    window.dispatchEvent(new Event("scroll"));
+    expect(main.style.getPropertyValue("--chart-notice-space")).toBe("");
+  } finally {
+    host.remove();
+  }
+});
+
+it("keeps chart spacing stable when it pushes the book below the viewport after recovery", () => {
+  const host = document.createElement("div");
+  host.dataset.noticeHost = "";
+  const notice = document.createElement("li");
+  notice.dataset.sonnerToast = "";
+  notice.dataset.front = "true";
+  host.append(notice);
+  document.body.append(host);
+  try {
+    render(<MemoryRouter><AppShell /></MemoryRouter>);
+    const main = screen.getByRole("main");
+    const chart = document.createElement("div");
+    chart.dataset.priceChart = "unconfigured";
+    const status = document.createElement("p");
+    status.setAttribute("role", "status");
+    chart.append(status);
+    const book = document.createElement("div");
+    book.dataset.bookHeading = "";
+    const side = document.createElement("fieldset");
+    side.dataset.side = "Bid";
+    main.append(chart, book, side);
+    const box = (y: number, h: number) => new DOMRect(16, y, 288, h);
+    vi.spyOn(notice, "getBoundingClientRect").mockReturnValue(box(16, 62));
+    vi.spyOn(chart, "getBoundingClientRect").mockReturnValue(box(-440, 340));
+    vi.spyOn(status, "getBoundingClientRect").mockReturnValue(box(-330, 60));
+    const space = () => parseFloat(main.style.getPropertyValue("--chart-notice-space")) || 0;
+    // History fills the screen between chart and book. The extra room
+    // below the chart moves the next heading beyond the bottom edge.
+    vi.spyOn(book, "getBoundingClientRect").mockImplementation(() => box(innerHeight - 40 + space(), 60));
+    const warning = vi.spyOn(main.parentElement!.firstElementChild!, "getBoundingClientRect").mockReturnValue(box(-920, 60));
+    window.dispatchEvent(new Event("scroll"));
+    expect(space()).toBe(70);
+    warning.mockReturnValue(new DOMRect());
+    const samples = Array.from({ length: 4 }, () => {
+      window.dispatchEvent(new Event("resize"));
+      return space();
+    });
+    expect.soft(samples).toEqual([70, 70, 70, 70]);
+    notice.remove();
+    window.dispatchEvent(new Event("resize"));
+    expect(space()).toBe(0);
+  } finally {
+    host.remove();
+  }
+});

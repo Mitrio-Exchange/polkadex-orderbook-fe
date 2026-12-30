@@ -53,6 +53,7 @@ function useWarningSpace() {
       main?.style.removeProperty("--book-notice-space");
       main?.style.removeProperty("--sizing-notice-space");
       main?.style.removeProperty("--duration-notice-space");
+      main?.style.removeProperty("--chart-notice-space");
       host.style.removeProperty("--notice-top");
       host.removeAttribute("data-warning");
       host.removeAttribute("data-advanced");
@@ -73,7 +74,11 @@ function useWarningSpace() {
       const fields = Array.from(main?.querySelectorAll("[data-side] label, [data-side] input.advanced-entry, [data-side] select") ?? []);
       const sizing = Array.from(main?.querySelectorAll("[data-order-sizing]") ?? []);
       const help = Array.from(main?.querySelectorAll<HTMLElement>("[data-order-help]") ?? []);
-      const editing = [heading, recovery, trades, ...fields, ...help, ...sizing].some(node => {
+      const chart = main?.querySelector("[data-price-chart]");
+      const chartText = Array.from(chart?.querySelectorAll("[role=status], [role=alert], [data-chart-retry], [data-chart-coverage]") ?? []);
+      // The chart margin can push the book out of view. Keep it for the
+      // lifetime of the notice instead of toggling it on every resize.
+      const editing = !!chart || [heading, recovery, trades, ...fields, ...help, ...sizing].some(node => {
         const rect = node?.getBoundingClientRect();
         return rect && rect.bottom > 0 && rect.top < window.innerHeight;
       });
@@ -124,6 +129,10 @@ function useWarningSpace() {
       if (help.some(node => node.dataset.orderHelp === "duration" && node.getBoundingClientRect().height > 44)) {
         main?.style.setProperty("--duration-notice-space", Math.ceil(notice.height + 8) + "px");
       } else main?.style.removeProperty("--duration-notice-space");
+      // Leave a landing space after the chart, before the history tabs.
+      // Prefer this to covering recovered candles when the plot fits.
+      if (chart && advanced) main?.style.setProperty("--chart-notice-space", Math.ceil(notice.height + 8) + "px");
+      else main?.style.removeProperty("--chart-notice-space");
       const limit = bottom - notice.height - gap;
       const market = main?.querySelector(".trade-actions");
       const focus = document.activeElement;
@@ -144,7 +153,9 @@ function useWarningSpace() {
           ...sizing,
           ...Array.from(trades?.querySelectorAll("h2, p, button") ?? []),
           main.querySelector(`[aria-label="${CHART_COPY.interval}"]`),
+          ...chartText,
           main.querySelector(".trade-actions + .trade-actions"),
+          chart,
         );
       }
       avoid.push(market);
@@ -168,6 +179,9 @@ function useWarningSpace() {
     };
     const messages = new MutationObserver(update);
     messages.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-front", "data-mounted", "data-visible", "data-removed"] });
+    // The chart can replace a single loading line with a taller retry
+    // panel without resizing the grid. Ignore redraws of the candles.
+    if (main) messages.observe(main, { subtree: true, attributeFilter: ["data-price-chart"] });
     const onFocus = () => {
       if (!host.contains(document.activeElement)) place();
     };
@@ -181,7 +195,7 @@ function useWarningSpace() {
     // Do not add or collapse the reserved space under a pressed target.
     const holdTrade = (event: PointerEvent) => {
       if (tradePointer === null && event.target instanceof Element &&
-          event.target.closest("[data-side], [data-recent-trades], [data-book-recovery]")) {
+          (event.target.closest("[data-side], [data-recent-trades], [data-book-recovery]") || main?.querySelector("[data-price-chart]"))) {
         tradePointer = event.pointerId;
       }
     };
