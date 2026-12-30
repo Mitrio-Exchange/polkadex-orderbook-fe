@@ -125,6 +125,7 @@ describe("test coin outcomes", () => {
     }
     finish(response(registered));
     expect(await screen.findByText(/7 USDC/)).toBeVisible();
+    expect.soft(screen.getByRole("link", { name: FAUCET.addToTrade })).toHaveClass("text-text", "underline", "trade-focus");
     expect(screen.getByRole("textbox")).toBeEnabled();
     expect(send).toHaveBeenCalledTimes(2);
   });
@@ -174,6 +175,11 @@ describe("test coin outcomes", () => {
     await request(true);
     expect(screen.getByText(/12 USDC/)).toBeVisible();
     expect(screen.queryAllByRole("link", { name: FAUCET.details })).toHaveLength(links);
+    if (links) {
+      for (const name of [FAUCET.details, FAUCET.bridgeTo(CHAIN.name)]) {
+        expect.soft(screen.getByRole("link", { name })).toHaveClass("text-text", "underline", "trade-focus");
+      }
+    }
   });
 
   it("reports a confirmed Sepolia send and clears it on network change", async () => {

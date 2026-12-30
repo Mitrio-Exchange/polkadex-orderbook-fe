@@ -424,6 +424,9 @@ it("provides full touch targets for saved transfer search, details and navigatio
   mock.saved = saved;
   open();
   const search = await screen.findByRole("button", { name: T.more });
+  for (const name of [P.funds, T.withdraw]) {
+    expect.soft(screen.getByRole("link", { name })).toHaveClass("text-text", "underline", "trade-focus");
+  }
   for (const target of [search, screen.getByText(T.details), screen.getByRole("link", { name: P.funds }),
     screen.getByRole("link", { name: T.withdraw })]) {
     expect(target).toHaveClass("min-h-[44px]");

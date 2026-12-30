@@ -376,7 +376,7 @@ function FaucetForm() {
                 href={result.explorerUrl}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="min-h-[44px] min-w-[44px] text-xs text-accent-2 inline-flex items-center gap-1 self-start hover:underline"
+                className="min-h-[44px] min-w-[44px] text-xs text-text underline trade-focus inline-flex items-center gap-1 self-start"
               >
                 {FAUCET.details}
                 <RiExternalLinkLine className="w-3.5 h-3.5" />
@@ -387,12 +387,12 @@ function FaucetForm() {
                 which section 6 of the learnings calls the hardest thing here to
                 explain. */}
             {network.id === "polkadex" && (
-              <Link to={WALLET.transfer} className="inline-flex items-center min-h-[44px] min-w-[44px] text-xs text-accent-2 self-start hover:underline">
+              <Link to={WALLET.transfer} className="inline-flex items-center min-h-[44px] min-w-[44px] text-xs text-text underline trade-focus self-start">
                 {FAUCET.addToTrade}
               </Link>
             )}
             {network.id === "sepolia" && (
-              <Link to={WALLET.bridge} className="inline-flex items-center min-h-[44px] min-w-[44px] text-xs text-accent-2 self-start hover:underline">
+              <Link to={WALLET.bridge} className="inline-flex items-center min-h-[44px] min-w-[44px] text-xs text-text underline trade-focus self-start">
                 {FAUCET.bridgeTo(CHAIN.name)}
               </Link>
             )}

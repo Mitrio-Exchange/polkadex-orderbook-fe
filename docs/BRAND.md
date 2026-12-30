@@ -101,24 +101,6 @@ The colour literals in `src/` are in two files. Neutral values are left out.
 
 The remaining shared colour work is the two `--accent-2` values above and their uses below. The approved design keeps the 60% black shade behind dialogs and the pink selection on standalone switches. Transfer and Bridge use a raised selection with a text-coloured label and underline when the form has a pink primary action. Bridge preview keeps the standalone selection.
 
-### Funds and transfers
-
-| File | Line | Current colour and use | What the guidelines say |
-|---|---|---|---|
-| `src/components/wallet/DepositRecovery.tsx` | 31, 82 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
-| `src/components/wallet/RestoredFundingTracker.tsx` | 24 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
-| `src/components/wallet/TransferForm.tsx` | 472, 485, 508, 521 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
-| `src/components/wallet/TransferRecordLink.tsx` | 8 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
-| `src/components/wallet/TransferResult.tsx` | 92, 95 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
-| `src/pages/Bridge.tsx` | 322 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
-| `src/pages/Deposit.tsx` | 98 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
-| `src/pages/Faucet.tsx` | 376, 387, 392 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
-| `src/pages/NetworkRecord.tsx` | 69 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
-| `src/pages/Wallet.tsx` | 30, 35, 119, 127 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
-| `src/components/wallet/TransferForm.tsx` | 504 | Information icon: `--accent-2` | Guidance is blue |
-| `src/components/bridge/BridgeFees.tsx` | 102 | Network fee short: `--failure` text | Below a limit is amber |
-| `src/pages/Deposit.tsx` | 48, 59, 72 | Icon: `--accent-2` | Pink is not decoration; the hover pink is not a palette value |
-
 ### Wallet connection and device keys
 
 | File | Line | Current colour and use | What the guidelines say |

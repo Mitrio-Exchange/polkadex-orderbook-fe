@@ -89,10 +89,10 @@ export function TransferResult({ result, outcomeRef, back, scope, title = T.titl
     {outcome.state === "unknown" && <p>{T.noRepeat}</p>}
     {hash && <TransferReference hash={hash} />}
     {scope ?? <p className="text-xs text-muted">{T.scope}</p>}
-    <Link className="flex items-center min-h-[44px] text-accent-2 font-semibold" to={WALLET.root}>{T.funds}</Link>
+    <Link className="flex items-center min-h-[44px] text-text underline trade-focus font-semibold" to={WALLET.root}>{T.funds}</Link>
     {/* Lands on the list the result is about: a send is collected from the
         withdrawals tab, an add appears on the deposits tab (review of sprint 2). */}
-    <Link className="flex items-center min-h-[44px] text-accent-2 font-semibold" to={historyLink(tab ?? (outcome.state === "requested" ? HISTORY_TAB.withdrawals : HISTORY_TAB.deposits))}>{T.activity}</Link>
+    <Link className="flex items-center min-h-[44px] text-text underline trade-focus font-semibold" to={historyLink(tab ?? (outcome.state === "requested" ? HISTORY_TAB.withdrawals : HISTORY_TAB.deposits))}>{T.activity}</Link>
     {outcome.state !== "unknown" && back && <Button variant="secondary" className="min-h-[44px]" disabled={busy} onClick={back}>{backLabel}</Button>}
   </Card>;
 }

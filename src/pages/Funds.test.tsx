@@ -3,6 +3,8 @@ import { MemoryRouter } from "react-router-dom";
 
 import { Wallet } from "./Wallet";
 import { Deposit } from "./Deposit";
+import { ADD_FUNDS } from "@/copy/addFunds";
+import { EXIT_RECOVERY } from "@/copy/exitRecovery";
 import { FUNDS } from "@/copy/funds";
 import { HISTORY_TAB, historyLink } from "@/lib/routes/history";
 import { TERMS } from "@/copy/terms";
@@ -348,4 +350,24 @@ describe("coins on their way", () => {
     page(WALLET.root, <Wallet />);
     expect(screen.getByText(FUNDS.toExchange("7.5", "USDT"))).toBeVisible();
   });
+});
+
+it("identifies the Funds routes even before hover", () => {
+  page(WALLET.root, <Wallet />);
+  for (const name of [FUNDS.history, EXIT_RECOVERY.title, /^Add USDT/, FUNDS.device]) {
+    expect.soft(screen.getByRole("link", { name })).toHaveClass("text-text", "underline", "trade-focus");
+  }
+});
+
+it("distinguishes the two Add funds routes from the receiving address", () => {
+  page(WALLET.deposit, <Deposit />);
+  for (const name of [ADD_FUNDS.inWallet, ADD_FUNDS.anotherNetwork, ADD_FUNDS.otherWallet]) {
+    const label = screen.getByText(name);
+    expect.soft(label.parentElement?.previousElementSibling).toHaveClass("text-muted");
+    if (name !== ADD_FUNDS.otherWallet) {
+      expect.soft(label).toHaveClass("text-text", "underline");
+      expect.soft(label.closest("a")).toHaveClass("trade-focus");
+    } else expect(label.closest("a")).toBeNull();
+  }
+  expect.soft(screen.getByRole("link", { name: ADD_FUNDS.toTrading })).toHaveClass("text-text", "underline", "trade-focus");
 });
