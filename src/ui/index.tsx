@@ -98,13 +98,16 @@ export function Modal({
   title,
   children,
   width = "max-w-md",
+  responsiveHeading = false,
 }: PropsWithChildren<{
   open: boolean;
   onClose: () => void;
   title?: ReactNode;
   width?: string;
+  responsiveHeading?: boolean;
 }>) {
   const titleId = useId();
+  const Title = responsiveHeading ? "h2" : "div";
   if (!open) return null;
   return (
     <div
@@ -118,9 +121,18 @@ export function Modal({
         )}
       >
         {title && (
-          <div className="flex items-center justify-between px-[20px] py-[16px] border-b border-border">
-            <div id={titleId} className="font-bold text-base">{title}</div>
-            <IconButton onClick={onClose} aria-label={SHELL.close} className="min-w-[44px] min-h-[44px]">
+          <div className={cn(
+            "flex items-center justify-between py-[16px] border-b border-border",
+            responsiveHeading ? "flex-wrap-reverse gap-[8px] px-[12px]" : "px-[20px]"
+          )}>
+            <Title id={titleId} className={cn(
+              "font-bold text-base",
+              responsiveHeading && "min-w-0 flex-[1_1_min-content] [overflow-wrap:break-word]"
+            )}>{title}</Title>
+            <IconButton onClick={onClose} aria-label={SHELL.close} className={cn(
+              "min-w-[44px] min-h-[44px]",
+              responsiveHeading && "shrink-0 ml-auto max-w-[44px] max-h-[44px]"
+            )}>
               <RiCloseLine className="w-[20px] h-[20px]" />
             </IconButton>
           </div>
