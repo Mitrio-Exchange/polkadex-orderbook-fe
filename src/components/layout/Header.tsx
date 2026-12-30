@@ -46,7 +46,12 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
     const place = () => {
       const box = opener.getBoundingClientRect();
       const below = window.innerHeight - box.bottom - 8;
-      panel.toggleAttribute("data-above", below < panel.offsetHeight && box.top - 8 > below);
+      const above = box.top - 8;
+      // Use the content height plus borders, independent of the last cap.
+      // Otherwise the observer could flip the panel back after it shrinks.
+      const openAbove = below < panel.scrollHeight + 2 && above > below;
+      panel.toggleAttribute("data-above", openAbove);
+      panel.style.setProperty("--wallet-room", `${Math.floor(openAbove ? above : below)}px`);
       const active = document.activeElement;
       if (active instanceof HTMLElement && panel.contains(active)) {
         const bounds = panel.getBoundingClientRect();
@@ -148,7 +153,7 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
                   id={actionsId}
                   role="group"
                   aria-labelledby={walletId}
-                  className="wallet-actions absolute md:right-0 mt-[8px] w-56 md:max-w-[calc(100vw-32px)] md:max-h-[40dvh] z-20 bg-surface border border-border rounded-xl shadow-2xl overflow-y-auto"
+                  className="wallet-actions absolute md:right-0 mt-[8px] w-56 md:max-w-[calc(100vw-32px)] md:max-h-[min(40dvh,var(--wallet-room,40dvh))] z-20 bg-surface border border-border rounded-xl shadow-2xl overflow-y-auto"
                 >
                   {/*
                     docs/UX.md 1 names the account menu's items: Settings,
