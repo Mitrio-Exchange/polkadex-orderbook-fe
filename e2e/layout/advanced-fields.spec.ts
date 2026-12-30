@@ -277,3 +277,36 @@ for (const theme of ["light", "dark"]) {
     });
   }
 }
+
+for (const width of [320, 1280]) {
+  test(`Advanced correction identifies the side without squeezing the caption at ${width}px with 400% text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await page.goto("/e2e/layout/index.html?connected&longTradeUnits&sizingBalance=long&text=400");
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    await page.evaluate(() => document.fonts.ready);
+    for (const buy of [true, false]) {
+      const word = buy ? SIMPLE_TRADE.buy : SIMPLE_TRADE.sell;
+      if (!buy && width === 320) await main.getByRole("button", { name: word, exact: true }).click();
+      const form = main.getByRole("group", { name: buy ? TERMINAL.buyForm : TERMINAL.sellForm, exact: true });
+      const amount = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "WWWWWWWWWWWW"), exact: true });
+      await amount.fill("0");
+      const layout = await amount.evaluate((el: HTMLInputElement, side) => {
+        const caption = el.labels![0];
+        const marker = Array.from(caption.parentElement!.children).find(child => child.textContent === side)!;
+        const labelBox = caption.getBoundingClientRect();
+        const box = marker.getBoundingClientRect();
+        return {
+          enlarged: parseFloat(getComputedStyle(caption).fontSize) >= 44,
+          fullWidth: labelBox.width >= el.getBoundingClientRect().width - 1,
+          fits: caption.scrollWidth <= caption.clientWidth && marker.scrollWidth <= marker.clientWidth &&
+            document.documentElement.scrollWidth <= innerWidth,
+          besideInput: labelBox.bottom <= box.top && box.bottom <= el.getBoundingClientRect().top - 4,
+        };
+      }, word);
+      expect.soft(layout, word).toEqual({ enlarged: true, fullWidth: true, fits: true, besideInput: true });
+      await expect(amount).toHaveValue("0");
+      await expect(amount).toHaveAccessibleDescription(AMOUNT_INPUT.amount.zero);
+    }
+  });
+}
