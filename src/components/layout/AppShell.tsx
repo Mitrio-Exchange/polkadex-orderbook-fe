@@ -127,7 +127,8 @@ function useWarningSpace() {
       // the book entering the viewport can resize the banner and shift the book.
       const inset = 16;
       const available = bottom - Math.max(face.height, stack) - (header?.getBoundingClientRect().height ?? 0) - 2 * inset;
-      region.style.maxHeight = Math.max(48, Math.floor(available)) + "px";
+      // Always expose at least the first line, its padding and border.
+      region.style.maxHeight = `max(1rem + 17px, ${Math.max(48, Math.floor(available))}px)`;
       for (const panel of region.children) {
         if (panel.scrollHeight > panel.clientHeight) panel.setAttribute("tabindex", "0");
         else panel.removeAttribute("tabindex");
@@ -203,7 +204,22 @@ function useWarningSpace() {
     // panel without resizing the grid. Ignore redraws of the candles.
     if (main) messages.observe(main, { subtree: true, attributeFilter: ["data-price-chart"] });
     const onFocus = () => {
-      if (!host.contains(document.activeElement)) place();
+      const focus = document.activeElement;
+      if (host.contains(focus)) return;
+      place();
+      // On a short phone the wrapped header, warning, notices and navigation
+      // may not fit together. Reveal keyboard focus by scrolling the header
+      // with the page. Do not move a pressed action or a sticky header.
+      if (focus && header?.contains(focus) && !focus.matches(":active") && first()) {
+        const nav = bar?.getBoundingClientRect();
+        const target = focus.getBoundingClientRect();
+        if (!nav?.height || target.top <= 8) return;
+        const covered = items.some(item => {
+          const box = item.getBoundingClientRect();
+          return box.top < target.bottom && box.bottom > target.top;
+        });
+        if (covered || target.bottom > nav.top) window.scrollBy(0, target.top - 8);
+      }
     };
     // Scroll or reconnection can change both offsets. Keep Close under the
     // original pointer until its click has run, even if another finger lifts.
@@ -268,7 +284,7 @@ export function AppShell() {
 
   return (
     <div className="flex flex-col min-h-screen">
-      <div ref={warnings} className="flex flex-col [&>*]:overflow-y-auto"><ConnectionBanner /></div>
+      <div ref={warnings} className="flex flex-col [&>*]:overflow-y-auto [&>[role=alert]]:px-[16px] [&>[role=alert]]:py-[8px] [overflow-wrap:anywhere]"><ConnectionBanner /></div>
       <Header onOpenSettings={() => setSettings(true)} onOpenMobileNav={() => setDrawerOpen(true)} />
       <LockedNotice />
       <main className="flex-1 flex flex-col">
