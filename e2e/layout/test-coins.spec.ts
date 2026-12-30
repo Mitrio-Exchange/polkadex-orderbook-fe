@@ -372,6 +372,11 @@ test.describe("Test coins destination touch", () => {
       await expect.poll(() => address.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
       await expect(review).toHaveCount(0);
       await page.evaluate(() => document.documentElement.style.fontSize = "200%");
+      // The desktop card grows with the text until the viewport caps it.
+      await expect.poll(() => address.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await expect(review).toHaveCount(0);
+      await page.evaluate(() => document.documentElement.style.fontSize = "400%");
+      await expect.poll(() => address.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
       await check(second);
       await expect(request).toBeFocused();
       await address.tap();
