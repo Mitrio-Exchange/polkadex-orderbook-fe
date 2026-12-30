@@ -1876,6 +1876,15 @@ test.describe("grouped notices in storage", () => {
         await bell(2).press("Enter");
         await expect(panel.getByRole("button", { name: SHELL.closeNotices })).toBeFocused();
         await expect(panel.getByText("x2")).toHaveCount(2);
+        // A links or buttons list must name the event even outside the row.
+        for (const [row, title] of [[first, "Order filled"], [next, "Another trade"]] as const) {
+          const view = row.getByRole("link", { name: SHELL.openNotice });
+          const mark = row.getByRole("button", { name: SHELL.readNotice });
+          await expect.soft(view).toHaveAccessibleName(new RegExp("^View\\b.*" + title), { timeout: 500 });
+          await expect.soft(mark).toHaveAccessibleName(new RegExp("^Mark read\\b.*" + title), { timeout: 500 });
+          await expect(view).toHaveText(SHELL.openNotice);
+          await expect(mark).toHaveText(SHELL.readNotice);
+        }
         const before = await stored();
         await page.keyboard.press("Tab");
         await page.keyboard.press("Escape");
