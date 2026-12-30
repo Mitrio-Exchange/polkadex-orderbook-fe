@@ -362,6 +362,32 @@ body {
   font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+/* At high text zoom, keep both columns in view below the desktop header.
+   Leave the keyboard outline inside the scroll area. */
+[data-recent-trades] > [role="table"] {
+  container-type: inline-size;
+  max-height: min(10rem + 4px, 94dvh);
+}
+@media (min-width: 768px) {
+  [data-recent-trades] > [role="table"] {
+    scroll-margin-top: min(33dvh, 4rem);
+    max-height: min(10rem + 4px, 66dvh);
+  }
+}
+/* Tabular digits in the body font leave room for the trailing separator
+   when four monospace characters no longer fit in each column. */
+@container (max-width: 6rem) {
+  [data-recent-trades] [role="row"] {
+    gap: 6px;
+    padding: 4px 6px;
+    line-height: 1.15;
+  }
+  [data-recent-trades] [role="cell"] {
+    font-family: inherit;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
 .book-levels {
   container-type: inline-size;
 }

@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { TERMINAL } from "../../src/copy/terminal";
+import { MARKET_SWITCH } from "../../src/copy/marketSwitch";
+import { SIMPLE_TRADE } from "../../src/copy/simpleTrade";
+import { HISTORY } from "../../src/copy/history";
 import { TERMS } from "../../src/copy/terms";
 
 test.use({ reducedMotion: "reduce" });
@@ -54,3 +57,128 @@ test("long units do not cover the last trade when text doubles on a phone", asyn
   const box = (await heading.boundingBox())!;
   expect(box.y + box.height).toBeLessThanOrEqual((await last.boundingBox())!.y);
 });
+
+for (const theme of ["light", "dark"]) {
+  for (const width of [320, 1280]) {
+    for (const text of [100, 200, 400]) {
+      test(`Advanced recent trade digits at ${width}px with ${text}% text in ${theme}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: width === 320 && text === 400 ? 568 : 720 });
+        await page.goto(`/e2e/layout/index.html?advancedRecent&connected&text=${text}`);
+        await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+        const main = page.getByRole("main");
+        await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+        if (width === 320) await main.getByRole("button", { name: SIMPLE_TRADE.sell, exact: true }).click();
+        const sell = main.getByRole("group", { name: TERMINAL.sellForm });
+        const price = sell.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+        const amount = sell.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+        await price.fill("17");
+        await amount.fill("2");
+        const table = main.getByRole("table", { name: TERMINAL.recentTrades });
+        await table.scrollIntoViewIfNeeded();
+        await table.focus();
+        await page.evaluate(() => document.fonts.ready);
+        const cells = table.getByRole("cell");
+        for (const [i, value] of ["123,456,789.25", "123,456,789.5"].entries()) {
+          const cell = cells.nth(i);
+          await expect(cell).toHaveText(value);
+          await expect(cell).toHaveAccessibleName(value);
+          const layout = await cell.evaluate(el => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const selection = window.getSelection()!;
+            selection.removeAllRanges();
+            selection.addRange(range);
+            const selected = selection.toString();
+            selection.removeAllRanges();
+            // Measure visible lines across text nodes, without prescribing markup.
+            const nodes = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+            const lines = new Map<number, string>();
+            while (nodes.nextNode()) {
+              const node = nodes.currentNode;
+              const digits = node.textContent!;
+              for (let n = 0; n < digits.length; n++) {
+                range.setStart(node, n);
+                range.setEnd(node, n + 1);
+                const y = range.getBoundingClientRect().top;
+                lines.set(y, (lines.get(y) || "") + digits[n]);
+              }
+            }
+            return { selected, lines: [...lines.values()], overflow: el.scrollWidth - el.clientWidth };
+          });
+          expect(layout.selected).toBe(value);
+          expect(layout.overflow).toBeLessThanOrEqual(1);
+          expect(layout.lines.join("")).toBe(value);
+          for (const line of layout.lines) {
+            expect.soft(line, value + " split as " + layout.lines.join(" / ")).toMatch(/^(?:\d{3}[,.])*(?:\d{1,2})?$/);
+          }
+        }
+        const headings = table.getByRole("columnheader");
+        await expect(headings).toHaveText([
+          TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ"), TERMINAL.tradeColumn(TERMINAL.size, "Unit"),
+        ]);
+        for (const key of ["End", "Home"]) {
+          await page.keyboard.press(key);
+          await expect.poll(() => table.evaluate((el, first) =>
+            first ? el.scrollTop : el.scrollHeight - el.clientHeight - el.scrollTop, key === "Home"))
+            .toBeLessThanOrEqual(1);
+          await expect(table).toBeFocused();
+          await expect(table).toHaveCSS("outline-width", "2px");
+          await expect(table).toHaveCSS("outline-offset", "-2px");
+          await expect.soft(table).toBeInViewport({ ratio: 0.99, timeout: 500 });
+          const top = await table.evaluate(el => {
+            const box = el.getBoundingClientRect();
+            return el.contains(document.elementFromPoint(box.x + box.width / 2, box.top + 1));
+          });
+          expect.soft(top, "top of focus outline clear of the site header").toBe(true);
+          await expect(headings.first()).toBeInViewport({ ratio: 0.99 });
+          await expect(headings.last()).toBeInViewport({ ratio: 0.99 });
+          const pair = table.getByRole("row").nth(key === "Home" ? 1 : 20).getByRole("cell");
+          for (const i of [0, 1]) {
+            await expect.soft(pair.nth(i)).toBeInViewport({ ratio: 0.99, timeout: 500 });
+            const label = (await headings.nth(i).boundingBox())!;
+            const box = (await pair.nth(i).boundingBox())!;
+            expect.soft(box.y).toBeGreaterThanOrEqual(label.y + label.height - 1);
+            expect(Math.abs(box.x - label.x)).toBeLessThan(1);
+          }
+        }
+        await expect(main.getByRole("combobox", { name: MARKET_SWITCH.label })).toHaveValue("native-local:7");
+        await expect(sell).toBeVisible();
+        if (width === 1280) await expect(sell.getByText(TERMINAL.active, { exact: true })).toBeVisible({ timeout: 800 });
+        await expect(price).toHaveValue("17");
+        await expect(amount).toHaveValue("2");
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      });
+    }
+  }
+}
+
+for (const width of [320, 1280]) {
+  test(`Long Recent trades headings leave the last fill readable on resize at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 320 ? 568 : 720 });
+    await page.goto("/e2e/layout/index.html?advancedRecent&connected&text=200&longTradeUnits");
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    const table = main.getByRole("table", { name: TERMINAL.recentTrades });
+    const unit = table.getByRole("columnheader").last();
+    await expect(unit).toContainText("WWWWWWWWWWWW");
+    await page.evaluate(() => document.fonts.ready);
+    await table.focus();
+    for (const scale of [400, 100]) {
+      await page.evaluate(n => document.documentElement.style.fontSize = n + "%", scale);
+      await table.scrollIntoViewIfNeeded();
+      await page.keyboard.press("End");
+      await expect.poll(() => table.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThanOrEqual(1);
+      const size = table.getByRole("cell").last();
+      await expect(size).toHaveText("123,456,808.5");
+      await expect(size).toBeInViewport({ ratio: 0.99 });
+      const heading = (await unit.boundingBox())!;
+      expect.soft(heading.y + heading.height, "the unit must not cover the last size")
+        .toBeLessThanOrEqual((await size.boundingBox())!.y);
+      if (scale === 100) await expect(unit).toBeInViewport({ ratio: 0.99 });
+      await page.keyboard.press("Home");
+      await expect.poll(() => table.evaluate(el => el.scrollTop)).toBe(0);
+      await expect(table).toBeFocused();
+    }
+  });
+}

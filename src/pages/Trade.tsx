@@ -19,7 +19,7 @@ import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
 import { useProfile } from "@orderbook/core/providers/user/profile";
 
 import { Card, Segmented, Button, Input, Tabs, Spinner, cn } from "@/ui";
-import { stepped } from "@/lib/format";
+import { numberText } from "@orderbook/core/utils/orderbookService/venue/units";
 import { ListState } from "@/components/common/ListState";
 import { CancelOrderButton } from "@/components/trading/CancelOrderButton";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
@@ -524,6 +524,24 @@ function Chart({ market }: { market: any }) {
   return <PriceChart marketName={market?.name} />;
 }
 
+// Use market precision as a minimum so an actual fill retains every digit.
+// Only older trades lack the gateway's exact decimal.
+function recentTradeFigure(exact: string | null | undefined, legacy: unknown, places?: number) {
+  const value = exact !== undefined ? balanceText(exact)
+    : typeof legacy === "number" ? numberText(legacy)
+    : typeof legacy === "string" ? balanceText(legacy.trim()) : null;
+  const shown = displayHistoryDecimal(value, places);
+  // One group and its separator fit even in the narrow layout.
+  if (shown.length <= 4) return shown;
+  // Leave separators with the digits before them. Inline break opportunities
+  // preserve selection and the accessible name without inserting spaces.
+  const parts = shown.match(/\d{1,3}[,.]?/g);
+  if (!parts || parts.join("") !== shown) return shown;
+  return parts.map((part, i) => (
+    <Fragment key={i}>{i > 0 && <wbr style={{ display: "inline" }} />}{part}</Fragment>
+  ));
+}
+
 function OrderbookPanel({
   market,
   id,
@@ -539,6 +557,22 @@ function OrderbookPanel({
   const tradesHeading = useId();
   const tradesWarning = useId();
   const tradesTitle = useRef<HTMLHeadingElement>(null);
+  const tradeColumns = useRef<HTMLDivElement>(null);
+  const hasTrades = trades.length > 0;
+  const [pinColumns, setPinColumns] = useState(false);
+  useLayoutEffect(() => {
+    const row = tradeColumns.current;
+    if (!row || typeof ResizeObserver === "undefined") return;
+    const table = row.parentElement!;
+    // A wrapped unit can occupy almost the whole table. Let the headings
+    // scroll with the trades unless at least half remains for the figures.
+    const measure = () => setPinColumns(row.offsetHeight * 2 <= table.clientHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(table);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [hasTrades]);
   const grouping = useRef<HTMLSelectElement>(null);
   const [multiple, setMultiple] = useState<1 | 10 | 100>(1);
   const asks = bestLevels(book?.asks ?? [], "Ask").slice(0, 12).reverse();
@@ -590,11 +624,12 @@ function OrderbookPanel({
         ) : !trades.length && (
           <p role="status" className="px-3 pb-2 text-sm">{loading || isFetching ? TERMINAL.tradesLoading : TERMINAL.tradesEmpty}</p>
         )}
-        {trades.length > 0 && (
+        {hasTrades && (
           <div role="table" aria-labelledby={tradesHeading} tabIndex={0}
             aria-describedby={isPaused || isError ? tradesWarning : undefined}
-            className="max-h-[calc(10rem+4px)] border-2 border-transparent overflow-y-auto text-xs [overflow-wrap:anywhere] trade-focus-inset">
-            <div role="row" className="sticky top-0 grid grid-cols-2 gap-2 px-[calc(0.75rem-2px)] py-1 bg-surface text-muted">
+            className="border-2 border-transparent overflow-y-auto text-xs [overflow-wrap:anywhere] trade-focus-inset">
+            <div ref={tradeColumns} role="row" className={cn("grid grid-cols-2 gap-2 px-[calc(0.75rem-2px)] py-1 bg-surface text-muted",
+              pinColumns && "sticky top-0")}>
               <span role="columnheader">{TERMINAL.tradeColumn(HISTORY.tradePrice, market?.quoteAsset?.ticker)}</span>
               <span role="columnheader" className="text-right">{TERMINAL.tradeColumn(TERMINAL.size, market?.baseAsset?.ticker)}</span>
             </div>
@@ -602,14 +637,10 @@ function OrderbookPanel({
               <div key={i} role="row" className="grid grid-cols-2 gap-2 px-[calc(0.75rem-2px)] py-1">
                 {/* No price_change is unknown, not a rise: neutral, like the ticker (3.4 U3). */}
                 <span role="cell" className={cn("mono", tradeToneClass(t.price_change))}>
-                  {t.priceText === undefined
-                    ? stepped(t.price ?? t[0], market?.quotePrecision)
-                    : displayHistoryDecimal(balanceText(t.priceText), market?.quotePrecision)}
+                  {recentTradeFigure(t.priceText, t.price ?? t[0], market?.quotePrecision)}
                 </span>
                 <span role="cell" className="text-right mono text-muted">
-                  {t.qtyText === undefined
-                    ? stepped(t.qty ?? t.amount ?? t[1], market?.basePrecision)
-                    : displayHistoryDecimal(balanceText(t.qtyText), market?.basePrecision)}
+                  {recentTradeFigure(t.qtyText, t.qty ?? t.amount ?? t[1], market?.basePrecision)}
                 </span>
               </div>
             ))}

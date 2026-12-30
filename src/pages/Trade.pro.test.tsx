@@ -1121,6 +1121,55 @@ describe("Advanced recent trades", () => {
     ]);
   });
 
+  it("keeps exact recent trade digit groups and direction even on stale rows", async () => {
+    data.tradesFailed = true;
+    data.trades = [
+      { priceText: "9007199254740993.000001", qtyText: "0.000000000001", price: 1, qty: 2, price_change: -1 },
+      { priceText: "1.25", qtyText: "4321.12345678", price_change: 1 },
+      { price: 1234, qty: 12.34 },
+      { priceText: null, qtyText: "bad", price: 100, qty: 100 },
+      {},
+    ];
+    await renderPro();
+    expect(panel().getByRole("table")).toHaveAccessibleDescription(panel().getByRole("alert").textContent!);
+    const cells = panel().getAllByRole("cell");
+    const expected = [
+      ["9,", "007,", "199,", "254,", "740,", "993.", "000", "001"], ["0.", "000", "000", "000", "001"],
+      ["1.25"], ["4,", "321.", "123", "456", "78"],
+      ["1,", "234"], ["12.", "34"],
+      [UNKNOWN_FIGURE], [UNKNOWN_FIGURE], [UNKNOWN_FIGURE], [UNKNOWN_FIGURE],
+    ];
+    expect(cells).toHaveLength(expected.length);
+    expected.forEach((parts, i) => {
+      expect(cells[i].textContent).toBe(parts.join(""));
+      expect.soft(cells[i]).toHaveAccessibleName(parts.join(""));
+      expect.soft(Array.from(cells[i].childNodes, node => node.nodeName === "WBR" ? "|" : node.textContent))
+        .toEqual(parts.flatMap((part, n) => n ? ["|", part] : [part]));
+    });
+    expect(cells[0]).toHaveClass("text-down");
+    expect(cells[2]).toHaveClass("text-up");
+    expect(cells[4]).toHaveClass("text-text");
+    expect(data.place).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, 2])("keeps legacy recent trade digits beyond precision %s", async precision => {
+    data.markets = [{ ...MARKET, quotePrecision: precision, basePrecision: precision }];
+    data.trades = [
+      { price: 1e-8, amount: "9007199254740993.000001" },
+      ["1234.567891", 0.000000451],
+      { price: 1.5, qty: 0 },
+      { price: Infinity, qty: "1e2" },
+    ];
+    await renderPro();
+    const cells = panel().getAllByRole("cell");
+    expect(cells.map(cell => cell.textContent)).toEqual([
+      "0.00000001", "9,007,199,254,740,993.000001",
+      "1,234.567891", "0.000000451",
+      precision ? "1.50" : "1.5", precision ? "0.00" : "0",
+      UNKNOWN_FIGURE, UNKNOWN_FIGURE,
+    ]);
+  });
+
   it("names recent trade columns with units and exposes only the latest twenty trades", async () => {
     data.trades = Array.from({ length: 21 }, (_, i) => ({ price: 100 - i, qty: i + 1 }));
     await renderPro();
