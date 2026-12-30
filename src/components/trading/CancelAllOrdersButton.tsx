@@ -105,7 +105,7 @@ function MarketCancel({ scope, marketLabel }: {
     <>
       <Button
         variant="secondary"
-        className={`${actionSize} trade-focus md:scroll-mt-[min(6rem,45dvh)]`}
+        className={`${actionSize} trade-focus max-md:scroll-mb-[calc(40dvh+5px)] md:scroll-mt-[min(6rem,45dvh)]`}
         aria-haspopup="dialog"
         disabled={busy}
         aria-describedby={result || problem ? outcomeId : undefined}
@@ -118,6 +118,7 @@ function MarketCancel({ scope, marketLabel }: {
         open={confirming}
         onClose={() => setConfirming(false)}
         title={TRADE_VIEW.cancelWaiting}
+        responsiveHeading
       >
         <div id={detailsId}>
           <p className="text-sm">{confirm}</p>
