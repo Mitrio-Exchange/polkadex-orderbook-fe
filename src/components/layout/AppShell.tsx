@@ -31,7 +31,36 @@ function noticeTop(notice: DOMRect, start: number, preferred: number, limit: num
     const clear = choices.filter(y => y >= rect.bottom + gap || y + notice.height + gap <= rect.top);
     if (clear.length) choices = clear;
   }
-  return Math.ceil(choices[0]);
+  // A fifth line of option help may leave only four spare pixels above
+  // the phone bar. Use that strip only when it clears every obstacle.
+  const top = Math.ceil(choices[0]);
+  const tight = Math.floor(limit + gap - 2);
+  if (tight >= start && blocks.some(r => top < r.bottom && top + notice.height > r.top) &&
+      blocks.every(r => tight >= r.bottom + 2 || tight + notice.height + 2 <= r.top)) {
+    return tight;
+  }
+  return top;
+}
+
+// Sonner measures on mount and copy changes only. At larger text sizes
+// measure the rendered cards, including older, currently collapsed messages.
+// offsetHeight excludes the scale applied to a collapsed card.
+function measureMessages(front: Element, items: HTMLElement[]) {
+  const gap = parseFloat(getComputedStyle(front).getPropertyValue("--gap") ||
+    front.parentElement?.style.getPropertyValue("--gap") || "0");
+  let height = 0;
+  for (const item of items) {
+    const live = item.offsetHeight;
+    const offset = live ? height : parseFloat(item.style.getPropertyValue("--offset")) || 0;
+    item.style.setProperty("--notice-offset", offset + "px");
+    const content = item.querySelector<HTMLElement>("[data-content]");
+    if (content) {
+      if (content.scrollHeight > content.clientHeight) content.setAttribute("tabindex", "0");
+      else content.removeAttribute("tabindex");
+    }
+    height = offset + (live || parseFloat(item.style.getPropertyValue("--initial-height")) || 0) + gap;
+  }
+  return Math.max(0, height - gap);
 }
 
 // The warning scrolls with the page. Sonner stays fixed, above the header
@@ -47,6 +76,13 @@ function useWarningSpace() {
     const main = region.parentElement?.querySelector<HTMLElement>(":scope > main");
     let tradePointer: number | null = null;
     let closePointer: number | null = null;
+    let held: HTMLElement | null = null;
+    const releaseClose = () => {
+      held?.removeAttribute("data-holding-close");
+      held?.style.removeProperty("--held-padding");
+      held = null;
+      closePointer = null;
+    };
     let releaseFrame = 0;
     const clear = () => {
       if (!host.hasAttribute("data-warning")) return;
@@ -61,10 +97,20 @@ function useWarningSpace() {
       for (const panel of region.children) panel.removeAttribute("tabindex");
     };
     const first = () => host.querySelector('[data-sonner-toast][data-front="true"]');
+    let items: HTMLElement[] = [];
     const place = () => {
       const front = first();
       if (tradePointer !== null || closePointer !== null || front?.getAttribute("data-removed") === "true") return;
-      if (!front) return clear();
+      const visible = Array.from(host.querySelectorAll<HTMLElement>('[data-sonner-toast][data-visible="true"][data-removed="false"]'));
+      for (const item of items) if (!visible.includes(item)) sizes?.unobserve(item);
+      for (const item of visible) if (!items.includes(item)) sizes?.observe(item);
+      items = visible;
+      if (!front) {
+        host.style.removeProperty("--notice-face");
+        return clear();
+      }
+      const stack = measureMessages(front, items);
+      host.style.setProperty("--notice-face", front.getBoundingClientRect().height + "px");
       const heading = main?.querySelector("[data-book-heading]");
       const recovery = main?.querySelector("[data-book-recovery]");
       const trades = main?.querySelector("[data-recent-trades]");
@@ -95,25 +141,17 @@ function useWarningSpace() {
       // Keep the warning reservation independent of scroll and hover. Otherwise
       // the book entering the viewport can resize the banner and shift the book.
       const inset = 16;
-      const available = bottom - face.height - (header?.getBoundingClientRect().height ?? 0) - 2 * inset;
-      region.style.maxHeight = Math.max(48, Math.floor(available)) + "px";
+      const available = bottom - Math.max(face.height, stack) - (header?.getBoundingClientRect().height ?? 0) - 2 * inset;
+      // Always expose at least the first line, its padding and border.
+      region.style.maxHeight = `max(1rem + 17px, ${Math.max(48, Math.floor(available))}px)`;
       for (const panel of region.children) {
         if (panel.scrollHeight > panel.clientHeight) panel.setAttribute("tabindex", "0");
         else panel.removeAttribute("tabindex");
       }
       const start = Math.max(0, region.getBoundingClientRect().bottom) + inset;
       const preferred = (header?.getBoundingClientRect().bottom ?? 0) + inset;
-      // Sonner supplies each visible message's expanded offset and height.
-      // Reserve them before hover so expanding the stack cannot cover Retry
-      // or move Close out from under a pointer.
       const notice = DOMRect.fromRect(face);
-      if (editing) {
-        for (const item of host.querySelectorAll<HTMLElement>('[data-sonner-toast][data-visible="true"][data-removed="false"]')) {
-          const offset = parseFloat(item.style.getPropertyValue("--offset")) || 0;
-          const height = parseFloat(item.style.getPropertyValue("--initial-height")) || item.getBoundingClientRect().height;
-          notice.height = Math.max(notice.height, offset + height);
-        }
-      }
+      notice.height = Math.max(notice.height, stack);
       // In the single-column layout there may be no free strip between
       // Retry, the read status and the order fields. Leave room for the
       // expanded stack after Retry without moving the grouping controls.
@@ -166,15 +204,8 @@ function useWarningSpace() {
     if (header) sizes?.observe(header);
     if (bar) sizes?.observe(bar);
     if (main) sizes?.observe(main);
-    let current: Element | null = null;
     const update = () => {
-      const next = first();
-      if (next !== current) {
-        closePointer = null;
-        if (current) sizes?.unobserve(current);
-        if (next) sizes?.observe(next);
-        current = next;
-      }
+      if (held && !held.isConnected) releaseClose();
       place();
     };
     const messages = new MutationObserver(update);
@@ -183,13 +214,40 @@ function useWarningSpace() {
     // panel without resizing the grid. Ignore redraws of the candles.
     if (main) messages.observe(main, { subtree: true, attributeFilter: ["data-price-chart"] });
     const onFocus = () => {
-      if (!host.contains(document.activeElement)) place();
+      const focus = document.activeElement;
+      if (host.contains(focus)) return;
+      place();
+      // On a short phone the wrapped header, warning, notices and navigation
+      // may not fit together. Reveal keyboard focus by scrolling the header
+      // with the page. Do not move a pressed action or a sticky header.
+      if (focus && header?.contains(focus) && !focus.matches(":active") && first()) {
+        const nav = bar?.getBoundingClientRect();
+        const target = focus.getBoundingClientRect();
+        if (!nav?.height || target.top <= 8) return;
+        const covered = items.some(item => {
+          const box = item.getBoundingClientRect();
+          return box.top < target.bottom && box.bottom > target.top;
+        });
+        if (covered || target.bottom > nav.top) window.scrollBy(0, target.top - 8);
+      }
     };
     // Scroll or reconnection can change both offsets. Keep Close under the
     // original pointer until its click has run, even if another finger lifts.
     const hold = (event: PointerEvent) => {
+      // A touch pan over long copy belongs to its scroll area. Otherwise
+      // Sonner starts a swipe and leaves the card translated on pointercancel.
+      if (event.pointerType === "touch" && event.target instanceof Element &&
+          event.target.closest("[data-content][tabindex]")) {
+        event.stopPropagation();
+        return;
+      }
       if (closePointer === null && event.target instanceof Element && event.target.closest("[data-close-button]")) {
         closePointer = event.pointerId;
+        held = event.target.closest<HTMLElement>("[data-sonner-toast]");
+        if (held) {
+          held.style.setProperty("--held-padding", getComputedStyle(held).paddingBlockStart);
+          held.setAttribute("data-holding-close", "");
+        }
       }
     };
     // Do not add or collapse the reserved space under a pressed target.
@@ -201,7 +259,7 @@ function useWarningSpace() {
     };
     const release = (event: Event) => {
       if (closePointer === null && tradePointer === null) return;
-      if (!("pointerId" in event) || event.pointerId === closePointer) closePointer = null;
+      if (!("pointerId" in event) || event.pointerId === closePointer) releaseClose();
       if (!("pointerId" in event) || event.pointerId === tradePointer) tradePointer = null;
       if (closePointer !== null || tradePointer !== null) return;
       if (event.type === "pointerup") releaseFrame = requestAnimationFrame(place);
@@ -217,6 +275,7 @@ function useWarningSpace() {
     document.addEventListener("focusin", onFocus);
     update();
     return () => {
+      releaseClose();
       sizes?.disconnect();
       messages.disconnect();
       main?.removeEventListener("pointerdown", holdTrade, true);
@@ -241,7 +300,7 @@ export function AppShell() {
 
   return (
     <div className="flex flex-col min-h-screen">
-      <div ref={warnings} className="flex flex-col [&>*]:overflow-y-auto"><ConnectionBanner /></div>
+      <div ref={warnings} className="flex flex-col [&>*]:overflow-y-auto [&>[role=alert]]:px-[16px] [&>[role=alert]]:py-[8px] [overflow-wrap:anywhere]"><ConnectionBanner /></div>
       <Header onOpenSettings={() => setSettings(true)} onOpenMobileNav={() => setDrawerOpen(true)} />
       <LockedNotice />
       <main className="flex-1 flex flex-col">

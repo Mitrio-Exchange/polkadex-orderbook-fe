@@ -821,3 +821,84 @@ it("keeps chart spacing stable when it pushes the book below the viewport after 
     host.remove();
   }
 });
+
+it("reserves the live heights of all visible messages after text and width changes", () => {
+  const host = document.createElement("div");
+  host.dataset.noticeHost = "";
+  const list = document.createElement("ol");
+  list.style.setProperty("--gap", "14px");
+  host.append(list);
+  const add = (front: boolean) => {
+    const item = document.createElement("li");
+    Object.assign(item.dataset, { sonnerToast: "", front: String(front), visible: "true", removed: "false" });
+    item.style.setProperty("--initial-height", "62px");
+    item.style.setProperty("--offset", front ? "0px" : "76px");
+    list.append(item);
+    return vi.spyOn(item, "offsetHeight", "get");
+  };
+  const first = add(true);
+  const older = add(false);
+  const hidden = add(false);
+  list.lastElementChild!.setAttribute("data-visible", "false");
+  hidden.mockReturnValue(500);
+  document.body.append(host);
+  try {
+    render(<MemoryRouter><AppShell /></MemoryRouter>);
+    const main = screen.getByRole("main");
+    const chart = document.createElement("div");
+    chart.dataset.priceChart = "ready";
+    const side = document.createElement("fieldset");
+    side.dataset.side = "Bid";
+    main.append(chart, side);
+    const reserve = () => {
+      window.dispatchEvent(new Event("resize"));
+      return parseFloat(main.style.getPropertyValue("--chart-notice-space"));
+    };
+    first.mockReturnValue(102);
+    older.mockReturnValue(82);
+    expect.soft(reserve()).toBe(102 + 14 + 82 + 8);
+    older.mockReturnValue(134);
+    expect.soft(reserve()).toBe(102 + 14 + 134 + 8);
+    first.mockReturnValue(62);
+    older.mockReturnValue(62);
+    expect.soft(reserve()).toBe(62 + 14 + 62 + 8);
+    list.children[1].setAttribute("data-removed", "true");
+    expect.soft(reserve()).toBe(62 + 8);
+  } finally {
+    host.remove();
+  }
+});
+
+it("fits the notice below a five-line duration explanation just above phone navigation", () => {
+  const host = document.createElement("div");
+  host.dataset.noticeHost = "";
+  const card = document.createElement("li");
+  card.dataset.sonnerToast = "";
+  card.dataset.front = "true";
+  host.append(card);
+  document.body.append(host);
+  try {
+    render(<MemoryRouter><AppShell /></MemoryRouter>);
+    const side = document.createElement("fieldset");
+    side.dataset.side = "Bid";
+    const price = document.createElement("label");
+    const control = document.createElement("select");
+    const help = document.createElement("p");
+    help.dataset.orderHelp = "duration";
+    side.append(price, control, help);
+    screen.getByRole("main").append(side);
+    const rect = (el: Element, y: number, height: number) =>
+      vi.spyOn(el, "getBoundingClientRect").mockReturnValue(new DOMRect(16, y, 288, height));
+    rect(card, 16, 75);
+    rect(price, 72, 130);
+    rect(control, 226, 138);
+    rect(help, 380, 160);
+    rect(screen.getByRole("navigation", { name: HOME.mainPages }), 619, innerHeight - 619);
+    control.focus();
+    const top = parseFloat(host.style.getPropertyValue("--notice-top"));
+    expect.soft(top).toBeGreaterThanOrEqual(542);
+    expect.soft(top + 75).toBeLessThanOrEqual(617);
+  } finally {
+    host.remove();
+  }
+});

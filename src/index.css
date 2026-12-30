@@ -539,7 +539,10 @@ button.history-csv {
    Set the padding before Sonner measures the stack, even in Simple. */
 @media (max-width: 600px) {
   [data-notice-host] [data-sonner-toast] {
-    padding-block: 8px;
+    padding-block: 4px;
+    --gap: 6px;
+    --notice-leading: 1.2;
+    --notice-height: max(65px, 2.4em);
   }
 }
 /* Keep the measured stack and Close in place when hover expands it.
@@ -567,6 +570,7 @@ button.history-csv {
   transform: none;
   flex: none;
   order: 1;
+  align-self: flex-start;
   margin-inline-start: auto;
   width: 44px;
   height: 44px;
@@ -577,4 +581,108 @@ button.history-csv {
 [data-notice-host] [data-close-button]:focus-visible {
   outline: 2px solid var(--text);
   outline-offset: 2px;
+}
+
+[data-notice-host] [data-sonner-toast] {
+  font-size: 0.8125rem;
+}
+
+/* Keep the full message scrollable beside a stationary Close. On phones
+   leave room for a second notice, recovery controls and the navigation. */
+[data-notice-host] [data-sonner-toast][data-visible="true"] {
+  height: auto;
+}
+[data-notice-host] [data-sonner-toast]:has([data-content][tabindex]) {
+  touch-action: pan-y pinch-zoom;
+}
+[data-notice-host] [data-sonner-toast] > :not([data-content][tabindex]) {
+  touch-action: none;
+}
+[data-notice-host] [data-sonner-toast] [data-content] {
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  max-height: var(--notice-height, clamp(78px, 6em, 156px));
+}
+[data-notice-host] [data-title] {
+  line-height: var(--notice-leading, 1.5);
+}
+[data-notice-host] [data-description] {
+  line-height: var(--notice-leading, 1.4);
+}
+[data-notice-host] [data-content]:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+[data-notice-host] [data-sonner-toast][data-expanded="true"][data-removed="false"] {
+  --y: translateY(var(--notice-offset, var(--offset)));
+}
+[data-notice-host] [data-sonner-toast][data-expanded="false"][data-front="false"] {
+  clip-path: inset(0 0 max(0px, 100% - var(--notice-face, var(--front-toast-height))) 0);
+}
+/* Two desktop messages can otherwise cover the chart's retry panel. */
+[data-notice-host] [data-sonner-toaster]:has([data-visible="true"][data-front="false"]) [data-sonner-toast] {
+  padding-block: var(--held-padding, 4px);
+  --notice-leading: 1.2;
+  --notice-height: max(65px, 2.4em);
+}
+
+/* Leave the same reading space after a long Post only explanation
+   as after the duration, so neither one has to sit behind Close. */
+@media (max-width: 1023px) {
+  [data-order-help="post"] {
+    margin-bottom: var(--duration-notice-space, 0px);
+  }
+}
+
+/* Scrolling must be discoverable even on a system with overlay scrollbars. */
+[data-notice-host] [data-content]::-webkit-scrollbar {
+  width: 6px;
+}
+[data-notice-host] [data-content]::-webkit-scrollbar-thumb {
+  background: var(--muted);
+  border-radius: 3px;
+}
+[data-notice-host] [data-content]::-webkit-scrollbar-track {
+  background: var(--surface-2);
+}
+
+/* Tab can reach an older message without hovering the stack. */
+[data-notice-host] [data-sonner-toast][data-visible="true"][data-front="false"][data-removed="false"]:focus-within {
+  --y: translateY(var(--notice-offset, var(--offset)));
+  clip-path: none;
+}
+[data-notice-host] [data-sonner-toast][data-visible="true"]:focus-within > * {
+  opacity: 1;
+}
+
+/* A system may hide the scrollbar until the first movement. */
+[data-notice-host] [data-sonner-toast]:has([data-content][tabindex]) [data-icon]::after {
+  content: "↕" / "";
+  position: absolute;
+  top: 100%;
+  width: 100%;
+  text-align: center;
+  font-size: 16px;
+  line-height: 1.25;
+  color: var(--muted);
+}
+
+/* A wrapped wallet action still needs the top part of a short screen.
+   In a stack keep at least one full line of each scrollable message. */
+@media (max-width: 767px) {
+  [data-notice-host] [data-sonner-toaster]:has([data-visible="true"][data-front="false"]) [data-content] {
+    max-height: max(65px, 1.2em);
+  }
+}
+
+/* A new message can arrive between pressing Close and the click. Keep
+   the pressed card in front at its original offset and padding. */
+[data-notice-host] [data-sonner-toaster] [data-sonner-toast][data-holding-close] {
+  z-index: 10;
+  clip-path: none;
+  --y: translateY(var(--notice-offset, 0px));
+}
+[data-notice-host] [data-sonner-toast][data-holding-close] > * {
+  opacity: 1;
 }

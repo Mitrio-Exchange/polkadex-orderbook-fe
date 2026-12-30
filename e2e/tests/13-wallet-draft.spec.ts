@@ -2360,6 +2360,16 @@ for (const [side, theme] of [["buy", "light"], ["sell", "dark"]]) {
     expect(before.length).toBeGreaterThan(1);
     expect.soft(before.filter(line => !line.readable), "covered lines of the selected duration").toEqual([]);
     await expect(duration).toBeFocused();
+    // Font metrics vary across operating systems. Exercise the five-line
+    // height seen on hosted Chromium even with a more compact local font.
+    const helpBox = await explanation.evaluate(async el => {
+      el.style.minHeight = "5rem";
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      return el.getBoundingClientRect().bottom;
+    });
+    expect.soft((await notice.boundingBox())!.y, "five-line duration remains clear").toBeGreaterThanOrEqual(helpBox);
+    await explanation.evaluate(el => el.style.removeProperty("min-height"));
     // Tab to Post only before dismissing. The checkbox can be inside
     // the viewport but still hidden behind the sticky navigation.
     const post = form.getByRole("checkbox", { name: ORDER_OPTIONS.postOnly });
@@ -2465,6 +2475,13 @@ test.describe("Advanced duration guidance under a market notice", () => {
       await expect(post).toBeFocused();
       await page.keyboard.press("Space");
       await read(post, ORDER_OPTIONS.postOnlyHelp);
+      const instruction = (await form.getByText(ORDER_OPTIONS.postOnlyHelp, { exact: true }).boundingBox())!;
+      for (const item of await notices.all()) {
+        const box = (await item.boundingBox())!;
+        expect.soft(box.x >= instruction.x + instruction.width || box.x + box.width <= instruction.x ||
+          box.y + box.height <= instruction.y || box.y >= instruction.y + instruction.height,
+        "all lines of Post only stay clear").toBe(true);
+      }
       await expiry.selectOption("1h");
       await expiry.focus();
       await read(expiry, ORDER_OPTIONS.expiresHelp);
@@ -2705,4 +2722,275 @@ test.describe("Advanced chart status during market notices", () => {
       await expect(page.getByRole("dialog")).toHaveCount(0);
     });
   }
+});
+
+for (const [width, theme] of [[320, "light"], [1280, "dark"]] as const) {
+  test(`Advanced market messages scale the title and retry guidance in ${theme} at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+    await page.clock.install();
+    await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    const form = main.getByRole("group", { name: TERMINAL.buyForm, exact: true });
+    const price = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+    const amount = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+    await price.fill("0.80");
+    await amount.fill("8");
+    const stack = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+    const close = stack.first().locator("[data-close-button]");
+    const title = stack.getByText(CHART_COPY.unsupported, { exact: true });
+    const failure = stack.getByText(MARKET_SWITCH.failed, { exact: true });
+    const hint = stack.getByText(MARKET_SWITCH.retryHint, { exact: true });
+    await expect(stack).toHaveCount(1);
+    await expect(title).toBeVisible();
+    const font = (target: typeof title) => target.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+    const normal = await font(title);
+    expect(normal).toBeGreaterThanOrEqual(12);
+    await close.hover();
+    for (let tick = 0; tick < 12 && await stack.count() === 1; tick++) await page.clock.runFor(1000);
+    await expect(stack).toHaveCount(2);
+    await close.hover();
+    await expect(stack.last()).toHaveAttribute("data-expanded", "true");
+    await expect(failure).toBeVisible();
+    await expect(hint).toBeVisible();
+    const sizes = [normal, await font(failure), await font(hint)];
+    for (const scale of [2, 4, 1]) {
+      await page.evaluate(async value => {
+        document.documentElement.style.setProperty("font-size", value + "%", "important");
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+      }, 100 * scale);
+      for (const [index, item] of [title, failure, hint].entries()) {
+        expect.soft(await font(item), item.toString() + " at " + scale + "x").toBeCloseTo(sizes[index] * scale, 1);
+      }
+      await close.hover();
+      await expect(stack.last()).toHaveAttribute("data-expanded", "true");
+      const bar = page.locator("nav.sticky");
+      const bottom = (await bar.boundingBox())?.y ?? 720;
+      const top = (await stack.first().boundingBox())!;
+      const older = (await stack.last().boundingBox())!;
+      expect.soft(older.y).toBeGreaterThanOrEqual(top.y + top.height);
+      expect.soft(older.y + older.height).toBeLessThanOrEqual(bottom);
+      for (const item of await stack.all()) {
+        const box = (await item.boundingBox())!;
+        const text = item.locator("[data-content]");
+        const area = (await text.boundingBox())!;
+        expect.soft(area.y).toBeGreaterThanOrEqual(box.y);
+        expect.soft(area.y + area.height).toBeLessThanOrEqual(box.y + box.height);
+        expect.soft(await text.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+        const button = item.locator("[data-close-button]");
+        expect.soft(await button.evaluate(el => {
+          const r = el.getBoundingClientRect();
+          return r.width >= 44 && r.height >= 44 && [r.top + 1, r.bottom - 1].every(y =>
+            el.contains(document.elementFromPoint(r.left + 22, y)));
+        })).toBe(true);
+        const overflow = await text.evaluate(el => el.scrollHeight > el.clientHeight);
+        if (scale === 1) expect.soft(overflow, "entire standard-size message fits").toBe(false);
+        if (overflow) {
+          // Overlay scrollbars can be hidden even for a scrollable area.
+          expect.soft(await text.evaluate(el => getComputedStyle(el, "::-webkit-scrollbar").width),
+            "show a persistent scroll track in Chromium").not.toBe("auto");
+          await button.focus();
+          await page.keyboard.press("Tab");
+          await expect(text).toBeFocused({ timeout: 800 });
+          expect.soft(await text.evaluate(el => getComputedStyle(el).outlineStyle)).not.toBe("none");
+          await page.keyboard.press("End");
+          await expect.poll(() => text.evaluate(el => el.scrollTop + el.clientHeight >= el.scrollHeight - 1)).toBe(true);
+          await page.keyboard.press("Home");
+          await expect.poll(() => text.evaluate(el => el.scrollTop)).toBe(0);
+          expect.soft(await text.evaluate(el => getComputedStyle(el.closest("[data-sonner-toast]")!).touchAction)).toMatch(/pan-y|auto/);
+        }
+      }
+    }
+    // Keyboard users can reach an older notice without moving the mouse.
+    await page.mouse.move(1, 1);
+    await expect(stack.last()).toHaveAttribute("data-expanded", "false");
+    const rear = stack.last().locator("[data-close-button]");
+    await stack.last().focus();
+    await page.keyboard.press("Tab");
+    await expect(rear).toBeFocused();
+    expect.soft(await rear.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return getComputedStyle(el).opacity === "1" && el.contains(document.elementFromPoint(r.left + 22, r.top + 22));
+    }), "older Close visible on Tab").toBe(true);
+
+    // Cross the phone breakpoint without remounting the notifications.
+    await page.keyboard.press("Alt+t");
+    await page.setViewportSize({ width: width === 320 ? 1280 : 320, height: 640 });
+    await expect(stack.last()).toHaveAttribute("data-expanded", "true");
+    await expect.poll(async () => {
+      const first = (await stack.first().boundingBox())!;
+      const last = (await stack.last().boundingBox())!;
+      const bar = await page.locator("nav.sticky").boundingBox();
+      return last.y >= first.y + first.height && last.y + last.height <= (bar?.y ?? 640);
+    }).toBe(true);
+    await page.setViewportSize({ width, height: 720 });
+    await expect(page.locator('[data-notice-host] [aria-live="polite"]')).toHaveCount(1);
+    await close.hover();
+    const before = await close.boundingBox();
+    await page.mouse.down();
+    await page.evaluate(async () => {
+      document.documentElement.style.setProperty("font-size", "200%", "important");
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+    });
+    expect.soft(await close.boundingBox()).toEqual(before);
+    await page.mouse.up();
+    await expect(stack).toHaveCount(1);
+    await close.press("Enter");
+    await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+    await expect(price).toHaveValue("0.80");
+    await expect(amount).toHaveValue("8");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+}
+
+test.describe("Advanced market messages scale for touch", () => {
+  test.use({ hasTouch: true, reducedMotion: "reduce", viewport: { width: 320, height: 640 } });
+
+  test("a reader can scroll an enlarged chart warning and still tap Close", async ({ page }) => {
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.clock.install();
+    await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+    await page.getByRole("main").getByRole("button", { name: TERMS.advanced, exact: true }).tap();
+    const card = page.locator('[data-sonner-toast][data-front="true"]');
+    const copy = card.locator("[data-content]");
+    const close = card.locator("[data-close-button]");
+    const cue = () => card.locator("[data-icon]").evaluate(el => getComputedStyle(el, "::after").content);
+    await expect(copy).toHaveText(CHART_COPY.unsupported);
+    expect(await cue()).toBe("none");
+    await page.addStyleTag({ content: "html { font-size: 400% !important; }" });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(copy).toHaveAttribute("tabindex", "0");
+    expect.soft(await cue(), "indicate more text even with hidden system scrollbars").not.toBe("none");
+    const area = (await copy.boundingBox())!;
+    const start = await close.boundingBox();
+    const bar = (await page.locator("nav.sticky").boundingBox())!;
+    const warning = page.getByRole("alert").filter({ hasText: SHELL.connectionLabels.unavailable });
+    const band = (await warning.boundingBox())!;
+    expect.soft(area.y).toBeGreaterThanOrEqual(band.y + band.height);
+    expect.soft(area.y + area.height).toBeLessThanOrEqual(bar.y);
+    const line = await warning.evaluate(el => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const first = range.getClientRects()[0];
+      const bounds = el.getBoundingClientRect();
+      return first.top >= bounds.top && first.bottom <= bounds.bottom && el.scrollWidth <= el.clientWidth;
+    });
+    expect.soft(line, "the connection warning starts with a readable line").toBe(true);
+    await warning.focus();
+    await page.keyboard.press("End");
+    await expect.poll(() => warning.evaluate(el => el.scrollTop + el.clientHeight >= el.scrollHeight - 1)).toBe(true);
+    await page.keyboard.press("Home");
+    await expect.poll(() => warning.evaluate(el => el.scrollTop)).toBe(0);
+    const session = await page.context().newCDPSession(page);
+    // A tap while the text is still flinging can stop the fling instead
+    // of activating Close. Observe the end of this gesture before the tap.
+    await copy.evaluate(el => el.addEventListener("scrollend", () => {
+      el.setAttribute("data-pan-complete", "");
+    }, { once: true }));
+    const x = area.x + area.width / 2;
+    const y = area.y + area.height - 8;
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    for (const distance of [8, 16, 28, 44, 60, 80]) {
+      await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - distance }] });
+    }
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect.poll(() => copy.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    await expect(copy).toHaveAttribute("data-pan-complete", "");
+    await expect(card).toHaveAttribute("data-removed", "false");
+    expect(await close.boundingBox()).toEqual(start);
+    const connect = page.getByRole("banner").getByRole("button", { name: TERMS.connectWallet });
+    await connect.focus();
+    await expect.soft.poll(() => connect.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return [box.top + 2, box.bottom - 2].every(y => el.contains(document.elementFromPoint(box.left + box.width / 2, y)));
+    }), { timeout: 600 }).toBe(true);
+    await expect(connect).toBeFocused();
+    await close.tap();
+    await expect(card).toHaveCount(0, { timeout: 1000 });
+    await expect(warning).toBeVisible();
+  });
+});
+
+test.describe("Advanced market messages scale through dismissal and recovery", () => {
+  test.use({ hasTouch: true, reducedMotion: "reduce", viewport: { width: 320, height: 640 } });
+
+  test.beforeEach(async ({ page }) => {
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.clock.install();
+    await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+    await page.getByRole("main").getByRole("button", { name: TERMS.advanced, exact: true }).tap();
+    await expect(page.locator("[data-sonner-toast]")).toHaveCount(1);
+  });
+
+  test("a normal swipe dismisses a short message", async ({ page }) => {
+    const card = page.locator("[data-sonner-toast]");
+    const title = card.getByText(CHART_COPY.unsupported, { exact: true });
+    const box = (await title.boundingBox())!;
+    const session = await page.context().newCDPSession(page);
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    for (const distance of [8, 16, 28, 44, 60, 80]) {
+      await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - distance }] });
+    }
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect(card).toHaveCount(0, { timeout: 1000 });
+  });
+
+  test("two enlarged messages leave the focused wallet action and navigation usable", async ({ page }) => {
+    const stack = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+    const close = stack.first().locator("[data-close-button]");
+    await close.hover();
+    for (let tick = 0; tick < 12 && await stack.count() === 1; tick++) await page.clock.runFor(1000);
+    await expect(stack).toHaveCount(2);
+    await page.addStyleTag({ content: "html { font-size: 400% !important; }" });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await close.hover();
+    await expect(stack.last()).toHaveAttribute("data-expanded", "true");
+    const connect = page.getByRole("banner").getByRole("button", { name: TERMS.connectWallet });
+    await connect.focus();
+    await close.hover();
+    await expect(connect).toBeFocused();
+    const bar = (await page.locator("nav.sticky").boundingBox())!;
+    const action = (await connect.boundingBox())!;
+    const last = (await stack.last().boundingBox())!;
+    expect.soft((await stack.first().boundingBox())!.y).toBeGreaterThanOrEqual(action.y + action.height + 4);
+    expect.soft(last.y + last.height).toBeLessThanOrEqual(bar.y);
+    await close.click();
+    await expect(stack).toHaveCount(1);
+    await close.press("Enter");
+    await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+    await connect.tap();
+    await expect(page.getByRole("dialog")).toBeVisible();
+  });
+
+  for (const width of [320, 1280]) test(`a second market failure cannot replace Close under a pressed pointer at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 640 });
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    const messages = page.locator('[data-sonner-toast][data-removed="false"]');
+    const chart = messages.filter({ hasText: CHART_COPY.unsupported });
+    const close = chart.locator("[data-close-button]");
+    await close.hover();
+    const before = await close.boundingBox();
+    await page.mouse.down();
+    for (let tick = 0; tick < 12 && await messages.count() === 1; tick++) await page.clock.runFor(1000);
+    await expect(messages).toHaveCount(2);
+    expect.soft(await close.boundingBox()).toEqual(before);
+    expect.soft(await close.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(box.left + 22, box.top + 22));
+    }), "the pressed Close remains on top").toBe(true);
+    await page.mouse.up();
+    await expect(chart).toHaveCount(0, { timeout: 1000 });
+    await expect(messages).toHaveCount(1);
+    await expect(messages).toContainText(MARKET_SWITCH.retryHint);
+  });
 });
