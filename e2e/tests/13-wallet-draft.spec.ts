@@ -2311,3 +2311,63 @@ for (const [side, theme, size] of [["buy", "dark", 100], ["sell", "light", 200]]
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 }
+
+for (const [side, theme] of [["buy", "light"], ["sell", "dark"]]) {
+  test(`Advanced duration guidance under a market notice stays readable at double text on ${side}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+    await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+    await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    const notice = page.locator('[data-sonner-toast][data-front="true"][data-removed="false"]').first();
+    await expect(notice).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    if (side === "sell") await main.getByRole("button", { name: SIMPLE_TRADE.sell, exact: true }).press("Enter");
+    const form = main.getByRole("group", { name: side === "buy" ? TERMINAL.buyForm : TERMINAL.sellForm, exact: true });
+    const label = TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ");
+    const price = form.getByRole("textbox", { name: label });
+    const amount = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+    const duration = form.getByRole("combobox", { name: ORDER_OPTIONS.tif });
+    const expiry = form.getByRole("combobox", { name: ORDER_OPTIONS.expires });
+    await price.fill("0.80");
+    await amount.fill("8");
+    await expiry.selectOption("1h");
+    await price.press("Tab");
+    await expect(duration).toBeFocused();
+    await form.getByText(label, { exact: true }).evaluate(async el => {
+      window.scrollBy(0, el.getBoundingClientRect().top - 72);
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+    });
+    const explanation = form.getByText(ORDER_OPTIONS.tifHelp.gtc, { exact: true });
+    await expect(duration).toHaveAccessibleDescription(ORDER_OPTIONS.tifHelp.gtc);
+    await expect(expiry).toHaveAccessibleDescription(ORDER_OPTIONS.expiresHelp);
+    await expect(explanation).toBeVisible();
+    const lines = () => explanation.evaluate(el => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return Array.from(range.getClientRects(), rect => ({
+        top: rect.top, bottom: rect.bottom,
+        readable: [rect.left + 1, rect.left + rect.width / 2, rect.right - 1].every(x =>
+          el.contains(document.elementFromPoint(x, rect.top + rect.height / 2))),
+      }));
+    });
+    const before = await lines();
+    expect(before.length).toBeGreaterThan(1);
+    expect.soft(before.filter(line => !line.readable), "covered lines of the selected duration").toEqual([]);
+    await expect(duration).toBeFocused();
+    await expect(notice).toBeVisible();
+    await notice.locator("[data-close-button]").click();
+    await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+    expect((await lines()).filter(line => !line.readable)).toEqual([]);
+    await expect(duration).toHaveValue("gtc");
+    await expect(price).toHaveValue("0.80");
+    await expect(amount).toHaveValue("8");
+    await expect(expiry).toHaveValue("1h");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+}
