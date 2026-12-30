@@ -1244,3 +1244,32 @@ it("keeps the chosen key label legible beside the local device name", async () =
   expect.soft(backup.parentElement).toHaveClass("grid", "grid-cols-[20px_minmax(0,1fr)]");
   expect(state.remove).not.toHaveBeenCalled();
 });
+
+for (const mode of ["loading", "unavailable", "ready"]) {
+  it(`lets both backup actions scale with the chosen key when access is ${mode}`, async () => {
+    const name = mode === "ready" ? "Desk" : "MyLongDeviceNameWithNoSpacesForThisKey";
+    const key = { address: state.proxy, meta: { name } };
+    state.local = [key];
+    state.restoreHere = vi.fn();
+    if (mode === "loading") state.read.mockReturnValueOnce(new Promise(() => {}));
+    if (mode === "unavailable") state.read.mockRejectedValueOnce(new Error("offline"));
+    open();
+    await screen.findByText(mode === "loading" ? T.loading : mode === "unavailable" ? T.failed : T.noCaps);
+    const chosen = screen.getByText(T.selected);
+    const backup = screen.getByRole("button", { name: R.backUp });
+    const restore = screen.getByRole("button", { name: R.restore });
+    expect(backup.parentElement).toContainElement(chosen);
+    expect(backup.parentElement).toHaveTextContent(name);
+    expect(backup).toHaveAttribute("aria-expanded", "false");
+    expect(backup.compareDocumentPosition(restore) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const control of [backup, restore]) {
+      expect.soft(control).not.toHaveClass("text-[13px]");
+      expect(control).toHaveClass("min-h-[44px]");
+      expect(control).toBeEnabled();
+    }
+    expect(state.export).not.toHaveBeenCalled();
+    expect(state.restoreHere).not.toHaveBeenCalled();
+    expect(state.sign).not.toHaveBeenCalled();
+    expect(state.remove).not.toHaveBeenCalled();
+  });
+}

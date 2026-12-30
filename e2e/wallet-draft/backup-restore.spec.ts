@@ -1,3 +1,4 @@
+import { DEVICE_ACCESS as device } from "../../src/copy/deviceAccess";
 import { DEVICE_REMOVAL as copy } from "../../src/copy/deviceRemoval";
 import { expect, test } from "@playwright/test";
 import { ACTIVE_ACCOUNT_KEY } from "../../src/core/providers/user/profile/constants";
@@ -40,3 +41,131 @@ test("checks a local backup file while the network is still connecting", async (
   await expect.soft(start).toBeFocused({ timeout: 600 });
   expect.soft((await start.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });
+
+for (const theme of ["light", "dark"]) {
+  for (const width of [320, 375]) {
+    test(`This device scales the restore action at ${width}px in ${theme} while connecting`, async ({ page }) => {
+      await page.addInitScript(({ key, theme }) => {
+        localStorage.setItem("nova-theme", theme);
+        localStorage.setItem(key, JSON.stringify({
+          mainAddress: "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY", tradeAddress: "",
+        }));
+      }, { key: savedAccountKey, theme });
+      await page.routeWebSocket(/^wss?:/, () => {});
+      await page.route("https://**/*", route => route.abort());
+      await page.setViewportSize({ width, height: 720 });
+      await page.goto("/wallet/accounts");
+      const main = page.getByRole("main");
+      const start = main.getByRole("button", { name: copy.restore, exact: true });
+      await expect(start).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const fontSize = () => start.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+      const baseline = await fontSize();
+      expect(baseline).toBeGreaterThanOrEqual(13);
+      await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+      await start.focus();
+      await expect(start).toBeFocused();
+      expect.soft(await fontSize(), "double the restore label").toBeGreaterThanOrEqual(baseline * 2);
+      const box = (await start.boundingBox())!;
+      expect.soft(box.x).toBeGreaterThanOrEqual(0);
+      expect.soft(box.x + box.width).toBeLessThanOrEqual(width);
+      expect.soft(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      expect.soft(await start.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      await page.keyboard.press("Enter");
+      await expect(main.getByLabel(copy.restoreFile, { exact: true })).toBeFocused();
+      await main.getByRole("button", { name: copy.fileCancel, exact: true }).press("Enter");
+      await expect(start).toBeFocused();
+    });
+  }
+}
+
+for (const theme of ["light", "dark"]) {
+  for (const status of ["loading", "unavailable", "ready"]) {
+    for (const width of [320, 375, 768, 1280]) {
+      test(`This device keeps backup and restore readable in ${theme} at ${width}px while ${status}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 720 });
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await page.addInitScript(({ key, theme }) => {
+          localStorage.setItem("nova-theme", theme);
+          localStorage.setItem(key, JSON.stringify({
+            mainAddress: "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+            tradeAddress: "0x" + "22".repeat(32),
+          }));
+        }, { key: savedAccountKey, theme });
+        await page.routeWebSocket(/^wss?:/, () => {});
+        await page.route("https://**/*", route => route.abort());
+        const name = status === "loading" ? "Desk" : "MyLongDeviceNameWithNoSpacesForThisKey";
+        await page.goto(`/wallet/accounts?deviceFixture=${status}`);
+        const main = page.getByRole("main");
+        const selected = main.getByText(device.selected, { exact: true });
+        const backup = main.getByRole("button", { name: copy.backUp, exact: true });
+        const restore = main.getByRole("button", { name: copy.restore, exact: true });
+        await expect(selected).toBeVisible();
+        await expect(main.getByText(status === "loading" ? device.loading :
+          status === "ready" ? device.noCaps : device.failed)).toBeVisible();
+        await expect(selected.locator("..")).toBeVisible();
+        await expect(selected.locator("..")).toHaveText(name + device.selected);
+        await page.evaluate(() => document.fonts.ready);
+        const checkFocus = async (control: typeof backup) => {
+          await expect(control).toBeFocused();
+          const visible = await control.evaluate(el => {
+            const r = el.getBoundingClientRect();
+            const x = r.left + r.width / 2;
+            const hit = (y: number) => el.contains(document.elementFromPoint(x, y));
+            return { top: hit(r.top + 2), bottom: hit(r.bottom - 2) };
+          });
+          expect.soft(visible, "focused action clear of navigation").toEqual({ top: true, bottom: true });
+        };
+        for (const size of [100, 200, 400]) {
+          await page.evaluate(percent => document.documentElement.style.setProperty("font-size", percent + "%", "important"), size);
+          const label = await selected.boundingBox();
+          const target = await backup.boundingBox();
+          expect.soft(label!.x + label!.width <= target!.x || label!.y + label!.height <= target!.y, "separate chosen key").toBe(true);
+          for (const control of [backup, restore]) {
+            await control.focus();
+            await checkFocus(control);
+            const layout = await control.evaluate(el => {
+              const r = el.getBoundingClientRect();
+              const icon = el.querySelector("svg")!.getBoundingClientRect();
+              return {
+                text: parseFloat(getComputedStyle(el).fontSize),
+                target: Math.min(r.width, r.height),
+                icon: Math.min(icon.width, icon.height),
+                fits: r.left >= 0 && r.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1 &&
+                  el.scrollHeight <= el.clientHeight + 1,
+              };
+            });
+            expect.soft(layout.text, `scale at ${size}%`).toBeGreaterThanOrEqual(13 * size / 100);
+            expect.soft(layout.target).toBeGreaterThanOrEqual(44);
+            expect.soft(layout.icon, `visible icon at ${size}%`).toBeGreaterThanOrEqual(14);
+            expect.soft(layout.fits, `action fits at ${size}%`).toBe(true);
+          }
+          expect.soft(await main.evaluate(el => el.scrollWidth - el.clientWidth), `page at ${size}%`).toBeLessThanOrEqual(1);
+        }
+        await backup.press("Enter");
+        await expect(backup).toHaveAttribute("aria-expanded", "true");
+        await expect(main.getByLabel(copy.backupPassword, { exact: true })).toBeVisible();
+        await main.getByRole("button", { name: copy.fileCancel, exact: true }).press("Enter");
+        await expect(backup).toBeFocused();
+        await checkFocus(backup);
+        await expect(backup).toHaveAttribute("aria-expanded", "false");
+        // Follow the ordinary tab order, including any permissions and removal controls.
+        const traverse = async (key: string, destination: typeof backup) => {
+          for (let step = 0; step < 8; step++) {
+            await page.keyboard.press(key);
+            if (await destination.evaluate(el => el === document.activeElement)) break;
+            expect(await main.evaluate(el => el.contains(document.activeElement))).toBe(true);
+          }
+          await checkFocus(destination);
+        };
+        await traverse("Tab", restore);
+        await traverse("Shift+Tab", backup);
+        await restore.press("Enter");
+        await expect(main.getByLabel(copy.restoreFile, { exact: true })).toBeFocused();
+        await main.getByRole("button", { name: copy.fileCancel, exact: true }).press("Enter");
+        await expect(restore).toBeFocused();
+        await checkFocus(restore);
+      });
+    }
+  }
+}
