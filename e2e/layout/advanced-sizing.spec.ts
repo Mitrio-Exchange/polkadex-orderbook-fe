@@ -27,6 +27,39 @@ async function checkText(label: Locator, text: number, single: boolean) {
   expect.soft(metrics.size, name + " scales").toBeGreaterThanOrEqual(12 * text / 100);
 }
 
+async function checkFigure(value: Locator, expected: string) {
+  await expect(value).toHaveText(expected);
+  expect.soft(await value.ariaSnapshot()).toContain(expected);
+  const { selected, split } = await value.evaluate(el => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    const selected = selection.toString();
+    selection.removeAllRanges();
+
+    // Measure what actually landed on each line, independent of markup.
+    const rows: number[] = [];
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      for (let i = 0; i < node.textContent!.length; i++) {
+        range.setStart(node, i);
+        range.setEnd(node, i + 1);
+        rows.push(range.getBoundingClientRect().top);
+      }
+    }
+    const split: string[] = [];
+    for (const match of el.textContent!.matchAll(/\d{1,3}[,.]?|[a-z]+/gi)) {
+      const group = rows.slice(match.index, match.index + match[0].length);
+      if (new Set(group).size !== 1) split.push(match[0]);
+    }
+    return { selected, split };
+  });
+  expect.soft(selected).toBe(expected);
+  expect.soft(split, expected + " keeps digit groups and units together").toEqual([]);
+}
+
 async function tabTo(control: Locator, reverse = false) {
   await control.page().keyboard.press(reverse ? "Shift+Tab" : "Tab");
   await expect(control).toBeFocused({ timeout: 1000 });
@@ -71,15 +104,9 @@ for (const theme of ["light", "dark"]) {
           await expect(value).toHaveText(expected, { timeout: 1000 });
           await checkText(available, text, false);
           await checkText(value, text, !enabled);
-          if (enabled) {
-            const unitRows = await value.evaluate(el => {
-              const unit = document.createRange();
-              unit.setStart(el.firstChild!, el.textContent!.lastIndexOf(" ") + 1);
-              unit.setEnd(el.firstChild!, el.textContent!.length);
-              return unit.getClientRects().length;
-            });
-            expect.soft(unitRows, "balance unit stays together").toBe(1);
-          }
+          const total = form.getByText(O.limitValue, { exact: true }).locator("..").locator("span").last();
+          await expect(total).toHaveText("6.2 VQ");
+          await checkText(total, text, true);
           const labelBox = (await available.boundingBox())!;
           const valueBox = (await value.boundingBox())!;
           expect.soft(valueBox.x >= labelBox.x + labelBox.width || valueBox.y >= labelBox.y + labelBox.height).toBe(true);
@@ -142,6 +169,10 @@ for (const theme of ["light", "dark"]) {
               await tabTo(group.getByRole("button", { name, exact: true }), true);
             }
           }
+          await checkFigure(value, expected);
+          await checkFigure(total, !enabled ? "6.2 VQ" : buy ?
+            "9,007,199,254,740,993 VQ" : "18,014,398,509,481,986.000000000000000002 VQ");
+          await checkText(total, text, !enabled);
           await expect(page.getByRole("dialog")).toHaveCount(0);
           expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
         }
