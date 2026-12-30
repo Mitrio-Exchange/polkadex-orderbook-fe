@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { ORDER_OPTIONS } from "../../src/copy/orderOptions";
 import { TERMINAL } from "../../src/copy/terminal";
 import { TERMS } from "../../src/copy/terms";
 
@@ -59,3 +60,52 @@ test("a pending Advanced order keeps its full name inside the phone at large tex
   await expect.soft(action).toBeInViewport({ ratio: 0.99, timeout: 600 });
   expect(await action.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
+
+for (const theme of ["light", "dark"]) {
+  test(`Advanced order types keep whole words on both sides at 1280px and 400% in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto("/e2e/layout/index.html?advancedWaiting&connected&text=400");
+    await page.evaluate(value => document.documentElement.setAttribute("data-theme", value), theme);
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    await page.evaluate(() => document.fonts.ready);
+    for (const name of [TERMINAL.buyForm, TERMINAL.sellForm]) {
+      const form = main.getByRole("group", { name, exact: true });
+      const limit = form.getByRole("button", { name: ORDER_OPTIONS.limit, exact: true });
+      const market = form.getByRole("button", { name: ORDER_OPTIONS.market, exact: true });
+      await expect(limit).toHaveAttribute("aria-pressed", "true");
+      await limit.focus();
+      for (const choice of [limit, market]) {
+        if (choice === market) await page.keyboard.press("Tab");
+        await expect(choice).toBeFocused();
+        const view = await choice.evaluate(el => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const lines = Array.from(range.getClientRects()).filter(r => r.width);
+          const r = el.getBoundingClientRect();
+          return {
+            rows: new Set(lines.map(line => Math.round(line.top))).size,
+            font: parseFloat(getComputedStyle(el).fontSize),
+            target: Math.min(r.width, r.height),
+            fits: r.left >= 0 && r.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1 &&
+              lines.every(line => line.left >= r.left - 1 && line.right <= r.right + 1),
+          };
+        });
+        expect.soft(view.rows, `${name} ${await choice.innerText()} stays together`).toBe(1);
+        expect.soft(view.font).toBeGreaterThanOrEqual(52);
+        expect.soft(view.target).toBeGreaterThanOrEqual(44);
+        expect.soft(view.fits).toBe(true);
+      }
+      await expect(limit).toHaveAttribute("aria-pressed", "true");
+      await expect(market).toHaveAttribute("aria-pressed", "false");
+      await page.keyboard.press("Enter");
+      await expect(market).toHaveAttribute("aria-pressed", "true");
+      await expect(limit).toHaveAttribute("aria-pressed", "false");
+      await page.keyboard.press("Shift+Tab");
+      await page.keyboard.press("Space");
+      await expect(limit).toHaveAttribute("aria-pressed", "true");
+      await expect(market).toHaveAttribute("aria-pressed", "false");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    }
+  });
+}
