@@ -28,6 +28,27 @@ describe("installed device permissions", () => {
     open(scope, block);
     expect(screen.getByText(BigInt(block) >= 9000n ? T.expired : T.notExpired)).toBeInTheDocument();
   });
+  it.each([
+    [null, "1000", T.noCaps],
+    [scope, "9000", T.expired],
+    [scope, "9001", T.expired],
+  ] as const)("marks uncapped or expired permissions with a written caution at %s, block %s", (permissions, block, message) => {
+    open(permissions, block);
+    const caution = screen.getByText(message);
+    expect(caution).toBeVisible();
+    expect.soft(caution).toHaveClass("text-text", "border-l-2", "border-attention/45");
+    expect.soft(caution).not.toHaveClass("text-accent-2");
+  });
+
+  it("keeps an active time limit neutral just before expiry", () => {
+    open(scope, "8999");
+    const active = screen.getByText(T.notExpired);
+    expect(active).toHaveClass("text-muted");
+    expect(active).not.toHaveClass("border-attention/45");
+    expect(screen.queryByText(T.expired)).not.toBeInTheDocument();
+    expect(screen.queryByText(T.noCaps)).not.toBeInTheDocument();
+  });
+
   it("does not round a u64 expiry or a u128 cap", () => {
     open({ ...scope, perOrder: "340282366920938463463374607431768211455", expiresAt: "18446744073709551615" });
     expect(screen.getByText("340,282,366,920,938,463,463,374,607,431,768.211455 USDT")).toBeInTheDocument();
