@@ -29,7 +29,7 @@ export function OrderOptions({ value, onChange }: { value: Partial<Options>; onC
       </label>
       <p id={tifHelp} data-order-help="duration" className="text-muted max-lg:mb-[var(--duration-notice-space,0px)]">{O.tifHelp[o.tif]}</p>
       <label className="flex min-h-[44px] items-center gap-2">
-        <input type="checkbox" aria-describedby={o.postOnly ? postHelp : undefined}
+        <input type="checkbox" className="max-md:scroll-mb-[calc(40dvh+1.5rem)]" aria-describedby={o.postOnly ? postHelp : undefined}
           checked={o.postOnly} disabled={o.tif !== "gtc"} onChange={(e) => set({ postOnly: e.target.checked })} />
         <span>{O.postOnly}</span>
       </label>
