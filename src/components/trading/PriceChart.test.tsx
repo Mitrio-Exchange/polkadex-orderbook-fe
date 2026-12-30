@@ -1,3 +1,4 @@
+import { Profiler } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -13,18 +14,22 @@ import { CHART_COPY, INITIAL_BARS, type Bar } from "@/lib/chart/udf";
  * data handed to it, which is the part this component owns.
  */
 
+const chartOptions = vi.fn<(options: { layout: { fontSize?: number } }) => void>();
 const setData = vi.fn();
 const applySeries = vi.fn();
 const fitContent = vi.fn();
 const remove = vi.fn();
 
 vi.mock("lightweight-charts", () => ({
-  createChart: () => ({
-    addCandlestickSeries: () => ({ setData, applyOptions: applySeries }),
-    applyOptions: vi.fn(),
-    timeScale: () => ({ fitContent }),
-    remove,
-  }),
+  createChart: (_container: HTMLElement, options: Parameters<typeof chartOptions>[0]) => {
+    chartOptions(options);
+    return {
+      addCandlestickSeries: () => ({ setData, applyOptions: applySeries }),
+      applyOptions: vi.fn(),
+      timeScale: () => ({ fitContent }),
+      remove,
+    };
+  },
 }));
 
 type Reply =
@@ -72,6 +77,23 @@ describe("first load", () => {
     expect(last).toHaveLength(3);
     // Seconds go to the library unchanged - it takes UTC seconds.
     expect(last[0]).toMatchObject({ time: T, open: 1, high: 3, low: 0.5, close: 2 });
+  });
+
+  it("enlarges the price and time axes at double text without changing the candles", async () => {
+    const root = document.documentElement;
+    const originalSize = root.style.fontSize;
+    try {
+      root.style.fontSize = "32px";
+      fetchHistory.mockResolvedValueOnce({ kind: "bars", bars: bars(3, 2.125), dropped: 0, status: 200 });
+      render(<PriceChart marketName="WETH/USDT" />);
+      await flush();
+      expect(setData.mock.calls.at(-1)?.[0][2]).toMatchObject({ time: T + 7200, close: 2.125 });
+      // Both axes use the same canvas font. The library defaults to 12px.
+      const { layout } = chartOptions.mock.calls[0][0];
+      expect(layout.fontSize ?? 12).toBeGreaterThanOrEqual(24);
+    } finally {
+      root.style.fontSize = originalSize;
+    }
   });
 
   it("sets a price precision that shows a low-priced pair moving", async () => {
@@ -559,4 +581,99 @@ it("identifies the current chart read, retry panel and price coverage for notice
   expect.soft(document.querySelector("[data-chart-coverage]")).toContainElement(document.querySelector("time"));
   expect(screen.getByRole("img")).toBeVisible();
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+describe("readable chart references", () => {
+  it("lists only reported candle starts and closes in the selected market and interval", async () => {
+    const hourly = bars(4);
+    const tiny = { ...hourly[3], open: 1e-8, low: 1e-8, high: 2e-8, close: 1.25e-8 };
+    fetchHistory.mockResolvedValueOnce({ kind: "bars", bars: [hourly[0], tiny], dropped: 0, status: 200 })
+      .mockResolvedValueOnce({ kind: "bars", bars: bars(1, 1.23456789), dropped: 0, status: 200 })
+      .mockResolvedValueOnce({ kind: "empty", status: 200 });
+    const view = render(<PriceChart marketName="WETH/USDT" />);
+    await flush();
+    await userEvent.click(screen.getByText("Candle closes"));
+    const list = screen.getByRole("region", { name: /WETH\/USDT.*1h/ });
+    expect(list).toHaveTextContent("Start (UTC)");
+    expect([...list.querySelectorAll("time")].map(el => el.dateTime)).toEqual(
+      [T + 10800, T].map(t => new Date(t * 1000).toISOString())
+    );
+    expect([...list.querySelectorAll("dd")].map(el => el.textContent)).toEqual(["0.0000000125 USDT", "2 USDT"]);
+    await userEvent.click(screen.getByRole("button", { name: "1D" }));
+    await flush();
+    expect(screen.queryByText("0.0000000125 USDT")).toBeNull();
+    const control = screen.getByText("Candle closes");
+    if (!control.closest("details")?.open) await userEvent.click(control);
+    expect(screen.getByRole("region", { name: /WETH\/USDT.*1D/ })).toHaveTextContent("1.23456789 USDT");
+    view.rerender(<PriceChart marketName="UNIT/VQ" />);
+    await flush();
+    expect(screen.queryByText("Candle closes")).toBeNull();
+    expect(screen.queryByText("1.23456789 USDT")).toBeNull();
+  });
+
+  it("keeps the paused read associated and updates the same candle on recovery", async () => {
+    vi.useFakeTimers();
+    fetchHistory.mockResolvedValueOnce({ kind: "bars", bars: bars(1), dropped: 0, status: 200 })
+      .mockResolvedValueOnce({ kind: "error", message: "offline", status: null })
+      .mockResolvedValueOnce({ kind: "bars", bars: bars(1, 2.25), dropped: 0, status: 200 });
+    render(<PriceChart marketName="UNIT-VQ" />);
+    await flush();
+    screen.getByText("Candle closes").click();
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    const list = screen.getByRole("region", { name: /UNIT-VQ.*1h/ });
+    expect(list).toHaveAccessibleDescription(CHART_COPY.stale);
+    expect(list).toHaveTextContent("2 VQ");
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(list).not.toHaveAttribute("aria-describedby");
+    expect(list.querySelectorAll("dd")).toHaveLength(1);
+    expect(list).toHaveTextContent("2.25 VQ");
+    expect(fitContent).toHaveBeenCalledTimes(1);
+  });
+});
+
+it("never presents a ready chart from the previous pair or interval, even before effects run", async () => {
+  const readyNames: string[] = [];
+  const price = (market: string) => (
+    <Profiler id="chart" onRender={() => {
+      const chart = document.querySelector('[data-price-chart="ready"] [role="img"]');
+      if (chart) readyNames.push(chart.getAttribute("aria-label") ?? "");
+    }}>
+      <PriceChart marketName={market} />
+    </Profiler>
+  );
+  fetchHistory.mockResolvedValueOnce({ kind: "bars", bars: bars(2), dropped: 0, status: 200 })
+    .mockResolvedValueOnce({ kind: "bars", bars: bars(1, 2.5), dropped: 0, status: 200 })
+    .mockResolvedValueOnce({ kind: "empty", status: 200 });
+  const view = render(price("WETH/USDT"));
+  await flush();
+  expect(readyNames.at(-1)).toContain("WETH/USDT");
+  readyNames.length = 0;
+  view.rerender(price("UNIT/VQ"));
+  await flush();
+  expect.soft(readyNames).toHaveLength(1);
+  expect(readyNames.at(-1)).toContain("UNIT/VQ");
+  readyNames.length = 0;
+  await userEvent.click(screen.getByRole("button", { name: "1D" }));
+  await flush();
+  expect(readyNames).toEqual([]);
+});
+
+it("keeps the visible time range on text changes and allows panning past the latest candle", async () => {
+  fetchHistory.mockResolvedValueOnce({ kind: "bars", bars: bars(30), dropped: 0, status: 200 });
+  render(<PriceChart marketName="UNIT/VQ" />);
+  await flush();
+  const options = chartOptions.mock.calls[0][0];
+  expect(options).toMatchObject({ timeScale: { lockVisibleTimeRangeOnResize: true } });
+  expect(options).not.toMatchObject({ timeScale: { fixRightEdge: true } });
+  expect(fitContent).toHaveBeenCalledTimes(1);
+});
+
+it("reserves space for the chart attribution below the lowest candle", async () => {
+  fetchHistory.mockResolvedValueOnce({ kind: "bars", bars: bars(2), dropped: 0, status: 200 });
+  render(<PriceChart marketName="UNIT/VQ" />);
+  await flush();
+  // At the minimum plot height, 25% keeps the 32px mark clear of the wick.
+  expect(chartOptions.mock.calls[0][0]).toMatchObject({
+    rightPriceScale: { scaleMargins: { bottom: 0.25 } },
+  });
 });

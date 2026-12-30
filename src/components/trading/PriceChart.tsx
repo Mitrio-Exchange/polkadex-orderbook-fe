@@ -1,3 +1,4 @@
+import { toFullPrecision } from "@/format/display";
 import { TRADE_VIEW } from "@/copy/tradeView";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
@@ -28,6 +29,40 @@ import {
 import { chartConfigured, fetchHistory } from "@/lib/chart/datafeed";
 import { chartColors, chartThemeOptions, candleColors } from "@/lib/chart/theme";
 
+function CandleCloses({ bars, market, interval, quote, warning }: {
+  bars: Bar[]; market: string; interval: string; quote: string; warning?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details onToggle={event => setOpen(event.currentTarget.open)}
+      className="border-t border-border text-xs [overflow-wrap:anywhere]">
+      <summary className="trade-focus-inset cursor-pointer min-h-[44px] px-[8px] py-2 font-semibold hover:bg-surface-2">
+        {CHART_COPY.closes}
+      </summary>
+      {open && (
+        <div role="region" tabIndex={0} aria-label={`${CHART_COPY.closes} ${market} ${interval}`} aria-describedby={warning}
+          className="trade-focus-inset max-h-[50dvh] overflow-y-auto px-[8px] pb-1 tabular-nums">
+          <div className="font-semibold">
+            {market.trim().slice(0, -quote.length)}<wbr />{quote} {interval}
+          </div>
+          <div className="text-muted">{CHART_COPY.start}</div>
+          <dl>
+            {bars.slice().reverse().map(bar => {
+              const start = new Date(bar.time * 1000).toISOString();
+              return (
+                <div key={bar.time} className="flex flex-wrap justify-between gap-x-2 border-t border-border py-1">
+                  <dt className="text-muted"><time dateTime={start}>{start.slice(0, 19).replace("T", " ")}</time></dt>
+                  <dd className="font-semibold">{toFullPrecision(bar.close)} {quote}</dd>
+                </div>
+              );
+            })}
+          </dl>
+        </div>
+      )}
+    </details>
+  );
+}
+
 /**
  * The price chart (E12-S6).
  *
@@ -47,6 +82,9 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
   const configured = chartConfigured();
   const [resolution, setResolution] = useState<Resolution>(DEFAULT_RESOLUTION);
   const [bars, setBars] = useState<Bar[]>([]);
+  // A prop or range change can commit before the request effect clears the old bars.
+  const [source, setSource] = useState({ marketName, resolution });
+  const sameSource = source.marketName === marketName && source.resolution === resolution;
   const [loading, setLoading] = useState(false);
   const [loadedOnce, setLoadedOnce] = useState(false);
   const [error, setError] = useState<"busy" | "failed" | "unlisted" | null>(null);
@@ -55,7 +93,9 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
   const rateLimit = useRef({ until: 0, backoffMs: 0 });
   const [reloadKey, setReloadKey] = useState(0);
 
-  const view = chartView({ configured, marketName, loading, error, bars, loadedOnce });
+  const view = chartView({ configured, marketName, loading: loading || !sameSource,
+    error: sameSource ? error : null, bars: sameSource ? bars : [], loadedOnce });
+  const pair = splitTickerPair(marketName);
 
   /* ---------------- data: first load, then poll ---------------- */
 
@@ -72,6 +112,7 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
     // A short update cannot establish whether the full history was empty.
     let coveredUntil: number | null = null;
 
+    setSource({ marketName, resolution });
     setBars([]);
     setError(remaining > 0 ? "busy" : null);
     setLoadedOnce(false);
@@ -156,6 +197,7 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
     retryPanel.current = panel;
   }, []);
 
+  const textMeasure = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
@@ -170,15 +212,42 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
       getComputedStyle(document.documentElement).getPropertyValue(name);
     const colors = chartColors(read);
 
+    // Canvas text does not inherit rem sizes. Reserve plot space for long
+    // prices on narrow cards, with full-size values available under the chart.
+    // Eleven em covers the long fractional scale and an HH:MM tick.
+    const axisSize = () => {
+      const root = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const room = el.clientWidth ? Math.floor(el.clientWidth / 11) : Infinity;
+      return Math.max(12, Math.min(Math.round(root * 0.75), room));
+    };
+    let fontSize = axisSize();
+    const theme = chartThemeOptions(colors);
     const chart = createChart(el, {
       autoSize: true,
-      ...chartThemeOptions(colors),
-      timeScale: { ...chartThemeOptions(colors).timeScale, timeVisible: true, secondsVisible: false },
+      ...theme,
+      rightPriceScale: { ...theme.rightPriceScale, scaleMargins: { top: 0.2, bottom: 0.25 } },
+      layout: { ...theme.layout, fontSize, fontFamily: '"IBM Plex Sans", sans-serif' },
+      // Leave room after the latest candle for its time. Keep the chosen
+      // window as the price axis grows without restricting horizontal panning.
+      timeScale: {
+        ...theme.timeScale, timeVisible: true, secondsVisible: false,
+        lockVisibleTimeRangeOnResize: true, rightOffset: 2,
+      },
       crosshair: { mode: 0 },
     });
     const series = chart.addCandlestickSeries(candleColors(colors));
     chartRef.current = chart;
     seriesRef.current = series;
+
+    // The measure spans the card and is one rem tall. Either dimension
+    // can change without a window resize. Keep the series and zoom intact.
+    const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
+      const next = axisSize();
+      if (next === fontSize) return;
+      fontSize = next;
+      chart.applyOptions({ layout: { fontSize } });
+    });
+    if (textMeasure.current) sizes?.observe(textMeasure.current);
 
     // Theme and red-up are attributes on <html>. Re-read the variables when
     // either changes, so all four combinations (learnings 3.8) stay correct.
@@ -193,6 +262,7 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
     });
 
     return () => {
+      sizes?.disconnect();
       observer.disconnect();
       chart.remove();
       chartRef.current = null;
@@ -238,7 +308,7 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
   return (
     <Card data-price-chart={view.state === "ready" && error ? "ready-" + error : error ?? view.state}
       className="relative min-h-[340px] overflow-hidden flex flex-col mb-[var(--chart-notice-space,0px)]">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-border">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-[8px] py-2 border-b border-border [overflow-wrap:anywhere]">
         <div role="group" aria-label={CHART_COPY.interval} className="flex flex-wrap gap-1">
           {RESOLUTIONS.map((r) => (
             <button
@@ -263,13 +333,14 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
       </div>
 
       {view.state === "ready" && firstPrice && (
-        <div data-chart-coverage className="flex flex-wrap gap-x-2 px-3 py-1 text-xs text-muted">
+        <div data-chart-coverage className="flex flex-wrap gap-x-2 px-[8px] py-1 text-xs text-muted [overflow-wrap:anywhere]">
           <span>{TRADE_VIEW.firstPrice}</span>
           <time dateTime={firstPrice}>{firstPrice.slice(0, 19).replace("T", " ")}</time>
           {candleRows.length > bars.length && <span>{TRADE_VIEW.gaps}</span>}
         </div>
       )}
-      <div className="relative flex-1 min-h-[180px] grid">
+      <div className="relative flex-1 min-h-[max(180px,8rem)] grid">
+        <div ref={textMeasure} aria-hidden="true" className="absolute inset-x-0 h-4 invisible" />
         <div
           ref={containerRef}
           role="img"
@@ -308,6 +379,10 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
           </div>
         )}
       </div>
+      {view.state === "ready" && marketName && pair && (
+        <CandleCloses bars={bars} market={marketName} interval={label} quote={pair.quote}
+          warning={error ? errorId : undefined} />
+      )}
     </Card>
   );
 }
