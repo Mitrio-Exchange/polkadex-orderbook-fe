@@ -11,8 +11,8 @@ const cancelUnknown = `The cancel could not be confirmed. Check your ${inSentenc
 const checkSaved = `Check ${CANCEL_RECOVERY.title} in the ${TERMS.simpleView}.`;
 export const TERMINAL = {
   noPrice: "No price to use",
-  moreBids: { above: "More bids above", below: "More bids below", both: "More bids both ways" },
-  moreAsks: { above: "More asks above", below: "More asks below", both: "More asks both ways" },
+  moreBids: { above: "Scroll bids up", below: "Scroll bids down", both: "Scroll bids both ways" },
+  moreAsks: { above: "Scroll asks up", below: "Scroll asks down", both: "Scroll asks both ways" },
   belowPrice: (bound: string, ticker?: string | null) => `Below ${quoted(bound, ticker)}`,
   bidsBelow: (bound: string, ticker?: string | null) => `Bids below ${quoted(bound, ticker)}`,
   useBid: (price: string, ticker?: string | null) => `Use bid price ${quoted(price, ticker)}`,
