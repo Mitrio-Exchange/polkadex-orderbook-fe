@@ -305,3 +305,17 @@ describe("overflow at the edges of the price list", () => {
     expect(disconnect).toHaveBeenCalled();
   });
 });
+
+it("sizes selectable, unpriced and range rows against the same book column", () => {
+  const { container } = render(<OrderbookSide tone="up" quoteTicker="VQ" onPick={vi.fn()}
+    rows={[["100", "1"], [null, "2"], { below: "10", amount: "3" }]} />);
+  const rows = container.querySelectorAll(".book-levels > .grid-cols-2");
+  expect(rows).toHaveLength(3);
+  expect(rows[0]).toBe(screen.getByRole("button"));
+  expect(rows[1]).toHaveTextContent(UNKNOWN_FIGURE);
+  expect(rows[2]).toBe(screen.getByRole("group"));
+  for (const row of rows) {
+    expect(row).toHaveClass("mono");
+    expect(row.lastElementChild).toHaveClass("text-right");
+  }
+});
