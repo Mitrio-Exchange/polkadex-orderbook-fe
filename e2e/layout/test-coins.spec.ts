@@ -239,7 +239,7 @@ for (const theme of ["dark", "light"]) {
     const coin = main.getByRole("combobox", { name: FAUCET.coin });
     await coin.selectOption("WSTETH");
     await page.evaluate(() => document.fonts.ready);
-    for (const field of [network, coin]) {
+    const checkWords = async (field: typeof coin) => {
       const label = await field.locator("option:checked").innerText();
       const value = field.locator("..").getByText(label, { exact: true }).and(main.locator("span"));
       const split = await value.evaluate(el => {
@@ -251,9 +251,12 @@ for (const theme of ["dark", "light"]) {
         }).map(match => match[0]);
       });
       expect.soft(split, label).toEqual([]);
-    }
-    await page.evaluate(() => document.documentElement.style.fontSize = "200%");
+    };
+    await checkWords(network);
+    await checkWords(coin);
     await network.selectOption("sepolia");
+    await checkWords(network);
+    await page.evaluate(() => document.documentElement.style.fontSize = "200%");
     await coin.selectOption("USDC");
     await main.getByRole("textbox").fill("0x" + "c".repeat(40));
     const bounds = () => main.getByRole("combobox").evaluateAll(fields =>
