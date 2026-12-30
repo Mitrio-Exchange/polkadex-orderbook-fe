@@ -594,3 +594,78 @@ it("keeps sizing clear while scrolling after reconnect and reserves room for the
     host.remove();
   }
 });
+
+it("protects option help through recovery and leaves room after long duration guidance", () => {
+  const host = document.createElement("div");
+  host.dataset.noticeHost = "";
+  const notice = document.createElement("li");
+  notice.dataset.sonnerToast = "";
+  notice.dataset.front = "true";
+  host.append(notice);
+  document.body.append(host);
+  try {
+    render(<MemoryRouter><AppShell /></MemoryRouter>);
+    const main = screen.getByRole("main");
+    const side = document.createElement("fieldset");
+    side.dataset.side = "Bid";
+    const duration = document.createElement("select");
+    const help = document.createElement("p");
+    help.dataset.orderHelp = "duration";
+    const post = document.createElement("label");
+    const detail = document.createElement("p");
+    detail.dataset.orderHelp = "post";
+    side.append(duration, help, post, detail);
+    main.append(side);
+    const rect = (el: Element, top: number, height: number) =>
+      vi.spyOn(el, "getBoundingClientRect").mockReturnValue(new DOMRect(16, top, 288, height));
+    rect(notice, 16, 62);
+    const control = rect(duration, 12, 88);
+    const description = rect(help, 116, 128);
+    rect(post, 330, 44);
+    const extra = rect(detail, 390, 96);
+    rect(screen.getByRole("navigation", { name: HOME.mainPages }), 500, innerHeight - 500);
+    const top = () => parseFloat(host.style.getPropertyValue("--notice-top"));
+    const space = () => main.style.getPropertyValue("--duration-notice-space");
+    duration.focus();
+    expect.soft(top()).toBe(252);
+    expect.soft(parseFloat(space())).toBeGreaterThanOrEqual(62);
+    const second = document.createElement("li");
+    second.dataset.sonnerToast = "";
+    second.dataset.visible = "true";
+    second.dataset.removed = "false";
+    second.style.setProperty("--offset", "76px");
+    second.style.setProperty("--initial-height", "62px");
+    host.append(second);
+    window.dispatchEvent(new Event("resize"));
+    expect.soft(parseFloat(space())).toBeGreaterThanOrEqual(138);
+    // Releasing a pressed control can shrink the gap, never a mid-press resize.
+    const before = space();
+    fireEvent.pointerDown(post);
+    second.remove();
+    window.dispatchEvent(new Event("resize"));
+    expect(space()).toBe(before);
+    fireEvent.pointerCancel(post);
+    expect.soft(parseFloat(space())).toBeLessThan(parseFloat(before));
+    // At ordinary text a short hint can share the existing layout.
+    description.mockReturnValue(new DOMRect(16, 116, 288, 32));
+    window.dispatchEvent(new Event("resize"));
+    expect.soft(space()).toBe("");
+    expect.soft(top()).toBe(156);
+    // Reading just the end of another explanation must work after the
+    // connection banner and fields have scrolled away.
+    control.mockReturnValue(new DOMRect());
+    description.mockReturnValue(new DOMRect());
+    post.remove();
+    extra.mockReturnValue(new DOMRect(16, -20, 288, 120));
+    window.dispatchEvent(new Event("scroll"));
+    expect.soft(top()).toBeGreaterThanOrEqual(108);
+    description.mockReturnValue(new DOMRect(16, 116, 288, 128));
+    window.dispatchEvent(new Event("scroll"));
+    expect.soft(space()).not.toBe("");
+    notice.remove();
+    window.dispatchEvent(new Event("scroll"));
+    expect(space()).toBe("");
+  } finally {
+    host.remove();
+  }
+});
