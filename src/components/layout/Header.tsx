@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import {
   RiArrowDownSLine,
@@ -35,6 +35,36 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
     walletButton.current?.focus();
   };
   const connected = useIsConnected();
+  const actions = useRef<HTMLDivElement>(null);
+
+  // A wrapped sticky header can leave less than one row below the wallet.
+  // Move the same disclosure above the opener when that side has more room.
+  useLayoutEffect(() => {
+    const opener = walletButton.current;
+    const panel = actions.current;
+    if (!menu || !opener || !panel) return;
+    const place = () => {
+      const box = opener.getBoundingClientRect();
+      const below = window.innerHeight - box.bottom - 8;
+      panel.toggleAttribute("data-above", below < panel.offsetHeight && box.top - 8 > below);
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && panel.contains(active)) {
+        const bounds = panel.getBoundingClientRect();
+        const row = active.getBoundingClientRect();
+        if (row.bottom > bounds.bottom) panel.scrollTop += Math.ceil(row.bottom - bounds.bottom);
+        else if (row.top < bounds.top) panel.scrollTop -= Math.ceil(bounds.top - row.top);
+      }
+    };
+    place();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
+    observer?.observe(opener.closest("header")!);
+    observer?.observe(panel);
+    window.addEventListener("resize", place);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", place);
+    };
+  }, [menu, connected]);
 
   return (
     // Let labels grow and wrap. Keep spacing compact so a wrapped sticky bar
@@ -114,10 +144,11 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
               <>
                 <div className="fixed inset-0 z-10" onClick={dismissWallet} />
                 <div
+                  ref={actions}
                   id={actionsId}
                   role="group"
                   aria-labelledby={walletId}
-                  className="wallet-actions absolute md:right-0 mt-[8px] w-56 md:max-w-[calc(100vw-32px)] max-h-[45dvh] md:max-h-[40dvh] z-20 bg-surface border border-border rounded-xl shadow-2xl overflow-y-auto"
+                  className="wallet-actions absolute md:right-0 mt-[8px] w-56 md:max-w-[calc(100vw-32px)] md:max-h-[40dvh] z-20 bg-surface border border-border rounded-xl shadow-2xl overflow-y-auto"
                 >
                   {/*
                     docs/UX.md 1 names the account menu's items: Settings,

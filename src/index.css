@@ -402,10 +402,23 @@ button.history-csv {
 .wallet-actions {
   container-type: inline-size;
 }
-@media (max-width: 767px) {
+@media (width < 768px) {
   .wallet-actions {
-    right: clamp(8px, 50vw - 7rem, 16px);
-    max-width: calc(100vw - 16px);
+    right: clamp(8px, 50% - 7rem, 16px);
+    max-width: calc(100% - 16px);
+    max-height: min(75dvh, 100dvh - 68px);
+  }
+}
+@media (min-width: 768px) {
+  .wallet-actions[data-above] {
+    bottom: calc(100% + 8px);
+  }
+}
+/* Leave all three actions in view on a short phone even at 400%. */
+@media (width < 768px) and (max-height: 450px) {
+  .wallet-actions > button {
+    padding-block: 6px;
+    line-height: 1.2;
   }
 }
 /* Reserve 4.5rem for the longest label. When the icon, gap and padding
