@@ -96,7 +96,7 @@ export function OrderbookSide({
   const { viewport, levels, hint } = useBookOverflow(asks);
   // Keep the cue outside the scrolling levels, away from the midpoint.
   const cue = <div aria-live="polite" aria-atomic="true"
-    className="text-center text-xs font-semibold text-muted bg-surface-2 py-1 empty:hidden">{hint}</div>;
+    className="text-center text-xs font-semibold text-muted bg-surface-2 py-1 empty:py-0">{hint}</div>;
   const priceClass = cn("mono", tone === "up" ? "text-up" : "text-down");
   // Keep the best prices next to the midpoint. Only the scroll origin changes
   // for asks, so the keyboard and visual order still match.
@@ -156,6 +156,7 @@ export function OrderbookSide({
               aria-label={fillLabel(r, tone, quoteTicker)}
               aria-description={description}
               className={cn(grid, "min-h-[44px] text-left hover:bg-price-highlight focus:bg-price-highlight",
+                hint && (asks ? "scroll-mt-6" : "scroll-mb-6"),
                 "focus-visible:outline trade-focus-inset")}
             >
               {cells}
