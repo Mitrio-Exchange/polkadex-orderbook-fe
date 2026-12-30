@@ -54,3 +54,57 @@ test("long units do not cover the last trade when text doubles on a phone", asyn
   const box = (await heading.boundingBox())!;
   expect(box.y + box.height).toBeLessThanOrEqual((await last.boundingBox())!.y);
 });
+
+for (const theme of ["light", "dark"]) {
+  for (const width of [320, 1280]) {
+    for (const text of [100, 200]) {
+      test(`Advanced recent trade digits at ${width}px with ${text}% text in ${theme}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 720 });
+        await page.goto(`/e2e/layout/index.html?advancedRecent&connected&text=${text}`);
+        await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+        const main = page.getByRole("main");
+        await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+        const table = main.getByRole("table", { name: TERMINAL.recentTrades });
+        await table.scrollIntoViewIfNeeded();
+        await table.focus();
+        await page.evaluate(() => document.fonts.ready);
+        const cells = table.getByRole("cell");
+        for (const [i, value] of ["123,456,789.25", "123,456,789.5"].entries()) {
+          const cell = cells.nth(i);
+          await expect(cell).toHaveText(value);
+          await expect(cell).toHaveAccessibleName(value);
+          const layout = await cell.evaluate(el => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const selection = window.getSelection()!;
+            selection.removeAllRanges();
+            selection.addRange(range);
+            const selected = selection.toString();
+            selection.removeAllRanges();
+            // Measure visible lines across text nodes, without prescribing markup.
+            const nodes = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+            const lines = new Map<number, string>();
+            while (nodes.nextNode()) {
+              const node = nodes.currentNode;
+              const digits = node.textContent!;
+              for (let n = 0; n < digits.length; n++) {
+                range.setStart(node, n);
+                range.setEnd(node, n + 1);
+                const y = range.getBoundingClientRect().top;
+                lines.set(y, (lines.get(y) || "") + digits[n]);
+              }
+            }
+            return { selected, lines: [...lines.values()], overflow: el.scrollWidth - el.clientWidth };
+          });
+          expect(layout.selected).toBe(value);
+          expect(layout.overflow).toBeLessThanOrEqual(1);
+          expect(layout.lines.join("")).toBe(value);
+          for (const line of layout.lines) {
+            expect.soft(line, value + " split as " + layout.lines.join(" / ")).toMatch(/^(?:\d{3}[,.])*(?:\d{1,2})?$/);
+          }
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      });
+    }
+  }
+}
