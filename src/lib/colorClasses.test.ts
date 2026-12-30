@@ -22,7 +22,11 @@ const rules = async (...classes: string[]) => (await postcss([
 
 describe("a colour with an opacity", () => {
   it("is looked for in the shipping code", () => {
-    expect(used).toEqual(expect.arrayContaining(["bg-accent/15", "bg-failure/12", "bg-success/12", "bg-attention/12", "border-border/60"]));
+    expect(used).toEqual(expect.arrayContaining(["bg-info/15", "bg-failure/12", "bg-success/12", "bg-attention/12", "border-border/60"]));
+  });
+
+  it("still supports the accent tint after the practice label switches to information", async () => {
+    expect(await rules("bg-accent/15")).toContain("color-mix(in srgb, var(--accent) 15%, transparent)");
   });
 
   it("always gives a rule, mixed from the brand colour", async () => {
@@ -61,7 +65,7 @@ describe.each([":root", '[data-theme="light"]'])("words on a tint in %s", theme 
   // What stands behind the tint, and what WCAG AA asks: 4.5 for words, 3 for a large mark.
   it.each([
     ["../components/common/ConnectionBanner.tsx", "bg-failure/12", "bg", 4.5],
-    ["../pages/Demo.tsx", "bg-accent/15", "surface", 4.5],
+    ["../pages/Demo.tsx", "bg-info/15", "surface", 4.5],
     ["../features/simpleTrade/SimpleTrade.tsx", "bg-success/12", "surface", 3],
     ["../features/simpleTrade/SimpleTrade.tsx", "bg-attention/12", "surface", 3],
     ["../features/simpleTrade/SimpleTrade.tsx", "bg-failure/12", "surface", 3],

@@ -16,6 +16,21 @@ async function review(action: string, amount: string) {
 beforeEach(() => sessionStorage.clear());
 afterEach(() => vi.restoreAllMocks());
 
+it("keeps the practice label distinct from an action before and during review", async () => {
+  open();
+  const checkMode = () => {
+    const label = within(screen.getByRole("banner")).getByText("Demo mode");
+    expect(label).toBeVisible();
+    expect.soft(label).toHaveClass("bg-info/15", "text-text");
+    expect.soft(label).not.toHaveClass("bg-accent/15");
+  };
+  checkMode();
+  await review("Add funds", "20");
+  checkMode();
+  expect(screen.getByRole("button", { name: "Use demo wallet" })).toBeEnabled();
+  expect(sessionStorage.getItem(key)).toBeNull();
+});
+
 it("reviews the source and destination and keeps an abandoned review from moving coins", async () => {
   open();
   await review("Add funds", "20");
