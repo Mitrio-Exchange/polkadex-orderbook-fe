@@ -2558,3 +2558,119 @@ for (const [side, theme] of [["buy", "light"], ["sell", "dark"]]) {
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 }
+
+test.describe("Advanced chart status during market notices", () => {
+  test.use({ reducedMotion: "reduce" });
+  for (const [width, size, theme, stacked] of [
+    [320, 100, "light", true], [320, 200, "dark", false],
+    [320, 200, "light", true], [320, 100, "dark", false],
+    [1280, 100, "dark", true], [1280, 200, "light", false],
+    [1280, 200, "dark", true], [1280, 100, "light", false],
+  ] as const) {
+    test(`price history recovery at ${width}px in ${theme} with ${size}% text and ${stacked ? "two messages" : "one message"}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+      await page.clock.install();
+      let fail!: () => void;
+      const pending = new Promise<void>(resolve => { fail = resolve; });
+      let recovered = false;
+      await page.route("**/datafeed/gateway/history?**", async route => {
+        if (!recovered) {
+          await pending;
+          return route.fulfill({ status: 503, body: "" });
+        }
+        return route.fulfill({ json: {
+          s: "ok", t: [1758470400, 1758474000], o: [2, 3], h: [3, 4], l: [1, 2], c: [3, 4], v: [10, 20],
+        } });
+      });
+      await page.goto("/trading/UnitVQ?view=simple&marketNotice=1&chartFeed=1");
+      await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+      const warning = page.getByRole("alert").filter({ hasText: SHELL.connectionLabels.unavailable });
+      await expect(warning).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const loading = main.getByRole("status").filter({ hasText: CHART_COPY.loading });
+      await expect(loading).toBeVisible({ timeout: 1200 });
+      const intervals = main.getByRole("group", { name: CHART_COPY.interval });
+      const selected = intervals.getByRole("button", { pressed: true });
+      const sell = main.getByRole("button", { name: SIMPLE_TRADE.sell, exact: true });
+      if (width === 320) await sell.press("Enter");
+      const form = main.getByRole("group", { name: TERMINAL.sellForm, exact: true });
+      const price = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+      const amount = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+      await price.fill("0.80");
+      await amount.fill("8");
+      const notices = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+      const close = notices.first().locator("[data-close-button]");
+      await close.hover();
+      if (stacked) {
+        for (let tick = 0; tick < 12 && await notices.count() === 1; tick++) await page.clock.runFor(1000);
+        await expect(notices.filter({ hasText: MARKET_SWITCH.failed })).toBeVisible();
+      }
+      const read = async (targets: typeof loading[]) => {
+        await page.evaluate(async () => {
+          await new Promise(requestAnimationFrame);
+          await new Promise(requestAnimationFrame);
+        });
+        await expect(notices).toHaveCount(stacked ? 2 : 1);
+        for (const target of [...targets, ...await notices.locator("[data-close-button]").all()]) {
+          const visible = await target.evaluate(el => {
+            const r = el.getBoundingClientRect();
+            return [r.top + 1, r.top + r.height / 2, r.bottom - 1].every(y =>
+              el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+          });
+          expect.soft(visible, target.toString() + " unobstructed").toBe(true);
+        }
+      };
+      // A desktop reader can see the status alongside the order. Scroll
+      // back to the interval controls on a single-column screen.
+      await (width === 320 ? intervals : loading).evaluate(el => {
+        const top = Math.max(16, document.querySelector("header")!.getBoundingClientRect().bottom + 12);
+        window.scrollBy(0, el.getBoundingClientRect().top - top - (innerWidth >= 1024 ? 38 : 0));
+      });
+      await close.hover();
+      await read(width === 320 ? [intervals, loading] : [loading]);
+      const chart = main.getByRole("img", { name: /Unit\/VQ/ });
+      await expect(chart).toHaveCount(0);
+      fail();
+      const error = main.getByRole("alert").filter({ hasText: CHART_COPY.failed });
+      const retry = main.getByRole("button", { name: CHART_COPY.retry, exact: true });
+      await expect(error).toBeVisible();
+      await expect(retry).toHaveAccessibleDescription(CHART_COPY.failed);
+      await expect(loading).toHaveCount(0);
+      await expect(chart).toHaveCount(0);
+      await read([error, retry]);
+      await retry.focus();
+      await read([error, retry]);
+      recovered = true;
+      if (theme === "light") {
+        await retry.hover();
+        const point = await retry.boundingBox();
+        await page.mouse.down();
+        await warning.evaluate(el => el.setAttribute("hidden", ""));
+        await expect(warning).toBeHidden();
+        expect(await retry.boundingBox()).toEqual(point);
+        await page.mouse.up();
+      } else await page.keyboard.press("Enter");
+      await expect(chart).toBeVisible({ timeout: 1500 });
+      await expect(selected).toBeFocused();
+      await expect(error).toHaveCount(0);
+      await expect(retry).toHaveCount(0);
+      await intervals.evaluate(el => el.scrollIntoView({ block: "center" }));
+      await read([intervals, selected]);
+      await expect(main.getByRole("combobox", { name: TERMINAL.grouping })).toBeEnabled();
+      await close.click();
+      if (stacked) await close.press("Enter");
+      await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+      await expect(main.getByRole("combobox", { name: MARKET_SWITCH.label })).toHaveValue("native-local:7");
+      await expect(price).toHaveValue("0.80");
+      await expect(amount).toHaveValue("8");
+      if (width === 320) await expect(sell).toHaveAttribute("aria-pressed", "true");
+      else await expect(form.getByText(TERMINAL.active)).toBeVisible();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    });
+  }
+});
