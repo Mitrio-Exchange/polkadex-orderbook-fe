@@ -125,3 +125,75 @@ for (const theme of ["light", "dark"]) {
     await expect(main.getByRole("status").filter({ hasText: "Sending is turned off." })).toBeVisible();
   });
 }
+
+test.describe("Bridge coin identity", () => {
+  test.use({ hasTouch: true, reducedMotion: "reduce" });
+  for (const theme of ["light", "dark"]) {
+    for (const width of [320, 375, 768, 1280]) {
+      test(`follows keyboard and touch choices at ${width}px in ${theme}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 720 });
+        await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+        await page.route("https://**/*", route => route.abort());
+        await page.routeWebSocket(/^wss?:/, () => {});
+        await page.goto("/wallet/bridge?coinChoices=1");
+        const main = page.getByRole("main");
+        const swap = main.getByRole("button", { name: "Swap direction" });
+        const coin = main.getByRole("combobox", { name: "Coin", exact: true });
+        const amount = main.getByRole("textbox", { name: "Amount" });
+        await expect(main.getByRole("status").filter({ hasText: "Sending is turned off." })).toBeVisible();
+        await expect(coin).toHaveValue("weth");
+        await page.evaluate(() => document.fonts.ready);
+        for (const size of [100, 200, 400]) {
+          await page.evaluate(scale => document.documentElement.style.setProperty("font-size", scale + "%", "important"), size);
+          await swap.focus();
+          await page.keyboard.press("Tab");
+          await expect(coin).toBeFocused();
+          const check = async (id: string, name: string) => {
+            await expect(coin).toHaveValue(id);
+            await expect(coin).toHaveAccessibleName("Coin");
+            await expect(coin.getByRole("option", { selected: true })).toHaveText(name);
+            const view = await coin.evaluate((el: HTMLSelectElement) => {
+              const box = el.getBoundingClientRect();
+              const visible = Array.from(el.closest("label")!.querySelectorAll("span")).find(node =>
+                !node.contains(el) && node.textContent === el.selectedOptions[0].text &&
+                node.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+              if (!visible) return null;
+              const range = document.createRange();
+              range.selectNodeContents(visible);
+              const lines = Array.from(range.getClientRects());
+              return {
+                font: parseFloat(getComputedStyle(visible).fontSize),
+                target: Math.min(box.width, box.height),
+                fits: lines.length > 0 && lines.every(r => r.width > 0 && r.left >= box.left - 1 &&
+                  r.right <= box.right + 1 && r.top >= box.top - 1 && r.bottom <= box.bottom + 1) &&
+                  box.left >= 0 && box.right <= innerWidth && visible.scrollWidth <= visible.clientWidth + 1,
+              };
+            });
+            expect.soft(view?.font, `selected text at ${size}%`).toBeGreaterThanOrEqual(14 * size / 100);
+            expect.soft(view?.target).toBeGreaterThanOrEqual(44);
+            expect.soft(view?.fits, `all of ${name} inside the closed control`).toBe(true);
+          };
+          await page.keyboard.press("Home");
+          await check("weth", "ETH - Wrapped Ether");
+          await page.keyboard.press("ArrowDown");
+          await check("usdc", "USDC - USD Coin");
+          await page.keyboard.press("ArrowDown");
+          await check("usdt", "USDT - Tether USD");
+          await page.keyboard.press("End");
+          await check("wsteth", "wstETH - Wrapped Staked Ether");
+          await coin.tap();
+          await page.keyboard.press("Escape");
+          await expect(coin).toBeFocused();
+          await coin.selectOption("weth");
+          await swap.tap();
+          await check("weth", "ETH - Wrapped Ether");
+          await coin.focus();
+          await page.keyboard.press("Tab");
+          await expect(amount).toBeFocused();
+          await expect(amount).toHaveValue("");
+          await expect(main.getByRole("button", { name: /connect|send |withdraw /i })).toHaveCount(0);
+        }
+      });
+    }
+  }
+});
