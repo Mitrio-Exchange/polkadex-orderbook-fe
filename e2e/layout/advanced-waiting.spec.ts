@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { HISTORY } from "../../src/copy/history";
 import { TERMINAL } from "../../src/copy/terminal";
 import { TERMS } from "../../src/copy/terms";
 
@@ -96,3 +97,84 @@ for (const theme of ["light", "dark"]) {
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 }
+
+test.describe("Advanced history tabs on touch screens", () => {
+  test.use({ hasTouch: true });
+  for (const theme of ["light", "dark"]) {
+    test(`preserve the active list and draft during reflow in ${theme}`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 568 });
+      await page.goto("/e2e/layout/index.html?connected&advancedWaiting");
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).tap();
+      await page.evaluate(() => document.fonts.ready);
+      const buy = main.getByRole("group", { name: TERMINAL.buyForm });
+      const price = buy.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+      const amount = buy.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+      await price.fill("2.50");
+      await amount.fill("3.10");
+      const names = [TERMINAL.waitingTrades, TERMINAL.orderHistory, TERMINAL.tradeHistory, TERMS.funds];
+      const tab = (name: string) => main.getByRole("button", { name, exact: true });
+      const waiting = main.getByRole("table", { name: TERMINAL.waitingTrades });
+      let active: string = TERMINAL.waitingTrades;
+      for (const width of [320, 1024, 1280]) {
+        await page.setViewportSize({ width, height: width === 320 ? 568 : 720 });
+        for (const text of [100, 200, 400]) {
+          await page.evaluate(size => document.documentElement.style.fontSize = size + "%", text);
+          await expect(tab(active)).toHaveAttribute("aria-pressed", "true");
+          await tab(names[1]).focus();
+          await page.keyboard.press("Shift+Tab");
+          for (const name of names) {
+            if (name !== names[0]) await page.keyboard.press("Tab");
+            const button = tab(name);
+            await expect(button).toBeFocused();
+            await expect(tab(active)).toHaveAttribute("aria-pressed", "true");
+            const view = await button.evaluate(async el => {
+              await new Promise(requestAnimationFrame);
+              const style = getComputedStyle(el);
+              const box = el.getBoundingClientRect();
+              const range = document.createRange();
+              const node = el.firstChild!;
+              const whole = Array.from(node.textContent!.matchAll(/\S+/g)).every(word => {
+                range.setStart(node, word.index);
+                range.setEnd(node, word.index + word[0].length);
+                return range.getClientRects().length === 1;
+              });
+              return {
+                whole,
+                target: Math.min(box.width, box.height) >= 44,
+                visible: [box.top + 2, box.bottom - 2].every(y =>
+                  el.contains(document.elementFromPoint(box.left + box.width / 2, y))),
+                fits: box.left >= 0 && box.right <= innerWidth && el.scrollWidth <= el.clientWidth &&
+                  document.documentElement.scrollWidth <= innerWidth,
+                focus: style.outlineStyle === "solid" && parseFloat(style.outlineWidth) >= 2 &&
+                  style.outlineColor !== "rgba(0, 0, 0, 0)" && style.outlineColor !== style.backgroundColor,
+                selected: (style.textDecorationLine === "underline") === (el.getAttribute("aria-pressed") === "true"),
+              };
+            });
+            expect.soft(view, `${name} at ${width}px ${text}%`).toEqual({
+              whole: true, target: true, visible: true, fits: true, focus: true, selected: true,
+            });
+          }
+          await page.keyboard.press("Enter");
+          await expect(tab(TERMS.funds)).toHaveAttribute("aria-pressed", "true");
+          for (const name of [TERMINAL.tradeHistory, TERMINAL.orderHistory, TERMINAL.waitingTrades]) {
+            await tab(name).tap();
+            await expect(tab(name)).toHaveAttribute("aria-pressed", "true");
+            if (name === TERMINAL.waitingTrades) {
+              await expect(waiting.getByRole("button", { name: TERMINAL.cancel, exact: true })).toBeEnabled();
+            } else {
+              await expect(waiting).toHaveCount(0);
+              await expect(main.getByText(TERMINAL.coverage, { exact: true })).toBeVisible();
+            }
+          }
+          await expect(price).toHaveValue("2.50");
+          await expect(amount).toHaveValue("3.10");
+          await expect(page.getByRole("dialog")).toHaveCount(0);
+          active = TERMINAL.orderHistory;
+          await tab(active).tap();
+        }
+      }
+    });
+  }
+});
