@@ -166,16 +166,32 @@ for (const theme of ["dark", "light"]) {
         });
         expect.soft(bounds.margin, reason).toBeGreaterThanOrEqual(bounds.ring);
         expect.soft(await dialog.evaluate(el => el.scrollWidth - el.clientWidth), reason).toBeLessThanOrEqual(1);
+        const result = dialog.getByRole("status");
+        const more = dialog.locator("[data-result-more]");
+        const hasMore = await result.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop > 1);
+        if (hasMore) {
+          await expect.soft(more, reason + " has more guidance below").toBeInViewport({ ratio: 0.99, timeout: 500 });
+          if (await more.isVisible()) {
+            await expect(more).toHaveAttribute("aria-hidden", "true");
+            const box = (await more.boundingBox())!;
+            expect.soft(box.y, reason).toBeGreaterThanOrEqual(words.bottom - 1);
+            expect.soft(box.y + box.height, reason).toBeLessThanOrEqual((await done.boundingBox())!.y);
+          }
+        } else {
+          await expect.soft(more, reason + " fits").toBeHidden();
+        }
         if (size === 400) {
-          const result = dialog.getByRole("status");
+          expect.soft(hasMore, reason).toBe(true);
           await page.keyboard.press("End");
           // Wait for native keyboard scrolling to finish before reversing it.
           await expect.poll(() => result.evaluate(el =>
             el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThanOrEqual(1);
+          await expect.soft(more, reason + " at the end").toBeHidden({ timeout: 500 });
           await expect.soft(mark, reason).not.toBeInViewport({ timeout: 800 });
           await expect.soft(done, reason).toBeInViewport({ ratio: 0.99, timeout: 500 });
           await page.keyboard.press("Home");
           await expect.poll(() => result.evaluate(el => el.scrollTop)).toBe(0);
+          await expect.soft(more, reason + " after Home").toBeInViewport({ ratio: 0.99, timeout: 500 });
           await expect.soft(mark, reason).toBeInViewport({ ratio: 0.99, timeout: 800 });
         }
         for (const name of actions) {
