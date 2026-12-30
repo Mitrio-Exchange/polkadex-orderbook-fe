@@ -931,11 +931,30 @@ test("Advanced grouping keeps both actions reachable when a second notice expand
   await expect(stack).toHaveCount(2);
   await page.mouse.move(1, 1);
   await expect(stack.first()).toHaveAttribute("data-expanded", "false");
+  const readableGuidance = async (state: string) => {
+    await expect(retry).toBeFocused();
+    await expect(retry).toHaveAccessibleDescription(TERMINAL.deepHint);
+    await expect(stack).toHaveCount(2);
+    // A visible paragraph can have entire lines under a floating message.
+    // Check each rendered line of both the error and the 1x instruction.
+    for (const text of [TERMINAL.deepError, TERMINAL.deepHint]) {
+      const covered = await main.getByText(text, { exact: true }).evaluate(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return Array.from(range.getClientRects()).flatMap((r, i) =>
+          [0.1, 0.5, 0.9].every(x => el.contains(document.elementFromPoint(
+            r.left + r.width * x, r.top + r.height / 2))) ? [] : [i + 1]);
+      });
+      expect.soft(covered, state + " notices obscure lines of " + text).toEqual([]);
+    }
+  };
+  await readableGuidance("Collapsed");
   const before = (await front.boundingBox())!;
   await front.hover();
   await expect(stack.last()).toHaveAttribute("data-expanded", "true");
   await expect(page.getByText(MARKET_SWITCH.retryHint)).toBeVisible();
   expect(await front.boundingBox()).toEqual(before);
+  await readableGuidance("Expanded");
   const bar = (await page.locator("nav.sticky").boundingBox())!;
   for (const control of [retry, grouping, ...await stack.locator("[data-close-button]").all()]) {
     const clear = await control.evaluate(el => {
