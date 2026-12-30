@@ -2838,3 +2838,46 @@ for (const [width, theme] of [[320, "light"], [1280, "dark"]] as const) {
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 }
+
+test.describe("Advanced market messages scale for touch", () => {
+  test.use({ hasTouch: true, reducedMotion: "reduce", viewport: { width: 320, height: 640 } });
+
+  test("a reader can scroll an enlarged chart warning and still tap Close", async ({ page }) => {
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.clock.install();
+    await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+    await page.getByRole("main").getByRole("button", { name: TERMS.advanced, exact: true }).tap();
+    const card = page.locator('[data-sonner-toast][data-front="true"]');
+    const copy = card.locator("[data-content]");
+    const close = card.locator("[data-close-button]");
+    const cue = () => card.locator("[data-icon]").evaluate(el => getComputedStyle(el, "::after").content);
+    await expect(copy).toHaveText(CHART_COPY.unsupported);
+    expect(await cue()).toBe("none");
+    await page.addStyleTag({ content: "html { font-size: 400% !important; }" });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(copy).toHaveAttribute("tabindex", "0");
+    expect.soft(await cue(), "indicate more text even with hidden system scrollbars").not.toBe("none");
+    const area = (await copy.boundingBox())!;
+    const start = await close.boundingBox();
+    const bar = (await page.locator("nav.sticky").boundingBox())!;
+    const warning = page.getByRole("alert").filter({ hasText: SHELL.connectionLabels.unavailable });
+    const band = (await warning.boundingBox())!;
+    expect.soft(area.y).toBeGreaterThanOrEqual(band.y + band.height);
+    expect.soft(area.y + area.height).toBeLessThanOrEqual(bar.y);
+    const session = await page.context().newCDPSession(page);
+    const x = area.x + area.width / 2;
+    const y = area.y + area.height - 8;
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    for (const distance of [8, 16, 28, 44, 60, 80]) {
+      await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - distance }] });
+    }
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect.poll(() => copy.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    await expect(card).toHaveAttribute("data-removed", "false");
+    expect(await close.boundingBox()).toEqual(start);
+    await close.tap();
+    await expect(card).toHaveCount(0, { timeout: 1000 });
+    await expect(warning).toBeVisible();
+  });
+});
