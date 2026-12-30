@@ -76,7 +76,9 @@ function useWarningSpace() {
       const help = Array.from(main?.querySelectorAll<HTMLElement>("[data-order-help]") ?? []);
       const chart = main?.querySelector("[data-price-chart]");
       const chartText = Array.from(chart?.querySelectorAll("[role=status], [role=alert], [data-chart-retry], [data-chart-coverage]") ?? []);
-      const editing = [heading, recovery, trades, ...fields, ...help, ...sizing, ...chartText].some(node => {
+      // The chart margin can push the book out of view. Keep it for the
+      // lifetime of the notice instead of toggling it on every resize.
+      const editing = !!chart || [heading, recovery, trades, ...fields, ...help, ...sizing].some(node => {
         const rect = node?.getBoundingClientRect();
         return rect && rect.bottom > 0 && rect.top < window.innerHeight;
       });
