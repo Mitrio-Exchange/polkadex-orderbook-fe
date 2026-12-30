@@ -1126,6 +1126,7 @@ describe("Advanced recent trades", () => {
     data.trades = [
       { priceText: "9007199254740993.000001", qtyText: "0.000000000001", price: 1, qty: 2, price_change: -1 },
       { priceText: "1.25", qtyText: "4321.12345678", price_change: 1 },
+      { price: 1234, qty: 12.34 },
       { priceText: null, qtyText: "bad", price: 100, qty: 100 },
       {},
     ];
@@ -1135,6 +1136,7 @@ describe("Advanced recent trades", () => {
     const expected = [
       ["9,", "007,", "199,", "254,", "740,", "993.", "000", "001"], ["0.", "000", "000", "000", "001"],
       ["1.25"], ["4,", "321.", "123", "456", "78"],
+      ["1,", "234"], ["12.", "34"],
       [UNKNOWN_FIGURE], [UNKNOWN_FIGURE], [UNKNOWN_FIGURE], [UNKNOWN_FIGURE],
     ];
     expect(cells).toHaveLength(expected.length);
