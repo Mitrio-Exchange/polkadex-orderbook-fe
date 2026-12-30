@@ -457,6 +457,26 @@ it.each(["/wallet/send", "/wallet/send?asset=Unit", "/wallet/transfer?direction=
   expect(withdrawMutate).not.toHaveBeenCalled();
 });
 
+it.each(["/wallet/send", "/wallet/transfer?direction=to-trading"])("shows the selected coin ID outside the closed picker at %s", async path => {
+  const id = "local:340282366920938463463374607431768211455";
+  funds = [nativeFunds, { ...localFunds, asset: { ...localFunds.asset, id, ticker: "Unit" } }];
+  render(path);
+  const coin = screen.getByRole("combobox", { name: M.coin });
+  const outsidePicker = { selector: ":not(option)" };
+  expect(coin).toHaveValue("native");
+  expect.soft(screen.queryByText("Unit (native)", outsidePicker)).toBeVisible();
+  expect(screen.queryByText(`Unit (${id})`, outsidePicker)).not.toBeInTheDocument();
+  await typeAmount("3");
+  await userEvent.selectOptions(coin, id);
+  expect(coin).toHaveValue(id);
+  expect(coin).toHaveAccessibleName(M.coin);
+  expect(screen.getByPlaceholderText("0.00")).toHaveValue("");
+  expect(screen.queryByText("Unit (native)", outsidePicker)).not.toBeInTheDocument();
+  expect.soft(screen.queryByText(`Unit (${id})`, outsidePicker)).toBeVisible();
+  expect(depositMutate).not.toHaveBeenCalled();
+  expect(withdrawMutate).not.toHaveBeenCalled();
+});
+
 it("requires a coin ID for an ambiguous ticker and identifies both options", async () => {
   funds = [nativeFunds, { ...localFunds, asset: { ...localFunds.asset, ticker: "Unit" } }];
   render("/wallet/send?asset=Unit");
