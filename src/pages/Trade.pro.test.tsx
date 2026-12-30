@@ -956,6 +956,42 @@ it("associates the Advanced waiting row with its six column headings", async () 
 describe("Advanced recent trades", () => {
   const panel = () => within(screen.getByRole("region", { name: "Recent trades" }));
 
+  it("keeps Recent trades discoverable across a failed read, retry, stale rows and recovery during grouping", async () => {
+    data.deepError = data.tradesFailed = true;
+    const page = () => <MemoryRouter initialEntries={["/trading/UnitVQ"]}>
+      <Routes><Route path="/trading/:id" element={<Trade />} /></Routes>
+    </MemoryRouter>;
+    const view = render(page());
+    await userEvent.click(screen.getByRole("button", { name: /advanced view/i }));
+    const grouping = screen.getByRole("combobox", { name: TERMINAL.grouping });
+    await userEvent.selectOptions(grouping, "100");
+    const region = screen.getByRole("region", { name: TERMINAL.recentTrades });
+    expect.soft(region).toHaveAttribute("data-recent-trades");
+    expect(panel().getByRole("alert")).toHaveTextContent(TERMINAL.tradesFailed);
+    expect(panel().queryByText(TERMINAL.tradesEmpty)).toBeNull();
+    await userEvent.click(panel().getByRole("button", { name: TERMINAL.checkTrades }));
+    expect(panel().getByRole("heading")).toHaveFocus();
+    expect(data.refreshTrades).toHaveBeenCalledTimes(1);
+    data.tradesFailed = false;
+    data.trades = [{ price: 7.25, qty: 1 }];
+    view.rerender(page());
+    expect(panel().getByText("7.25")).toBeVisible();
+    data.tradesFailed = true;
+    view.rerender(page());
+    expect(panel().getByRole("table")).toHaveAccessibleDescription(TERMINAL.tradesStale);
+    const retry = panel().getByRole("button", { name: TERMINAL.checkTrades });
+    retry.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(data.refreshTrades).toHaveBeenCalledTimes(2);
+    data.tradesFailed = false;
+    view.rerender(page());
+    expect(panel().queryByRole("alert")).toBeNull();
+    expect(panel().getByRole("heading")).toHaveFocus();
+    expect(region).toContainElement(panel().getByText("7.25"));
+    expect(grouping).toHaveValue("100");
+    expect(data.place).not.toHaveBeenCalled();
+  });
+
   it("shows exact public trade amounts before rounded numbers and keeps malformed text unknown", async () => {
     data.markets = [{ ...MARKET, quotePrecision: 3, basePrecision: 2 }];
     data.trades = [

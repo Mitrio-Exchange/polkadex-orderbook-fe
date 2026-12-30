@@ -432,3 +432,93 @@ it("takes keyboard focus into the phone drawer, contains Tab and returns to the 
   expect(menu).not.toBeInTheDocument();
   expect(trigger).toHaveFocus();
 });
+
+it("keeps the Recent trades read and retry clear after scrolling past the grouping selector", () => {
+  const host = document.createElement("div");
+  host.dataset.noticeHost = "";
+  const notice = document.createElement("li");
+  notice.dataset.sonnerToast = "";
+  notice.dataset.front = "true";
+  host.append(notice);
+  document.body.append(host);
+  try {
+    render(<MemoryRouter><AppShell /></MemoryRouter>);
+    const main = screen.getByRole("main");
+    const side = document.createElement("fieldset");
+    side.dataset.side = "Ask";
+    const section = document.createElement("section");
+    section.dataset.recentTrades = "";
+    const title = document.createElement("h2");
+    const status = document.createElement("p");
+    const button = document.createElement("button");
+    section.append(title, status, button);
+    main.append(section, side);
+    const rect = (el: Element, y: number, height: number) =>
+      vi.spyOn(el, "getBoundingClientRect").mockReturnValue(new DOMRect(16, y, 288, height));
+    rect(notice, 16, 62);
+    rect(section, 0, 240);
+    rect(title, 0, 64);
+    rect(status, 64, 96);
+    rect(button, 168, 44);
+    const top = () => parseFloat(host.style.getPropertyValue("--notice-top"));
+    window.dispatchEvent(new Event("scroll"));
+    expect.soft(top()).toBeGreaterThanOrEqual(220);
+    // On retry the button disappears and the title receives focus.
+    button.remove();
+    title.tabIndex = -1;
+    title.focus();
+    expect.soft(top()).toBeGreaterThanOrEqual(168);
+    section.remove();
+    window.dispatchEvent(new Event("scroll"));
+    expect(host.style.getPropertyValue("--notice-top")).toBe("");
+  } finally {
+    host.remove();
+  }
+});
+
+it("holds a pressed order field steady while the notice space changes below grouped prices", () => {
+  const host = document.createElement("div");
+  host.dataset.noticeHost = "";
+  const notice = document.createElement("li");
+  notice.dataset.sonnerToast = "";
+  notice.dataset.front = "true";
+  host.append(notice);
+  document.body.append(host);
+  try {
+    render(<MemoryRouter><AppShell /></MemoryRouter>);
+    const main = screen.getByRole("main");
+    const side = document.createElement("fieldset");
+    side.dataset.side = "Ask";
+    const input = document.createElement("input");
+    input.className = "advanced-entry";
+    side.append(input);
+    const guidance = document.createElement("div");
+    guidance.dataset.bookRecovery = "";
+    main.append(guidance, side);
+    vi.spyOn(guidance, "getBoundingClientRect").mockReturnValue(new DOMRect(16, 100, 288, 108));
+    const size = vi.spyOn(notice, "getBoundingClientRect");
+    size.mockReturnValue(new DOMRect(16, 193, 288, 62));
+    const space = () => parseFloat(main.style.getPropertyValue("--book-notice-space"));
+    window.dispatchEvent(new Event("scroll"));
+    expect.soft(space()).toBeGreaterThanOrEqual(62);
+    const initial = space();
+    const pointer = (event: string, id: number) =>
+      fireEvent(input, Object.assign(new Event(event, { bubbles: true }), { pointerId: id }));
+    pointer("pointerdown", 1);
+    size.mockReturnValue(new DOMRect(16, 193, 288, 130));
+    window.dispatchEvent(new Event("resize"));
+    pointer("pointerup", 2);
+    window.dispatchEvent(new Event("scroll"));
+    expect(space()).toBe(initial);
+    pointer("pointercancel", 1);
+    expect.soft(space()).toBeGreaterThanOrEqual(130);
+    pointer("pointerdown", 3);
+    notice.remove();
+    window.dispatchEvent(new Event("resize"));
+    expect.soft(space()).toBeGreaterThanOrEqual(130);
+    pointer("pointercancel", 3);
+    expect(main.style.getPropertyValue("--book-notice-space")).toBe("");
+  } finally {
+    host.remove();
+  }
+});
