@@ -2360,6 +2360,22 @@ for (const [side, theme] of [["buy", "light"], ["sell", "dark"]]) {
     expect(before.length).toBeGreaterThan(1);
     expect.soft(before.filter(line => !line.readable), "covered lines of the selected duration").toEqual([]);
     await expect(duration).toBeFocused();
+    // Tab to Post only before dismissing. The checkbox can be inside
+    // the viewport but still hidden behind the sticky navigation.
+    const post = form.getByRole("checkbox", { name: ORDER_OPTIONS.postOnly });
+    await page.keyboard.press("Tab");
+    await expect(post).toBeFocused();
+    const postLabel = post.locator("xpath=ancestor::label");
+    const nav = page.locator("nav.sticky");
+    const postBox = (await postLabel.boundingBox())!;
+    expect.soft(postBox.y + postBox.height, "Post only above navigation").toBeLessThanOrEqual((await nav.boundingBox())!.y);
+    expect.soft(await post.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return [r.top, r.bottom - 1].every(y => document.elementFromPoint(r.left + r.width / 2, y) === el);
+    }), "focused checkbox unobstructed").toBe(true);
+    await page.keyboard.press("Shift+Tab");
+    await expect(duration).toBeFocused();
+    expect.soft((await lines()).filter(line => !line.readable)).toEqual([]);
     await expect(notice).toBeVisible();
     await notice.locator("[data-close-button]").click();
     await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
