@@ -7,11 +7,11 @@ import { TERMINAL } from "../../src/copy/terminal";
 
 test.use({ reducedMotion: "reduce" });
 
-async function pairLines(open: Locator) {
-  return open.evaluate(button => {
+async function textLines(locator: Locator) {
+  return locator.evaluate(element => {
     // Read actual line breaks across text nodes without depending on the markup.
     const rows = new Map<number, string>();
-    const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
     const range = document.createRange();
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const text = node.textContent!;
@@ -24,6 +24,41 @@ async function pairLines(open: Locator) {
     }
     return [...rows.values()];
   });
+}
+
+async function checkLast(cell: Locator, groups: string[]) {
+  const price = groups.join("");
+  await expect(cell).toHaveAttribute("data-label", D.last);
+  await expect(cell).toHaveText(price);
+  // In the stacked layout the generated Last caption is part of the accessible name.
+  const stacked = await cell.evaluate(el => getComputedStyle(el, "::before").content !== "none");
+  await expect.soft(cell).toHaveAccessibleName(stacked ? D.last + " " + price : price, { timeout: 500 });
+  const lines = await textLines(cell);
+  expect(lines.join("")).toBe(price);
+  const boundaries = new Set<number>();
+  let end = 0;
+  for (const group of groups) {
+    end += group.length;
+    boundaries.add(end);
+  }
+  let offset = 0;
+  for (const line of lines) {
+    offset += line.length;
+    expect.soft(boundaries.has(offset), "Last breaks between groups: " + lines.join(" | ")).toBe(true);
+  }
+  const selected = await cell.evaluate(el => {
+    const selection = window.getSelection()!;
+    const range = document.createRange();
+    // Select the displayed number itself. Selecting the surrounding grid
+    // also copies the block boundary after the number on narrow screens.
+    range.selectNodeContents(el.firstElementChild ?? el);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    const text = selection.toString();
+    selection.removeAllRanges();
+    return text;
+  });
+  expect(selected).toBe(price);
 }
 
 async function checkAction(control: Locator) {
@@ -139,7 +174,7 @@ for (const theme of ["light", "dark"]) {
         const star = table.getByRole("button", { name: MARKET_SWITCH.addFavourite(pair) });
         const open = table.getByRole("button", { name: pair, exact: true });
         await expect(open).toHaveAccessibleName(pair);
-        const lines = await pairLines(open);
+        const lines = await textLines(open);
         expect(lines.join("")).toBe(pair);
         if (lines.length > 1) {
           expect.soft(lines.some(line => line.endsWith("/") || line.startsWith("/")),
@@ -155,6 +190,7 @@ for (const theme of ["light", "dark"]) {
         await checkAction(star);
         await expect(star).toHaveAttribute("aria-pressed", "false");
         await expect(search).toHaveValue("longasset");
+        await checkLast(cells.nth(1), ["9,", "007,", "199,", "254,", "740,", "993.", "000", "001"]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       });
     }
@@ -203,7 +239,7 @@ for (const theme of ["light", "dark"]) {
       for (const name of names) {
         const open = main.getByRole("button", { name, exact: true });
         const star = main.getByRole("button", { name: MARKET_SWITCH.addFavourite(name) });
-        const lines = await pairLines(open);
+        const lines = await textLines(open);
         expect(lines.join("")).toBe(name);
         if (name === "DOT/VQ") expect(lines).toEqual([name]);
         else if (lines.length > 1) {
@@ -218,5 +254,38 @@ for (const theme of ["light", "dark"]) {
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     });
+  }
+}
+
+for (const theme of ["light", "dark"]) {
+  for (const [width, text] of [[320, 100], [320, 200], [1280, 100], [1280, 200]]) {
+    for (const daily of [true, false]) {
+      test(`Markets Last after recovery ${daily ? "with" : "without"} daily data in ${theme} at ${width}px and ${text}% text`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 720 });
+        const samples = [
+          { name: "DOT/VQ", last: "0.5", groups: ["0.5"] },
+          { name: "SMALL/VQ", last: "0.000000000000000123", groups: ["0.", "000", "000", "000", "000", "000", "123"] },
+          { name: "EMPTY/VQ", last: null, groups: ["-"] },
+          { name: "ZERO/VQ", last: "0", groups: ["0"] },
+        ];
+        const markets = samples.map(({ name, last }, i) => ({ id: `local:${i + 1}-local:7`, name, last }));
+        await page.route("**/layout-markets", route => route.fulfill({ json: markets }));
+        await page.goto(`/e2e/layout/index.html?marketsList&recoverMarkets&connected&text=${text}${daily ? "" : "&noDaily"}`);
+        await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+        const table = page.getByRole("table", { name: TERMS.markets });
+        await page.getByRole("button", { name: MARKET_SWITCH.retry }).click();
+        await expect(table.getByRole("row")).toHaveCount(samples.length + 2);
+        await expect(table.getByRole("columnheader")).toHaveCount(daily ? 4 : 2);
+        await expect(table.getByRole("columnheader").nth(1)).toHaveText(D.last);
+        await page.evaluate(() => document.fonts.ready);
+        for (const { name, groups } of samples) {
+          const row = table.getByRole("row").filter({ has: page.getByRole("button", { name, exact: true }) });
+          const cell = row.getByRole("cell").nth(1);
+          await checkLast(cell, groups);
+          expect(await cell.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      });
+    }
   }
 }

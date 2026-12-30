@@ -61,6 +61,33 @@ describe("the markets list's 24-hour columns (issue #52)", () => {
     expect(screen.getAllByText("0.5")).toHaveLength(2);
   });
 
+  it.each([false, true])("keeps Last exact and breakable between digit groups with daily data %s", daily => {
+    const prices = [
+      { name: "Unit/VQ", last: "9007199254740993.000001", groups: ["9,", "007,", "199,", "254,", "740,", "993.", "000", "001"] },
+      { name: "Small/VQ", last: "0.0000001234", groups: ["0.", "000", "000", "123", "4"] },
+      { name: "Other/VQ", last: null, groups: [UNKNOWN_FIGURE] },
+    ];
+    data.list = prices.map(({ name, last }, i) => market("local:" + i, name, {
+      last, ...(daily ? { volume: 100, price_change_percent_num: 1 } : {}),
+    }));
+    open();
+    const rows = screen.getAllByRole("row");
+    expect(within(rows[0]).getAllByRole("columnheader")[1]).toHaveTextContent(DAY_FIGURES.last);
+    prices.forEach(({ name, groups }, i) => {
+      const row = within(rows[i + 1]);
+      expect(row.getByRole("button", { name })).toBeVisible();
+      const last = row.getAllByRole("cell")[1];
+      expect(last).toHaveAttribute("data-label", DAY_FIGURES.last);
+      expect(last.textContent).toBe(groups.join(""));
+      expect.soft(last).toHaveAccessibleName(groups.join(""));
+      // Narrow cells are grids with a generated label. Keep the entire price in one grid item.
+      expect.soft(last.childElementCount).toBe(1);
+      const nodes = Array.from(last.firstElementChild!.childNodes);
+      expect(nodes.map(n => n.nodeName)).toEqual(groups.flatMap((_, i) => i ? ["WBR", "#text"] : ["#text"]));
+      expect(nodes.filter(n => n.nodeType === Node.TEXT_NODE).map(n => n.textContent)).toEqual(groups);
+    });
+  });
+
   it("keeps both columns when the venue sends the figures, and a hyphen only for the market without them", () => {
     data.list = [
       market("a", "Unit/VQ", { volume: 1234, price_change_percent_num: 1.5 }),
