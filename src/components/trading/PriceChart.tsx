@@ -1,4 +1,4 @@
-import BigNumber from "bignumber.js";
+import { toFullPrecision } from "@/format/display";
 import { TRADE_VIEW } from "@/copy/tradeView";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
@@ -52,7 +52,7 @@ function CandleCloses({ bars, market, interval, quote, warning }: {
               return (
                 <div key={bar.time} className="flex flex-wrap justify-between gap-x-2 border-t border-border py-1">
                   <dt className="text-muted"><time dateTime={start}>{start.slice(0, 19).replace("T", " ")}</time></dt>
-                  <dd className="font-semibold">{new BigNumber(String(bar.close)).toFixed()} {quote}</dd>
+                  <dd className="font-semibold">{toFullPrecision(bar.close)} {quote}</dd>
                 </div>
               );
             })}

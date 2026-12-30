@@ -194,6 +194,9 @@ function useWarningSpace() {
           ...chartText,
           main.querySelector(".trade-actions + .trade-actions"),
           chart,
+          // When the open or closed price list extends below the viewport,
+          // still protect the plot if it fits beside the notice stack.
+          chart?.querySelector('[role="img"]:not(.invisible)'),
         );
       }
       avoid.push(market);
