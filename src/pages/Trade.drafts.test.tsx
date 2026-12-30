@@ -887,6 +887,32 @@ describe("Advanced order form essentials", () => {
     expect(state.place).not.toHaveBeenCalled();
   });
 
+  it("shows the complete unsent amount and unit when a keyboard share overflows the field", async () => {
+    state.freeQuote = "18014398509481987.400001";
+    openQuick(); await toPro();
+    await userEvent.type(screen.getByRole("textbox", { name: /Price/ }), "2");
+    const amount = screen.getByRole("textbox", { name: /Amount/ });
+    // Simulate a narrow entry. The browser suite covers real font and field widths.
+    Object.defineProperties(amount, {
+      clientWidth: { get: () => 120 },
+      scrollWidth: { get: () => Math.max(120, (amount as HTMLInputElement).value.length * 12) },
+    });
+    const all = screen.getByRole("button", { name: "100%" });
+    all.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(all).toHaveFocus();
+    expect(amount).toHaveValue("9007199254740993.7");
+    expect(screen.getByText("9007199254740993.7 PDEX", { exact: true })).toBeVisible();
+    expect(amount).toHaveAccessibleDescription(/9007199254740993\.7 PDEX/);
+    await userEvent.clear(amount);
+    await userEvent.type(amount, "3.1");
+    expect(screen.queryByText("9007199254740993.7 PDEX")).not.toBeInTheDocument();
+    expect(amount).toHaveValue("3.1");
+    expect(amount).toHaveFocus();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(state.place).not.toHaveBeenCalled();
+  });
+
   it("sizes a draft with each chip and slider and sends exact text only on explicit submit", async () => {
     state.freeQuote = "18014398509481987.400001";
     openQuick(); await toPro();
