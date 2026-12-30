@@ -270,6 +270,11 @@ describe("overflow at the edges of the price list", () => {
     expect(cue).toHaveTextContent(`More ${side} ${far}`);
     height = 528;
     act(notify);
+    // Keep the live region mounted and accessible so subsequent content
+    // changes can be announced even after the current levels fit.
+    expect(cue).toBeInTheDocument();
+    expect(cue).toBeEmptyDOMElement();
+    expect(cue).not.toHaveClass("empty:hidden");
     expect(screen.queryByText(/More (asks|bids)/)).toBeNull();
     height = 264;
     list.scrollTop = 0;

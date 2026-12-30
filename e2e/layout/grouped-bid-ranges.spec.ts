@@ -223,6 +223,7 @@ for (const [width, theme] of [[320, "light"], [1280, "dark"]] as const) {
       await expect(best).toBeInViewport();
       await expect(next).not.toBeInViewport();
       await expect.soft(below, step + "x hides a bid or range below the best bid").toBeVisible({ timeout: 500 });
+      await expect.soft(below).toBeInViewport({ ratio: 0.99, timeout: 500 });
       await expect(above).toHaveCount(0);
       await expect(main.getByText(/more asks (above|below)/i)).toHaveCount(0);
       await next.scrollIntoViewIfNeeded();
@@ -274,6 +275,7 @@ for (const [width, theme, text] of [[320, "dark", 100], [320, "light", 200], [12
     const lastAsk = main.getByRole("button", { name: TERMINAL.useAsk("320", "VQ"), exact: true });
     await expect(lastAsk).toBeFocused();
     await expect(lastAsk).toBeInViewport();
+    await expect.soft(main.getByText("More asks below", { exact: true })).toBeInViewport({ ratio: 0.99, timeout: 500 });
     await expect.soft(main.getByText("More asks below", { exact: true })).toBeVisible({ timeout: 500 });
     await expect(asksAbove).toHaveCount(0);
     await expect(price).toHaveValue("17");
@@ -283,6 +285,7 @@ for (const [width, theme, text] of [[320, "dark", 100], [320, "light", 200], [12
     await lastBid.click();
     await expect.soft(main.getByText("More bids above", { exact: true })).toBeVisible({ timeout: 500 });
     await expect(bidsBelow).toHaveCount(0);
+    await expect.soft(main.getByText("More bids above", { exact: true })).toBeInViewport({ ratio: 0.99, timeout: 500 });
     await expect(price).toHaveValue("10");
     await group.selectOption("100");
     await main.getByRole("button", { name: SHELL.tryAgain, exact: true }).click();
