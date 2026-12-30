@@ -7,6 +7,9 @@ import appConfig from "../../vite.config";
 export default defineConfig((env) => {
   const config = appConfig(env);
   const mocks = new Map([
+    ["@orderbook/core/hooks/useDepositRecovery", "providers"],
+    ["@orderbook/core/hooks/useLocalDepositLimit", "providers"],
+    ["@orderbook/core/providers/public/nativeApi", "providers"],
     ["@orderbook/core/providers/public/orderbookServiceProvider/useOrderbookService", "providers"],
     ["@/lib/chart/datafeed", "chart-provider"],
     ["@orderbook/core/hooks", "providers"],
