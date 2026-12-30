@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { afterEach, describe, it, expect, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { OrderbookSide } from "./OrderbookSide";
@@ -224,4 +224,64 @@ it.each(["up", "down"] as const)("keeps the %s price distinct from its inset key
     expect.soft(button).toHaveClass("trade-focus-inset", "focus-visible:outline");
     expect.soft(button).not.toHaveClass("focus-visible:ring-accent-2");
   }
+});
+
+describe("overflow at the edges of the price list", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ["up", "bids", 1, "below", "above"],
+    ["down", "asks", -1, "above", "below"],
+  ] as const)("shows the hidden side of %s on scroll, resize and refreshed rows", (tone, side, sign, near, far) => {
+    let content = 528;
+    let height = 264;
+    let notify = () => {};
+    const observe = vi.fn();
+    const disconnect = vi.fn();
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(update: () => void) { notify = update; }
+      observe = observe;
+      disconnect = disconnect;
+    });
+    vi.spyOn(Element.prototype, "clientHeight", "get").mockImplementation(() => height);
+    vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(() => content);
+    const onPick = vi.fn();
+    const { rerender, unmount } = render(<OrderbookSide rows={BIDS} tone={tone} onPick={onPick} />);
+    const row = screen.getAllByRole("button")[0];
+    const list = row.closest(".overflow-y-auto")!;
+    const cue = screen.getByText(`More ${side} ${near}`);
+    expect(cue).toBeVisible();
+    expect(cue.closest('[aria-live="polite"]')).not.toBeNull();
+    expect(list.contains(cue)).toBe(false);
+    expect(observe).toHaveBeenCalledWith(list);
+    expect(observe).toHaveBeenCalledWith(row.parentElement);
+
+    const scroll = (distance: number) => fireEvent.scroll(list, { target: { scrollTop: sign * distance } });
+    scroll(-12);
+    expect(cue).toHaveTextContent(`More ${side} ${near}`);
+    scroll(60);
+    expect(cue).toHaveTextContent(`More ${side} both ways`);
+    scroll(263.75);
+    expect(cue).toHaveTextContent(`More ${side} ${far}`);
+    scroll(280);
+    expect(cue).toHaveTextContent(`More ${side} ${far}`);
+    height = 528;
+    act(notify);
+    expect(screen.queryByText(/More (asks|bids)/)).toBeNull();
+    height = 264;
+    list.scrollTop = 0;
+    act(notify);
+    expect(screen.getByText(`More ${side} ${near}`)).toBeVisible();
+
+    content = 88;
+    rerender(<OrderbookSide rows={[["2", "1"], ["1", "1"]]} tone={tone} onPick={onPick} />);
+    act(notify);
+    expect(screen.queryByText(/More (asks|bids)/)).toBeNull();
+    expect(onPick).not.toHaveBeenCalled();
+    unmount();
+    expect(disconnect).toHaveBeenCalled();
+  });
 });
