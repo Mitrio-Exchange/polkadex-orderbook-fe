@@ -52,6 +52,7 @@ export function ConnectWallet() {
       open={!!connectExtension}
       onClose={() => onToogleConnectExtension(false)}
       title={C.title}
+      responsiveHeading
     >
       <ConnectFlow onClose={() => onToogleConnectExtension(false)} />
     </Modal>

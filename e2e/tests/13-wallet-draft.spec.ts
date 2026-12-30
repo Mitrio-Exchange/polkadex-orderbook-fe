@@ -3080,3 +3080,133 @@ for (const theme of ["light", "dark"]) {
     }
   }
 }
+
+for (const theme of ["light", "dark"]) {
+  test(`Markets wallet chooser keeps the title words together at 320px and 400% in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+    await page.goto("/markets");
+    await page.addStyleTag({ content: "html { font-size: 400% !important; }" });
+    const opener = page.getByRole("banner").getByRole("button", { name: TERMS.connectWallet, exact: true });
+    await opener.press("Enter");
+    const dialog = page.getByRole("dialog", { name: CONNECT_WALLET.title, exact: true });
+    const close = dialog.getByRole("button", { name: SHELL.close, exact: true });
+    await expect(dialog.getByRole("heading", { name: CONNECT_WALLET.getWallet })).toBeVisible();
+    await expect(close).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const view = await dialog.evaluate(el => {
+      const title = document.getElementById(el.getAttribute("aria-labelledby")!)!;
+      const walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      const lines = new Map<number, string>();
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const text = node.textContent ?? "";
+        for (let i = 0; i < text.length; i++) {
+          range.setStart(node, i);
+          range.setEnd(node, i + 1);
+          const y = Math.round(range.getBoundingClientRect().top);
+          lines.set(y, (lines.get(y) ?? "") + text[i]);
+        }
+      }
+      const box = title.getBoundingClientRect();
+      return {
+        words: Array.from(lines.values()).join(" ").trim().split(/\s+/),
+        font: parseFloat(getComputedStyle(title).fontSize),
+        fits: box.left >= 0 && box.right <= innerWidth && title.scrollWidth <= title.clientWidth + 1,
+      };
+    });
+    expect.soft(view.words, "whole words in the visible chooser name").toEqual(CONNECT_WALLET.title.split(" "));
+    expect.soft(view.font).toBeGreaterThanOrEqual(64);
+    expect.soft(view.fits).toBe(true);
+    const target = (await close.boundingBox())!;
+    expect.soft(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(44);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(opener).toBeFocused();
+  });
+}
+
+for (const theme of ["light", "dark"]) {
+  for (const [width, text] of [[320, 100], [320, 200], [320, 400], [375, 400], [768, 400], [1280, 100], [1280, 200], [1280, 400]]) {
+    test(`Markets wallet chooser keeps guidance and discovered wallets reachable in ${theme} at ${width}px and ${text}%`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+      await page.goto("/markets");
+      await page.addStyleTag({ content: `html { font-size: ${text}% !important; }` });
+      const opener = page.getByRole("main").getByRole("button", { name: TERMS.connectWallet, exact: true });
+      await opener.press("Enter");
+      const dialog = page.getByRole("dialog", { name: CONNECT_WALLET.title, exact: true });
+      const close = dialog.getByRole("button", { name: SHELL.close, exact: true });
+      const retry = dialog.getByRole("button", { name: CONNECT_WALLET.recheck, exact: true });
+      await expect(retry).toBeVisible();
+      await dialog.evaluate(async el => {
+        await document.fonts.ready;
+        await Promise.all(el.getAnimations().map(a => a.finished));
+      });
+      const inspect = async () => {
+        await expect(dialog).toHaveAccessibleName(CONNECT_WALLET.title);
+        const layout = await close.evaluate(el => {
+          const panel = el.closest('[role="dialog"]')!;
+          const title = document.getElementById(panel.getAttribute("aria-labelledby")!)!;
+          const box = title.getBoundingClientRect();
+          const target = el.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(title);
+          const rows = new Set(Array.from(range.getClientRects()).filter(r => r.width).map(r => Math.round(r.top)));
+          return {
+            font: parseFloat(getComputedStyle(title).fontSize),
+            lines: rows.size,
+            separate: box.right <= target.left || box.top >= target.bottom,
+            target: Math.min(target.width, target.height),
+            fits: title.scrollWidth <= title.clientWidth + 1 && panel.scrollWidth <= panel.clientWidth + 1 &&
+              panel.parentElement!.scrollWidth <= panel.parentElement!.clientWidth + 1,
+          };
+        });
+        expect.soft(layout.font).toBeGreaterThanOrEqual(16 * text / 100);
+        expect.soft(layout.lines, "at most one line per word").toBeLessThanOrEqual(2);
+        expect.soft(layout.separate && layout.fits, "title, Close and panel").toBe(true);
+        expect.soft(layout.target).toBeGreaterThanOrEqual(44);
+        const items = dialog.locator("a[href], button");
+        for (const item of await items.all()) {
+          const result = await item.evaluate(el => {
+            el.scrollIntoView({ block: "center", behavior: "instant" });
+            const r = el.getBoundingClientRect();
+            return r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= innerWidth &&
+              el.scrollWidth <= el.clientWidth + 1 && el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+          });
+          expect.soft(result, (await item.innerText()).slice(0, 40)).toBe(true);
+        }
+      };
+      await inspect();
+      await close.focus();
+      await page.keyboard.press("Shift+Tab");
+      expect(await dialog.evaluate(el => el.contains(document.activeElement))).toBe(true);
+      await page.keyboard.press("Tab");
+      await expect(close).toBeFocused();
+      await retry.press("Enter");
+      await expect(dialog.getByText(CONNECT_WALLET.notFound)).toBeVisible();
+      await retry.evaluate(el => el.addEventListener("click", () => {
+        Object.assign(window, { injectedWeb3: { talisman: { enable: async () => {
+          document.documentElement.dataset.unexpectedWalletRequest = "true";
+          throw new Error("Reading the chooser must not request accounts");
+        } } } });
+      }, { once: true, capture: true }));
+      await retry.press("Enter");
+      const found = dialog.locator('[data-extension="talisman"]');
+      await expect(found).toBeEnabled();
+      await expect(found).toBeFocused();
+      await expect(found).toHaveAccessibleDescription(CONNECT_WALLET.detected);
+      await inspect();
+      await expect(page.locator("html")).not.toHaveAttribute("data-unexpected-wallet-request", "true");
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await expect(opener).toBeFocused();
+    });
+  }
+}
