@@ -291,12 +291,12 @@ function BridgeForm({
 
       <Field label={B.coin}>
         {/* A native select keeps the platform picker but cannot wrap its closed value. */}
-        <span className="relative flex items-center gap-[8px] min-h-[44px] px-[12px] py-[10px] bg-surface-2 border border-border rounded-xl focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-text">
-          <span aria-hidden="true" className="min-w-0 flex-1 text-sm font-semibold [overflow-wrap:anywhere]">
+        <span className="relative flex items-center gap-[4px] min-h-[46px] pl-[6px] pr-[2px] sm:px-[12px] py-[10px] bg-surface-2 border border-border rounded-xl focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-text">
+          <span aria-hidden="true" className="min-w-0 flex-1 text-sm leading-[1.25] font-semibold [overflow-wrap:anywhere]">
             {coinLabel(token)}
           </span>
-          <RiArrowDownSLine aria-hidden="true" className="w-[20px] h-[20px] shrink-0" />
-          <Select className="absolute inset-0 h-full !p-0 opacity-0 cursor-pointer"
+          <RiArrowDownSLine aria-hidden="true" className="w-[16px] h-[16px] shrink-0" />
+          <Select className="absolute inset-0 h-full !p-0 opacity-0 cursor-pointer scroll-mb-[calc(40dvh+1.5rem+6px)] md:scroll-mb-[6px] md:scroll-mt-[min(45dvh,calc(6rem+6px))]"
             value={tokenId} onChange={(e) => setTokenId(e.target.value)}>
             {TOKENS.map((t) => <option key={t.id} value={t.id}>{coinLabel(t)}</option>)}
           </Select>
