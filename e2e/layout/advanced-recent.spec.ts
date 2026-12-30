@@ -130,6 +130,8 @@ for (const theme of ["light", "dark"]) {
             return el.contains(document.elementFromPoint(box.x + box.width / 2, box.top + 1));
           });
           expect.soft(top, "top of focus outline clear of the site header").toBe(true);
+          await expect(headings.first()).toBeInViewport({ ratio: 0.99 });
+          await expect(headings.last()).toBeInViewport({ ratio: 0.99 });
           const pair = table.getByRole("row").nth(key === "Home" ? 1 : 20).getByRole("cell");
           for (const i of [0, 1]) {
             await expect.soft(pair.nth(i)).toBeInViewport({ ratio: 0.99, timeout: 500 });
