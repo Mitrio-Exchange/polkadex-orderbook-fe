@@ -1,5 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { TERMINAL } from "../../src/copy/terminal";
+import { TERMS } from "../../src/copy/terms";
 import { TRADE_VIEW } from "../../src/copy/tradeView";
 
 test.use({ reducedMotion: "reduce" });
@@ -98,3 +99,114 @@ for (const theme of ["light", "dark"]) {
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 }
+
+async function checkAction(button: Locator, text: number, shortPair: boolean) {
+  const view = await button.evaluate(el => {
+    const box = el.getBoundingClientRect();
+    const range = document.createRange();
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const lines: number[] = [];
+    let contained = true;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      for (let i = 0; i < node.textContent!.length; i++) {
+        range.setStart(node, i);
+        range.setEnd(node, i + 1);
+        const glyph = range.getBoundingClientRect();
+        if (node.textContent![i].trim()) {
+          contained &&= glyph.width > 0 && glyph.left >= box.left - 1 && glyph.right <= box.right + 1 &&
+            glyph.top >= box.top - 1 && glyph.bottom <= box.bottom + 1;
+        }
+        lines.push(Math.round(glyph.top));
+      }
+    }
+    return {
+      contained, size: Math.min(box.width, box.height), font: parseFloat(getComputedStyle(el).fontSize),
+      fits: box.left >= 0 && box.right <= innerWidth && el.scrollWidth <= el.clientWidth &&
+        document.documentElement.scrollWidth <= innerWidth,
+      broken: Array.from(el.textContent!.matchAll(/\S+/g)).filter(word =>
+        new Set(lines.slice(word.index, word.index + word[0].length)).size > 1).map(word => word[0]),
+    };
+  });
+  const name = await button.innerText();
+  expect.soft(view.contained && view.fits, name).toBe(true);
+  expect.soft(view.size, name).toBeGreaterThanOrEqual(44);
+  expect.soft(view.font, name).toBeGreaterThanOrEqual(14 * text / 100);
+  expect.soft(view.broken.filter(word => shortPair || !word.includes("/")), name).toEqual([]);
+}
+
+test.describe("Market cancellation review", () => {
+  test.use({ hasTouch: true });
+  for (const theme of ["light", "dark"]) {
+    for (const warning of [false, true]) {
+      test(`keeps the scope and returns focus in ${theme} with warning ${warning}`, async ({ page }) => {
+        for (const pair of ["Unit/VQ", "LONGASSETNAME/LONGQUOTENAME"]) {
+          const short = pair === "Unit/VQ";
+          await page.goto(`/e2e/layout/index.html?marketCancel&connected${short ? "" : "&longMarket"}${warning ? "&blockedCancel" : ""}`);
+          await page.evaluate(theme => document.documentElement.dataset.theme = theme, theme);
+          const action = { name: TERMINAL.marketCancel(pair), exact: true };
+          const trigger = page.getByRole("button", action);
+          await page.evaluate(() => document.fonts.ready);
+          for (const width of [320, 1280]) {
+            await page.setViewportSize({ width, height: width === 320 ? 568 : 720 });
+            for (const text of [100, 200, 400]) {
+              await page.evaluate(size => document.documentElement.style.fontSize = size + "%", text);
+              await trigger.focus();
+              await expect(trigger).toHaveText(action.name);
+              await checkAction(trigger, text, short);
+              if (warning) await expect(trigger).toHaveAccessibleDescription(await page.getByRole("alert").innerText());
+              else await expect(trigger).not.toHaveAttribute("aria-describedby", /.+/);
+              await expect(page.getByRole("dialog")).toHaveCount(0);
+              if (width === 320) await trigger.tap();
+              else await page.keyboard.press("Enter");
+              const review = page.getByRole("dialog", { name: TRADE_VIEW.cancelWaiting });
+              await expect(review).toBeFocused();
+              const confirm = review.getByRole("button", action);
+              await expect(confirm).toHaveAccessibleDescription(
+                [TERMINAL.marketCount(1, pair), TERMINAL.marketScope, TRADE_VIEW.losePlace].join(" "),
+              );
+              await checkAction(confirm, text, short);
+              const keep = review.getByRole("button", { name: TERMINAL.keep });
+              await checkAction(keep, text, true);
+              expect.soft(await review.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+              if (width === 320) await keep.tap();
+              else await page.keyboard.press("Escape");
+              await expect(review).toHaveCount(0);
+              await expect(trigger).toBeFocused();
+            }
+          }
+        }
+      });
+    }
+
+    test(`distinguishes the market from all markets in Advanced in ${theme}`, async ({ page }) => {
+      await page.goto("/e2e/layout/index.html?connected&advancedWaiting&text=400");
+      await page.evaluate(theme => document.documentElement.dataset.theme = theme, theme);
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+      const trigger = main.getByRole("button", { name: TERMINAL.marketCancel("Unit/VQ"), exact: true });
+      const all = main.getByRole("button", { name: TERMINAL.bulk(1), exact: true });
+      await page.evaluate(() => document.fonts.ready);
+      for (const width of [320, 1024, 1280]) {
+        await page.setViewportSize({ width, height: 720 });
+        await all.focus();
+        await page.keyboard.press("Shift+Tab");
+        await expect(trigger).toBeFocused();
+        await checkAction(trigger, 400, true);
+        const focus = await trigger.evaluate(el => {
+          const css = getComputedStyle(el);
+          const r = el.getBoundingClientRect();
+          return css.outlineStyle === "solid" && parseFloat(css.outlineWidth) >= 2 &&
+            [r.top + 2, r.bottom - 2].every(y => el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+        });
+        expect.soft(focus, String(width)).toBe(true);
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await page.keyboard.press("Enter");
+        const dialog = page.getByRole("dialog", { name: TRADE_VIEW.cancelWaiting });
+        await expect(dialog.getByText(TERMINAL.marketCount(1, "Unit/VQ"), { exact: true })).toBeVisible();
+        await expect(dialog.getByRole("button", { name: TERMINAL.bulk(1) })).toHaveCount(0);
+        await page.keyboard.press("Escape");
+        await expect(trigger).toBeFocused();
+      }
+    });
+  }
+});
