@@ -92,7 +92,9 @@ export function Markets() {
   const emptyText = all.length ? MARKET_SWITCH.noMatch : HOME.noMarkets;
 
   return (
-    <Page className="max-md:px-[16px] [overflow-wrap:anywhere]">
+    // Markets takes just under 4em. At very large text use up to 8px
+    // of each phone gutter before breaking the title across balanced lines.
+    <Page className="max-md:px-[16px] [overflow-wrap:anywhere] [&_h1]:[text-wrap:balance] [&_h1]:break-all max-md:[&_h1]:mx-[clamp(-8px,50%_-_2em,0px)]">
       {/*
         Markets is the app's front door (AD-15). It is one of only two routes
         that work without a wallet, so an arriving visitor sees real prices
