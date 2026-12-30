@@ -36,6 +36,8 @@ import {
 const NETWORK_STORAGE_KEY = "mm.faucet.network";
 const ADDRESS_FIELD_ID = "faucet-wallet-address";
 const ACTION_ID = "faucet-primary-action";
+// Allow for the phone navigation, wrapped desktop header and keyboard outline.
+const focusSpace = "scroll-mt-[5px] scroll-mb-[calc(40dvh+5px)] md:scroll-mb-[5px] md:scroll-mt-[min(40dvh,calc(6rem+5px))]";
 const TOKEN_FIELD_ID = "faucet-token";
 
 /**
@@ -134,10 +136,7 @@ function DestinationReview({ address }: { address: string }) {
       // stays clipped. Leave pointer users and manual scrolling alone.
       const action = document.activeElement;
       if (action?.id === ACTION_ID && action.matches(":focus-visible:not(:active)")) {
-        const box = action.getBoundingClientRect();
-        if (box.top < 0 || box.bottom > window.innerHeight) {
-          action.scrollIntoView({ block: "center", behavior: "instant" });
-        }
+        action.scrollIntoView({ block: "nearest", behavior: "instant" });
       }
     });
     observer?.observe(field);
@@ -374,7 +373,7 @@ function FaucetForm() {
 
         <Field label={FAUCET.address(network.name)}>
           <Input
-            className="!px-[12px] min-w-0 text-ellipsis focus:text-clip"
+            className={`${focusSpace} !px-[12px] min-w-0 text-ellipsis focus:text-clip`}
             disabled={submitting}
             id={ADDRESS_FIELD_ID}
             aria-invalid={showError || undefined}
@@ -408,7 +407,7 @@ function FaucetForm() {
         id={ACTION_ID}
         full
         size="lg"
-        className="!px-[12px] flex-wrap min-h-[44px]"
+        className={`${focusSpace} !px-[12px] flex-wrap min-h-[44px]`}
         type="button"
         disabled={!submitting && action.kind === "blocked"}
         aria-busy={submitting || undefined}
