@@ -152,7 +152,10 @@ test.describe("Bridge coin identity", () => {
           await expect(coin).toBeFocused();
           expect.soft(await coin.evaluate(el => [el, el.parentElement!].some(node => {
             const style = getComputedStyle(node);
-            return style.outlineStyle !== "none" && parseFloat(style.outlineWidth) >= 2;
+            return node.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+              style.outlineStyle === "solid" && style.outlineColor === style.color &&
+              style.outlineColor !== "rgba(0, 0, 0, 0)" && parseFloat(style.outlineWidth) >= 2 &&
+              parseFloat(style.outlineOffset) >= 2;
           })), "visible keyboard outline").toBe(true);
           const caption = main.getByText(B.coin, { exact: true });
           expect.soft(await caption.evaluate(el => {
@@ -161,7 +164,7 @@ test.describe("Bridge coin identity", () => {
           }), `Coin caption visible at ${size}%`).toBe(true);
           const check = async (id: string, name: string) => {
             await expect(coin).toHaveValue(id);
-            await expect(coin).toHaveAccessibleName("Coin");
+            await expect(coin).toHaveAccessibleName(B.coin);
             await expect(coin.getByRole("option", { selected: true })).toHaveText(name);
             const edges = await coin.evaluate(el => {
               if (document.activeElement !== el) return "inactive";
