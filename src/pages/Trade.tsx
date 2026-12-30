@@ -1019,18 +1019,20 @@ function OrdersPanel({ market }: { market: any }) {
   const cancellable = rows.map(o => ({ orderId: o.orderId, market: marketId(o.market), status: o.status }));
   return (
     <Card className="flex flex-col min-h-[160px]">
-      <div className="px-3 py-2 border-b border-border flex flex-wrap items-center justify-between gap-3">
-        <Tabs
-          className="advanced-choices"
-          value={tab}
-          onChange={setTab}
-          items={[
-            { value: "open", label: TERMINAL.waitingTrades },
-            { value: "orders", label: TERMINAL.orderHistory },
-            { value: "trades", label: TERMINAL.tradeHistory },
-            { value: "balances", label: TERMS.funds },
-          ]}
-        />
+      <div className="px-[min(0.75rem,16px)] py-2 border-b border-border flex flex-wrap items-center justify-between gap-3">
+        <div role="group" aria-label={HISTORY.lists} className="min-w-0 max-w-full">
+          <Tabs
+            className="advanced-choices advanced-history"
+            value={tab}
+            onChange={setTab}
+            items={[
+              { value: "open", label: TERMINAL.waitingTrades },
+              { value: "orders", label: TERMINAL.orderHistory },
+              { value: "trades", label: TERMINAL.tradeHistory },
+              { value: "balances", label: TERMS.funds },
+            ]}
+          />
+        </div>
         {tab === "open" && <>
           <CancelAllOrdersButton orders={cancellable} market={market.id} marketLabel={market.name} />
           <AllMarketsCancel count={count} />
