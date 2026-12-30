@@ -402,3 +402,40 @@ test.describe("Test coins destination touch", () => {
     });
   }
 });
+
+test("Test coins destination focus clears sticky navigation on Tab and zoom", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("/e2e/layout/index.html?testCoins&text=200");
+  const main = page.getByRole("main");
+  // Reserve AppShell's maximum phone bar, as in advanced-waiting.spec.ts.
+  await main.evaluate(el => {
+    const bar = document.createElement("nav");
+    bar.className = "md:hidden";
+    bar.style.cssText = "position:sticky;bottom:0;z-index:20;height:40dvh;flex-shrink:0;background:var(--bg)";
+    el.after(bar);
+  });
+  await page.evaluate(() => document.fonts.ready);
+  await main.getByRole("combobox", { name: FAUCET.network }).selectOption("sepolia");
+  await main.getByRole("combobox", { name: FAUCET.coin }).selectOption("USDC");
+  const address = main.getByRole("textbox");
+  const action = main.getByRole("button");
+  const clear = async (field: typeof action) => {
+    await expect(field).toBeFocused();
+    await expect.soft.poll(() => field.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      const x = box.left + box.width / 2;
+      return [box.top - 4, box.top + box.height / 2, box.bottom + 4].every(y =>
+        y >= 0 && y < innerHeight && !document.elementFromPoint(x, y)?.closest("nav, header"));
+    }), { timeout: 900 }).toBe(true);
+  };
+  await address.fill("0x" + "aB13".repeat(10));
+  for (const size of [200, 400, 100]) {
+    await page.evaluate(text => document.documentElement.style.fontSize = text + "%", size);
+    await page.keyboard.press("Tab");
+    await clear(action);
+    await page.evaluate(text => document.documentElement.style.fontSize = text + "%", size === 400 ? 200 : 400);
+    await clear(action);
+    await page.keyboard.press("Shift+Tab");
+    await clear(address);
+  }
+});
