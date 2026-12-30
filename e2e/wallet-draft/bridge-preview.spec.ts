@@ -1,3 +1,4 @@
+import { BRIDGE as B } from "../../src/copy/bridge";
 import { expect, test } from "@playwright/test";
 
 test("a signed-out trader can check both bridge routes without connecting or sending", async ({ page }) => {
@@ -88,7 +89,7 @@ for (const theme of ["light", "dark"]) {
     await page.routeWebSocket(/^wss?:/, () => {});
     await page.goto("/wallet/bridge");
     const main = page.getByRole("main");
-    const coin = main.getByRole("combobox", { name: "Coin", exact: true });
+    const coin = main.getByRole("combobox", { name: B.coin, exact: true });
     await expect(coin).toBeVisible();
     await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
     await page.evaluate(() => document.fonts.ready);
@@ -122,8 +123,8 @@ for (const theme of ["light", "dark"]) {
     });
     expect.soft(view.required, "full selected name fits without opening the list").toBeLessThanOrEqual(view.available + 1);
     await page.keyboard.press("Tab");
-    await expect(main.getByRole("textbox", { name: "Amount" })).toBeFocused();
-    await expect(main.getByRole("status").filter({ hasText: "Sending is turned off." })).toBeVisible();
+    await expect(main.getByRole("textbox", { name: B.amount })).toBeFocused();
+    await expect(main.getByRole("status").filter({ hasText: B.preview })).toBeVisible();
   });
 }
 
@@ -138,10 +139,10 @@ test.describe("Bridge coin identity", () => {
         await page.routeWebSocket(/^wss?:/, () => {});
         await page.goto("/wallet/bridge?coinChoices=1");
         const main = page.getByRole("main");
-        const swap = main.getByRole("button", { name: "Swap direction" });
-        const coin = main.getByRole("combobox", { name: "Coin", exact: true });
-        const amount = main.getByRole("textbox", { name: "Amount" });
-        await expect(main.getByRole("status").filter({ hasText: "Sending is turned off." })).toBeVisible();
+        const swap = main.getByRole("button", { name: B.swap });
+        const coin = main.getByRole("combobox", { name: B.coin, exact: true });
+        const amount = main.getByRole("textbox", { name: B.amount });
+        await expect(main.getByRole("status").filter({ hasText: B.preview })).toBeVisible();
         await expect(coin).toHaveValue("weth");
         await page.evaluate(() => document.fonts.ready);
         for (const size of [100, 200, 400]) {
@@ -153,6 +154,11 @@ test.describe("Bridge coin identity", () => {
             const style = getComputedStyle(node);
             return style.outlineStyle !== "none" && parseFloat(style.outlineWidth) >= 2;
           })), "visible keyboard outline").toBe(true);
+          const caption = main.getByText(B.coin, { exact: true });
+          expect.soft(await caption.evaluate(el => {
+            const r = el.getBoundingClientRect();
+            return el.contains(document.elementFromPoint(r.x + 1, r.top + 1));
+          }), `Coin caption visible at ${size}%`).toBe(true);
           const check = async (id: string, name: string) => {
             await expect(coin).toHaveValue(id);
             await expect(coin).toHaveAccessibleName("Coin");
