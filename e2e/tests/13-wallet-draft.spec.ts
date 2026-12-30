@@ -2360,6 +2360,16 @@ for (const [side, theme] of [["buy", "light"], ["sell", "dark"]]) {
     expect(before.length).toBeGreaterThan(1);
     expect.soft(before.filter(line => !line.readable), "covered lines of the selected duration").toEqual([]);
     await expect(duration).toBeFocused();
+    // Font metrics vary across operating systems. Exercise the five-line
+    // height seen on hosted Chromium even with a more compact local font.
+    const helpBox = await explanation.evaluate(async el => {
+      el.style.minHeight = "5rem";
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      return el.getBoundingClientRect().bottom;
+    });
+    expect.soft((await notice.boundingBox())!.y, "five-line duration remains clear").toBeGreaterThanOrEqual(helpBox);
+    await explanation.evaluate(el => el.style.removeProperty("min-height"));
     // Tab to Post only before dismissing. The checkbox can be inside
     // the viewport but still hidden behind the sticky navigation.
     const post = form.getByRole("checkbox", { name: ORDER_OPTIONS.postOnly });

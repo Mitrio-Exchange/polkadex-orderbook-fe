@@ -868,3 +868,37 @@ it("reserves the live heights of all visible messages after text and width chang
     host.remove();
   }
 });
+
+it("fits the notice below a five-line duration explanation just above phone navigation", () => {
+  const host = document.createElement("div");
+  host.dataset.noticeHost = "";
+  const card = document.createElement("li");
+  card.dataset.sonnerToast = "";
+  card.dataset.front = "true";
+  host.append(card);
+  document.body.append(host);
+  try {
+    render(<MemoryRouter><AppShell /></MemoryRouter>);
+    const side = document.createElement("fieldset");
+    side.dataset.side = "Bid";
+    const price = document.createElement("label");
+    const control = document.createElement("select");
+    const help = document.createElement("p");
+    help.dataset.orderHelp = "duration";
+    side.append(price, control, help);
+    screen.getByRole("main").append(side);
+    const rect = (el: Element, y: number, height: number) =>
+      vi.spyOn(el, "getBoundingClientRect").mockReturnValue(new DOMRect(16, y, 288, height));
+    rect(card, 16, 75);
+    rect(price, 72, 130);
+    rect(control, 226, 138);
+    rect(help, 380, 160);
+    rect(screen.getByRole("navigation", { name: HOME.mainPages }), 619, innerHeight - 619);
+    control.focus();
+    const top = parseFloat(host.style.getPropertyValue("--notice-top"));
+    expect.soft(top).toBeGreaterThanOrEqual(542);
+    expect.soft(top + 75).toBeLessThanOrEqual(617);
+  } finally {
+    host.remove();
+  }
+});
