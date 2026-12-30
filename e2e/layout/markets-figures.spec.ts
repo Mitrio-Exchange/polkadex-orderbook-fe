@@ -7,6 +7,25 @@ import { TERMINAL } from "../../src/copy/terminal";
 
 test.use({ reducedMotion: "reduce" });
 
+async function pairLines(open: Locator) {
+  return open.evaluate(button => {
+    // Read actual line breaks across text nodes without depending on the markup.
+    const rows = new Map<number, string>();
+    const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.textContent!;
+      for (let i = 0; i < text.length; i++) {
+        range.setStart(node, i);
+        range.setEnd(node, i + 1);
+        const { top } = range.getBoundingClientRect();
+        rows.set(top, (rows.get(top) ?? "") + text[i]);
+      }
+    }
+    return [...rows.values()];
+  });
+}
+
 async function checkAction(control: Locator) {
   await expect(control).toBeFocused();
   const focus = await control.evaluate(button => {
@@ -119,6 +138,15 @@ for (const theme of ["light", "dark"]) {
         }
         const star = table.getByRole("button", { name: MARKET_SWITCH.addFavourite(pair) });
         const open = table.getByRole("button", { name: pair, exact: true });
+        await expect(open).toHaveAccessibleName(pair);
+        const lines = await pairLines(open);
+        expect(lines.join("")).toBe(pair);
+        if (lines.length > 1) {
+          expect.soft(lines.some(line => line.endsWith("/") || line.startsWith("/")),
+            "separate the two symbols when the pair wraps: " + lines.join(" | ")).toBe(true);
+          expect.soft(lines.filter(line => line.replace("/", "").length < 2),
+            "avoid isolated letters or a lone separator: " + lines.join(" | ")).toEqual([]);
+        }
         await page.keyboard.press("Tab");
         await checkAction(star);
         await page.keyboard.press("Tab");
@@ -155,6 +183,40 @@ for (const theme of ["light", "dark"]) {
       await checkAction(main.getByRole("button", { name: markets[7].name, exact: true }));
       await page.keyboard.press("Shift+Tab");
       await checkAction(main.getByRole("button", { name: MARKET_SWITCH.addFavourite(markets[7].name) }));
+    });
+  }
+}
+
+for (const theme of ["light", "dark"]) {
+  for (const [width, text] of [[320, 100], [320, 200], [1280, 100], [1280, 200]]) {
+    test(`Markets pair names after retry in ${theme} at ${width}px and ${text}% text`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      const names = ["DOT/VQ", "WWWWWWWWWWWWW/WIDEQUOTENAME"];
+      const markets = names.map((name, i) => ({ id: `local:${i + 1}-local:7`, name, last: "0.5" }));
+      await page.route("**/layout-markets", route => route.fulfill({ json: markets }));
+      await page.goto(`/e2e/layout/index.html?marketsList&recoverMarkets&connected&text=${text}`);
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: MARKET_SWITCH.retry }).click();
+      await expect(main.getByRole("row")).toHaveCount(4);
+      await page.evaluate(() => document.fonts.ready);
+      for (const name of names) {
+        const open = main.getByRole("button", { name, exact: true });
+        const star = main.getByRole("button", { name: MARKET_SWITCH.addFavourite(name) });
+        const lines = await pairLines(open);
+        expect(lines.join("")).toBe(name);
+        if (name === "DOT/VQ") expect(lines).toEqual([name]);
+        else if (lines.length > 1) {
+          expect.soft(lines.some(line => line.endsWith("/")), lines.join(" | ")).toBe(true);
+          expect.soft(lines.every(line => line.replace("/", "").length >= 2), lines.join(" | ")).toBe(true);
+        }
+        const a = (await star.boundingBox())!;
+        const b = (await open.boundingBox())!;
+        expect(a.x + a.width).toBeLessThanOrEqual(b.x);
+        expect(Math.min(a.width, a.height, b.width, b.height)).toBeGreaterThanOrEqual(44);
+        expect(await open.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     });
   }
 }

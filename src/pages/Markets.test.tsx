@@ -211,6 +211,47 @@ it("keeps a pair with a blank display name searchable and its actions named", as
   expect(screen.getByRole("button", { name: "Add local:1-local:7 to favourites" })).toBeVisible();
 });
 
+it.each(["keyboard", "pointer"])("keeps searchable symbols in one named market action by %s", async method => {
+  const pair = "LONGASSETNAME/LONGQUOTENAME";
+  data.list = [market("a", "Other/VQ", {}), market("local:7-local:9", pair, {})];
+  render(<MemoryRouter initialEntries={["/markets"]}>
+    <Routes>
+      <Route path="/markets" element={<Markets />} />
+      <Route path="/trading/local:7-local:9" element={<p>Selected market</p>} />
+    </Routes>
+  </MemoryRouter>);
+  await userEvent.type(screen.getByRole("textbox"), "name/longquote");
+  expect(screen.queryByRole("button", { name: "Other/VQ" })).not.toBeInTheDocument();
+  const star = screen.getByRole("button", { name: MARKET_SWITCH.addFavourite(pair) });
+  const select = screen.getByRole("button", { name: pair });
+  expect(select.textContent).toBe(pair);
+  const base = within(select).getByText("LONGASSETNAME/");
+  const quote = within(select).getByText("LONGQUOTENAME");
+  if (method === "keyboard") {
+    star.focus();
+    await userEvent.keyboard(" ");
+    await userEvent.tab();
+    expect(select).toHaveFocus();
+  } else {
+    await userEvent.click(star);
+  }
+  expect(data.toggle).toHaveBeenCalledWith("local:7-local:9");
+  expect(base).toBeVisible();
+  expect(quote).toBeVisible();
+  if (method === "keyboard") await userEvent.keyboard("{Enter}");
+  else await userEvent.click(quote);
+  expect(screen.getByText("Selected market")).toBeVisible();
+  expect(data.toggle).toHaveBeenCalledTimes(1);
+});
+
+it.each(["/USD", "TOKEN/", "A/B/C"])("preserves the whole non-pair label %s", name => {
+  data.list = [market("a", name, {})];
+  open();
+  const select = screen.getByRole("button", { name });
+  expect(select.textContent).toBe(name);
+  expect(select).toHaveTextContent(name);
+});
+
 it("keeps separate touch targets for favouriting and opening a pair", () => {
   data.list = [market("a", "Unit/VQ", {})];
   open();
