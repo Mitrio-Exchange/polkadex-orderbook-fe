@@ -148,3 +148,10 @@ it("keeps the retired link and focus pink out of Simple trade", () => {
   expect(files).toContain("../features/simpleTrade/SimpleTrade.tsx");
   expect(files.filter(name => SOURCES[name].includes("accent-2"))).toEqual([]);
 });
+
+it("keeps the old hover pink out of Markets and Advanced controls", () => {
+  const files = Object.keys(SOURCES).filter(name =>
+    name.startsWith("../components/trading/") || /^\.\.\/pages\/(Markets|Swap|Trade)\.tsx$/.test(name));
+  expect(files).toEqual(expect.arrayContaining(["../pages/Trade.tsx", "../components/trading/OrderbookSide.tsx"]));
+  expect(files.filter(name => SOURCES[name].includes("accent-2"))).toEqual([]);
+});

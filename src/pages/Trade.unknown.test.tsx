@@ -124,3 +124,11 @@ describe("Trade on a market that does not exist", () => {
     expect(screen.queryByText(marketUnavailableMessage("ETHUSDT"))).toBeNull();
   });
 });
+
+it("keeps the missing market recovery link recognisable without colour", () => {
+  marketsLoading = false;
+  renderAt("/trading/ETHUSDT");
+  const link = screen.getByRole("link", { name: /browse markets/i });
+  expect(link).toHaveAttribute("href", "/markets");
+  expect(link).toHaveClass("text-text", "underline", "min-h-[44px]");
+});

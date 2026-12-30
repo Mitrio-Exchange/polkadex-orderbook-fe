@@ -216,3 +216,12 @@ describe("exact book sizes", () => {
     expect(screen.getByRole("button").lastElementChild?.textContent).toBe(shown);
   });
 });
+
+it.each(["up", "down"] as const)("keeps the %s price distinct from its inset keyboard outline", tone => {
+  render(<OrderbookSide rows={BIDS} tone={tone} onPick={vi.fn()} />);
+  for (const button of screen.getAllByRole("button")) {
+    expect(button.querySelector(".text-" + tone)).toBeVisible();
+    expect.soft(button).toHaveClass("trade-focus-inset", "focus-visible:outline");
+    expect.soft(button).not.toHaveClass("focus-visible:ring-accent-2");
+  }
+});

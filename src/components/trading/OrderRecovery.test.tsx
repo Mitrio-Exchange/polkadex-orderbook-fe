@@ -264,3 +264,11 @@ describe("an unresolved trade after reopening the app", () => {
     expect(view.container).toBeEmptyDOMElement();
   });
 });
+
+it("underlines the saved trade history route without relying on pink", () => {
+  state.attempt = pending;
+  open();
+  const history = screen.getByRole("link", { name: T.history });
+  expect(history).toHaveClass("text-text", "underline", "min-h-[44px]");
+  expect(state.check).not.toHaveBeenCalled();
+});

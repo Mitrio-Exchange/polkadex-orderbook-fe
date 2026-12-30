@@ -408,3 +408,11 @@ describe("the unlock gate", () => {
     expect(mutateAsync).not.toHaveBeenCalled();
   });
 });
+
+it("keeps a live cancel action in the text colour through hover", () => {
+  render(<CancelOrderButton order={{ orderId: "61", market: "PDEX-2", status: "OPEN" }} />);
+  const button = screen.getByRole("button");
+  expect(button).toBeEnabled();
+  expect.soft(button).toHaveClass("text-text", "underline");
+  expect.soft(button).not.toHaveClass("hover:text-failure");
+});
