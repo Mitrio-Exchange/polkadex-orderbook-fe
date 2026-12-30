@@ -1076,3 +1076,22 @@ it.each(["add", "withdraw"])("directs keyboard users to a failed saved %s read",
   await user.keyboard("{Enter}");
   expect(await screen.findByText(flow === "add" ? R.readFailed : SEND_TO_WALLET.readFailed)).toHaveFocus();
 });
+
+it("uses the latest price when a balance read completes before the next market render", async () => {
+  let finish!: (rows: unknown) => void;
+  mock.readTrading.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  mock.deposit.mockResolvedValue(fundedReceipt);
+  const { form, view } = await openFunding();
+  await userEvent.click(form.getByRole("button", { name: M.confirm }));
+  expect(await form.findByText(P.finalized)).toBeVisible();
+  mock.funds = assets.map(asset => ({ asset, free: 60, freeText: "60", onChainBalance: "70" }));
+  mock.progress = "applied";
+  view.redraw();
+  await waitFor(() => expect(mock.readTrading).toHaveBeenCalledOnce());
+  mock.ask = "2";
+  await act(async () => finish(mock.funds));
+  const review = await screen.findByRole("dialog", { name: S.reviewBuy("PDEX") });
+  expect(within(review).getByText(S.about("29.6", "USDT"))).toBeVisible();
+  expect(mock.order).not.toHaveBeenCalled();
+  expect(mock.deposit).toHaveBeenCalledOnce();
+});

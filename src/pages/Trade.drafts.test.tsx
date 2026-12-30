@@ -1222,3 +1222,26 @@ it.each(["review", "confirm", "unlock"])("requires fresh Simple prices at %s eve
   expect(within(screen.getByRole("dialog")).getByText(S.about("29.6", "USDT"))).toBeVisible();
   expect(state.simple).not.toHaveBeenCalled();
 });
+
+it.each([false, true])("retires a Simple approval across a price outage, with pending unlock %s", async unlocking => {
+  state.deferUnlock = unlocking;
+  const view = open("?view=simple");
+  await userEvent.type(screen.getByRole("textbox"), "30");
+  const label = S.buyButton("PDEX");
+  await userEvent.click(screen.getByRole("button", { name: label }));
+  const review = screen.getByRole("dialog");
+  if (unlocking) await userEvent.click(within(review).getByRole("button", { name: label }));
+  state.bookReady = false;
+  view.redraw();
+  expect.soft(screen.queryByRole("dialog")).toBeNull();
+  expect.soft(screen.queryByRole("button", { name: "Unlock test key" })).toBeNull();
+  expect(screen.getByText(S.pricesUnavailable)).toBeVisible();
+  state.ask = "2";
+  state.bookReady = true;
+  view.redraw();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByRole("textbox")).toHaveValue("30");
+  await userEvent.click(screen.getByRole("button", { name: label }));
+  expect(within(screen.getByRole("dialog")).getByText(S.about("29.6", "USDT"))).toBeVisible();
+  expect(state.simple).not.toHaveBeenCalled();
+});

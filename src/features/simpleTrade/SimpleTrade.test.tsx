@@ -835,3 +835,19 @@ it.each(["buy", "sell"])("separates failed %s prices from empty liquidity and re
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(state.mutateAsync).not.toHaveBeenCalled();
 });
+
+it.each([true, false])("restores focus only if the disappearing price retry held it (%s)", async focused => {
+  state.bookFailed = true;
+  const panel = open();
+  const field = screen.getByRole("textbox");
+  await userEvent.type(field, "30");
+  const retry = screen.getByRole("button", { name: T.retryPrices });
+  const target = focused ? retry : screen.getByRole("tab", { name: T.sell });
+  target.focus();
+  expect(target).toHaveFocus();
+  state.bookFailed = false;
+  panel.rerender(<MemoryRouter><Subject /></MemoryRouter>);
+  expect(retry).not.toBeInTheDocument();
+  expect(focused ? field : target).toHaveFocus();
+  expect(state.mutateAsync).not.toHaveBeenCalled();
+});
