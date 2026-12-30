@@ -110,6 +110,7 @@ describe("the one setup screen", () => {
     const user = userEvent.setup();
     const { confirm } = open();
     const change = await screen.findByRole("button", { name: S.changeLimits });
+    expect.soft(change).toHaveClass("text-text", "underline", "trade-focus");
     change.focus();
     await user.keyboard("{Enter}");
     expect(screen.getByRole("combobox")).toHaveFocus();

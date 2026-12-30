@@ -45,3 +45,25 @@ for (const [width, text] of [[320, 100], [320, 200], [640, 100]]) {
     await expect.soft(dialog.locator("summary")).toBeFocused({ timeout: 500 });
   });
 }
+
+for (const theme of ["dark", "light"]) {
+  for (const width of [320, 1280]) {
+    test(`device limits keyboard cue in ${theme} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/e2e/layout/index.html?setup");
+      await page.evaluate(t => document.documentElement.dataset.theme = t, theme);
+      const change = page.getByRole("button", { name: S.changeLimits });
+      await expect(change).toBeVisible();
+      await page.keyboard.press("Tab");
+      await change.focus();
+      const ink = await page.evaluate(() => getComputedStyle(document.body).color);
+      const style = await change.evaluate(el => {
+        const css = getComputedStyle(el);
+        return [css.color, css.textDecorationLine, css.outlineWidth, css.outlineColor];
+      });
+      expect.soft(style).toEqual([ink, "underline", "2px", ink]);
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("combobox")).toBeFocused();
+    });
+  }
+}

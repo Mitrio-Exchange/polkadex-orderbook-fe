@@ -162,10 +162,15 @@ describe("connecting through a reviewed device setup", () => {
     const user = userEvent.setup();
     render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
     const extension = screen.getByRole("button", { name: /Talisman/ });
+    expect.soft(extension.querySelector("svg")).toHaveClass("text-muted");
+    expect.soft(extension).toHaveClass("trade-focus");
+    expect.soft(screen.getByRole("button", { name: S.advanced })).toHaveClass("text-text", "underline", "trade-focus");
     extension.focus();
     await user.keyboard("{Enter}");
     const account = await screen.findByRole("button", { name: /My wallet/ });
     expect(account).toHaveFocus();
+    expect.soft(account.firstElementChild).toHaveClass("bg-muted");
+    expect.soft(account).toHaveClass("trade-focus");
     await user.tab({ shift: true });
     const back = screen.getByRole("button", { name: C.backToWallets });
     expect(back).toHaveFocus();
@@ -320,6 +325,8 @@ describe("connecting through a reviewed device setup", () => {
     provider.proxiesAccounts = ["key-elsewhere"];
     await reachSetup();
     const key = screen.getByRole("button", { description: /backup file/i });
+    expect.soft(key.querySelector("svg")).toHaveClass("text-muted");
+    expect.soft(key).toHaveClass("trade-focus");
     expect(key).toBeDisabled();
     expect(key).toHaveTextContent(TERMS.funds);
     expect(key).toHaveTextContent(FUNDS.device);
@@ -399,6 +406,7 @@ describe("connecting through a reviewed device setup", () => {
     provider.proxiesAccounts = ["key-elsewhere"];
     await reachSetup();
     expect(await screen.findByRole("button", { name: C.restoreOtherKey })).toHaveFocus();
+    expect(screen.getByRole("button", { name: C.restoreOtherKey })).toHaveClass("text-text", "underline", "trade-focus");
     expect(provider.onSelectTradingAccount).not.toHaveBeenCalled();
   });
 
@@ -1088,6 +1096,9 @@ describe("getting a wallet", () => {
     render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
     expect(WALLET_NAMES).toEqual({ nova: "Nova Wallet", talisman: "Talisman", subwallet: "SubWallet", polkadotJs: "Polkadot.js" });
     expect(screen.getByRole("link", { name: WALLET_NAMES.talisman })).toHaveAttribute("href", "https://talisman.xyz/");
+    for (const name of [WALLET_NAMES.talisman, WALLET_NAMES.subwallet, WALLET_NAMES.polkadotJs]) {
+      expect.soft(screen.getByRole("link", { name })).toHaveClass("text-text", "underline", "trade-focus");
+    }
     expect(screen.getByRole("link", { name: WALLET_NAMES.subwallet })).toHaveAttribute("href", "https://www.subwallet.app/");
     expect(screen.getByRole("link", { name: WALLET_NAMES.polkadotJs })).toHaveAttribute("href", "https://polkadot.js.org/extension/");
     expect(screen.queryByRole("link", { name: WALLET_NAMES.nova })).toBeNull();
@@ -1190,6 +1201,9 @@ describe("getting a wallet", () => {
     Object.defineProperty(window, "injectedWeb3", { value: undefined, configurable: true });
     const route = "/trading/native-local%3A7?view=advanced&side=sell&amount=123.45#draft";
     render(<MemoryRouter initialEntries={[route]}><ConnectWallet /><Where /></MemoryRouter>);
+    for (const name of [WALLET_NAMES.nova, WALLET_NAMES.subwallet, C.marketLink]) {
+      expect.soft(screen.getByRole("link", { name })).toHaveClass("text-text", "underline", "trade-focus");
+    }
     const link = screen.getByRole("link", { name: "Market link for your wallet" }) as HTMLAnchorElement;
     expect(link.href).toBe(window.location.origin + "/trading/native-local%3A7?view=simple");
     const user = userEvent.setup();

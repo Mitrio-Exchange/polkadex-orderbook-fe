@@ -21,7 +21,7 @@ export function DevicePermissions({ scope, block, dailyWindow, assets, keyLabel 
   const capped = perOrder !== null || rolling !== null;
 
   return <section className="flex flex-col gap-2 text-xs border-t border-border pt-3">
-    {perOrder === null && rolling === null && expires === null && <p className="text-accent-2">{T.noCaps}</p>}
+    {perOrder === null && rolling === null && expires === null && <p className="border-l-2 border-attention/45 pl-2 text-text">{T.noCaps}</p>}
     <dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-x-3 gap-y-2 break-words">
       <dt className="text-muted">{T.pairs}</dt>
       <dd>{markets.length ? <ul>{markets.map((m) => <li key={m} title={m}>{m.split("_").map(name).join(" / ")}</li>)}</ul> : T.allPairs}</dd>
@@ -29,7 +29,7 @@ export function DevicePermissions({ scope, block, dailyWindow, assets, keyLabel 
       <dt className="text-muted">{T.rolling}</dt><dd>{amount(rolling)}</dd>
       <dt className="text-muted">{T.expires}</dt><dd>{expires === null ? T.noEnd : number(expires)}</dd>
     </dl>
-    {expires !== null && <p className={BigInt(block) >= BigInt(expires) ? "text-accent-2" : "text-muted"}>
+    {expires !== null && <p className={BigInt(block) >= BigInt(expires) ? "border-l-2 border-attention/45 pl-2 text-text" : "text-muted"}>
       {BigInt(block) >= BigInt(expires) ? T.expired : T.notExpired}
     </p>}
     {capped && !knownUnits && <p className="text-muted">{quotes.size !== 1 ? T.sharedUnits : T.unitUnknown}</p>}
