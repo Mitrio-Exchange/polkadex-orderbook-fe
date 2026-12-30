@@ -2,7 +2,7 @@ import { SIMPLE_GUARD_BPS } from "@/config/trading";
 import { ORDER_READINESS } from "@/copy/orderReadiness";
 import { TERMS } from "@/copy/terms";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
@@ -19,9 +19,10 @@ import { UNKNOWN_FIGURE } from "@/lib/trading/tickerDisplay";
 import { useState } from "react";
 import type { SimpleDraft } from "@/lib/trade/draft";
 vi.mock("@orderbook/core/providers/user/profile", () => ({ useProfile: () => ({ selectedAddresses: { mainAddress: "wallet-a", tradeAddress: "key-a" } }) }));
+import { RESULT_BALANCES as B } from "@/copy/resultBalances";
 import { ResultBalanceError } from "@/lib/trade/resultBalances";
 vi.mock("@orderbook/core/hooks/useResultBalances", () => ({ useResultBalances: () => ({
-  sameOwner: true, refresh: vi.fn(), query: { isError: true, error: new ResultBalanceError("failed") },
+  sameOwner: true, refresh: vi.fn(), query: { isPending: state.checkingResult, isError: !state.checkingResult, error: new ResultBalanceError("failed") },
 }) }));
 vi.mock("@orderbook/core/hooks/useOrderReadiness", () => ({ useOrderReadiness: () => ({
   state: state.entryReady ? "open" : "paused", ready: state.entryReady, checking: false, canSubmit: () => state.entryReady, refresh: vi.fn(),
@@ -50,6 +51,7 @@ const MARKET = {
 } as never;
 
 const state = vi.hoisted(() => ({
+  checkingResult: false,
   connected: true,
   bookReady: true,
   bookFailed: false,
@@ -850,4 +852,72 @@ it.each([true, false])("restores focus only if the disappearing price retry held
   expect(retry).not.toBeInTheDocument();
   expect(focused ? field : target).toHaveFocus();
   expect(state.mutateAsync).not.toHaveBeenCalled();
+});
+
+it("tracks guidance through the balance read, scrolling and resize without replaying the trade", async () => {
+  let notify = () => {};
+  const observe = vi.fn();
+  const disconnect = vi.fn();
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(update: () => void) { notify = update; }
+    observe = observe;
+    disconnect = disconnect;
+  });
+  try {
+    state.checkingResult = true;
+    state.mutateAsync.mockResolvedValue({ orderId: 9, base: "37.1", quote: "29.68", fee: "0.0742", feeIn: "base", outcome: "all",
+      balanceTarget: { mainAddress: "wallet", tradeAddress: "key", marketId: "native-local:7", orderId: 9 } });
+    const app = open();
+    const buy = T.buyButton("PDEX");
+    await userEvent.type(screen.getByRole("textbox"), "30");
+    const opener = screen.getByRole("button", { name: buy });
+    await userEvent.click(opener);
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: buy }));
+    const balance = await screen.findByRole("region", { name: B.title });
+    expect(balance).toHaveTextContent(B.loading);
+    const result = balance.closest('[role="status"]')!;
+    const done = within(screen.getByRole("dialog")).getByRole("button", { name: T.done });
+    expect(done).toHaveFocus();
+    let height = 450;
+    let content = 450;
+    Object.defineProperties(result, {
+      clientHeight: { get: () => height }, scrollHeight: { get: () => content },
+    });
+    const more = () => result.querySelector("[data-result-more]");
+    act(notify);
+    expect(more()).toBeNull();
+    state.checkingResult = false;
+    app.rerender(<MemoryRouter><Subject /></MemoryRouter>);
+    expect(balance).toHaveTextContent(B.failed);
+    content = 620;
+    act(notify);
+    expect(more()).toBeVisible();
+    expect(more()).toHaveAttribute("aria-hidden", "true");
+    expect(result.querySelector("[aria-live]")).toBeNull();
+    expect(observe).toHaveBeenCalledWith(result);
+    expect(observe).toHaveBeenCalledWith(balance);
+    expect(done).toHaveFocus();
+    fireEvent.scroll(result, { target: { scrollTop: 169.75 } });
+    expect(more()).toBeNull();
+    fireEvent.scroll(result, { target: { scrollTop: 70 } });
+    expect(more()).toBeVisible();
+    height = 550;
+    act(notify);
+    expect(more()).toBeNull();
+    expect(result.scrollTop).toBe(70);
+    content = 750;
+    act(notify);
+    expect(more()).toBeVisible();
+    height = 750;
+    fireEvent.scroll(result, { target: { scrollTop: -10 } });
+    expect(more()).toBeNull();
+    expect(result).toHaveTextContent(T.bought("37.0258", "PDEX", "29.68", "USDT"));
+    await userEvent.click(done);
+    expect(disconnect).toHaveBeenCalled();
+    expect(opener).toHaveFocus();
+    expect(state.mutateAsync).toHaveBeenCalledOnce();
+  } finally {
+    state.checkingResult = false;
+    vi.unstubAllGlobals();
+  }
 });
