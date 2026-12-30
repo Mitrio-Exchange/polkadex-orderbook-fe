@@ -21,6 +21,7 @@ it("keeps the practice label distinct from an action before and during review", 
   const checkMode = () => {
     const label = within(screen.getByRole("banner")).getByText("Demo mode");
     expect(label).toBeVisible();
+    expect.soft(screen.getByRole("link", { name: "Leave demo" })).toHaveClass("text-text", "underline", "trade-focus");
     expect.soft(label).toHaveClass("bg-info/15", "text-text");
     expect.soft(label).not.toHaveClass("bg-accent/15");
   };

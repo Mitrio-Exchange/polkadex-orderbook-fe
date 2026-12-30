@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 
 test("practises with separate coins and checks a lost reply without a real wallet", async ({ page }) => {
   const sockets: string[] = [];
@@ -62,3 +62,63 @@ test("enters practice from Markets and completes all four money tasks on a phone
   await page.getByRole("link", { name: "Leave demo" }).click();
   await expect(page.getByRole("heading", { name: "Markets", exact: true })).toBeVisible();
 });
+
+for (const theme of ["dark", "light"]) {
+  for (const width of [320, 1280]) {
+    test(`public link focus and practice label in ${theme} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 820 });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      const open = async (path: string) => {
+        await page.goto(path);
+        await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      };
+      const check = async (link: Locator) => {
+        await expect(link).toBeFocused();
+        const style = await link.evaluate(el => {
+          const css = getComputedStyle(el);
+          return [css.color, css.textDecorationLine, css.outlineWidth, css.outlineColor];
+        });
+        const ink = theme === "dark" ? "rgb(255, 255, 255)" : "rgb(13, 13, 16)";
+        expect.soft(style).toEqual([ink, "underline", "2px", ink]);
+      };
+
+      await open("/");
+      const market = page.getByRole("combobox", { name: "Market" });
+      await market.focus();
+      await market.press("u");
+      await expect(market).toHaveValue("native-local:7");
+      await page.keyboard.press("Tab");
+      await check(page.getByRole("link", { name: "Buy Unit" }));
+
+      await open("/terms");
+      const article = page.getByRole("article");
+      await expect(article).toBeVisible();
+      await page.keyboard.press("Tab");
+      for (const link of await article.getByRole("link").all()) {
+        await link.focus();
+        await check(link);
+      }
+      await article.locator('a[href="/help"]').press("Enter");
+      await expect(page.getByRole("searchbox")).toBeVisible();
+
+      await open("/demo");
+      const label = page.getByText("Demo mode", { exact: true });
+      await expect(label).toBeVisible();
+      const tint = await label.evaluate(el => {
+        const style = getComputedStyle(el);
+        const expected = document.createElement("span");
+        expected.style.backgroundColor = "color-mix(in srgb, var(--info) 15%, transparent)";
+        el.append(expected);
+        const matches = style.backgroundColor === getComputedStyle(expected).backgroundColor;
+        expected.remove();
+        return matches && style.backgroundColor !== "rgba(0, 0, 0, 0)" && style.color === getComputedStyle(document.body).color;
+      });
+      expect.soft(tint).toBe(true);
+      await page.keyboard.press("Tab");
+      await check(page.getByRole("link", { name: "Leave demo" }));
+    });
+  }
+}

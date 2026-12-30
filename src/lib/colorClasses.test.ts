@@ -177,3 +177,12 @@ it("gives both browser engines a violet sizing track and a contrasting thumb", (
     expect(contrast(values.muted, values.surface)).toBeGreaterThanOrEqual(3);
   }
 });
+
+it("retires the second pink after moving the final links to theme text", async () => {
+  expect.soft(Object.keys(SOURCES).filter(file => SOURCES[file].includes("accent-2"))).toEqual([]);
+  expect.soft(css).not.toMatch(/--accent-2|#ea268e|#9f005f/i);
+  expect.soft(config.theme.extend.colors).not.toHaveProperty("accent-2");
+  const links = await rules("text-text", "text-accent-2", "hover:bg-accent-2");
+  expect(links).toContain("color: var(--text)");
+  expect(links).not.toContain("accent-2");
+});
