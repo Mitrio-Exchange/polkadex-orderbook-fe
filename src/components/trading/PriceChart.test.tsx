@@ -1,3 +1,4 @@
+import { Profiler } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -628,4 +629,31 @@ describe("readable chart references", () => {
     expect(list).toHaveTextContent("2.25 VQ");
     expect(fitContent).toHaveBeenCalledTimes(1);
   });
+});
+
+it("never presents a ready chart from the previous pair or interval, even before effects run", async () => {
+  const readyNames: string[] = [];
+  const price = (market: string) => (
+    <Profiler id="chart" onRender={() => {
+      const chart = document.querySelector('[data-price-chart="ready"] [role="img"]');
+      if (chart) readyNames.push(chart.getAttribute("aria-label") ?? "");
+    }}>
+      <PriceChart marketName={market} />
+    </Profiler>
+  );
+  fetchHistory.mockResolvedValueOnce({ kind: "bars", bars: bars(2), dropped: 0, status: 200 })
+    .mockResolvedValueOnce({ kind: "bars", bars: bars(1, 2.5), dropped: 0, status: 200 })
+    .mockResolvedValueOnce({ kind: "empty", status: 200 });
+  const view = render(price("WETH/USDT"));
+  await flush();
+  expect(readyNames.at(-1)).toContain("WETH/USDT");
+  readyNames.length = 0;
+  view.rerender(price("UNIT/VQ"));
+  await flush();
+  expect.soft(readyNames).toHaveLength(1);
+  expect(readyNames.at(-1)).toContain("UNIT/VQ");
+  readyNames.length = 0;
+  await userEvent.click(screen.getByRole("button", { name: "1D" }));
+  await flush();
+  expect(readyNames).toEqual([]);
 });
