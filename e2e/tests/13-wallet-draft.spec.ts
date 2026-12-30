@@ -2050,3 +2050,47 @@ test.describe("Recent price recovery", () => {
     await expect(message).toHaveCount(0);
   });
 });
+
+for (const [width, theme] of [[320, "dark"], [375, "light"], [1280, "light"]] as const) {
+  test(`Advanced book keyboard keeps prices and overflow cues clear of navigation at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+    await page.route("**/fixture-simple-book", route => route.fulfill({ json: {
+      asks: [["201", "3"]], bids: [["100", "9007199254740993.000000000000000001"], ["3", "0.125"]],
+    } }));
+    await page.goto("/trading/UnitVQ?view=simple&bookFixture=1");
+    const scale = await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    const best = main.getByRole("button", { name: TERMINAL.useBid("100", "VQ"), exact: true });
+    const second = main.getByRole("button", { name: TERMINAL.useBid("3", "VQ"), exact: true });
+    await expect(best).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await main.getByRole("combobox", { name: TERMINAL.grouping }).focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    const clear = (el: Element) => {
+      const rect = el.getBoundingClientRect();
+      return [rect.top + 2, rect.bottom - 2].every(y => el.contains(document.elementFromPoint(rect.left + 6, y)));
+    };
+    const below = main.getByText("Scroll bids down", { exact: true });
+    const above = main.getByText("Scroll bids up", { exact: true });
+    for (const key of ["Tab", "ArrowDown", "ArrowUp"]) {
+      if (key !== "Tab") await page.keyboard.press(key);
+      const current = key === "ArrowDown" ? second : best;
+      await expect(current).toBeFocused();
+      await expect.soft.poll(() => current.evaluate(clear), { message: key + " price", timeout: 500 }).toBe(true);
+      if (width !== 375) {
+        const cue = key === "ArrowDown" ? above : below;
+        await expect.soft(cue).toBeInViewport({ ratio: 0.99, timeout: 500 });
+        if (await cue.count()) expect.soft(await cue.evaluate(clear), key + " cue").toBe(true);
+      } else await expect(main.getByText(/Scroll bids/)).toHaveCount(0);
+    }
+    await scale.evaluate(el => { el.textContent = ""; });
+    await expect(main.getByText(/Scroll bids/)).toHaveCount(0);
+    await expect(best).toBeFocused();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+}
