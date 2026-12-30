@@ -887,6 +887,60 @@ describe("Advanced order form essentials", () => {
     expect(state.place).not.toHaveBeenCalled();
   });
 
+  it("shows the complete unsent amount and unit when a keyboard share overflows the field", async () => {
+    state.freeQuote = "18014398509481987.400001";
+    openQuick(); await toPro();
+    await userEvent.type(screen.getByRole("textbox", { name: /Price/ }), "2");
+    const amount = screen.getByRole("textbox", { name: /Amount/ });
+    // Simulate a narrow entry. The browser suite covers real font and field widths.
+    Object.defineProperties(amount, {
+      clientWidth: { get: () => 120 },
+      scrollWidth: { get: () => Math.max(120, (amount as HTMLInputElement).value.length * 12) },
+    });
+    const all = screen.getByRole("button", { name: "100%" });
+    all.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(all).toHaveFocus();
+    expect(amount).toHaveValue("9007199254740993.7");
+    expect(screen.getByText("9007199254740993.7 PDEX", { exact: true })).toBeVisible();
+    expect(amount).toHaveAccessibleDescription(/9007199254740993\.7 PDEX/);
+    await userEvent.clear(amount);
+    await userEvent.type(amount, "3.1");
+    expect(screen.queryByText("9007199254740993.7 PDEX")).not.toBeInTheDocument();
+    expect(amount).toHaveValue("3.1");
+    expect(amount).toHaveFocus();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(state.place).not.toHaveBeenCalled();
+  });
+
+  it("keeps decimal groups in the full amount and never presents invalid text as a quantity", async () => {
+    openQuick(); await toPro();
+    const amount = screen.getByRole("textbox", { name: /Amount/ });
+    Object.defineProperties(amount, { clientWidth: { value: 120 }, scrollWidth: { value: 320 } });
+    const exact = "0001234567890123.450000000000000001";
+    fireEvent.change(amount, { target: { value: exact } });
+    const full = screen.getByText(exact + " PDEX");
+    expect(full.innerHTML.split("<wbr>")).toEqual([
+      "0", "001", "234", "567", "890", "123.", "450", "000", "000", "000", "000", "001 PDEX",
+    ]);
+    fireEvent.change(amount, { target: { value: exact + "x" } });
+    expect(amount).toHaveAccessibleDescription(AMOUNT_INPUT.amount.format);
+    expect(screen.queryByText("Full amount")).not.toBeInTheDocument();
+    expect(state.place).not.toHaveBeenCalled();
+  });
+
+  it("keeps a very long decimal paste exact without creating thousands of break elements", async () => {
+    openQuick(); await toPro();
+    const amount = screen.getByRole("textbox", { name: /Amount/ });
+    Object.defineProperties(amount, { clientWidth: { value: 120 }, scrollWidth: { value: 8000 } });
+    const exact = "1." + "0".repeat(6000);
+    fireEvent.change(amount, { target: { value: exact } });
+    const full = screen.getByText(exact + " PDEX");
+    expect(full.querySelectorAll("wbr").length).toBeLessThan(100);
+    expect(amount).toHaveValue(exact);
+    expect(state.place).not.toHaveBeenCalled();
+  });
+
   it("sizes a draft with each chip and slider and sends exact text only on explicit submit", async () => {
     state.freeQuote = "18014398509481987.400001";
     openQuick(); await toPro();

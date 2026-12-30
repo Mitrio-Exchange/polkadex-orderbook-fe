@@ -7,7 +7,7 @@ import { SHELL } from "@/copy/shell";
 import { TERMINAL } from "@/copy/terminal";
 import { AllMarketsCancel } from "@/components/trading/AllMarketsCancel";
 import { HISTORY } from "@/copy/history";
-import { lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { Fragment, lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
 import { useMarkets, useBookLevels, useDepthBook, useRecentTrades, useOpenOrders } from "@orderbook/core/hooks";
 import { useCreateOrder } from "@orderbook/core/hooks";
@@ -840,7 +840,7 @@ function PlaceOrder({
         <LabeledInput label={TERMINAL.tradeColumn(HISTORY.tradePrice, market?.quoteAsset?.ticker)} value={price} onChange={(price) => patch({ price })} problem={priceProblem} />
       )}
       {type === "LIMIT" && <OrderOptions value={draft} onChange={patch} />}
-      <LabeledInput label={TERMINAL.tradeColumn(HISTORY.orderAmount, coin)} value={amount} onChange={(amount) => patch({ amount })} problem={amountProblem} autoFocus={focusAmount} />
+      <LabeledInput amountUnit={coin} label={TERMINAL.tradeColumn(HISTORY.orderAmount, coin)} value={amount} onChange={(amount) => patch({ amount })} problem={amountProblem} autoFocus={focusAmount} />
       <OrderSizingControls market={market} draft={draft} book={type === "MARKET" ? book?.readCurrent() ?? null : book} connected={connected} onAmount={amount => patch({ amount })} />
       </fieldset>
       {type === "MARKET" && canSubmitAmount(amount) && !current && <p role="status" className="text-xs text-muted">{ORDER_OPTIONS.noQuote}</p>}
@@ -888,6 +888,24 @@ function PlaceOrder({
   );
 }
 
+// Keep the typed string, including a leading dot, leading zeros or trailing
+// zeros. Break from the decimal point outwards without adding characters.
+function draftQuantity(value: string, unit: string) {
+  // A paste with thousands of zeros can still be a valid decimal. Let
+  // overflow-wrap handle it rather than creating one element per group.
+  if (value.length > 256) return value + " " + unit;
+  const [integer, fraction] = value.split(".");
+  const first = integer.length % 3 || 3;
+  const parts = [integer.slice(0, first)];
+  for (let i = first; i < integer.length; i += 3) parts.push(integer.slice(i, i + 3));
+  if (fraction !== undefined) {
+    parts[parts.length - 1] += ".";
+    for (let i = 0; i < fraction.length; i += 3) parts.push(fraction.slice(i, i + 3));
+  }
+  parts[parts.length - 1] += " " + unit;
+  return parts.map((part, i) => <Fragment key={i}>{i > 0 && <wbr />}{part}</Fragment>);
+}
+
 /**
  * An amount field and its complaint.
  *
@@ -898,12 +916,14 @@ function PlaceOrder({
  * show it, since there is nowhere else for it to go.
  */
 function LabeledInput({
+  amountUnit,
   label,
   value,
   onChange,
   problem,
   autoFocus,
 }: {
+  amountUnit?: string;
   label: string;
   value: string;
   onChange: (v: string) => void;
@@ -912,11 +932,48 @@ function LabeledInput({
 }) {
   const id = useId();
   const errorId = id + "-error";
+  const fullId = id + "-full";
+  const [clipped, setClipped] = useState(false);
+  const quantity = amountUnit && !problem && canSubmitAmount(value) ? value : "";
+  useLayoutEffect(() => {
+    const field = document.getElementById(id);
+    if (!field || !quantity) {
+      setClipped(false);
+      return;
+    }
+    const measure = () => setClipped(field.scrollWidth > field.clientWidth);
+    measure();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(field);
+    document.fonts?.addEventListener("loadingdone", measure);
+    return () => {
+      observer?.disconnect();
+      document.fonts?.removeEventListener("loadingdone", measure);
+    };
+  }, [id, quantity]);
+
+  const showFull = !!(clipped && quantity && amountUnit);
+  useLayoutEffect(() => {
+    // A new line above a focused preset or slider can push it below the screen.
+    if (!showFull) return;
+    const control = document.getElementById(id)?.closest("fieldset")?.querySelector(".advanced-sizing-control:focus");
+    control?.scrollIntoView?.({ block: "nearest" });
+  }, [id, showFull, quantity]);
+
   return (
     <div>
       <label htmlFor={id} className="block text-xs [overflow-wrap:anywhere] text-muted mb-1">{label}</label>
-      <Input id={id} className="advanced-entry" aria-invalid={problem ? true : undefined} aria-describedby={problem ? errorId : undefined}
+      <Input id={id} className={cn("advanced-entry", showFull && "text-ellipsis focus:text-clip")}
+        aria-invalid={problem ? true : undefined} aria-describedby={problem ? errorId : showFull ? fullId : undefined}
         inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} placeholder="0.00" autoFocus={autoFocus} />
+      {showFull && amountUnit && (
+        <p className="mt-2 text-xs [overflow-wrap:anywhere]">
+          {/* A description built from the break elements can add spaces inside the number. */}
+          <span id={fullId} className="sr-only">{ORDER_OPTIONS.fullAmount} {quantity} {amountUnit}</span>
+          <span aria-hidden="true" className="block text-muted">{ORDER_OPTIONS.fullAmount}</span>
+          <span aria-hidden="true" className="block mono">{draftQuantity(quantity, amountUnit)}</span>
+        </p>
+      )}
       {problem && (
         <p id={errorId} role="alert" className="text-xs [overflow-wrap:anywhere] text-failure mt-1">
           {problem}
