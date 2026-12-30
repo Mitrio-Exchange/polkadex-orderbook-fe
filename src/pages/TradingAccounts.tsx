@@ -66,7 +66,7 @@ import { removalFeeFresh, type RemovalFeeQuote } from "@/lib/account/removalFee"
 export function TradingAccounts() {
   const { selectedAddresses: { mainAddress } } = useProfile();
   return (
-    <Page className="max-w-2xl">
+    <Page className="max-w-2xl !px-[16px] [overflow-wrap:anywhere]">
       <PageTitle
         title={TERMS.thisDevice}
         subtitle={T.intro}
@@ -243,7 +243,7 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
         const shortLabel = trunc(e.address, 10, 8);
         const keyLabel = ambiguous.has(shortLabel) ? e.address : shortLabel;
         return (
-          <Card key={e.address} className="p-4 flex flex-col gap-3">
+          <Card key={e.address} className="p-[16px] flex flex-col gap-3">
             <div className="grid grid-cols-[20px_minmax(0,1fr)] sm:grid-cols-[20px_minmax(0,1fr)_auto] items-start gap-[12px]">
               <RiShieldKeyholeLine className="w-[20px] h-[20px] text-muted mt-0.5" />
               <div className="flex-1 min-w-0">
@@ -264,10 +264,9 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
               </div>
               {canExport(local) && (
                 <Button
-                  size="sm"
                   variant="secondary"
                   aria-expanded={exporting === e.address}
-                  className="col-start-2 sm:col-start-auto justify-self-start min-h-[44px] max-w-full"
+                  className="col-start-2 sm:col-start-auto justify-self-start min-h-[44px] max-w-full flex-wrap !gap-[8px] !px-[12px] !py-[8px]"
                   onClick={event => {
                     trigger.current = event.currentTarget;
                     setExporting(exporting === e.address ? null : e.address);
@@ -277,7 +276,7 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
                     setError(null);
                   }}
                 >
-                  <RiDownload2Line className="w-3.5 h-3.5" /> {R.backUp}
+                  <RiDownload2Line className="w-[16px] h-[16px] shrink-0" /> {R.backUp}
                 </Button>
               )}
             </div>
@@ -530,8 +529,9 @@ function ImportBackup() {
 
   if (!open) {
     return (
-      <Button id={triggerId} variant="ghost" size="sm" onClick={() => setOpen(true)} className="self-start min-h-[44px]">
-        <RiUpload2Line className="w-3.5 h-3.5" /> {R.restore}
+      <Button id={triggerId} variant="ghost" onClick={() => setOpen(true)}
+        className="self-start min-h-[44px] max-w-full flex-wrap !gap-[8px] !px-[12px] !py-[8px]">
+        <RiUpload2Line className="w-[16px] h-[16px] shrink-0" /> {R.restore}
       </Button>
     );
   }
