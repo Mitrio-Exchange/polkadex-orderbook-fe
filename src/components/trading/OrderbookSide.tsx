@@ -1,5 +1,5 @@
 import BigNumber from "bignumber.js";
-import { Fragment } from "react";
+import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import { TERMINAL } from "@/copy/terminal";
 import type { BidRange } from "@/lib/trade/advancedSizing";
 import { cn } from "@/ui";
@@ -33,6 +33,39 @@ function sizeParts(size: string) {
   return parts;
 }
 
+// Asks start at the bottom (column-reverse), so scrolling away from the
+// midpoint produces negative scrollTop values. Ignore elastic overscroll
+// and the subpixel difference between scrollTop and integer heights.
+function useBookOverflow(asks: boolean) {
+  const viewport = useRef<HTMLDivElement>(null);
+  const levels = useRef<HTMLDivElement>(null);
+  const [hint, setHint] = useState("");
+  useLayoutEffect(() => {
+    const list = viewport.current!;
+    const grid = levels.current!;
+    const copy = asks ? TERMINAL.moreAsks : TERMINAL.moreBids;
+    function measure() {
+      const extent = list.scrollHeight - list.clientHeight;
+      const above = asks ? extent + list.scrollTop : list.scrollTop;
+      const below = extent - above;
+      if (extent <= 0) setHint("");
+      else if (above <= 0.5) setHint(copy.below);
+      else if (below <= 0.5) setHint(copy.above);
+      else setHint(copy.both);
+    }
+    measure();
+    list.addEventListener("scroll", measure);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(list);
+    observer?.observe(grid);
+    return () => {
+      list.removeEventListener("scroll", measure);
+      observer?.disconnect();
+    };
+  }, [asks]);
+  return { viewport, levels, hint };
+}
+
 /**
  * One side of the book, clickable.
  *
@@ -59,12 +92,18 @@ export function OrderbookSide({
   pricePlaces?: number;
   sizePlaces?: number;
 }) {
+  const asks = tone === "down";
+  const { viewport, levels, hint } = useBookOverflow(asks);
+  // Keep the cue outside the scrolling levels, away from the midpoint.
+  const cue = <div aria-live="polite" aria-atomic="true"
+    className="text-center text-xs font-semibold text-muted bg-surface-2 py-1 empty:hidden">{hint}</div>;
   const priceClass = cn("mono", tone === "up" ? "text-up" : "text-down");
   // Keep the best prices next to the midpoint. Only the scroll origin changes
   // for asks, so the keyboard and visual order still match.
-  return (
-    <div className={cn("max-h-[264px] overflow-y-auto", tone === "down" && "flex flex-col-reverse")}>
-      <div className="grid shrink-0">
+  return <>
+    {asks && cue}
+    <div ref={viewport} className={cn("max-h-[264px] overflow-y-auto", asks && "flex flex-col-reverse")}>
+      <div ref={levels} className="grid shrink-0">
         {rows.map((r, i) => {
           const grid = "grid grid-cols-2 gap-x-2 items-center px-3 py-0.5 text-xs w-full [overflow-wrap:anywhere]";
           const size = bookSize(Array.isArray(r) ? r[1] : r.amount ?? ("qty" in r ? r.qty : undefined), sizePlaces);
@@ -126,6 +165,7 @@ export function OrderbookSide({
         {rows.length === 0 && <div className="text-center text-muted text-xs py-3">-</div>}
       </div>
     </div>
-  );
+    {!asks && cue}
+  </>;
 }
 
