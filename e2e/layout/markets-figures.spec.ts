@@ -30,7 +30,9 @@ async function checkLast(cell: Locator, groups: string[]) {
   const price = groups.join("");
   await expect(cell).toHaveAttribute("data-label", D.last);
   await expect(cell).toHaveText(price);
-  await expect.soft(cell).toHaveAccessibleName(price, { timeout: 500 });
+  // In the stacked layout the generated Last caption is part of the accessible name.
+  const stacked = await cell.evaluate(el => getComputedStyle(el, "::before").content !== "none");
+  await expect.soft(cell).toHaveAccessibleName(stacked ? D.last + " " + price : price, { timeout: 500 });
   const lines = await textLines(cell);
   expect(lines.join("")).toBe(price);
   const boundaries = new Set<number>();
