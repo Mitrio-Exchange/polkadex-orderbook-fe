@@ -931,11 +931,30 @@ test("Advanced grouping keeps both actions reachable when a second notice expand
   await expect(stack).toHaveCount(2);
   await page.mouse.move(1, 1);
   await expect(stack.first()).toHaveAttribute("data-expanded", "false");
+  const readableGuidance = async (state: string) => {
+    await expect(retry).toBeFocused();
+    await expect(retry).toHaveAccessibleDescription(TERMINAL.deepHint);
+    await expect(stack).toHaveCount(2);
+    // A visible paragraph can have entire lines under a floating message.
+    // Check each rendered line of both the error and the 1x instruction.
+    for (const text of [TERMINAL.deepError, TERMINAL.deepHint]) {
+      const covered = await main.getByText(text, { exact: true }).evaluate(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return Array.from(range.getClientRects()).flatMap((r, i) =>
+          [0.1, 0.5, 0.9].every(x => el.contains(document.elementFromPoint(
+            r.left + r.width * x, r.top + r.height / 2))) ? [] : [i + 1]);
+      });
+      expect.soft(covered, state + " notices obscure lines of " + text).toEqual([]);
+    }
+  };
+  await readableGuidance("Collapsed");
   const before = (await front.boundingBox())!;
   await front.hover();
   await expect(stack.last()).toHaveAttribute("data-expanded", "true");
   await expect(page.getByText(MARKET_SWITCH.retryHint)).toBeVisible();
   expect(await front.boundingBox()).toEqual(before);
+  await readableGuidance("Expanded");
   const bar = (await page.locator("nav.sticky").boundingBox())!;
   for (const control of [retry, grouping, ...await stack.locator("[data-close-button]").all()]) {
     const clear = await control.evaluate(el => {
@@ -1848,6 +1867,113 @@ test.describe("Simple amount and waiting controls", () => {
         await expect(amount).toHaveValue("12.3");
         await expect(page.getByRole("dialog")).toHaveCount(0);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      });
+    }
+  }
+});
+
+test.describe("Grouping guidance with a second failure during retry", () => {
+  test.use({ hasTouch: true, reducedMotion: "reduce" });
+
+  for (const theme of ["light", "dark"]) {
+    for (const [width, size] of [[320, 200], [320, 100], [1280, 100], [1280, 200]]) {
+      test(`retry keeps 1x readable in ${theme} at ${width}px and ${size}% text`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 720 });
+        await page.route("https://**/*", route => route.abort());
+        await page.routeWebSocket("wss://**/*", socket => socket.close());
+        await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+        let finish!: () => void;
+        const pending = new Promise<void>(resolve => { finish = resolve; });
+        let requests = 0;
+        await page.route("**/fixture-grouped-book", async route => {
+          if (++requests === 2) await pending;
+          await route.fulfill({ status: 503 });
+        });
+        await page.clock.install();
+        await page.goto("/trading/UnitVQ?view=simple&bookFixture=depth");
+        await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+        const main = page.getByRole("main");
+        await main.getByRole("button", { name: TERMS.advanced, exact: true }).tap();
+        const sell = main.getByRole("button", { name: SIMPLE_TRADE.sell, exact: true });
+        if (width === 320) await sell.tap();
+        const draft = main.getByRole("group", { name: TERMINAL.sellForm, exact: true });
+        const price = draft.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+        const amount = draft.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+        await price.fill("3");
+        await amount.fill("8");
+        const group = main.getByRole("combobox", { name: TERMINAL.grouping });
+        await group.selectOption("100");
+        const error = main.getByText(TERMINAL.deepError);
+        const hint = main.getByText(TERMINAL.deepHint);
+        await expect(error).toBeVisible();
+        await group.press("Tab");
+        const retry = main.getByRole("button", { name: SHELL.tryAgain, exact: true });
+        await expect(retry).toBeFocused();
+        const stack = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+        const close = stack.first().locator("[data-close-button]");
+        await close.hover();
+        await page.keyboard.press("Enter");
+        await expect(retry).toBeDisabled();
+        const loading = main.getByText(TERMINAL.deepLoading);
+        await expect(loading).toBeVisible();
+        await expect.poll(() => requests).toBe(2);
+        const before = await retry.boundingBox();
+        // Advance the browser's retry timers, leaving the pending request,
+        // notices and assertions on their real application paths.
+        for (let tick = 0; tick < 12 && await stack.count() === 1; tick++) {
+          await page.clock.runFor(1000);
+        }
+        // Keep the repeated matrix within the browser job budget. The
+        // separate grouping smoke case also runs the real retry delays.
+        await expect(stack.filter({ hasText: MARKET_SWITCH.failed })).toBeVisible({ timeout: 5000 });
+        await expect(stack).toHaveCount(2);
+        await close.hover();
+        await expect(stack.last()).toHaveAttribute("data-expanded", "true");
+        await expect(retry).toBeFocused();
+        expect.soft(await retry.boundingBox()).toEqual(before);
+        const check = async (item: typeof retry) => {
+          const clear = await item.evaluate(el => {
+            const r = el.getBoundingClientRect();
+            return [r.top + 1, r.top + r.height / 2, r.bottom - 1].every(y =>
+              el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+          });
+          expect.soft(clear, item.toString() + " remains clear of both notices").toBe(true);
+        };
+        await check(loading);
+        await check(hint);
+        finish();
+        await expect(error).toBeVisible();
+        await expect(retry).toBeEnabled();
+        await expect(retry).toHaveAccessibleDescription(TERMINAL.deepHint);
+        await expect(retry).toBeFocused();
+        await close.hover();
+        await expect(stack.last()).toHaveAttribute("data-expanded", "true");
+        for (const item of [error, hint, retry, group, ...await stack.locator("[data-close-button]").all()]) await check(item);
+        if (width === 320) {
+          const links = page.locator("nav.sticky").getByRole("link");
+          await expect(links).toHaveCount(4);
+          for (const link of await links.all()) {
+            await check(link);
+            const rect = (await link.boundingBox())!;
+            expect(rect.height).toBeGreaterThanOrEqual(48);
+            expect(rect.width).toBeGreaterThanOrEqual(44);
+            expect(await link.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+          }
+        }
+        await close.tap();
+        await expect(stack).toHaveCount(1);
+        await close.tap();
+        await expect(stack).toHaveCount(0);
+        await expect(group).toHaveValue("100");
+        await group.selectOption("1");
+        await expect(error).toHaveCount(0);
+        await expect(price).toHaveValue("3");
+        await expect(amount).toHaveValue("8");
+        if (width === 320) await expect(sell).toHaveAttribute("aria-pressed", "true");
+        else await expect(draft.getByText(TERMINAL.active)).toBeVisible();
+        await expect(main.getByRole("combobox", { name: MARKET_SWITCH.label })).toHaveValue("native-local:7");
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        expect(requests).toBe(2);
       });
     }
   }

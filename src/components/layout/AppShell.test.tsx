@@ -522,3 +522,15 @@ it("holds a pressed order field steady while the notice space changes below grou
     host.remove();
   }
 });
+
+it("keeps a 48px touch minimum without doubling empty space around enlarged navigation labels", () => {
+  render(<MemoryRouter initialEntries={["/trading/UnitVQ"]}><AppShell /></MemoryRouter>);
+  const bar = screen.getByRole("navigation", { name: HOME.mainPages });
+  expect(bar).toHaveClass("overflow-y-auto", "pb-[env(safe-area-inset-bottom)]");
+  const links = within(bar).getAllByRole("link");
+  expect(links).toHaveLength(4);
+  for (const link of links) {
+    expect.soft(link).toHaveClass("min-h-[48px]", "py-[4px]", "text-sm");
+    expect(link).not.toHaveClass("h-[48px]");
+  }
+});
