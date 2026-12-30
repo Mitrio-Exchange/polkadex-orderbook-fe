@@ -144,6 +144,8 @@ export function NotificationsPanel() {
                     <Row
                       key={entryKey(entry, i)}
                       entry={entry}
+                      position={i + 1}
+                      total={entries.length}
                       onRead={() => onReadNotification(target(entry))}
                       onRemove={() => onRemoveNotification(target(entry))}
                       onNavigate={() => setOpen(false)}
@@ -180,16 +182,23 @@ function noticeText(text: string) {
 
 function Row({
   entry,
+  position,
+  total,
   onRead,
   onRemove,
   onNavigate,
 }: {
   entry: LogEntry;
+  position: number;
+  total: number;
   onRead: () => void;
   onRemove: () => void;
   onNavigate: () => void;
 }) {
   const when = relativeTime(entry.date);
+  // Use the visible list order, including rows without links or read buttons.
+  // Two fills can have identical titles and a grouped notice is one row.
+  const actionName = (action: string) => SHELL.noticeAction(action, entry.message, position, total);
 
   return (
     <li className={cn("px-[16px] py-[12px] flex gap-[12px]", entry.active && "bg-surface-2/40")}>
@@ -215,6 +224,7 @@ function Row({
           {entry.href && (
             <Link
               to={entry.href}
+              aria-label={actionName(SHELL.openNotice)}
               onClick={() => {
                 onRead();
                 onNavigate();
@@ -227,6 +237,7 @@ function Row({
           {entry.active && (
             <button
               type="button"
+              aria-label={actionName(SHELL.readNotice)}
               onClick={onRead}
               className="text-xs text-muted hover:text-text hover:underline"
             >
