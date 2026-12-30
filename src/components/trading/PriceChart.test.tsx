@@ -581,3 +581,51 @@ it("identifies the current chart read, retry panel and price coverage for notice
   expect(screen.getByRole("img")).toBeVisible();
   expect(screen.queryByRole("alert")).toBeNull();
 });
+
+describe("readable chart references", () => {
+  it("lists only reported candle starts and closes in the selected market and interval", async () => {
+    const hourly = bars(4);
+    const tiny = { ...hourly[3], open: 1e-8, low: 1e-8, high: 2e-8, close: 1.25e-8 };
+    fetchHistory.mockResolvedValueOnce({ kind: "bars", bars: [hourly[0], tiny], dropped: 0, status: 200 })
+      .mockResolvedValueOnce({ kind: "bars", bars: bars(1, 1.23456789), dropped: 0, status: 200 })
+      .mockResolvedValueOnce({ kind: "empty", status: 200 });
+    const view = render(<PriceChart marketName="WETH/USDT" />);
+    await flush();
+    await userEvent.click(screen.getByText("Candle closes"));
+    const list = screen.getByRole("region", { name: /WETH\/USDT.*1h/ });
+    expect(list).toHaveTextContent("Start (UTC)");
+    expect([...list.querySelectorAll("time")].map(el => el.dateTime)).toEqual(
+      [T + 10800, T].map(t => new Date(t * 1000).toISOString())
+    );
+    expect([...list.querySelectorAll("dd")].map(el => el.textContent)).toEqual(["0.0000000125 USDT", "2 USDT"]);
+    await userEvent.click(screen.getByRole("button", { name: "1D" }));
+    await flush();
+    expect(screen.queryByText("0.0000000125 USDT")).toBeNull();
+    const control = screen.getByText("Candle closes");
+    if (!control.closest("details")?.open) await userEvent.click(control);
+    expect(screen.getByRole("region", { name: /WETH\/USDT.*1D/ })).toHaveTextContent("1.23456789 USDT");
+    view.rerender(<PriceChart marketName="UNIT/VQ" />);
+    await flush();
+    expect(screen.queryByText("Candle closes")).toBeNull();
+    expect(screen.queryByText("1.23456789 USDT")).toBeNull();
+  });
+
+  it("keeps the paused read associated and updates the same candle on recovery", async () => {
+    vi.useFakeTimers();
+    fetchHistory.mockResolvedValueOnce({ kind: "bars", bars: bars(1), dropped: 0, status: 200 })
+      .mockResolvedValueOnce({ kind: "error", message: "offline", status: null })
+      .mockResolvedValueOnce({ kind: "bars", bars: bars(1, 2.25), dropped: 0, status: 200 });
+    render(<PriceChart marketName="UNIT-VQ" />);
+    await flush();
+    screen.getByText("Candle closes").click();
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    const list = screen.getByRole("region", { name: /UNIT-VQ.*1h/ });
+    expect(list).toHaveAccessibleDescription(CHART_COPY.stale);
+    expect(list).toHaveTextContent("2 VQ");
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(list).not.toHaveAttribute("aria-describedby");
+    expect(list.querySelectorAll("dd")).toHaveLength(1);
+    expect(list).toHaveTextContent("2.25 VQ");
+    expect(fitContent).toHaveBeenCalledTimes(1);
+  });
+});
