@@ -110,6 +110,10 @@ for (const theme of ["light", "dark"]) {
         await expect.poll(() => chart.locator("canvas[data-time-fits]").evaluate(el =>
           Number(el.getAttribute("data-label-size")))).toBe(Math.min(12 * scale, Math.floor((await chart.evaluate(el => el.clientWidth)) / 11)));
         await expect.soft(chart.locator("canvas[data-time-fits]")).toHaveAttribute("data-time-fits", "true", { timeout: 1200 });
+        // Wait until the library's ResizeObserver has sized the actual plot,
+        // including its price axis, to match the new viewport.
+        await expect.poll(() => chart.evaluate(el => el.querySelector("table")!.clientWidth - el.clientWidth))
+          .toBeLessThanOrEqual(0);
         const card = page.locator("[data-price-chart]");
         expect.soft(await card.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
         if (scale === 1) {
@@ -121,6 +125,19 @@ for (const theme of ["light", "dark"]) {
         await expect(list).toBeVisible();
         expect((await summary.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         expect(await summary.evaluate(el => getComputedStyle(el).outlineStyle)).toBe("solid");
+        const heading = list.getByText("PDEX/USDT 1h");
+        expect.soft(await heading.evaluate(el => {
+          const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          while (text.nextNode()) {
+            const start = text.currentNode.textContent!.indexOf("USDT");
+            if (start < 0) continue;
+            const range = document.createRange();
+            range.setStart(text.currentNode, start);
+            range.setEnd(text.currentNode, start + 4);
+            return range.getClientRects().length;
+          }
+          return 0;
+        })).toBe(1);
         await expect(list.locator("dd")).toHaveText(["0.0000000125 USDT", "0.000000011 USDT"]);
         await expect(list.locator("time")).toHaveText(["2025-09-21 19:00:00", "2025-09-21 16:00:00"]);
         expect(await list.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);

@@ -667,3 +667,13 @@ it("keeps the visible time range on text changes and allows panning past the lat
   expect(options).not.toMatchObject({ timeScale: { fixRightEdge: true } });
   expect(fitContent).toHaveBeenCalledTimes(1);
 });
+
+it("reserves space for the chart attribution below the lowest candle", async () => {
+  fetchHistory.mockResolvedValueOnce({ kind: "bars", bars: bars(2), dropped: 0, status: 200 });
+  render(<PriceChart marketName="UNIT/VQ" />);
+  await flush();
+  // At the minimum plot height, 25% keeps the 32px mark clear of the wick.
+  expect(chartOptions.mock.calls[0][0]).toMatchObject({
+    rightPriceScale: { scaleMargins: { bottom: 0.25 } },
+  });
+});
