@@ -590,13 +590,13 @@ function OrderbookPanel({
         {trades.length > 0 && (
           <div role="table" aria-labelledby={tradesHeading} tabIndex={0}
             aria-describedby={isPaused || isError ? tradesWarning : undefined}
-            className="max-h-40 overflow-y-auto text-xs [overflow-wrap:anywhere] trade-focus-inset">
-            <div role="row" className="sticky top-0 grid grid-cols-2 gap-2 px-3 py-1 bg-surface text-muted">
+            className="max-h-[calc(10rem+4px)] border-2 border-transparent overflow-y-auto text-xs [overflow-wrap:anywhere] trade-focus-inset">
+            <div role="row" className="sticky top-0 grid grid-cols-2 gap-2 px-[calc(0.75rem-2px)] py-1 bg-surface text-muted">
               <span role="columnheader">{TERMINAL.tradeColumn(HISTORY.tradePrice, market?.quoteAsset?.ticker)}</span>
               <span role="columnheader" className="text-right">{TERMINAL.tradeColumn(TERMINAL.size, market?.baseAsset?.ticker)}</span>
             </div>
             {trades.slice(0, 20).map((t: any, i: number) => (
-              <div key={i} role="row" className="grid grid-cols-2 gap-2 px-3 py-1">
+              <div key={i} role="row" className="grid grid-cols-2 gap-2 px-[calc(0.75rem-2px)] py-1">
                 {/* No price_change is unknown, not a rise: neutral, like the ticker (3.4 U3). */}
                 <span role="cell" className={cn("mono", tradeToneClass(t.price_change))}>
                   {t.priceText === undefined
