@@ -67,6 +67,15 @@ export function CancelAllOrdersButton({
 // need to wrap inside both the panel and the confirmation.
 const actionSize = "min-h-[44px] max-w-full !px-[6px] !py-[10px] [overflow-wrap:anywhere]";
 
+// Reserve the sticky header without pushing the focused action below
+// the viewport. Allow two lines, or three in the narrow desktop column,
+// plus 22px of padding and border and 4px for the focus outline.
+const triggerClearance = [
+  "max-md:scroll-mb-[calc(40dvh+5px)]",
+  "md:scroll-mt-[clamp(5px,100dvh-2.5rem-26px,6rem)]",
+  "lg:max-xl:scroll-mt-[clamp(5px,100dvh-3.75rem-26px,6rem)]",
+].join(" ");
+
 function MarketCancel({ scope, marketLabel }: {
   scope: Extract<CancelAllScope, { kind: "ready" }>;
   marketLabel: string;
@@ -105,7 +114,7 @@ function MarketCancel({ scope, marketLabel }: {
     <>
       <Button
         variant="secondary"
-        className={`${actionSize} trade-focus max-md:scroll-mb-[calc(40dvh+5px)] md:scroll-mt-[min(6rem,45dvh)]`}
+        className={`${actionSize} trade-focus ${triggerClearance}`}
         aria-haspopup="dialog"
         disabled={busy}
         aria-describedby={result || problem ? outcomeId : undefined}
