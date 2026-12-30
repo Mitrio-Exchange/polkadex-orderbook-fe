@@ -1,3 +1,7 @@
+import { useEffect } from "react";
+import { toast } from "sonner";
+import { CHART_COPY } from "../../src/copy/chart";
+
 const list = [{
   id: "native-local:7", name: "Unit/VQ", last: null, volume: null, price_change_percent_num: null,
   baseAsset: { id: "native", ticker: "Unit", decimal: 12 },
@@ -5,4 +9,17 @@ const list = [{
   price_tick_size: 0.001, qty_step_size: 0.001, minNotionalText: "1",
   orderTerms: { lot: "1000000000", tick: "1", minNotional: "1000000" },
 }];
-export const useMarkets = () => ({ list, loading: false, tickersRead: 0 });
+const params = new URLSearchParams(location.search);
+if (params.get("pairs") === "2") {
+  list.push({ ...list[0], id: "local:8-local:7", name: "Other/VQ",
+    baseAsset: { ...list[0].baseAsset, id: "local:8", ticker: "Other" } });
+}
+
+export function useMarkets() {
+  // Exercise real notice placement and dismissal independently of the
+  // Simple chart's inline-only error. Never seed notices by default.
+  useEffect(() => {
+    if (params.get("marketNotice") === "1") toast.error(CHART_COPY.unsupported, { id: "fixture-chart" });
+  }, []);
+  return { list, loading: false, tickersRead: 0 };
+}
