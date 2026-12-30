@@ -229,8 +229,13 @@ describe("test coin outcomes", () => {
     localStorage.setItem("mm.faucet.network", "sepolia");
     let finish!: (reply: Response) => void;
     send.mockImplementationOnce(() => new Promise<Response>(resolve => { finish = resolve; }));
-    const user = await request(true);
+    const user = userEvent.setup();
+    render(<MemoryRouter><Faucet /></MemoryRouter>);
     const [network, coin] = screen.getAllByRole("combobox");
+    expect(network).toHaveValue("sepolia");
+    await user.selectOptions(coin, "USDC");
+    await user.type(screen.getByRole("textbox"), "0x" + "a".repeat(40));
+    await user.click(screen.getByRole("button", { name: FAUCET.request }));
     for (const field of [network, coin]) {
       expect(field).toBeDisabled();
       expect.soft(field.parentElement!.querySelector('span[aria-hidden="true"]')?.textContent)

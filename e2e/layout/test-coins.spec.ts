@@ -152,3 +152,73 @@ for (const theme of ["light", "dark"]) {
     });
   }
 }
+
+test.describe("Test coins native selection", () => {
+  test.use({ hasTouch: true });
+  for (const theme of ["dark", "light"]) {
+    for (const [width, text] of [[320, 100], [320, 200], [320, 400], [1280, 100], [1280, 200]]) {
+      test(`Test coins touch and keyboard in ${theme} at ${width}px and ${text}% text`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 720 });
+        let requests = 0;
+        await page.route("**/faucet-api/**", route => {
+          requests++;
+          return route.abort();
+        });
+        await page.goto(`/e2e/layout/index.html?testCoins&text=${text}`);
+        await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+        const main = page.getByRole("main");
+        const network = main.getByRole("combobox", { name: FAUCET.network, exact: true });
+        const coin = main.getByRole("combobox", { name: FAUCET.coin, exact: true });
+        await page.evaluate(() => document.fonts.ready);
+        const check = async (field: typeof coin) => {
+          const label = await field.locator("option:checked").innerText();
+          const shown = field.locator("..").getByText(label, { exact: true }).and(main.locator("span"));
+          await expect(shown).toBeVisible({ timeout: 1000 });
+          await expect(shown).toHaveAttribute("aria-hidden", "true");
+          const box = (await field.boundingBox())!;
+          expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+          const lines = await shown.evaluate(el => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return Array.from(range.getClientRects(), rect => rect.toJSON());
+          });
+          expect(lines.length).toBeGreaterThan(0);
+          for (const line of lines) {
+            expect(line.left).toBeGreaterThanOrEqual(box.x - 1);
+            expect(line.right).toBeLessThanOrEqual(box.x + box.width + 1);
+            expect(line.top).toBeGreaterThanOrEqual(box.y - 1);
+            expect(line.bottom).toBeLessThanOrEqual(box.y + box.height + 1);
+          }
+          expect(await shown.evaluate(el => parseFloat(getComputedStyle(el).fontSize) >=
+            parseFloat(getComputedStyle(document.documentElement).fontSize) * 0.875)).toBe(true);
+        };
+        await check(network);
+        await check(coin);
+        await network.tap();
+        await page.keyboard.press("Escape");
+        await expect(network).toBeFocused();
+        await network.press("s");
+        await expect(network).toHaveValue("sepolia");
+        await expect(network.locator("..")).toHaveCSS("outline-width", "2px");
+        await page.keyboard.press("Tab");
+        await expect(coin).toBeFocused();
+        await coin.tap();
+        await page.keyboard.press("Escape");
+        await coin.press("u");
+        await expect(coin).toHaveValue("USDC");
+        await expect(coin.locator("..")).toHaveCSS("outline-width", "2px");
+        await check(network);
+        await check(coin);
+        await coin.selectOption("WSTETH");
+        await check(coin);
+        await network.selectOption("polkadex");
+        await expect(coin).toHaveValue("");
+        await check(network);
+        await check(coin);
+        await expect(main.getByRole("button", { name: FAUCET.chooseCoin })).toBeEnabled();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        expect(requests).toBe(0);
+      });
+    }
+  }
+});
