@@ -390,6 +390,32 @@ describe("buying with the Simple view", () => {
     expect(state.mutateAsync).toHaveBeenCalledOnce();
   });
 
+  it.each(["buy", "sell"])("keeps the %s outcome readable before the final dismissal and returns focus on Escape", async side => {
+    const user = userEvent.setup();
+    state.mutateAsync.mockRejectedValue(new VenueError({ kind: "network", message: "lost reply" }));
+    open();
+    if (side === "sell") await user.click(screen.getByRole("tab", { name: T.sell }));
+    await user.type(screen.getByRole("textbox"), "30");
+    const label = side === "buy" ? T.buyButton("PDEX") : T.sellButton("PDEX");
+    const opener = screen.getByRole("button", { name: label });
+    await user.click(opener);
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: label }));
+    const outcome = await screen.findByText(T.unknownResult);
+    const history = screen.getByRole("link", { name: T.viewHistory });
+    const done = screen.getByRole("button", { name: T.done });
+    expect(done).toHaveFocus();
+    expect(outcome.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect.soft(history.compareDocumentPosition(done) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await user.tab();
+    expect(history).toHaveFocus();
+    await user.tab();
+    expect(done).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(opener).toHaveFocus();
+    expect(state.mutateAsync).toHaveBeenCalledOnce();
+  });
+
   it.each(["buy", "sell"])("returns keyboard focus to the editable %s amount after a refusal", async (side) => {
     const user = userEvent.setup();
     state.mutateAsync.mockRejectedValue(new VenueError({

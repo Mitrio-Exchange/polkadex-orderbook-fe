@@ -83,3 +83,117 @@ for (const theme of ["dark", "light"]) {
     });
   }
 }
+
+for (const theme of ["dark", "light"]) {
+  for (const [width, text] of [[320, 200], [1280, 100]]) {
+    test(`Simple result opens with outcome and focus visible in ${theme} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      for (const [reason, headline] of [
+        ["traded", SIMPLE_TRADE.bought("1.9", "Unit", "4", "VQ")],
+        ["lost", SIMPLE_TRADE.unknownResult],
+        ["InsufficientFunds", SIMPLE_TRADE.failedBuy],
+        ["OutOfScopeMarket", SIMPLE_TRADE.failedBuy],
+      ] as const) {
+        await page.goto(`/e2e/layout/index.html?result=${reason}&text=${text}`);
+        await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+        const dialog = page.getByRole("dialog");
+        const done = dialog.getByRole("button", { name: SIMPLE_TRADE.done });
+        await expect(dialog).toHaveCSS("opacity", "1");
+        await page.evaluate(() => document.fonts.ready);
+        // Inspect the initial scroll position before any action can reveal the hidden control.
+        await expect(done).toBeFocused();
+        await expect.soft(dialog.getByText(headline, { exact: true }), reason)
+          .toBeInViewport({ ratio: 0.99, timeout: 700 });
+        await expect.soft(done, reason).toBeInViewport({ ratio: 0.99, timeout: 700 });
+        expect.soft(await dialog.evaluate(el => el.scrollWidth - el.clientWidth), reason).toBeLessThanOrEqual(1);
+      }
+    });
+  }
+}
+
+for (const theme of ["dark", "light"]) {
+  for (const [width, height, size] of [[320, 720, 200], [320, 568, 400], [1280, 720, 200]]) {
+    test(`Simple result reading and recovery in ${theme} at ${width}px and ${size}% text`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      for (const [reason, icon, actions] of [
+        ["traded", "✓", []],
+        ["lost", "!", [SIMPLE_TRADE.viewHistory]],
+        ["InsufficientFunds", "×", [TERMS.funds, SIMPLE_TRADE.tryAgain]],
+        ["OutOfScopeMarket", "×", [DEVICE_TRADE.manage, DEVICE_TRADE.markets]],
+      ] as const) {
+        await page.goto(`/e2e/layout/index.html?result=${reason}&text=${size}`);
+        await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+        const dialog = page.getByRole("dialog");
+        const done = dialog.getByRole("button", { name: SIMPLE_TRADE.done });
+        await expect(dialog).toHaveCSS("opacity", "1");
+        await page.evaluate(() => document.fonts.ready);
+        await expect(done).toBeFocused();
+        // A bounding box in the viewport can still sit behind the sticky action.
+        // Read the actual outcome, including the negation on an uncertain reply.
+        const headline = reason === "traded" ? SIMPLE_TRADE.bought("1.9", "Unit", "4", "VQ")
+          : reason === "lost" ? SIMPLE_TRADE.unknownResult : SIMPLE_TRADE.failedBuy;
+        const cue = reason === "traded" ? headline.split("1.9")[0].trim() : headline.split(". ")[0] + ".";
+        const words = await dialog.getByText(headline, { exact: true }).evaluate((el, length) => {
+          const range = document.createRange();
+          range.setStart(el.firstChild!, 0);
+          range.setEnd(el.firstChild!, length);
+          const box = range.getBoundingClientRect();
+          return { top: box.top, bottom: box.bottom };
+        }, cue.length);
+        const footer = await done.evaluate(el => el.parentElement!.getBoundingClientRect().top);
+        expect.soft(words.top, reason).toBeGreaterThanOrEqual(0);
+        expect.soft(words.bottom, reason).toBeLessThanOrEqual(footer);
+        const mark = dialog.getByText(icon, { exact: true });
+        await expect(mark).toHaveAttribute("aria-hidden", "true");
+        const shape = await mark.evaluate(el => {
+          const box = el.getBoundingClientRect();
+          const text = document.createRange();
+          text.selectNodeContents(el);
+          const glyph = text.getBoundingClientRect();
+          return { width: box.width, height: box.height, glyph: glyph.height,
+            offset: Math.abs(glyph.left + glyph.width / 2 - box.left - box.width / 2) };
+        });
+        expect.soft(shape.height, reason).toBeCloseTo(shape.width, 0);
+        expect.soft(shape.glyph, reason).toBeLessThanOrEqual(shape.height);
+        expect.soft(shape.offset, reason).toBeLessThan(2);
+        await expect.soft(mark, reason).toBeInViewport({ ratio: 0.99, timeout: 400 });
+        await expect.soft(done, reason).toBeInViewport({ ratio: 0.99, timeout: 400 });
+        const bounds = await done.evaluate(el => {
+          const rect = el.getBoundingClientRect();
+          const css = getComputedStyle(el);
+          const ring = parseFloat(css.outlineWidth) + parseFloat(css.outlineOffset);
+          return { ring, margin: Math.min(rect.left, innerWidth - rect.right, rect.top, innerHeight - rect.bottom) };
+        });
+        expect.soft(bounds.margin, reason).toBeGreaterThanOrEqual(bounds.ring);
+        expect.soft(await dialog.evaluate(el => el.scrollWidth - el.clientWidth), reason).toBeLessThanOrEqual(1);
+        if (size === 400) {
+          const result = dialog.getByRole("status");
+          await page.keyboard.press("End");
+          // Wait for native keyboard scrolling to finish before reversing it.
+          await expect.poll(() => result.evaluate(el =>
+            el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThanOrEqual(1);
+          await expect.soft(mark, reason).not.toBeInViewport({ timeout: 800 });
+          await expect.soft(done, reason).toBeInViewport({ ratio: 0.99, timeout: 500 });
+          await page.keyboard.press("Home");
+          await expect.poll(() => result.evaluate(el => el.scrollTop)).toBe(0);
+          await expect.soft(mark, reason).toBeInViewport({ ratio: 0.99, timeout: 800 });
+        }
+        for (const name of actions) {
+          await page.keyboard.press("Tab");
+          const action = dialog.getByRole(name === SIMPLE_TRADE.tryAgain ? "button" : "link", { name, exact: true });
+          await expect.soft(action, reason).toBeFocused({ timeout: 500 });
+          await expect.soft(action, reason).toBeInViewport({ ratio: 0.99, timeout: 500 });
+          expect.soft(await action.evaluate(el => {
+            const box = el.getBoundingClientRect();
+            return [box.top + 2, box.bottom - 2].every(y =>
+              el.contains(document.elementFromPoint(box.left + box.width / 2, y)));
+          }), name).toBe(true);
+          await action.tap({ trial: true, timeout: 2000 });
+        }
+        await page.keyboard.press("Tab");
+        await expect.soft(done, reason).toBeFocused({ timeout: 500 });
+        await done.tap({ trial: true, timeout: 2000 });
+      }
+    });
+  }
+}

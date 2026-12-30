@@ -523,6 +523,12 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
 
 const resultLink = "inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-sm text-text underline";
 
+// React focuses Done before it attaches the parent. Start at the outcome
+// once, without resetting the reader's position on later balance updates.
+function startAtOutcome(node: HTMLDivElement | null) {
+  if (node) node.scrollTop = 0;
+}
+
 export function Result({
   result,
   side,
@@ -540,10 +546,10 @@ export function Result({
   const refusal = "error" in result && result.error.kind === "rejected" ? result.error.reason : null;
   const deviceProblem = "error" in result ? deviceFailureProblem(result.error) : null;
   return (
-    <div className="flex flex-col gap-4 items-center text-center py-2 max-h-[75dvh] overflow-y-auto overscroll-contain [overflow-wrap:anywhere]" role="status" aria-live="polite">
+    <div ref={startAtOutcome} className="simple-result grid justify-items-center gap-[12px] px-[6px] pt-[4px] text-center overflow-y-auto overscroll-contain [overflow-wrap:anywhere]" role="status" aria-live="polite">
       <div
         className={cn(
-          "w-14 h-14 rounded-full grid place-items-center text-2xl font-bold",
+          "w-[min(3.5rem,128px)] aspect-square rounded-full grid place-items-center text-2xl leading-none font-bold",
           v.tone === "good" ? "bg-success/12 text-success" : v.tone === "warn" ? "bg-attention/12 text-text" : "bg-failure/12 text-failure"
         )}
         aria-hidden
@@ -555,9 +561,6 @@ export function Result({
       {!("error" in result) && (result.outcome === "all" || result.outcome === "part") && <p className="text-xs text-muted">{T.confirmedLater}</p>}
       <DeviceTradeHelp issue={deviceProblem} fromNode showMessage={false} />
       {!("error" in result) && result.balanceTarget && <ResultBalances target={result.balanceTarget} />}
-      <Button full size="lg" onClick={onDone} autoFocus>
-        {T.done}
-      </Button>
       {refusal === "InsufficientFunds" && (
         <Link to={WALLET.root} className={resultLink}>{TERMS.funds}</Link>
       )}
@@ -572,6 +575,11 @@ export function Result({
           {T.tryAgain}
         </button>
       )}
+      <div className="sticky bottom-0 w-full bg-surface py-[8px]">
+        <Button full size="lg" onClick={onDone} autoFocus>
+          {T.done}
+        </Button>
+      </div>
     </div>
   );
 }
