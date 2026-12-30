@@ -68,6 +68,13 @@ function useWarningSpace() {
     const main = region.parentElement?.querySelector<HTMLElement>(":scope > main");
     let tradePointer: number | null = null;
     let closePointer: number | null = null;
+    let held: HTMLElement | null = null;
+    const releaseClose = () => {
+      held?.removeAttribute("data-holding-close");
+      held?.style.removeProperty("--held-padding");
+      held = null;
+      closePointer = null;
+    };
     let releaseFrame = 0;
     const clear = () => {
       if (!host.hasAttribute("data-warning")) return;
@@ -189,13 +196,8 @@ function useWarningSpace() {
     if (header) sizes?.observe(header);
     if (bar) sizes?.observe(bar);
     if (main) sizes?.observe(main);
-    let current: Element | null = null;
     const update = () => {
-      const next = first();
-      if (next !== current) {
-        closePointer = null;
-        current = next;
-      }
+      if (held && !held.isConnected) releaseClose();
       place();
     };
     const messages = new MutationObserver(update);
@@ -233,6 +235,11 @@ function useWarningSpace() {
       }
       if (closePointer === null && event.target instanceof Element && event.target.closest("[data-close-button]")) {
         closePointer = event.pointerId;
+        held = event.target.closest<HTMLElement>("[data-sonner-toast]");
+        if (held) {
+          held.style.setProperty("--held-padding", getComputedStyle(held).paddingBlockStart);
+          held.setAttribute("data-holding-close", "");
+        }
       }
     };
     // Do not add or collapse the reserved space under a pressed target.
@@ -244,7 +251,7 @@ function useWarningSpace() {
     };
     const release = (event: Event) => {
       if (closePointer === null && tradePointer === null) return;
-      if (!("pointerId" in event) || event.pointerId === closePointer) closePointer = null;
+      if (!("pointerId" in event) || event.pointerId === closePointer) releaseClose();
       if (!("pointerId" in event) || event.pointerId === tradePointer) tradePointer = null;
       if (closePointer !== null || tradePointer !== null) return;
       if (event.type === "pointerup") releaseFrame = requestAnimationFrame(place);
@@ -260,6 +267,7 @@ function useWarningSpace() {
     document.addEventListener("focusin", onFocus);
     update();
     return () => {
+      releaseClose();
       sizes?.disconnect();
       messages.disconnect();
       main?.removeEventListener("pointerdown", holdTrade, true);
