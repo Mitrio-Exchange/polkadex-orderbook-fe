@@ -316,7 +316,8 @@ it("applies one dismissal only once under StrictMode if an identical copy arrive
 it("offers optional breaks inside the stored fill and transfer without rewriting their text", async () => {
   const description = "12345678901234567890.125 PDEX at 1.20 USDT";
   const message = "Add funds: 123456789.000001 PDEX";
-  const notices = [{ ...newest, description }, { ...earlier, description }, { ...unrelated, message, description: "" }];
+  // Storage drops an empty string. Legacy whitespace survives until log normalization.
+  const notices = [{ ...newest, description }, { ...earlier, description }, { ...unrelated, message, description: " " }];
   setNotifications(notices, owner);
   mountPanel();
   await userEvent.click(await screen.findByRole("button", { name: SHELL.noticesUnread(2) }));
