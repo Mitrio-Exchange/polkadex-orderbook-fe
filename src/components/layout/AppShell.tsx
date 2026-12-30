@@ -31,7 +31,15 @@ function noticeTop(notice: DOMRect, start: number, preferred: number, limit: num
     const clear = choices.filter(y => y >= rect.bottom + gap || y + notice.height + gap <= rect.top);
     if (clear.length) choices = clear;
   }
-  return Math.ceil(choices[0]);
+  // A fifth line of option help may leave only four spare pixels above
+  // the phone bar. Use that strip only when it clears every obstacle.
+  const top = Math.ceil(choices[0]);
+  const tight = Math.floor(limit + gap - 2);
+  if (tight >= start && blocks.some(r => top < r.bottom && top + notice.height > r.top) &&
+      blocks.every(r => tight >= r.bottom + 2 || tight + notice.height + 2 <= r.top)) {
+    return tight;
+  }
+  return top;
 }
 
 // Sonner measures on mount and copy changes only. At larger text sizes

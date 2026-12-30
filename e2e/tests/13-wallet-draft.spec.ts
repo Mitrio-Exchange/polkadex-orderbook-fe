@@ -2889,6 +2889,11 @@ test.describe("Advanced market messages scale for touch", () => {
     await page.keyboard.press("Home");
     await expect.poll(() => warning.evaluate(el => el.scrollTop)).toBe(0);
     const session = await page.context().newCDPSession(page);
+    // A tap while the text is still flinging can stop the fling instead
+    // of activating Close. Observe the end of this gesture before the tap.
+    await copy.evaluate(el => el.addEventListener("scrollend", () => {
+      el.setAttribute("data-pan-complete", "");
+    }, { once: true }));
     const x = area.x + area.width / 2;
     const y = area.y + area.height - 8;
     await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
@@ -2897,6 +2902,7 @@ test.describe("Advanced market messages scale for touch", () => {
     }
     await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await expect.poll(() => copy.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    await expect(copy).toHaveAttribute("data-pan-complete", "");
     await expect(card).toHaveAttribute("data-removed", "false");
     expect(await close.boundingBox()).toEqual(start);
     const connect = page.getByRole("banner").getByRole("button", { name: TERMS.connectWallet });
