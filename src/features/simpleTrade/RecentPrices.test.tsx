@@ -32,6 +32,31 @@ describe("Simple recent prices with a real query lifecycle", () => {
     expect(screen.getByRole("table", { name: T.table })).toBeVisible();
   });
 
+  it("keeps missing market details inline and lets the reader check the same pair again", async () => {
+    const market = "native-local:7";
+    read.mockRejectedValueOnce(new VenueError({
+      kind: "invalid", message: "Choose a loaded market to read its prices.",
+    })).mockResolvedValueOnce(sample());
+    render(tree(market));
+    const status = screen.getByRole("status");
+    const retry = await screen.findByRole("button", { name: T.refresh });
+    expect.soft(status).toHaveTextContent(/market/i);
+    expect.soft(status).toHaveTextContent(T.refresh);
+    expect(status).not.toHaveTextContent(/choose a loaded market/i);
+    expect(status).not.toHaveTextContent(T.empty);
+    expect(retry).toHaveAccessibleDescription(status.textContent!);
+    // The global query handler otherwise repeats the service error in a
+    // notice that can outlive Simple after the reader switches views.
+    const query = client.getQueryCache().find({ queryKey: ["venue", "recentPrices"], exact: false });
+    expect.soft(query?.meta?.errorShownInline).toBe(true);
+    retry.focus();
+    fireEvent.click(retry);
+    expect(await screen.findByRole("img", { name: T.chart })).toBeVisible();
+    expect(status).toBeEmptyDOMElement();
+    expect(retry).toHaveFocus();
+    expect(read.mock.calls.map(([id]) => id)).toEqual([market, market]);
+  });
+
   it("provides a full touch target for retry after a price failure", async () => {
     read.mockRejectedValue(Error("offline"));
     render(tree());
