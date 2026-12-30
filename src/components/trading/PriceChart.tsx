@@ -237,7 +237,7 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
 
   return (
     <Card data-price-chart={view.state === "ready" && error ? "ready-" + error : error ?? view.state}
-      className="relative min-h-[340px] overflow-hidden flex flex-col">
+      className="relative min-h-[340px] overflow-hidden flex flex-col mb-[var(--chart-notice-space,0px)]">
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-border">
         <div role="group" aria-label={CHART_COPY.interval} className="flex flex-wrap gap-1">
           {RESOLUTIONS.map((r) => (

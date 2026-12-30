@@ -53,6 +53,7 @@ function useWarningSpace() {
       main?.style.removeProperty("--book-notice-space");
       main?.style.removeProperty("--sizing-notice-space");
       main?.style.removeProperty("--duration-notice-space");
+      main?.style.removeProperty("--chart-notice-space");
       host.style.removeProperty("--notice-top");
       host.removeAttribute("data-warning");
       host.removeAttribute("data-advanced");
@@ -126,6 +127,10 @@ function useWarningSpace() {
       if (help.some(node => node.dataset.orderHelp === "duration" && node.getBoundingClientRect().height > 44)) {
         main?.style.setProperty("--duration-notice-space", Math.ceil(notice.height + 8) + "px");
       } else main?.style.removeProperty("--duration-notice-space");
+      // Leave a landing space after the chart, before the history tabs.
+      // Prefer this to covering recovered candles when the plot fits.
+      if (chart && advanced) main?.style.setProperty("--chart-notice-space", Math.ceil(notice.height + 8) + "px");
+      else main?.style.removeProperty("--chart-notice-space");
       const limit = bottom - notice.height - gap;
       const market = main?.querySelector(".trade-actions");
       const focus = document.activeElement;
@@ -148,6 +153,7 @@ function useWarningSpace() {
           main.querySelector(`[aria-label="${CHART_COPY.interval}"]`),
           ...chartText,
           main.querySelector(".trade-actions + .trade-actions"),
+          chart,
         );
       }
       avoid.push(market);
@@ -187,7 +193,7 @@ function useWarningSpace() {
     // Do not add or collapse the reserved space under a pressed target.
     const holdTrade = (event: PointerEvent) => {
       if (tradePointer === null && event.target instanceof Element &&
-          event.target.closest("[data-side], [data-recent-trades], [data-book-recovery], [data-price-chart]")) {
+          (event.target.closest("[data-side], [data-recent-trades], [data-book-recovery]") || main?.querySelector("[data-price-chart]"))) {
         tradePointer = event.pointerId;
       }
     };
