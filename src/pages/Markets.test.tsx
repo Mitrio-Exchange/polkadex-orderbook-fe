@@ -330,3 +330,15 @@ describe("Markets page read recovery", () => {
     expect(screen.queryByRole("button", { name: MARKET_SWITCH.retry })).toBeNull();
   });
 });
+
+it("keeps the practice link and saved market readable without decorative pink", async () => {
+  data.list = [market("a", "Unit/VQ", { isFavourite: true })];
+  open();
+  const star = screen.getByRole("button", { pressed: true });
+  expect.soft(star).toHaveClass("text-muted", "hover:text-text");
+  expect.soft(star.querySelector("svg")).not.toHaveClass("text-accent-2");
+  expect.soft(screen.getByRole("button", { name: "Unit/VQ" })).toHaveClass("text-text", "underline");
+  expect.soft(screen.getByRole("link", { name: DEMO.enter })).toHaveClass("text-text", "underline");
+  await userEvent.click(star);
+  expect(data.toggle).toHaveBeenCalledWith("a");
+});

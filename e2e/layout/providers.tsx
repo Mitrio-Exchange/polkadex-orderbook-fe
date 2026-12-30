@@ -94,7 +94,9 @@ export const useRecentTrades = () => ({
 export const useOrderReadiness = () => ({
   // Allow a valid draft to show its enabled button. Submission stays blocked.
   ready: new URLSearchParams(location.search).has("reviewReady"),
-  state: "open", checking: false, canSubmit: () => false, refresh: async () => {},
+  state: new URLSearchParams(location.search).has("tradeHalted") ? "halted" : "open",
+  halted: new URLSearchParams(location.search).has("tradeHalted"),
+  checking: false, canSubmit: () => false, refresh: async () => {},
 });
 export const useOpenOrders = () => ({
   openOrders: new URLSearchParams(location.search).has("advancedWaiting") ? [{

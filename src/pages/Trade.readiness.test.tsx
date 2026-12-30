@@ -156,3 +156,48 @@ describe("new-order readiness in the actual Simple and Advanced forms", () => {
     expect(state.simple).not.toHaveBeenCalled();
   });
 });
+
+it.each(["simple", "pro"])("uses the approved attention edge and readable recovery controls when %s trading stops", async mode => {
+  state.status = "halted";
+  await open(mode);
+  const halted = await screen.findByText(T.halted);
+  expect(halted).toHaveAttribute("role", "status");
+  expect.soft(halted).toHaveClass("text-text", "border-l-2", "border-attention/45");
+  expect.soft(halted).not.toHaveClass("text-accent-2");
+  const exit = screen.getByRole("link", { name: EXIT_RECOVERY.title });
+  expect(exit).toHaveAttribute("href", "/exit");
+  const retry = screen.getByRole("button", { name: T.retry });
+  for (const action of [exit, retry]) {
+    expect.soft(action).toHaveClass("text-text", "underline", "min-h-[44px]");
+    expect.soft(action).not.toHaveClass("text-accent-2");
+  }
+  await enter(mode);
+  expect(screen.getByRole("button", { name: S.buyButton("PDEX") })).toBeDisabled();
+  state.status = "open";
+  retry.focus();
+  await userEvent.keyboard("{Enter}");
+  const ready = await screen.findByText(T.open);
+  expect(ready).toHaveClass("text-muted");
+  expect(ready).not.toHaveClass("border-attention/45");
+  expect(screen.queryByRole("link", { name: EXIT_RECOVERY.title })).toBeNull();
+  expect(screen.getByDisplayValue("30")).toBeVisible();
+  expect(screen.getByRole("button", { name: S.buyButton("PDEX") })).toBeEnabled();
+  expect(state.unlock).not.toHaveBeenCalled();
+  expect(state.place).not.toHaveBeenCalled();
+  expect(state.simple).not.toHaveBeenCalled();
+});
+
+it("keeps the first readiness check neutral before showing a failed read", async () => {
+  let fail!: (reason: Error) => void;
+  state.check.mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = reject; }));
+  await open();
+  const loading = await screen.findByText(T.loading);
+  expect.soft(loading).toHaveClass("text-muted");
+  expect(loading).not.toHaveClass("border-attention/45");
+  expect(screen.getByRole("button", { name: T.retry })).toBeDisabled();
+  fail(new Error("offline"));
+  const error = await screen.findByText(T.failed);
+  expect.soft(error).toHaveClass("text-text", "border-l-2", "border-attention/45");
+  expect(screen.getByRole("button", { name: T.retry })).toBeEnabled();
+  expect(state.unlock).not.toHaveBeenCalled();
+});

@@ -77,6 +77,7 @@ const reset = () => {
   data.trades = [];
   data.tradesPaused = data.tradesLoading = data.tradesFailed = data.tradesFetching = false;
   data.refreshTrades.mockReset();
+  data.toggle.mockClear();
   data.orders = [ORDER];
 };
 reset();
@@ -1070,4 +1071,23 @@ describe("Advanced recent trades", () => {
     expect(panel().getByRole("alert")).toHaveTextContent(/old|last check/i);
     expect(panel().getByRole("button", { name: /checking trades/i })).toBeDisabled();
   });
+});
+
+it("keeps the Advanced selector, recent trades and favourite actions readable without pink", async () => {
+  data.trades = [{ price: 7.25, qty: 1 }];
+  await renderPro();
+  const selector = screen.getByRole("combobox", { name: MARKET_SWITCH.label });
+  expect.soft(selector).toHaveClass("trade-focus");
+  const trades = screen.getByRole("table", { name: TERMINAL.recentTrades });
+  expect.soft(trades).toHaveClass("trade-focus-inset");
+  const finder = screen.getByRole("button", { name: MARKET_SWITCH.find });
+  expect.soft(finder).toHaveClass("text-muted", "hover:text-text");
+  await userEvent.click(finder);
+  const results = within(screen.getByRole("group", { name: MARKET_SWITCH.find }));
+  const star = results.getAllByRole("button", { pressed: false })[0];
+  expect.soft(star).toHaveClass("text-muted", "hover:text-text");
+  await userEvent.click(star);
+  expect(data.toggle).toHaveBeenCalledOnce();
+  await userEvent.keyboard("{Escape}");
+  expect(finder).toHaveFocus();
 });

@@ -91,7 +91,7 @@ export function OrderRecovery({ onEmpty }: { onEmpty?: () => void }) {
         }}>
         {recovery.checking ? T.checking : pending ? T.check : T.done}
       </Button>
-      <Link ref={controls.history} to={historyLink(HISTORY_TAB.orders, { check: true })} className="inline-flex min-h-[44px] items-center text-accent-2 underline">{T.history}</Link>
+      <Link ref={controls.history} to={historyLink(HISTORY_TAB.orders, { check: true })} className="inline-flex min-h-[44px] items-center text-text underline trade-focus">{T.history}</Link>
     </div>
     <UnlockModal open={current && unlockFor !== null} account={gate.pair} purpose={T.unlock} onClose={gate.onDismiss} onUnlocked={gate.onUnlocked} />
   </section>;

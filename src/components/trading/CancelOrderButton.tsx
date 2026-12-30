@@ -71,7 +71,7 @@ export function CancelOrderButton({ order }: { order: CancellableOrder }) {
             }
           });
         }}
-        className="min-w-[44px] min-h-[44px] max-w-full [overflow-wrap:anywhere] text-muted hover:text-failure disabled:opacity-40 disabled:hover:text-muted underline underline-offset-2 text-xs"
+        className="min-w-[44px] min-h-[44px] max-w-full [overflow-wrap:anywhere] text-text trade-focus disabled:opacity-40 underline underline-offset-2 text-xs"
       >
         {cancel.isPending ? TERMINAL.cancellingOne : TERMINAL.cancel}
       </button>

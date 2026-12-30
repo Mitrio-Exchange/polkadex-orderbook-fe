@@ -98,3 +98,11 @@ describe("the old swap URL now starts a real buy", () => {
     expect(screen.getByLabelText("destination")).toHaveTextContent("native-local:7?view=simple");
   });
 });
+
+it("offers clear funding and market links and visible keyboard focus on the buy route", () => {
+  open();
+  for (const name of [T.add, T.browse]) {
+    expect.soft(screen.getByRole("link", { name })).toHaveClass("text-text", "underline", "min-h-[44px]");
+  }
+  expect.soft(screen.getByRole("link", { name: T.buy("UNIT") + " " + T.spend("VQ") })).toHaveClass("trade-focus");
+});

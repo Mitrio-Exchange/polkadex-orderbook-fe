@@ -67,7 +67,7 @@ export function OrderSizingControls({ market, draft, book, connected, onAmount }
       value={current?.percent ?? sizing.percent} disabled={!canSize}
       aria-describedby={tooSmall ? warningId : undefined}
       onChange={e => pick(e.currentTarget.valueAsNumber)}
-      className={`min-h-[44px] w-full accent-accent ${sizingFocus}`} />
+      className={`min-h-[44px] w-full order-share ${sizingFocus}`} />
     {tooSmall && <p id={warningId} role="status" className="text-xs text-muted">{O.smallShare}</p>}
     <Figure label={limit ? O.limitValue : O.estimatedValue}
       value={total === null ? missingValue : amountText(total, 38) + " " + market.quoteAsset.ticker} />

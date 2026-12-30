@@ -95,7 +95,7 @@ export function Markets() {
           </div>
         }
       />
-      <Link to={DEMO_PATH} className="mb-4 inline-flex items-center min-h-[44px] text-sm font-semibold text-accent-2 underline">{DEMO.enter}</Link>
+      <Link to={DEMO_PATH} className="mb-4 inline-flex items-center min-h-[44px] text-sm font-semibold text-text underline trade-focus">{DEMO.enter}</Link>
       <Card className="markets-list overflow-hidden [overflow-wrap:anywhere]">
         {day === "none" && all.length > 0 && (
           <p className="px-4 py-2 text-xs text-muted border-b border-border/60">{DAY_FIGURES.notYet}</p>
@@ -171,10 +171,10 @@ export function Markets() {
                       // button has to say what pressing it does.
                       aria-label={favouriteLabel(!!m.isFavourite, label)}
                       title={favouriteLabel(!!m.isFavourite, label)}
-                      className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] shrink-0 text-muted hover:text-accent-2 transition"
+                      className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] shrink-0 text-muted hover:text-text transition"
                     >
                       {m.isFavourite ? (
-                        <RiStarFill className="w-3.5 h-3.5 text-accent-2" />
+                        <RiStarFill className="w-3.5 h-3.5" />
                       ) : (
                         <RiStarLine className="w-3.5 h-3.5" />
                       )}
@@ -182,7 +182,7 @@ export function Markets() {
                     <button
                       type="button"
                       onClick={() => navigate(`/trading/${m.id}`)}
-                      className="min-h-[44px] min-w-[44px] text-left hover:text-accent-2 transition"
+                      className="min-h-[44px] min-w-[44px] text-left text-text underline underline-offset-2"
                     >
                       {label}
                     </button>

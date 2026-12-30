@@ -207,7 +207,7 @@ function MarketUnavailable({ id, failed }: { id: string; failed: boolean }) {
       <p role="alert" className="text-sm text-failure">
         {failed ? MARKET_SWITCH.lookupFailed : marketUnavailableMessage(id)}
       </p>
-      <Link to={TRADE.markets} className="inline-block mt-4 text-sm text-accent-2 hover:underline">
+      <Link to={TRADE.markets} className="inline-flex items-center min-h-[44px] mt-4 text-sm text-text underline trade-focus">
         {MARKET_SWITCH.browse}
       </Link>
     </div>
@@ -370,7 +370,7 @@ function ProTerminal({ market, id, drafts, side, editDraft, chooseSide, onBusyCh
         <div className="grid gap-2 xl:grid-cols-2 items-start">
           {(wide ? ["Bid", "Ask"] as const : [busySide ?? side]).map(formSide => (
             <fieldset key={formSide} data-side={formSide} aria-label={formSide === "Bid" ? TERMINAL.buyForm : TERMINAL.sellForm}
-              className={cn("min-w-0 rounded-xl", wide && side === formSide && "ring-1 ring-accent-2")} disabled={busy && busySide !== formSide}
+              className={cn("min-w-0 rounded-xl", wide && side === formSide && "trade-active")} disabled={busy && busySide !== formSide}
               onFocusCapture={() => { if (wide && !busy) chooseSide(formSide, false); }}>
               <PlaceOrder book={book} market={market} id={id} draft={drafts[formSide] ?? emptyDraft(formSide)}
                 setDraft={update => editDraft(formSide, update)} wide={wide}
@@ -451,7 +451,7 @@ function MarketBar({
           value={switcher.value}
           disabled={busy}
           onChange={(e) => chooseMarket(e.target.value)}
-          className="min-h-[44px] min-w-[44px] max-w-full bg-transparent text-lg font-bold focus-visible:outline-accent-2 cursor-pointer disabled:opacity-50"
+          className="min-h-[44px] min-w-[44px] max-w-full bg-transparent text-lg font-bold trade-focus cursor-pointer disabled:opacity-50"
         >
           {switcher.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
@@ -590,13 +590,13 @@ function OrderbookPanel({
         {trades.length > 0 && (
           <div role="table" aria-labelledby={tradesHeading} tabIndex={0}
             aria-describedby={isPaused || isError ? tradesWarning : undefined}
-            className="max-h-40 overflow-y-auto text-xs [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-2">
-            <div role="row" className="sticky top-0 grid grid-cols-2 gap-2 px-3 py-1 bg-surface text-muted">
+            className="max-h-[calc(10rem+4px)] border-2 border-transparent overflow-y-auto text-xs [overflow-wrap:anywhere] trade-focus-inset">
+            <div role="row" className="sticky top-0 grid grid-cols-2 gap-2 px-[calc(0.75rem-2px)] py-1 bg-surface text-muted">
               <span role="columnheader">{TERMINAL.tradeColumn(HISTORY.tradePrice, market?.quoteAsset?.ticker)}</span>
               <span role="columnheader" className="text-right">{TERMINAL.tradeColumn(TERMINAL.size, market?.baseAsset?.ticker)}</span>
             </div>
             {trades.slice(0, 20).map((t: any, i: number) => (
-              <div key={i} role="row" className="grid grid-cols-2 gap-2 px-3 py-1">
+              <div key={i} role="row" className="grid grid-cols-2 gap-2 px-[calc(0.75rem-2px)] py-1">
                 {/* No price_change is unknown, not a rise: neutral, like the ticker (3.4 U3). */}
                 <span role="cell" className={cn("mono", tradeToneClass(t.price_change))}>
                   {t.priceText === undefined

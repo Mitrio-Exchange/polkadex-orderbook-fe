@@ -1255,3 +1255,16 @@ it("reviews the latest Simple quote when the price changes before the next rende
   expect(within(screen.getByRole("dialog")).getByText(S.about("29.6", "USDT"))).toBeVisible();
   expect(state.simple).not.toHaveBeenCalled();
 });
+
+it("uses the Advanced share slider without a pink action fill or a changed amount", async () => {
+  openQuick();
+  await toPro();
+  await userEvent.type(screen.getByRole("textbox", { name: /Price/ }), "2");
+  const slider = screen.getByRole("slider", { name: O.share });
+  expect.soft(slider).toHaveClass("order-share", "advanced-sizing-control");
+  expect.soft(slider).not.toHaveClass("accent-accent");
+  fireEvent.change(slider, { target: { value: "25" } });
+  expect(slider).toHaveAttribute("aria-valuetext", "25%");
+  expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue("15");
+  expect(state.place).not.toHaveBeenCalled();
+});

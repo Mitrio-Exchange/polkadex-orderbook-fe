@@ -148,3 +148,28 @@ it("keeps the retired link and focus pink out of Simple trade", () => {
   expect(files).toContain("../features/simpleTrade/SimpleTrade.tsx");
   expect(files.filter(name => SOURCES[name].includes("accent-2"))).toEqual([]);
 });
+
+it("keeps the old hover pink out of Markets and Advanced controls", () => {
+  const files = Object.keys(SOURCES).filter(name =>
+    name.startsWith("../components/trading/") || /^\.\.\/pages\/(Markets|Swap|Trade)\.tsx$/.test(name));
+  expect(files).toEqual(expect.arrayContaining(["../pages/Trade.tsx", "../components/trading/OrderbookSide.tsx"]));
+  expect(files.filter(name => SOURCES[name].includes("accent-2"))).toEqual([]);
+});
+
+it("gives both browser engines a violet sizing track and a contrasting thumb", () => {
+  const sheet = postcss.parse(css);
+  for (const pseudo of ["-webkit-slider-runnable-track", "-moz-range-track", "-webkit-slider-thumb", "-moz-range-thumb"]) {
+    const thumb = pseudo.endsWith("thumb");
+    const rules: Record<string, string> = {};
+    sheet.walkRules(".order-share::" + pseudo, rule => {
+      rule.walkDecls(declaration => { rules[declaration.prop] = declaration.value; });
+    });
+    expect.soft(rules.background, pseudo).toBe(thumb ? "var(--text)" : "var(--structure)");
+    if (!thumb) expect.soft(rules.border).toContain("var(--muted)");
+  }
+  for (const name of [":root", '[data-theme="light"]']) {
+    const values = tokens(name);
+    expect(contrast(values.text, values.structure)).toBeGreaterThanOrEqual(3);
+    expect(contrast(values.muted, values.surface)).toBeGreaterThanOrEqual(3);
+  }
+});
