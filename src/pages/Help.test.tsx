@@ -190,6 +190,10 @@ it("offers manual selection of the exact text on refusal and clears the review w
   expect(await screen.findByText(HELP.copyFailed)).toBeVisible();
   expect(text).toBeVisible();
   expect(text).toHaveAttribute("readonly");
+  fireEvent.click(screen.getByText("Exact text to copy"));
+  expect(text).not.toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: HELP.copy }));
+  expect(text).toBeVisible();
   expect(text).toHaveValue(JSON.stringify({ topic: "waits", hosting: "web", browserOnline: true }, null, 2));
   fireEvent.click(screen.getByRole("button", { name: HELP.all }));
   expect(screen.queryByLabelText(HELP.preview)).toBeNull();

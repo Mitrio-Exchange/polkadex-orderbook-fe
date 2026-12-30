@@ -33,6 +33,7 @@ for (const theme of ["dark", "light"]) {
       const heading = page.getByRole("heading", { name: "Support details" });
       await expect(heading).toBeFocused({ timeout: 1000 });
       await expect(heading).toBeInViewport();
+      await expect.soft(page.getByRole("button", { name: HELP.copy })).toBeInViewport({ ratio: 1, timeout: 500 });
       const terms = page.getByRole("term");
       await expect(terms).toHaveText(["Help topic", "Site type", "Browser connection"]);
       await expect(page.getByRole("definition")).toHaveText([HELP_TOPICS.permissions.title, "IPFS copy", "Offline"]);
@@ -62,8 +63,10 @@ for (const theme of ["dark", "light"]) {
       expect(copies).toEqual([expected]);
       await page.keyboard.press("Tab");
       await expect(page.locator("summary")).toBeFocused();
+      await expect(page.locator("summary")).toHaveCSS("outline-width", "2px");
       await page.keyboard.press("Tab");
       await expect(raw).toBeFocused();
+      await expect(raw).toHaveCSS("outline-width", "2px");
       await expect(raw).toHaveValue(expected);
       await raw.press("ControlOrMeta+a");
       expect(await raw.evaluate((el: HTMLTextAreaElement) => el.value.slice(el.selectionStart, el.selectionEnd))).toBe(expected);
