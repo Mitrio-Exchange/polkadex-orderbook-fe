@@ -206,7 +206,7 @@ function Row({
           )}
         </div>
         {entry.description && (
-          <p className="text-xs text-muted mt-0.5 break-words">{noticeText(entry.description)}</p>
+          <p className="text-xs text-muted mt-0.5 break-words [text-wrap:pretty]">{noticeText(entry.description)}</p>
         )}
         <div className="flex flex-wrap items-center gap-[12px] mt-1">
           {/* No time at all when the timestamp did not survive storage, rather
