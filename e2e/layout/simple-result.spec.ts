@@ -213,3 +213,54 @@ for (const theme of ["dark", "light"]) {
     });
   }
 }
+
+for (const theme of ["light", "dark"]) {
+  test(`Simple result guidance follows text changes and touch in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto("/e2e/layout/index.html?result=lost&text=100");
+    await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+    const dialog = page.getByRole("dialog");
+    const result = dialog.getByRole("status");
+    const done = dialog.getByRole("button", { name: SIMPLE_TRADE.done });
+    const history = dialog.getByRole("link", { name: SIMPLE_TRADE.viewHistory });
+    const more = result.locator("[data-result-more]");
+    await expect(dialog).toHaveCSS("opacity", "1");
+    await page.evaluate(() => document.fonts.ready);
+    const resize = (scale: number) => page.evaluate(n => {
+      document.documentElement.style.fontSize = n + "%";
+    }, scale);
+    const fits = async () => {
+      await expect(more).toBeHidden();
+      await expect(history).toBeInViewport({ ratio: 0.99 });
+      expect(await result.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+    };
+    await fits();
+    await resize(400);
+    await expect(done).toBeFocused();
+    await expect(more).toBeVisible({ timeout: 1500 });
+    await expect(more).toHaveAttribute("aria-hidden", "true");
+    const arrow = more.locator("svg");
+    await expect(arrow).toBeInViewport({ ratio: 0.99 });
+    const box = (await arrow.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(20);
+    expect(box.y + box.height).toBeLessThanOrEqual((await done.boundingBox())!.y - 4);
+    await resize(100);
+    await fits();
+    await resize(400);
+    await expect(more).toBeVisible();
+    const session = await page.context().newCDPSession(page);
+    for (let swipe = 0; swipe < 3 && await more.isVisible(); swipe++) {
+      await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 160, y: 360 }] });
+      for (const y of [320, 270, 220, 170, 120, 70]) {
+        await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 160, y }] });
+      }
+      await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    }
+    await expect(more).toBeHidden({ timeout: 2000 });
+    await expect.poll(() => result.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThanOrEqual(1);
+    await expect(history).toBeInViewport({ ratio: 0.99 });
+    await history.tap({ trial: true });
+    await done.tap({ trial: true });
+    await expect(dialog.getByRole("button", { name: SIMPLE_TRADE.tryAgain })).toHaveCount(0);
+  });
+}
