@@ -2007,7 +2007,17 @@ test.describe("Recent price recovery", () => {
         await sell.click();
         const amount = main.getByRole("textbox").first();
         await amount.fill("8");
-        await retry.press("Enter");
+        await page.keyboard.press("Shift+Tab"); // Sell
+        await page.keyboard.press("Shift+Tab"); // About these prices
+        await page.keyboard.press("Shift+Tab"); // Check prices
+        await expect(retry).toBeFocused();
+        await expect.soft(retry).toHaveCSS("outline-width", "2px", { timeout: 400 });
+        expect.soft(await retry.evaluate(el => {
+          const rect = el.getBoundingClientRect();
+          const x = rect.left + rect.width / 2;
+          return [rect.top + 1, rect.bottom - 1].every(y => el.contains(document.elementFromPoint(x, y)));
+        })).toBe(true);
+        await page.keyboard.press("Enter");
         await expect(retry).toBeEnabled();
         await expect(retry).toBeFocused();
         await expect.soft(retry).toHaveAccessibleDescription(/market details.*Check prices/i, { timeout: 500 });

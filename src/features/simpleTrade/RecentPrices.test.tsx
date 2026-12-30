@@ -43,6 +43,7 @@ describe("Simple recent prices with a real query lifecycle", () => {
     expect.soft(status).toHaveTextContent(/market/i);
     expect.soft(status).toHaveTextContent(T.refresh);
     expect(status).not.toHaveTextContent(/choose a loaded market/i);
+    expect(status).not.toHaveTextContent(T.failed);
     expect(status).not.toHaveTextContent(T.empty);
     expect(retry).toHaveAccessibleDescription(status.textContent!);
     // The global query handler otherwise repeats the service error in a
