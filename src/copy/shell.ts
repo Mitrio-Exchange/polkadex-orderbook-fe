@@ -80,7 +80,7 @@ export const SHELL = {
   readNotice: "Mark read",
   noticeAction: (action: string, message: string, position: number, total: number) =>
     total > 1 ? `${action}: ${message}, notice ${position} of ${total}` : `${action}: ${message}`,
-  dismissNotice: (notice: string) => `Dismiss: ${notice}`,
+  dismissNotice: "Dismiss",
   wentWrong: "Something went wrong",
   maintenance: (name: string) =>
     `${name} is closed for maintenance and will be back soon. ` +

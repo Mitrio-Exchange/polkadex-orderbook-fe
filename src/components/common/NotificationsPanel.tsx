@@ -249,7 +249,7 @@ function Row({
       <button
         type="button"
         onClick={onRemove}
-        aria-label={SHELL.dismissNotice(entry.message)}
+        aria-label={actionName(SHELL.dismissNotice)}
         className="grid place-items-center w-[44px] h-[44px] shrink-0 rounded text-muted hover:text-text"
       >
         <RiCloseLine className="w-[16px] h-[16px]" />
