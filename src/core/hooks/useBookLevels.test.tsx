@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { expect, it, vi } from "vitest";
 import { QUERY_KEYS } from "../constants";
-import { useBookLevels, useDepthBook } from "./useBookLevels";
+import { useBookLevels, useDepthBook, useSimpleBook } from "./useBookLevels";
 
 it("reads the latest successful book at approval time and refuses old or failed cached data", async () => {
   const client = new QueryClient();
@@ -106,5 +106,42 @@ it("cancels obsolete grouped display reads and keeps late data out of the select
     expect(hook.result.current.data).toEqual(fresh);
     expect(client.getQueryData(QUERY_KEYS.orderBook("m"))).toBe(raw);
     expect(book).toHaveBeenCalledTimes(3);
+  } finally { hook.unmount(); client.clear(); spy.mockRestore(); }
+});
+
+it("distinguishes a pending Simple book from a failed read and recovers without quoting stale levels", async () => {
+  const service = await import("../utils/orderbookService/venue/service");
+  const book = vi.fn().mockRejectedValueOnce(new Error("offline"));
+  const spy = vi.spyOn(service, "venueService").mockReturnValue({ book } as never);
+  const client = new QueryClient();
+  const key = QUERY_KEYS.orderBook("simple");
+  const hook = renderHook(() => useSimpleBook("simple"), { wrapper: ({ children }: { children: ReactNode }) =>
+    <QueryClientProvider client={client}>{children}</QueryClientProvider> });
+  try {
+    expect(hook.result.current.levels).toBeNull();
+    expect(hook.result.current.failed).toBe(false);
+    await waitFor(() => expect(hook.result.current.failed).toBe(true));
+    expect(book).toHaveBeenCalledOnce();
+    const query = client.getQueryCache().find({ queryKey: key });
+    expect(query?.meta?.errorShownInline).toBe(true);
+    expect(query?.options.networkMode).toBe("always");
+    const fresh = { asks: [["2", "10"]], bids: [] };
+    book.mockResolvedValueOnce(fresh);
+    act(() => hook.result.current.retry());
+    await waitFor(() => expect(hook.result.current.levels).toEqual(fresh));
+    const read = hook.result.current.readCurrent;
+    expect(read()).toEqual(fresh);
+    act(() => { client.setQueryData(key, fresh, { updatedAt: Date.now() - 60_001 }); });
+    await waitFor(() => expect(hook.result.current.failed).toBe(true));
+    expect(hook.result.current.levels).toBeNull();
+    expect(read()).toBeNull();
+    act(() => { client.setQueryData(key, fresh); });
+    await waitFor(() => expect(hook.result.current.levels).toEqual(fresh));
+    book.mockRejectedValueOnce(new Error("offline again"));
+    await act(async () => { await client.refetchQueries({ queryKey: key }); });
+    await waitFor(() => expect(hook.result.current.failed).toBe(true));
+    expect(client.getQueryData(key)).toEqual(fresh);
+    expect(hook.result.current.levels).toBeNull();
+    expect(read()).toBeNull();
   } finally { hook.unmount(); client.clear(); spy.mockRestore(); }
 });

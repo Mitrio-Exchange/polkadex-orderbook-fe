@@ -51,6 +51,10 @@ const MARKET = {
 
 const state = vi.hoisted(() => ({
   connected: true,
+  bookReady: true,
+  bookFailed: false,
+  emptyBook: false,
+  retryBook: vi.fn(),
   balances: [] as unknown[],
   mutateAsync: vi.fn(),
   issue: null as LocalDeviceProblem | null,
@@ -77,7 +81,11 @@ vi.mock("./RecentPrices", () => ({ RecentPrices: ({ marketId, base, quote }: { m
 vi.mock("@orderbook/core/hooks", () => ({
   useFunds: () => ({ balances: state.balances, tradingBalanceState: state.balanceError ? "failed" : state.balanceState,
     tradingBalanceError: state.balanceError, refreshTradingBalance: state.refresh }),
-  useBookLevels: () => ({ asks: [["0.8000", "1000"]], bids: [["0.7900", "1000"]] }),
+  useSimpleBook: () => {
+    const readCurrent = () => !state.bookReady || state.bookFailed ? null : state.emptyBook
+      ? { asks: [], bids: [] } : { asks: [["0.8000", "1000"]], bids: [["0.7900", "1000"]] };
+    return { levels: readCurrent(), readCurrent, failed: state.bookFailed, retry: state.retryBook };
+  },
   useSimpleOrder: () => ({ mutateAsync: state.mutateAsync, isPending: false }),
 }));
 vi.mock("@/lib/account/useIsConnected", () => ({ useIsConnected: () => state.connected }));
@@ -102,6 +110,10 @@ const open = () =>
 
 beforeEach(() => {
   state.connected = true;
+  state.bookReady = true;
+  state.bookFailed = false;
+  state.emptyBook = false;
+  state.retryBook.mockReset();
   state.balanceState = "ready";
   state.balances = usdt(120);
   state.mutateAsync = vi.fn();
@@ -122,6 +134,46 @@ it.each(["buy", "sell"])("gives the %s price guard a full touch target without p
   expect(screen.getByText(T.guardMore)).toBeVisible();
   await user.click(summary);
   expect(summary.closest("details")).not.toHaveAttribute("open");
+  expect(state.mutateAsync).not.toHaveBeenCalled();
+});
+
+it.each(["buy", "sell"])("keeps a valid %s draft while waiting for prices and requires a fresh review", async side => {
+  const user = userEvent.setup();
+  state.bookReady = false;
+  const panel = open();
+  if (side === "sell") await user.click(screen.getByRole("tab", { name: T.sell }));
+  const field = screen.getByRole("textbox");
+  await user.type(field, "abc");
+  expect(screen.getByText(T.typeANumber)).toHaveAttribute("role", "alert");
+  expect(field).toHaveAttribute("aria-invalid", "true");
+  await user.clear(field);
+  await user.type(field, "30");
+  const pending = screen.getByText(T.gettingPrices);
+  expect(pending).toBeVisible();
+  expect.soft(pending).toHaveAttribute("role", "status");
+  expect.soft(pending).not.toHaveClass("text-failure");
+  expect.soft(field).toHaveAttribute("aria-invalid", "false");
+  expect(field).toHaveAccessibleDescription(expect.stringContaining(T.gettingPrices));
+  const label = side === "buy" ? T.buyButton("PDEX") : T.sellButton("PDEX");
+  const review = screen.getByRole("button", { name: label });
+  expect(review).toHaveAttribute("aria-disabled", "true");
+  await user.click(review);
+  expect(field).toHaveFocus();
+  expect(field).toHaveValue("30");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(state.mutateAsync).not.toHaveBeenCalled();
+
+  state.bookReady = true;
+  panel.rerender(<MemoryRouter><Subject /></MemoryRouter>);
+  expect(field).toHaveFocus();
+  expect(field).toHaveValue("30");
+  expect(field).toHaveAttribute("aria-invalid", "false");
+  expect(field).not.toHaveAccessibleDescription(expect.stringContaining(T.gettingPrices));
+  expect(screen.queryByText(T.gettingPrices)).toBeNull();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(review).toHaveAttribute("aria-disabled", "false");
+  await user.click(review);
+  expect(within(screen.getByRole("dialog")).getByRole("button", { name: label })).toBeVisible();
   expect(state.mutateAsync).not.toHaveBeenCalled();
 });
 
@@ -737,5 +789,65 @@ it.each(["stale", "loading", "failed"])("does not size Simple orders from a %s c
   expect(screen.getByText(status === "stale" ? "Your exchange balance is out of date." : T.balanceUnknown)).toBeVisible();
   for (const label of ["25%", "50%", "75%", "Max"]) expect(screen.getByRole("button", { name: label })).toBeDisabled();
   expect(screen.getByRole("textbox")).toHaveValue("");
+  expect(state.mutateAsync).not.toHaveBeenCalled();
+});
+
+it.each(["buy", "sell"])("separates failed %s prices from empty liquidity and retries without losing the draft", async side => {
+  const user = userEvent.setup();
+  const panel = open();
+  const redraw = () => panel.rerender(<MemoryRouter><Subject /></MemoryRouter>);
+  if (side === "sell") await user.click(screen.getByRole("tab", { name: T.sell }));
+  const field = screen.getByRole("textbox");
+  await user.type(field, "30");
+  const label = side === "buy" ? T.buyButton("PDEX") : T.sellButton("PDEX");
+  const review = screen.getByRole("button", { name: label });
+  expect(review).toHaveAttribute("aria-disabled", "false");
+  state.bookFailed = true;
+  redraw();
+  expect(field).toHaveFocus();
+  expect.soft(field).toHaveAccessibleDescription(expect.stringContaining(T.pricesUnavailable));
+  expect(field).toHaveAttribute("aria-invalid", "false");
+  expect.soft(review).toHaveAttribute("aria-disabled", "true");
+  expect.soft(screen.queryByText(/^about /i)).toBeNull();
+  const retry = screen.getByRole("button", { name: T.retryPrices });
+  expect(screen.getByText(T.pricesUnavailable)).toHaveAttribute("role", "alert");
+  await user.click(review);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  retry.focus();
+  await user.keyboard("{Enter}");
+  expect(state.retryBook).toHaveBeenCalledOnce();
+  expect(field).toHaveFocus();
+  state.bookFailed = false;
+  state.bookReady = false;
+  redraw();
+  expect(screen.getByText(T.gettingPrices)).toHaveAttribute("role", "status");
+  state.bookReady = true;
+  state.emptyBook = true;
+  redraw();
+  const empty = side === "buy" ? T.nobodySelling("PDEX") : T.nobodyBuying("PDEX");
+  expect(screen.getByText(empty)).toHaveAttribute("role", "alert");
+  expect(review).toHaveAttribute("aria-disabled", "true");
+  state.emptyBook = false;
+  redraw();
+  expect(review).toHaveAttribute("aria-disabled", "false");
+  expect(field).toHaveValue("30");
+  expect(field).toHaveFocus();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(state.mutateAsync).not.toHaveBeenCalled();
+});
+
+it.each([true, false])("restores focus only if the disappearing price retry held it (%s)", async focused => {
+  state.bookFailed = true;
+  const panel = open();
+  const field = screen.getByRole("textbox");
+  await userEvent.type(field, "30");
+  const retry = screen.getByRole("button", { name: T.retryPrices });
+  const target = focused ? retry : screen.getByRole("tab", { name: T.sell });
+  target.focus();
+  expect(target).toHaveFocus();
+  state.bookFailed = false;
+  panel.rerender(<MemoryRouter><Subject /></MemoryRouter>);
+  expect(retry).not.toBeInTheDocument();
+  expect(focused ? field : target).toHaveFocus();
   expect(state.mutateAsync).not.toHaveBeenCalled();
 });

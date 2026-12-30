@@ -63,6 +63,7 @@ export const useConnectWalletProvider = () => ({ localTradingAccounts: [], onLog
 const book = new URLSearchParams(location.search).has("longBook")
   ? { asks: [["201", "3"]], bids: [["100", "9007199254740993.000000000000000001"], ["3", "0.125"]] }
   : { asks: [], bids: [] };
+export const useSimpleBook = () => ({ levels: book, readCurrent: () => book, failed: false, retry() {} });
 export const useBookLevels = () => ({ ...book, readCurrent: () => book });
 export function useDepthBook() {
   const [data, setData] = useState<{ asks: string[][]; bids: string[][] }>();

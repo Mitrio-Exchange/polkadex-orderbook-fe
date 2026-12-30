@@ -36,7 +36,10 @@ const context = { mainAddress: "wallet-a", genesisHash: "0xchain", venueId: 0, p
 const assets = [ { id: "native", ticker: "PDEX", decimal: 12 }, { id: "local:7", ticker: "USDT", decimal: 6 } ];
 vi.mock("@/config/venue", () => ({ venueConfig: { ok: true, config: { genesisHash: "0xchain", venueId: 0, pallet: "VenueSettlement" } }, venueNative: { id: "native", symbol: "PDEX", decimals: 12 } }));
 vi.mock("@orderbook/core/hooks", () => ({
-  useBookLevels: () => ({ asks: [[mock.ask, "1000"]], bids: [["0.79", "1000"]] }),
+  useSimpleBook: () => {
+    const readCurrent = () => ({ asks: [[mock.ask, "1000"]], bids: [["0.79", "1000"]] });
+    return { levels: readCurrent(), readCurrent };
+  },
   useSimpleOrder: () => ({ mutateAsync: mock.order, isPending: false }),
   useFunds: (options?: { onTheWay?: string }) => (mock.asked = options?.onTheWay ?? mock.asked, { balances: mock.funds, walletBalanceState: "ready", tradingBalanceState: mock.tradingState, refreshTradingBalance: mock.readTrading, onTheWay: mock.onTheWay }),
   useDeposit: () => ({ mutateAsync: mock.deposit, loading: mock.pending }),
@@ -1072,4 +1075,23 @@ it.each(["add", "withdraw"])("directs keyboard users to a failed saved %s read",
   screen.getByRole("button", { name: M.confirm }).focus();
   await user.keyboard("{Enter}");
   expect(await screen.findByText(flow === "add" ? R.readFailed : SEND_TO_WALLET.readFailed)).toHaveFocus();
+});
+
+it("uses the latest price when a balance read completes before the next market render", async () => {
+  let finish!: (rows: unknown) => void;
+  mock.readTrading.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  mock.deposit.mockResolvedValue(fundedReceipt);
+  const { form, view } = await openFunding();
+  await userEvent.click(form.getByRole("button", { name: M.confirm }));
+  expect(await form.findByText(P.finalized)).toBeVisible();
+  mock.funds = assets.map(asset => ({ asset, free: 60, freeText: "60", onChainBalance: "70" }));
+  mock.progress = "applied";
+  view.redraw();
+  await waitFor(() => expect(mock.readTrading).toHaveBeenCalledOnce());
+  mock.ask = "2";
+  await act(async () => finish(mock.funds));
+  const review = await screen.findByRole("dialog", { name: S.reviewBuy("PDEX") });
+  expect(within(review).getByText(S.about("29.6", "USDT"))).toBeVisible();
+  expect(mock.order).not.toHaveBeenCalled();
+  expect(mock.deposit).toHaveBeenCalledOnce();
 });

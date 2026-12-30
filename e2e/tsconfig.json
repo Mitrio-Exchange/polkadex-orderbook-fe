@@ -3,7 +3,7 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "paths": { "@/*": ["../src/*"] },
+    "paths": { "@/*": ["../src/*"], "@orderbook/core/*": ["../src/core/*"] },
     "strict": true,
     "allowJs": true,
     "noEmit": true,

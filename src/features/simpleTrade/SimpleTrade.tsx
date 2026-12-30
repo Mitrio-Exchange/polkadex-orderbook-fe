@@ -1,6 +1,6 @@
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useBookLevels, useFunds, useSimpleOrder } from "@orderbook/core/hooks";
+import { useSimpleBook, useFunds, useSimpleOrder } from "@orderbook/core/hooks";
 import { useOrderReadiness, type OrderReadinessView } from "@orderbook/core/hooks/useOrderReadiness";
 import { OrderReadinessStatus } from "@/components/trading/OrderReadinessStatus";
 import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
@@ -22,7 +22,7 @@ import { useIsConnected } from "@/lib/account/useIsConnected";
 import { useSigningGate } from "@/lib/account/useSigningGate";
 import { UnlockModal } from "@/components/account/UnlockModal";
 import { normaliseTypedAmount } from "@/lib/amount/typedAmount";
-import { amountForShare, simpleQuote, type Quote } from "@/lib/trade/simpleQuote";
+import { amountForShare, simpleQuote, type Quote, type QuoteInput } from "@/lib/trade/simpleQuote";
 import { amountText } from "@/lib/trade/display";
 import { displayPlaces } from "@/config/display";
 import { SIMPLE_GUARD_BPS as GUARD_BPS } from "@/config/trading";
@@ -74,7 +74,7 @@ const freeText = (balances: { asset: { id: string }; free: number; freeText?: st
 type ListedMarket = Market & { last?: string | number | null; price_change_percent_num?: number | null };
 
 function quoteAtBalance(market: ListedMarket | undefined, side: Side, amount: string | null,
-  available: string | null, book: ReturnType<typeof useBookLevels>): Quote {
+  available: string | null, book: QuoteInput["book"]): Quote {
   if (!market) return { kind: "loading" };
   if (amount === null) return { kind: "invalid" };
   return simpleQuote({
@@ -113,7 +113,8 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
     void gate.run(check);
   };
   const checkFunds = () => unlockToCheck(async () => { await funds.refreshTradingBalance(); });
-  const book = useBookLevels(market?.id);
+  const prices = useSimpleBook(market?.id);
+  const book = prices.levels;
   const readiness = useOrderReadiness(!!market);
 
   const { side, typed } = draft;
@@ -135,6 +136,12 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
   // Set when the main button is pressed with nothing sendable, so the field says why (UX learnings 5.6).
   const [tried, setTried] = useState(false);
   const field = useRef<HTMLInputElement>(null);
+  // A background refresh can remove Retry prices while a keyboard user is on it.
+  const retryButton = useRef<HTMLButtonElement | null>(null);
+  const trackRetry = useCallback((node: HTMLButtonElement | null) => {
+    if (!node && retryButton.current === document.activeElement) field.current?.focus();
+    retryButton.current = node;
+  }, []);
   const submitting = useRef(false);
 
   const coins: Coins = {
@@ -162,6 +169,13 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
   useEffect(() => {
     if ((stage.at === "funding" && !funding) || expiredReview) setStage({ at: "form" });
   }, [stage, funding, expiredReview]);
+  // A later successful poll must not revive an approval across a lost book.
+  useEffect(() => {
+    if (stage.at !== "review" || book) return;
+    if (gate.unlockFor !== null) gate.onDismiss();
+    setStage({ at: "form" });
+  }, [stage, book, gate.unlockFor, gate.onDismiss]);
+
   const addFunds = () => {
     const state = fundingState(fundingContext(mainAddress, config), payAsset?.id ?? "", missing);
     if (market && state) setStage({ at: "funding", scope: fundingScope, draft: state.addFunds });
@@ -171,7 +185,7 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
   const quote = useMemo(() => quoteAtBalance(market, side, amount, available, book), [market, side, amount, available, book]);
   const reviewFundedTrade = (availableNow: string) => {
     if (!funding || current.current.stage !== stage || deviceProblem || !readiness.canSubmit()) return false;
-    const fresh = quoteAtBalance(market, side, amount, availableNow, book);
+    const fresh = quoteAtBalance(market, side, amount, availableNow, prices.readCurrent());
     if (fresh.kind !== "ok") return false;
     tracker.clear();
     setStage({ at: "review", quote: fresh, fundedScope: fundingScope });
@@ -180,6 +194,8 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
 
   const line =
     fieldLine(quote, side, coins) ?? (tried && quote.kind === "empty" ? { text: T.typeANumber, blocks: true } : null);
+  const needsPrices = quote.kind === "loading";
+  const invalid = !needsPrices && Boolean(line?.blocks);
   const belowMinimum = quote.kind === "below-min" || quote.kind === "below-lot";
   const ready = quote.kind === "ok" && !line?.blocks;
   // People write amounts their own way; when we had to read separators, say how we read it.
@@ -188,7 +204,13 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
   const press = () => {
     if (stopBusy || deviceProblem || !readiness.canSubmit()) return;
     if (ready && quote.kind === "ok") {
-      setStage({ at: "review", quote });
+      const fresh = quoteAtBalance(market, side, amount, available, prices.readCurrent());
+      if (fresh.kind !== "ok") {
+        setTried(true);
+        field.current?.focus();
+        return;
+      }
+      setStage({ at: "review", quote: fresh });
       return;
     }
     // The button stays pressable and answers with the reason, at the field (UX learnings 5.6).
@@ -198,12 +220,20 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
 
   const send = useSimpleOrder();
 
+  // A failed read can race a click or a deferred unlock. Never replace the
+  // order the user reviewed with new terms when the book recovers.
+  const checkPrices = () => {
+    if (prices.readCurrent()) return true;
+    setStage({ at: "form" });
+    return false;
+  };
+
   const confirm = (q: Extract<Quote, { kind: "ok" }>) => {
-    if (deviceProblem || expiredReview || !readiness.canSubmit()) return;
+    if (deviceProblem || expiredReview || !readiness.canSubmit() || !checkPrices()) return;
     setUnlockPurpose(T.unlockPurpose);
     return gate.run(async () => {
       if (submitting.current || current.current.deviceProblem || current.current.stage.at !== "review" ||
-        current.current.stage.quote !== q || !readiness.canSubmit()) return;
+        current.current.stage.quote !== q || !readiness.canSubmit() || !checkPrices()) return;
       submitting.current = true;
       setStage({ at: "sending" });
       try {
@@ -321,7 +351,7 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
                   setTried(false);
                 }}
                 placeholder="0"
-                aria-invalid={Boolean(line?.blocks)}
+                aria-invalid={invalid}
                 aria-describedby={`${sideId}-amount-line`}
                 className="flex-[1_1_5ch] min-w-0 max-w-full bg-transparent text-3xl font-bold mono simple-amount placeholder:text-muted"
               />
@@ -356,10 +386,18 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
 
         <div id={`${sideId}-amount-line`} className="text-sm min-h-[1.25rem] flex flex-col gap-1">
           {readBack && <span className="text-muted">{readBack}</span>}
-          {line && (
-            <span role={line.blocks ? "alert" : undefined} className={belowMinimum
+          {needsPrices && prices.failed ? (
+            <>
+              <span role="alert" className="text-failure">{T.pricesUnavailable}</span>
+              <button type="button" ref={trackRetry} className="self-start min-h-[44px] max-w-full text-text underline [overflow-wrap:anywhere]"
+                onClick={() => { field.current?.focus(); prices.retry(); }}>
+                {T.retryPrices}
+              </button>
+            </>
+          ) : line && (
+            <span role={needsPrices ? "status" : invalid ? "alert" : undefined} className={belowMinimum
               ? "border-l-2 border-attention/45 pl-2 text-text"
-              : line.blocks ? "text-failure" : "text-muted"}>
+              : invalid ? "text-failure" : "text-muted"}>
               {line.text}
             </span>
           )}

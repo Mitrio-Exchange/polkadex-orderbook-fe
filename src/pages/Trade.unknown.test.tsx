@@ -36,6 +36,7 @@ vi.mock("@orderbook/core/hooks", () => ({
   useCreateOrder: () => ({ mutateAsync: vi.fn(), loading: false }),
   useSimpleOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useBookLevels: () => null,
+  useSimpleBook: () => ({ levels: null, readCurrent: () => null }),
   useFunds: () => ({ balances: [] }),
 }));
 

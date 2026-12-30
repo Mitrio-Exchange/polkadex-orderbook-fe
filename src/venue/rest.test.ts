@@ -38,6 +38,13 @@ describe("requests (api.md §3)", () => {
     expect(sent(fetch)).toEqual({ url: `${BASE}/v1/markets/native_local:7/book?depth=5`, method: "GET", headers: {}, body: undefined });
   });
 
+  it("gets current prices for Simple without reusing the browser cache", async () => {
+    const { fetch, rest } = client(answer(200, { ...BOOK, depth: 20 }));
+    await rest.book("native_local:7", 20);
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(fetch.mock.calls[0][1]?.cache).toBe("no-store");
+  });
+
   it("can cancel a fresh public depth read without credentials or a second request", async () => {
     const { fetch, rest } = client(answer(200, { ...BOOK, depth: 200 }));
     const stop = new AbortController();

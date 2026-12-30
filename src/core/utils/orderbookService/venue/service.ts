@@ -991,9 +991,9 @@ export const createVenueService = (deps: {
         if (book.market !== terms.venueId) throw new VenueError({ kind: "malformed", message: TERMINAL.deepError });
         return { bids: toLevels(book.bids, terms), asks: toLevels(book.asks, terms) };
       };
-      return depth === 200
-        ? publicRead(read, () => new VenueError({ kind: "network", message: TERMINAL.deepError }), signal)
-        : read();
+      return publicRead(read, () => new VenueError({
+        kind: "network", message: depth === 200 ? TERMINAL.deepError : SIMPLE_TRADE.pricesUnavailable,
+      }), signal);
     },
     // api.md §8: a market's fills arrive oldest first; the app lists the newest first.
     recentTrades: async (marketId: string, limit: number): Promise<PublicTrade[]> => {

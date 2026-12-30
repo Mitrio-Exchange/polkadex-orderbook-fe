@@ -48,6 +48,10 @@ vi.mock("@orderbook/core/hooks", () => ({
   }),
   useFunds: () => ({ balances: [{ asset: market.quoteAsset, free: 120, freeText: state.freeQuote }, { asset: market.baseAsset, free: 50, freeText: "50" }],
     tradingBalanceState: state.balanceState, refreshTradingBalance: vi.fn() }),
+  useSimpleBook: () => {
+    const readCurrent = () => state.bookReady ? { asks: [[state.ask, "1000"]], bids: [["0.79", "1000"]] } : null;
+    return { levels: readCurrent(), readCurrent, failed: !state.bookReady };
+  },
   useBookLevels: () => ({ asks: [[state.ask, "1000"]], bids: [["0.79", "1000"]],
     readCurrent: () => state.bookReady ? { asks: [[state.ask, "1000"]], bids: [["0.79", "1000"]] } : null }),
   useOrderbook: () => ({ asks: [[0.8, 1000]], bids: [[0.79, 1000]] }),
@@ -1188,4 +1192,66 @@ it("leaves shortcuts to a focused custom control and its descendants", async () 
     fireEvent.keyDown(child, {key:"Escape"});
     expect(screen.getByRole("textbox",{name:/Amount/})).toHaveValue("12.3");
   } finally { control.remove(); }
+});
+
+it.each(["review", "confirm", "unlock"])("requires fresh Simple prices at %s even before the next render", async point => {
+  state.deferUnlock = true;
+  const view = open("?view=simple");
+  await userEvent.type(screen.getByRole("textbox"), "30");
+  const buy = () => screen.getByRole("button", { name: S.buyButton("PDEX") });
+  if (point === "review") state.bookReady = false;
+  await userEvent.click(buy());
+  if (point !== "review") {
+    if (point === "confirm") state.bookReady = false;
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: S.buyButton("PDEX") }));
+    if (point === "unlock") {
+      state.bookReady = false;
+      await userEvent.click(screen.getByRole("button", { name: "Unlock test key" }));
+    }
+  }
+  expect.soft(state.simple).not.toHaveBeenCalled();
+  expect.soft(state.unlock).toHaveBeenCalledTimes(point === "unlock" ? 1 : 0);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByRole("textbox")).toHaveValue("30");
+  expect(screen.getByText(S.pricesUnavailable)).toBeVisible();
+  state.ask = "2";
+  state.bookReady = true;
+  view.redraw();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await userEvent.click(buy());
+  expect(within(screen.getByRole("dialog")).getByText(S.about("29.6", "USDT"))).toBeVisible();
+  expect(state.simple).not.toHaveBeenCalled();
+});
+
+it.each([false, true])("retires a Simple approval across a price outage, with pending unlock %s", async unlocking => {
+  state.deferUnlock = unlocking;
+  const view = open("?view=simple");
+  await userEvent.type(screen.getByRole("textbox"), "30");
+  const label = S.buyButton("PDEX");
+  await userEvent.click(screen.getByRole("button", { name: label }));
+  const review = screen.getByRole("dialog");
+  if (unlocking) await userEvent.click(within(review).getByRole("button", { name: label }));
+  state.bookReady = false;
+  view.redraw();
+  expect.soft(screen.queryByRole("dialog")).toBeNull();
+  expect.soft(screen.queryByRole("button", { name: "Unlock test key" })).toBeNull();
+  expect(screen.getByText(S.pricesUnavailable)).toBeVisible();
+  state.ask = "2";
+  state.bookReady = true;
+  view.redraw();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByRole("textbox")).toHaveValue("30");
+  await userEvent.click(screen.getByRole("button", { name: label }));
+  expect(within(screen.getByRole("dialog")).getByText(S.about("29.6", "USDT"))).toBeVisible();
+  expect(state.simple).not.toHaveBeenCalled();
+});
+
+it("reviews the latest Simple quote when the price changes before the next render", async () => {
+  open("?view=simple");
+  await userEvent.type(screen.getByRole("textbox"), "30");
+  const buy = screen.getByRole("button", { name: S.buyButton("PDEX") });
+  state.ask = "2";
+  await userEvent.click(buy);
+  expect(within(screen.getByRole("dialog")).getByText(S.about("29.6", "USDT"))).toBeVisible();
+  expect(state.simple).not.toHaveBeenCalled();
 });

@@ -21,6 +21,10 @@ vi.mock("@orderbook/core/utils/orderbookService/venue/service", async (actual) =
 vi.mock("@orderbook/core/hooks", () => ({
   useMarkets: () => ({ list: [market], loading: false }),
   useFunds: () => ({ balances: [{ asset: market.quoteAsset, free: 120 }, { asset: market.baseAsset, free: 50 }] }),
+  useSimpleBook: () => {
+    const readCurrent = () => ({ asks: [["0.8", "1000"]], bids: [["0.79", "1000"]] });
+    return { levels: readCurrent(), readCurrent };
+  },
   useBookLevels: () => ({ asks: [["0.8", "1000"]], bids: [["0.79", "1000"]] }),
   useOrderbook: () => ({ asks: [[0.8, 1000]], bids: [[0.79, 1000]] }),
   useRecentTrades: () => ({ list: [] }), useOpenOrders: () => ({ openOrders: [], isLoading: false, isError: false }),
