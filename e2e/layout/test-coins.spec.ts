@@ -271,3 +271,52 @@ for (const theme of ["dark", "light"]) {
     expect(await bounds()).toEqual(before);
   });
 }
+
+for (const theme of ["light", "dark"]) {
+  for (const [width, text] of [[320, 100], [320, 200], [320, 400], [1280, 100], [1280, 200]]) {
+    test(`Test coins destination review in ${theme} at ${width}px with ${text}% text`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      let requests = 0;
+      await page.route("**/faucet-api/**", route => {
+        requests++;
+        return route.abort();
+      });
+      await page.goto(`/e2e/layout/index.html?testCoins&text=${text}`);
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      const main = page.getByRole("main");
+      const network = main.getByRole("combobox", { name: FAUCET.network });
+      const coin = main.getByRole("combobox", { name: FAUCET.coin });
+      const address = main.getByRole("textbox");
+      const action = main.getByRole("button");
+      await page.evaluate(() => document.fonts.ready);
+      for (const chain of ["sepolia", "polkadex"]) {
+        await network.selectOption(chain);
+        await coin.selectOption("USDC");
+        // Synthetic EVM address and 32-byte key. Keep values out of diagnostics.
+        const destination = "0x" + "Ab12".repeat(chain === "sepolia" ? 9 : 15) + "eF90";
+        await address.fill(destination);
+        await address.press("Tab");
+        await expect(action).toBeFocused();
+        await expect(action).toBeEnabled();
+        const readable = await address.evaluate((input: HTMLInputElement, expected) => {
+          if (input.value !== expected) return false;
+          if (input.scrollWidth <= input.clientWidth + 1 && input.scrollHeight <= input.clientHeight + 1) return true;
+          // Check the rendered lines of the complete current value, including both ends.
+          return Array.from(input.closest("main")!.querySelectorAll("*")).some(el => {
+            if (el.textContent !== expected || !el.checkVisibility({ checkOpacity: true })) return false;
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const lines = Array.from(range.getClientRects());
+            const box = el.getBoundingClientRect();
+            return lines.length > 0 && lines.every(line =>
+              line.left >= Math.max(0, box.left) - 1 && line.right <= Math.min(innerWidth, box.right) + 1 &&
+              line.top >= box.top - 1 && line.bottom <= box.bottom + 1);
+          });
+        }, destination);
+        expect.soft(readable, chain + " destination fully readable before request").toBe(true);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        expect(requests).toBe(0);
+      }
+    });
+  }
+}
