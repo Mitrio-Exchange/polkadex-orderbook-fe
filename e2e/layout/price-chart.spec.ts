@@ -78,6 +78,10 @@ for (const theme of ["light", "dark"]) {
         const paint = CanvasRenderingContext2D.prototype.fillText;
         CanvasRenderingContext2D.prototype.fillText = function (...args) {
           this.canvas.dataset.labelSize = this.font.match(/([\d.]+)px/)?.[1] ?? "";
+          if (/^\d\d:\d\d$/.test(args[0])) {
+            const half = this.measureText(args[0]).width / 2;
+            this.canvas.dataset.timeFits = String(args[1] >= half - 1 && args[1] + half <= this.canvas.clientWidth + 1);
+          }
           paint.apply(this, args);
         };
       });
@@ -96,12 +100,18 @@ for (const theme of ["light", "dark"]) {
           (nodes, minimumSize) => nodes.map(n => Number(n.getAttribute("data-label-size")))
             .filter(size => size >= minimumSize).length, minimum
         ), { timeout: 2500 }).toBeGreaterThanOrEqual(2);
+        await expect.soft(chart.locator("canvas[data-time-fits]")).toHaveAttribute("data-time-fits", "true", { timeout: 1200 });
+        const card = page.locator("[data-price-chart]");
+        expect.soft(await card.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
         if (scale === 1) {
+          await expect(summary).toBeVisible({ timeout: 1500 });
           await summary.focus();
           await page.keyboard.press("Enter");
         }
         await expect(summary).toBeFocused();
         await expect(list).toBeVisible();
+        expect((await summary.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        expect(await summary.evaluate(el => getComputedStyle(el).outlineStyle)).toBe("solid");
         await expect(list.locator("dd")).toHaveText(["0.0000000125 USDT", "0.000000011 USDT"]);
         await expect(list.locator("time")).toHaveText(["2025-09-21 19:00:00", "2025-09-21 16:00:00"]);
         expect(await list.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
@@ -111,6 +121,7 @@ for (const theme of ["light", "dark"]) {
       }
       await page.clock.fastForward(61_000);
       await expect(list).toHaveAccessibleDescription(CHART_COPY.stale);
+      expect.soft(await chart.evaluate(el => el.closest("[data-price-chart]")!.scrollWidth <= el.clientWidth)).toBe(true);
       await expect(page.getByText(TRADE_VIEW.gaps)).toBeVisible();
       await page.keyboard.press("Tab");
       await expect(list).toBeFocused();
