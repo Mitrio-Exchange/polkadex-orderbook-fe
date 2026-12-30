@@ -35,7 +35,8 @@ function MainnetAccess({ answer, onAnswer }: { answer: Answer; onAnswer: (answer
 function StandaloneTheme() {
   const help = useMatch(HELP_PATH);
   const exit = useMatch(EXIT_PATH);
-  const standalone = Boolean(help || exit);
+  const demo = useMatch(DEMO_PATH);
+  const standalone = Boolean(help || exit || demo);
   useLayoutEffect(() => {
     if (!standalone) return;
     let theme = "dark";

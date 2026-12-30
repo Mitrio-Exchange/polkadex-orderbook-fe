@@ -126,7 +126,8 @@ export function Demo() {
           <form ref={form} hidden={!!review || session.state.pending} onSubmit={e => { e.preventDefault(); preview(); }}>
             <div role="group" aria-label={T.actionGroup} className="mb-4 flex flex-wrap gap-2">
               {(["add", "buy", "sell", "send"] as const).map(item =>
-                <Button type="button" size="sm" variant={action === item ? "primary" : "secondary"} key={item}
+                <Button type="button" size="sm" variant={action === item ? "secondary" : "ghost"} key={item}
+                  className={action === item ? "trade-focus underline" : "trade-focus"}
                   aria-pressed={action === item} onClick={() => choose(item)}>{T.actions[item]}</Button>)}
             </div>
             {!isTrade(action) && <Field label={T.coin}><Select value={coin} onChange={e => {

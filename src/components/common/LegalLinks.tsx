@@ -19,7 +19,7 @@ export function LegalLinks({ className }: { className?: string }) {
           href={routeHref(LEGAL[key])}
           target="_blank"
           rel="noreferrer noopener"
-          className="hover:text-text hover:underline"
+          className="text-text underline trade-focus"
         >
           {LEGAL_DOCS[key].title}
         </a>
