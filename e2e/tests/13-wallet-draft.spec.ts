@@ -2901,3 +2901,74 @@ test.describe("Advanced market messages scale for touch", () => {
     await expect(warning).toBeVisible();
   });
 });
+
+test.describe("Advanced market messages scale through dismissal and recovery", () => {
+  test.use({ hasTouch: true, reducedMotion: "reduce", viewport: { width: 320, height: 640 } });
+
+  test.beforeEach(async ({ page }) => {
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.clock.install();
+    await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+    await page.getByRole("main").getByRole("button", { name: TERMS.advanced, exact: true }).tap();
+    await expect(page.locator("[data-sonner-toast]")).toHaveCount(1);
+  });
+
+  test("a normal swipe dismisses a short message", async ({ page }) => {
+    const card = page.locator("[data-sonner-toast]");
+    const title = card.getByText(CHART_COPY.unsupported, { exact: true });
+    const box = (await title.boundingBox())!;
+    const session = await page.context().newCDPSession(page);
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    for (const distance of [8, 16, 28, 44, 60, 80]) {
+      await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - distance }] });
+    }
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect(card).toHaveCount(0, { timeout: 1000 });
+  });
+
+  test("two enlarged messages leave the focused wallet action and navigation usable", async ({ page }) => {
+    const stack = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+    const close = stack.first().locator("[data-close-button]");
+    await close.hover();
+    for (let tick = 0; tick < 12 && await stack.count() === 1; tick++) await page.clock.runFor(1000);
+    await expect(stack).toHaveCount(2);
+    await page.addStyleTag({ content: "html { font-size: 400% !important; }" });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await close.hover();
+    await expect(stack.last()).toHaveAttribute("data-expanded", "true");
+    const connect = page.getByRole("banner").getByRole("button", { name: TERMS.connectWallet });
+    await connect.focus();
+    await close.hover();
+    await expect(connect).toBeFocused();
+    const bar = (await page.locator("nav.sticky").boundingBox())!;
+    const action = (await connect.boundingBox())!;
+    const last = (await stack.last().boundingBox())!;
+    expect.soft((await stack.first().boundingBox())!.y).toBeGreaterThanOrEqual(action.y + action.height + 4);
+    expect.soft(last.y + last.height).toBeLessThanOrEqual(bar.y);
+    await close.click();
+    await expect(stack).toHaveCount(1);
+    await close.press("Enter");
+    await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+    await connect.tap();
+    await expect(page.getByRole("dialog")).toBeVisible();
+  });
+
+  test("a second market failure cannot replace Close under a pressed pointer", async ({ page }) => {
+    const messages = page.locator('[data-sonner-toast][data-removed="false"]');
+    const chart = messages.filter({ hasText: CHART_COPY.unsupported });
+    const close = chart.locator("[data-close-button]");
+    await close.hover();
+    const before = await close.boundingBox();
+    await page.mouse.down();
+    for (let tick = 0; tick < 12 && await messages.count() === 1; tick++) await page.clock.runFor(1000);
+    await expect(messages).toHaveCount(2);
+    expect.soft(await close.boundingBox()).toEqual(before);
+    await page.mouse.up();
+    await expect(chart).toHaveCount(0, { timeout: 1000 });
+    await expect(messages).toHaveCount(1);
+    await expect(messages).toContainText(MARKET_SWITCH.retryHint);
+  });
+});
