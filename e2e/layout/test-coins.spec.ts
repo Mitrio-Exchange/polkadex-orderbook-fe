@@ -363,14 +363,26 @@ test.describe("Test coins destination touch", () => {
       await address.fill(second);
       await check(second);
       await expect(address).toBeFocused();
+      await expect.soft(address).toHaveCSS("outline-style", "solid", { timeout: 600 });
+      await expect(address).toHaveCSS("text-overflow", "clip");
       await page.keyboard.press("Tab");
+      await expect.soft(address).toHaveCSS("text-overflow", "ellipsis", { timeout: 600 });
       const request = main.getByRole("button", { name: FAUCET.request });
       await expect(request).toBeFocused();
       await check(second);
+      const focusedInView = async () => {
+        await expect(request).toBeFocused();
+        await expect.soft(request).toBeInViewport({ ratio: 0.99, timeout: 1000 });
+      };
+      await focusedInView();
+      await page.evaluate(() => document.documentElement.style.fontSize = "400%");
+      await check(second);
+      await focusedInView();
       await page.evaluate(() => document.documentElement.style.fontSize = "100%");
       await page.setViewportSize({ width: 1280, height: 800 });
       await expect.poll(() => address.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
       await expect(review).toHaveCount(0);
+      await focusedInView();
       await page.evaluate(() => document.documentElement.style.fontSize = "200%");
       // The desktop card grows with the text until the viewport caps it.
       await expect.poll(() => address.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
@@ -379,6 +391,7 @@ test.describe("Test coins destination touch", () => {
       await expect.poll(() => address.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
       await check(second);
       await expect(request).toBeFocused();
+      await focusedInView();
       await address.tap();
       await address.fill("");
       await expect(review).toHaveCount(0);
