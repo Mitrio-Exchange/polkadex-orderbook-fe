@@ -169,9 +169,18 @@ for (const theme of ["light", "dark"]) {
           await page.keyboard.press("Tab");
           await expect(ask).toBeFocused();
           await expect(ask).toBeInViewport();
+          const clearOfNavigation = async (row: Locator) => {
+            await expect.poll(() => row.evaluate(el => {
+              const price = el.firstElementChild!;
+              const box = price.getBoundingClientRect();
+              return price.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+            }), { timeout: 1200, message: "the focused price clears navigation" }).toBe(true);
+          };
+          if (text === 400) await clearOfNavigation(ask);
           await page.keyboard.press("Tab");
           await expect(bid).toBeFocused();
           await expect(bid).toBeInViewport();
+          if (text === 400) await clearOfNavigation(bid);
           for (const row of [ask, bid]) {
             expect(await row.evaluate((el, scale) => {
               const left = el.firstElementChild!;
@@ -342,6 +351,23 @@ for (const theme of ["light", "dark"]) {
             await row.evaluate((el, block) => el.scrollIntoView({ block }), block);
             expect.soft(await fits(), "price at the " + block + " of the size").toBe(true);
           }
+        }
+        const bound = range.locator(":scope > :first-child");
+        await expect(bound).toHaveText(TERMINAL.belowPrice(multiple, "VQ"));
+        expect.soft(await bound.evaluate(el => {
+          const word = document.createRange();
+          word.setStart(el.firstChild!, 0);
+          word.setEnd(el.firstChild!, el.textContent!.indexOf(" "));
+          return word.getClientRects().length;
+        }), "the range qualifier stays readable").toBe(1);
+        const separate = () => range.evaluate(el => {
+          const left = el.firstElementChild!.getBoundingClientRect();
+          const right = el.lastElementChild!.getBoundingClientRect();
+          return left.right + 4 <= right.left || left.bottom + 4 <= right.top;
+        });
+        for (const block of ["start", "end"] as const) {
+          await range.evaluate((el, block) => el.scrollIntoView({ block }), block);
+          expect.soft(await separate(), "range label cannot cover size").toBe(true);
         }
         await range.click();
         await expect(range).toBeFocused();
