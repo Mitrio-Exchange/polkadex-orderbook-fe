@@ -1,12 +1,12 @@
 import { FAUCET } from "@/copy/faucet";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type SelectHTMLAttributes } from "react";
 import { Link } from "react-router-dom";
 import { useProfile } from "@orderbook/core/providers/user/profile";
 import { RiExternalLinkLine } from "@remixicon/react";
 import { toast } from "sonner";
 
 import { Page, PageTitle } from "./_shared";
-import { Card, Button, Input, Field, Select, EmptyState } from "@/ui";
+import { Card, Button, Input, Field, EmptyState } from "@/ui";
 import { sameAddress } from "@/lib/account/sameAddress";
 import { WALLET } from "@/lib/routes/wallet";
 import { CHAIN } from "@/config/brand";
@@ -101,6 +101,21 @@ type LastResult = {
   remaining: string | null;
   explorerUrl?: string;
 };
+
+const coinOption = (coin: FaucetToken) => `${tokenLabel(coin)} - ${coin.name}`;
+
+// Let the wrapping value size the hit area. The native picker still owns
+// the accessible value, keyboard interaction and touch menu.
+function FaucetSelect({ current, disabled, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { current: string }) {
+  return (
+    <span className="relative flex min-h-[46px] items-center justify-between gap-[8px] rounded-xl border border-muted bg-surface-2 px-[12px] py-3 text-sm font-semibold text-text focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-current focus-within:shadow-[0_0_0_4px_var(--focus)]">
+      <span aria-hidden="true" className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{current}</span>
+      {!disabled && <span aria-hidden="true" className="mb-[4px] h-[8px] w-[8px] shrink-0 rotate-45 border-b-2 border-r-2 border-current" />}
+      <select {...props} disabled={disabled}
+        className="absolute inset-0 h-full w-full min-w-0 cursor-pointer text-sm opacity-0 disabled:cursor-default [color-scheme:dark] [[data-theme=light]_&]:[color-scheme:light]" />
+    </span>
+  );
+}
 
 function FaucetForm() {
   const { selectedAddresses } = useProfile();
@@ -264,8 +279,8 @@ function FaucetForm() {
     <div className="flex flex-col gap-4">
       <Card className="p-[16px]">
         <Field label={FAUCET.network}>
-          <Select
-            className="!px-[12px] min-w-0"
+          <FaucetSelect
+            current={network.name}
             disabled={submitting}
             aria-describedby={networkHintId}
             value={network.id}
@@ -279,14 +294,14 @@ function FaucetForm() {
                 {n.name}
               </option>
             ))}
-          </Select>
+          </FaucetSelect>
         </Field>
 
         <p id={networkHintId} className="text-xs text-muted -mt-1 mb-3.5">{network.purpose}</p>
 
         <Field label={FAUCET.coin}>
-          <Select
-            className="!px-[12px] min-w-0"
+          <FaucetSelect
+            current={token ? coinOption(token) : FAUCET.chooseCoin}
             disabled={submitting}
             id={TOKEN_FIELD_ID}
             value={token?.wire ?? ""}
@@ -301,10 +316,10 @@ function FaucetForm() {
             <option value="">{FAUCET.chooseCoin}</option>
             {tokens.map((t) => (
               <option key={t.wire} value={t.wire}>
-                {tokenLabel(t)} - {t.name}
+                {coinOption(t)}
               </option>
             ))}
-          </Select>
+          </FaucetSelect>
         </Field>
 
         {/* Learnings 5.11, said BEFORE the request rather than at a disabled
