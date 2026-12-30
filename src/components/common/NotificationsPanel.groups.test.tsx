@@ -77,7 +77,7 @@ it.each(["read", "view", "dismiss"] as const)("applies %s to exactly the display
     expect(screen.getByRole("status")).toHaveTextContent(newest.href!);
     expect(screen.queryByRole("dialog")).toBeNull();
   } else {
-    const name = action === "read" ? "Mark read: Order filled, notice 1 of 3" : SHELL.dismissNotice(newest.message);
+    const name = action === "read" ? "Mark read: Order filled, notice 1 of 3" : "Dismiss: Order filled, notice 1 of 3";
     const button = grouped.getByRole("button", { name });
     if (action === "read") {
       await user.tab();
@@ -130,7 +130,7 @@ it.each(["read", "dismiss"] as const)("does not %s a different event with the sa
   // A different tab added another copy since this panel was drawn.
   setNotifications([late, newest, earlier, collision, outside], owner);
   const write = vi.spyOn(Storage.prototype, "setItem");
-  const name = action === "read" ? "Mark read: Order filled, notice 1 of 3" : SHELL.dismissNotice(newest.message);
+  const name = action === "read" ? "Mark read: Order filled, notice 1 of 3" : "Dismiss: Order filled, notice 1 of 3";
   await user.click(row.getByRole("button", { name }));
   const acted = action === "read" ? [newest, earlier].map(n => ({ ...n, active: false })) : [];
   expect.soft(getNotifications(owner)).toEqual([late, ...acted, collision, outside]);
@@ -145,7 +145,7 @@ it("dismisses both published copies permanently while leaving other notices avai
   const user = userEvent.setup();
   mountPanel();
   await user.click(await screen.findByRole("button", { name: SHELL.noticesUnread(2) }));
-  await user.click(screen.getByRole("button", { name: SHELL.dismissNotice(newest.message) }));
+  await user.click(screen.getByRole("button", { name: "Dismiss: Order filled, notice 1 of 2" }));
   setRemoteAnnouncements(pair);
   expect(getNotifications(owner)).toEqual([unrelated]);
   expect(screen.queryByText(newest.message)).toBeNull();
@@ -178,7 +178,7 @@ it("keeps a single event separate when an older store reuses its ID", async () =
   const user = userEvent.setup();
   mountPanel();
   await user.click(await screen.findByRole("button", { name: SHELL.noticesUnread(2) }));
-  await user.click(screen.getByRole("button", { name: SHELL.dismissNotice(newest.message) }));
+  await user.click(screen.getByRole("button", { name: "Dismiss: Order filled, notice 1 of 2" }));
   expect(getNotifications(owner)).toEqual([otherEvent]);
 });
 
@@ -207,7 +207,7 @@ it.each(["read", "dismiss"] as const)("keeps %s scoped to the source when a lega
   mountPanel();
   await user.click(await screen.findByRole("button", { name: SHELL.noticesUnread(2) }));
   const row = within(screen.getByText(padded.message).closest("li")!);
-  const name = action === "read" ? "Mark read: Order filled, notice 1 of 2" : SHELL.dismissNotice(padded.message);
+  const name = action === "read" ? "Mark read: Order filled, notice 1 of 2" : "Dismiss: Order filled, notice 1 of 2";
   await user.click(row.getByRole("button", { name }));
   expect(getNotifications(owner)).toEqual(action === "read" ? [{ ...padded, active: false }, unrelated] : [unrelated]);
 });
@@ -237,7 +237,7 @@ it.each(["read", "dismiss"] as const)("can %s both copies when one stored link i
   mountPanel();
   await user.click(await screen.findByRole("button", { name: SHELL.noticesUnread(2) }));
   const row = within(screen.getByText("x2").closest("li")!);
-  const name = action === "read" ? "Mark read: Order filled, notice 1 of 2" : SHELL.dismissNotice(newest.message);
+  const name = action === "read" ? "Mark read: Order filled, notice 1 of 2" : "Dismiss: Order filled, notice 1 of 2";
   await user.click(row.getByRole("button", { name }));
   const acted = action === "read" ? [newest, malformed].map(n => ({ ...n, active: false })) : [];
   expect(getNotifications(owner)).toEqual([...acted, unrelated]);
@@ -251,7 +251,7 @@ it("keeps published General copies dismissed even after a read and feed refresh"
   await user.click(await screen.findByRole("button", { name: SHELL.noticesUnread(2) }));
   const row = within(screen.getByText("x2").closest("li")!);
   await user.click(row.getByRole("button", { name: "Mark read: Order filled, notice 1 of 2" }));
-  await user.click(row.getByRole("button", { name: SHELL.dismissNotice(newest.message) }));
+  await user.click(row.getByRole("button", { name: "Dismiss: Order filled, notice 1 of 2" }));
   setRemoteAnnouncements([newest, earlier]);
   expect(getNotifications(owner)).toEqual([unrelated]);
 });
@@ -264,7 +264,7 @@ it("does not dismiss a different publication with a stored event's ID", async ()
   const panel = mountPanel();
   const bell = await screen.findByRole("button", { name: SHELL.noticesUnread(1) });
   await user.click(bell);
-  await user.click(screen.getByRole("button", { name: SHELL.dismissNotice(newest.message) }));
+  await user.click(screen.getByRole("button", { name: "Dismiss: Order filled" }));
   expect(getNotifications(owner)).toEqual([published]);
   expect.soft(bell).toHaveAccessibleName(SHELL.noticesUnread(1));
   expect.soft(screen.queryByText(published.message)).toBeVisible();
@@ -284,7 +284,7 @@ it("consumes only as many identical copies as were displayed", async () => {
   await user.click(await screen.findByRole("button", { name: SHELL.noticesUnread(1) }));
   expect(screen.getByText("x2")).toBeVisible();
   setNotifications([newest, newest, newest], owner);
-  await user.click(screen.getByRole("button", { name: SHELL.dismissNotice(newest.message) }));
+  await user.click(screen.getByRole("button", { name: "Dismiss: Order filled" }));
   expect(getNotifications(owner)).toEqual([newest]);
 });
 
@@ -305,7 +305,7 @@ it("applies one dismissal only once under StrictMode if an identical copy arrive
   expect(screen.getByText("x2")).toBeVisible();
   setNotifications([newest, newest, newest], owner);
   const write = vi.spyOn(Storage.prototype, "setItem");
-  await user.click(screen.getByRole("button", { name: SHELL.dismissNotice(newest.message) }));
+  await user.click(screen.getByRole("button", { name: "Dismiss: Order filled" }));
   expect.soft(write).toHaveBeenCalledTimes(1);
   expect.soft(getNotifications(owner)).toEqual([newest]);
   expect.soft(bell).toHaveAccessibleName(SHELL.noticesUnread(1));
@@ -358,7 +358,7 @@ it("identifies repeated titles by displayed position across grouped, read and un
   await user.tab();
   expect(within(group).getByRole("button", { name: "Mark read: Order filled, notice 1 of 3" })).toHaveFocus();
   await user.tab();
-  expect(within(group).getByRole("button", { name: "Dismiss: Order filled" })).toHaveFocus();
+  expect(within(group).getByRole("button", { name: "Dismiss: Order filled, notice 1 of 3" })).toHaveFocus();
   await user.tab();
   expect(mark).toHaveFocus();
   expect(getNotifications(owner)).toEqual(notices);
@@ -367,7 +367,7 @@ it("identifies repeated titles by displayed position across grouped, read and un
   expect(bell).toHaveAccessibleName(SHELL.noticesUnread(1));
   expect(getNotifications(owner)).toEqual([newest, earlier, { ...unlinked, active: false }, read]);
   expect(getNotifications(other)).toEqual([newest, earlier]);
-  await user.click(within(single).getByRole("button", { name: "Dismiss: Order filled" }));
+  await user.click(within(single).getByRole("button", { name: "Dismiss: Order filled, notice 2 of 3" }));
   expect(within(group).getByRole("link")).toHaveAccessibleName("View: Order filled, notice 1 of 2");
   expect(screen.getAllByRole("link")[1]).toHaveAccessibleName("View: Order filled, notice 2 of 2");
   await user.keyboard("{Escape}");

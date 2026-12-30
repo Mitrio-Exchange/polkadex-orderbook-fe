@@ -1819,7 +1819,7 @@ test.describe("grouped notices in storage", () => {
         for (const action of [
           row.getByRole("link", { name: SHELL.openNotice }),
           row.getByRole("button", { name: SHELL.readNotice }),
-          row.getByRole("button", { name: SHELL.dismissNotice("Order filled") }),
+          row.getByRole("button", { name: "Dismiss: Order filled", exact: true }),
           panel.getByRole("button", { name: SHELL.clearNotices }),
         ]) {
           await page.keyboard.press("Tab");
@@ -1905,7 +1905,7 @@ test.describe("grouped notices in storage", () => {
         await scale();
         await bell(1).tap();
         await expect(next.getByRole("button", { name: SHELL.readNotice })).toHaveCount(0);
-        await next.getByRole("button", { name: SHELL.dismissNotice("Another trade") }).tap();
+        await next.getByRole("button", { name: "Dismiss: Another trade, notice 1 of 2", exact: true }).tap();
         await expect(rows).toHaveCount(1);
         await expect(first.getByText("x2")).toBeVisible();
         await expect(panel).toBeFocused();

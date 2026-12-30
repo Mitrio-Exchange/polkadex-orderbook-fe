@@ -310,7 +310,7 @@ test.describe("grouped notices", () => {
             expect.soft(metrics.overflow).toBeLessThanOrEqual(1);
           }
           expect.soft(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-          for (const action of [view, mark, current.getByRole("button", { name: SHELL.dismissNotice("Order filled") }),
+          for (const action of [view, mark, current.getByRole("button", { name: "Dismiss: Order filled, notice 1 of 2", exact: true }),
             read.getByRole("button"), clear]) {
             await page.keyboard.press("Tab");
             await expect(action).toBeFocused();
