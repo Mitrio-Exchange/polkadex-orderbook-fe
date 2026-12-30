@@ -296,7 +296,7 @@ function BridgeForm({
             {coinLabel(token)}
           </span>
           <RiArrowDownSLine aria-hidden="true" className="w-[16px] h-[16px] shrink-0" />
-          <Select className="absolute inset-0 h-full !p-0 opacity-0 cursor-pointer scroll-mb-[calc(40dvh+1.5rem+6px)] md:scroll-mb-[6px] md:scroll-mt-[min(45dvh,calc(6rem+6px))]"
+          <Select className="absolute inset-0 h-full !p-0 opacity-0 cursor-pointer scroll-mt-[1.75rem] scroll-mb-[calc(40dvh+1.5rem+6px)] md:scroll-mb-[6px] md:scroll-mt-[min(45dvh,calc(6rem+6px))]"
             value={tokenId} onChange={(e) => setTokenId(e.target.value)}>
             {TOKENS.map((t) => <option key={t.id} value={t.id}>{coinLabel(t)}</option>)}
           </Select>
