@@ -51,18 +51,20 @@ for (const theme of ["light", "dark"]) {
         await form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") }).fill("2");
         await checkAmount(amount, "", false);
         const all = form.getByRole("button", { name: "100%", exact: true });
+        await all.focus();
+        await all.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().bottom - innerHeight + 8));
         await all.press("Enter");
         await expect(all).toBeFocused();
         const max = buy ? "4503599627370496.5" : "9007199254740993.000000000000000001";
         await checkAmount(amount, max, !buy || text === 200);
         if (!buy || text === 200) await expect(amount).toHaveCSS("text-overflow", "ellipsis");
+        await expect(all).toBeInViewport({ ratio: 1, timeout: 1000 });
         await page.keyboard.press("Tab");
         const slider = form.getByRole("slider", { name: O.share });
         await expect(slider).toBeFocused();
         await slider.press("ArrowLeft");
         await expect(slider).toHaveAttribute("aria-valuetext", "99%");
-        const adjusted = await amount.inputValue();
-        expect(adjusted).not.toBe(max);
+        const adjusted = buy ? "4458563631096791.535" : "8917127262193583.07";
         await checkAmount(amount, adjusted, await amount.evaluate(el => el.scrollWidth > el.clientWidth));
         await expect(slider).toBeFocused();
 
@@ -78,6 +80,12 @@ for (const theme of ["light", "dark"]) {
         await checkAmount(amount, "3.10", false);
         await amount.fill("");
         await checkAmount(amount, "", false);
+        await amount.fill(typed);
+        if (width === 320 && !buy) {
+          await main.getByRole("button", { name: SIMPLE_TRADE.buy, exact: true }).click();
+          const restored = main.getByRole("group", { name: TERMINAL.buyForm, exact: true });
+          await checkAmount(restored.getByRole("textbox", { name: /Amount/ }), typed, true);
+        }
       }
     });
   }
