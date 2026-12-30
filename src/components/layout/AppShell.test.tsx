@@ -534,3 +534,63 @@ it("keeps a 48px touch minimum without doubling empty space around enlarged navi
     expect(link).not.toHaveClass("h-[48px]");
   }
 });
+
+it("keeps sizing clear while scrolling after reconnect and reserves room for the stack above totals", () => {
+  const host = document.createElement("div");
+  host.dataset.noticeHost = "";
+  const notice = document.createElement("li");
+  notice.dataset.sonnerToast = "";
+  notice.dataset.front = "true";
+  host.append(notice);
+  document.body.append(host);
+  try {
+    render(<MemoryRouter><AppShell /></MemoryRouter>);
+    const main = screen.getByRole("main");
+    const form = document.createElement("fieldset");
+    form.dataset.side = "Ask";
+    const sizing = document.createElement("div");
+    sizing.dataset.orderSizing = "";
+    const slider = document.createElement("input");
+    slider.type = "range";
+    sizing.append(slider);
+    form.append(sizing);
+    main.append(form);
+    const rect = (el: Element, top: number, height: number) =>
+      vi.spyOn(el, "getBoundingClientRect").mockReturnValue(new DOMRect(16, top, 288, height));
+    rect(notice, 16, 62);
+    rect(sizing, 32, 190);
+    rect(slider, 178, 44);
+    rect(screen.getByRole("navigation", { name: HOME.mainPages }), 440, innerHeight - 440);
+    const warning = rect(main.parentElement!.firstElementChild!, -100, 50);
+    const top = () => parseFloat(host.style.getPropertyValue("--notice-top"));
+    const space = () => parseFloat(main.style.getPropertyValue("--sizing-notice-space"));
+    window.dispatchEvent(new Event("scroll"));
+    expect.soft(top()).toBeGreaterThanOrEqual(230);
+    expect.soft(space()).toBeGreaterThanOrEqual(62);
+    warning.mockReturnValue(new DOMRect());
+    const second = document.createElement("li");
+    second.dataset.sonnerToast = "";
+    second.dataset.visible = "true";
+    second.dataset.removed = "false";
+    second.style.setProperty("--offset", "76px");
+    second.style.setProperty("--initial-height", "62px");
+    host.append(second);
+    window.dispatchEvent(new Event("resize"));
+    expect.soft(top()).toBeGreaterThanOrEqual(230);
+    expect.soft(top() + 138).toBeLessThanOrEqual(432);
+    expect.soft(space()).toBeGreaterThanOrEqual(138);
+    const before = space();
+    fireEvent.pointerDown(slider);
+    second.remove();
+    window.dispatchEvent(new Event("resize"));
+    expect(space()).toBe(before);
+    fireEvent.pointerCancel(slider);
+    expect.soft(space()).toBeLessThan(before);
+    notice.remove();
+    window.dispatchEvent(new Event("scroll"));
+    expect(main.style.getPropertyValue("--sizing-notice-space")).toBe("");
+    expect(host.hasAttribute("data-warning")).toBe(false);
+  } finally {
+    host.remove();
+  }
+});
