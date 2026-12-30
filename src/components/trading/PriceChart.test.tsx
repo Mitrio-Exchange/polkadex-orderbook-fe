@@ -657,3 +657,13 @@ it("never presents a ready chart from the previous pair or interval, even before
   await flush();
   expect(readyNames).toEqual([]);
 });
+
+it("keeps the visible time range on text changes and allows panning past the latest candle", async () => {
+  fetchHistory.mockResolvedValueOnce({ kind: "bars", bars: bars(30), dropped: 0, status: 200 });
+  render(<PriceChart marketName="UNIT/VQ" />);
+  await flush();
+  const options = chartOptions.mock.calls[0][0];
+  expect(options).toMatchObject({ timeScale: { lockVisibleTimeRangeOnResize: true } });
+  expect(options).not.toMatchObject({ timeScale: { fixRightEdge: true } });
+  expect(fitContent).toHaveBeenCalledTimes(1);
+});

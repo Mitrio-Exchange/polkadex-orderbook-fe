@@ -92,14 +92,23 @@ for (const theme of ["light", "dark"]) {
       await expect(chart).toBeVisible();
       const summary = page.getByText("Candle closes", { exact: true });
       const list = page.getByRole("region", { name: /PDEX\/USDT.*1h/ });
-      for (const scale of [1, 2, 4]) {
+      // Repeat after shrinking the card. A prior font measurement must not
+      // push the only remaining time tick over either edge.
+      for (const scale of [1, 2, 4, 2, 4]) {
         await page.evaluate(n => document.documentElement.style.fontSize = `${n * 100}%`, scale);
+        if (scale === 4) {
+          await page.setViewportSize({ width: 768, height: 720 });
+          await expect.poll(() => chart.evaluate(el => el.clientWidth)).toBeGreaterThan(600);
+          await page.setViewportSize({ width, height: 720 });
+        }
         // Both the bottom time scale and right price scale must draw at the new size.
         const minimum = width === 320 && scale === 4 ? 18 : 12 * scale;
         await expect.poll(() => chart.locator("canvas[data-label-size]").evaluateAll(
           (nodes, minimumSize) => nodes.map(n => Number(n.getAttribute("data-label-size")))
             .filter(size => size >= minimumSize).length, minimum
         ), { timeout: 2500 }).toBeGreaterThanOrEqual(2);
+        await expect.poll(() => chart.locator("canvas[data-time-fits]").evaluate(el =>
+          Number(el.getAttribute("data-label-size")))).toBe(Math.min(12 * scale, Math.floor((await chart.evaluate(el => el.clientWidth)) / 11)));
         await expect.soft(chart.locator("canvas[data-time-fits]")).toHaveAttribute("data-time-fits", "true", { timeout: 1200 });
         const card = page.locator("[data-price-chart]");
         expect.soft(await card.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
