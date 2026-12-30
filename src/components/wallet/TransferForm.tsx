@@ -528,7 +528,7 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
       {/* Where the setup actually is (review 2026-11-18, 3.1 C6), shown with
           the sentence that asks for it and never on its own. */}
       {!readiness.ok && readiness.reason === T.needsDevice && (
-        <Link to={WALLET.accounts} className="flex items-center min-h-[44px] text-xs text-accent-2 font-semibold">{DEVICE_ACCESS.setup}</Link>
+        <Link to={WALLET.accounts} className="flex items-center min-h-[44px] text-xs text-text underline trade-focus font-semibold">{DEVICE_ACCESS.setup}</Link>
       )}
 
       {missingFundingWallet && (
@@ -541,7 +541,7 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
       {direction === "to-funding" && <p role="note" className="text-xs text-muted">{S.collect}</p>}
       {direction === "to-funding" && <p role="note" className="text-xs text-muted">
         {S.collectFallback}{" "}
-        {sendToWallet && <Link to={historyLink(HISTORY_TAB.withdrawals)} className="flex items-center min-h-[44px] text-accent-2 font-semibold">{TERMS.history}</Link>}
+        {sendToWallet && <Link to={historyLink(HISTORY_TAB.withdrawals)} className="flex items-center min-h-[44px] text-text underline trade-focus font-semibold">{TERMS.history}</Link>}
       </p>}
       {unclearSend && unclear.asked && <div>
         <p role="alert" id={amountId + "-unclear"} className="text-sm">{S.checkFirst}</p>
@@ -567,11 +567,11 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
       </Button>
 
       <div className="flex gap-2 text-xs text-muted border-t border-border pt-3">
-        <RiInformationLine className="w-4 h-4 shrink-0 text-accent-2" />
+        <RiInformationLine className="w-4 h-4 shrink-0 text-info" />
         <span>
           {/* The sentence that stops someone thinking this is an exit. */}
           {sendToWallet ? S.order : M.sameNetwork(CHAIN.name)}{" "}
-          <Link to={WALLET.bridge} state={suggested && draft && draft.assetId === row?.id ? { addFunds: draft } : undefined} className="flex items-center min-h-[44px] text-accent-2 font-semibold">
+          <Link to={WALLET.bridge} state={suggested && draft && draft.assetId === row?.id ? { addFunds: draft } : undefined} className="flex items-center min-h-[44px] text-text underline trade-focus font-semibold">
             {M.otherNetwork}
           </Link>
         </span>
@@ -585,7 +585,7 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
           <p>{a.state === "requested" ? S.received : a.state === "pending" ? S.pending
             : a.why === "closed" ? S.closed : a.why === "number" ? S.oldNumber : S.refused}</p>
         </li>)}</ul>
-        <Link to={historyLink(HISTORY_TAB.withdrawals)} className="inline-flex items-center min-h-[44px] text-accent-2">{P.activity}</Link>
+        <Link to={historyLink(HISTORY_TAB.withdrawals)} className="inline-flex items-center min-h-[44px] text-text underline trade-focus">{P.activity}</Link>
       </section>}
     </Card>
   );

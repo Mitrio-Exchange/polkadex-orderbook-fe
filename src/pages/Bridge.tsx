@@ -336,7 +336,7 @@ function BridgeForm({
           */}
           <button
             aria-describedby={maxReason}
-            className="min-w-[44px] min-h-[44px] text-accent-2 font-semibold disabled:opacity-40"
+            className="min-w-[44px] min-h-[44px] text-text underline trade-focus font-semibold disabled:opacity-40"
             disabled={!capacity.movable || capacity.max === null}
             onClick={() =>
               capacity.movable &&

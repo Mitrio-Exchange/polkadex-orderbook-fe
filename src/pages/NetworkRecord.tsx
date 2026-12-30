@@ -70,7 +70,7 @@ function TransferRecord() {
             <dt>{T.recordLeaf}</dt><dd>{row.leaf}</dd></>}
           {row.extrinsicHash && <><dt>{T.collectionTransaction}</dt><dd>{row.extrinsicHash}</dd></>}
         </dl>}
-      <Link className="flex min-h-[44px] items-center text-accent-2 underline" aria-describedby={!target ? noticeId : undefined}
+      <Link className="flex min-h-[44px] items-center text-text underline trade-focus" aria-describedby={!target ? noticeId : undefined}
         to={historyLink(kind === "withdrawal" ? HISTORY_TAB.withdrawals : HISTORY_TAB.deposits)}>{T.backToTransfers}</Link>
     </Card>
   </section>;

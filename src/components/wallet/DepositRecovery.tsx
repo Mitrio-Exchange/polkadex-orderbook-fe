@@ -37,7 +37,7 @@ export function DepositRecovery({ recovery: r, outcomeRef, onDone, afterApplied 
   const withdraw = <Link ref={withdrawLink}
     onFocus={() => { focused.current = "withdraw"; }}
     onBlur={() => { focused.current = null; }}
-    className="flex items-center min-h-[44px] text-accent-2 font-semibold" to={`${WALLET.transfer}?direction=to-funding`}>{T.withdraw}</Link>;
+    className="flex items-center min-h-[44px] text-text underline trade-focus font-semibold" to={`${WALLET.transfer}?direction=to-funding`}>{T.withdraw}</Link>;
   const scope = <div className="text-xs text-muted flex flex-col gap-2"><p>{T.kept}</p><p>{T.origin}</p>
     {r.nodeHost && <div><p>{T.nodeSelected}</p><code className="break-all">{r.nodeHost}</code><p>{T.nodeUnverified}</p></div>}
     {r.attempt?.imported && <DepositFileDetails {...r.attempt} />}</div>;
@@ -94,7 +94,7 @@ export function DepositRecovery({ recovery: r, outcomeRef, onDone, afterApplied 
     {r.nodeHost && failure}
     <TransferReference hash={a.hash} />
     <details className="text-xs"><summary className="min-h-[44px] cursor-pointer">{T.details}</summary><p>{T.wallet}</p><code>{a.main}</code></details>
-    <Link className="flex items-center min-h-[44px] text-accent-2 font-semibold" to={WALLET.root}>{P.funds}</Link>{withdraw}
+    <Link className="flex items-center min-h-[44px] text-text underline trade-focus font-semibold" to={WALLET.root}>{P.funds}</Link>{withdraw}
     <DepositRecoveryFile recovery={r} />
   </Card>;
 }

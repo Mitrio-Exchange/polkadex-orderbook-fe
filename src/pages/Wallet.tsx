@@ -27,12 +27,12 @@ export function Wallet() {
         title={T.title}
         subtitle={T.subtitle}
         right={
-          <Link to={historyLink(HISTORY_TAB.withdrawals)} className="text-sm text-accent-2 font-semibold">
+          <Link to={historyLink(HISTORY_TAB.withdrawals)} className="text-sm text-text underline trade-focus font-semibold">
             {T.history}
           </Link>
         }
       />
-      <Link to={EXIT_PATH} className="mb-3 self-start text-sm text-accent-2 underline">{EXIT_RECOVERY.title}</Link>
+      <Link to={EXIT_PATH} className="mb-3 self-start text-sm text-text underline trade-focus">{EXIT_RECOVERY.title}</Link>
       <ConnectGate label={T.connect}>
         <WalletOverview />
       </ConnectGate>
@@ -119,7 +119,7 @@ export function WalletOverview() {
                     <dd className="break-all font-mono">{row.unlocked ?? UNKNOWN_FIGURE}</dd>
                   </div>}
                 </dl>
-                <Link to={transferLink("to-trading", row.id)} aria-label={T.addCoin(coinName)} className="inline-flex min-h-11 items-center text-accent-2 underline">{T.add}</Link>
+                <Link to={transferLink("to-trading", row.id)} aria-label={T.addCoin(coinName)} className="inline-flex min-h-11 items-center text-text underline trade-focus">{T.add}</Link>
               </div>
               {row.id === "native" && walletBalanceState === "ready" && row.wallet === null &&
                 <p className="text-xs text-muted">{T.walletTotalUnknown}</p>}
@@ -127,7 +127,7 @@ export function WalletOverview() {
           })}
         </ul>}
       </Card>
-      <Link to={WALLET.accounts} className="self-start text-xs font-semibold text-accent-2">{T.device}</Link>
+      <Link to={WALLET.accounts} className="self-start text-xs font-semibold text-text underline trade-focus">{T.device}</Link>
     </div>
   );
 }

@@ -5,5 +5,5 @@ import { recordLink, type RecordClaim, type TransferTarget } from "@/lib/routes/
 
 export function TransferRecordLink({ kind, record }: { kind: TransferTarget["kind"]; record: { blockNumber: string; id: string } & Partial<RecordClaim> }) {
   const href = venueConfig.ok ? recordLink(venueConfig.config, kind, record) : null;
-  return href ? <Link to={href} className="block text-accent-2 underline">{HISTORY.viewNetworkRecord}</Link> : null;
+  return href ? <Link to={href} className="block text-text underline trade-focus">{HISTORY.viewNetworkRecord}</Link> : null;
 }

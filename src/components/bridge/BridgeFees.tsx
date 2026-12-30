@@ -101,7 +101,7 @@ export function BridgeFees({ summaryId, costs, assetTicker, sourceNativeTicker }
       {explanation && (
         <p id={`${summaryId}-guidance`}
           className={`text-xs max-w-prose ${
-            costs.gas.state === "needs-gas" ? "text-failure" : "text-muted"
+            costs.gas.state === "needs-gas" ? "border-l-2 border-attention/45 pl-2 text-text" : "text-muted"
           }`}
           // A blocker is an alert; a reassurance is not.
           role={costs.gas.state === "needs-gas" ? "alert" : undefined}
