@@ -578,3 +578,7 @@ button.history-csv {
   outline: 2px solid var(--text);
   outline-offset: 2px;
 }
+
+[data-notice-host] [data-sonner-toast] {
+  font-size: 0.8125rem;
+}
