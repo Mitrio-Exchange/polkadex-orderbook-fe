@@ -35,6 +35,7 @@ import {
 
 const NETWORK_STORAGE_KEY = "mm.faucet.network";
 const ADDRESS_FIELD_ID = "faucet-wallet-address";
+const ACTION_ID = "faucet-primary-action";
 const TOKEN_FIELD_ID = "faucet-token";
 
 /**
@@ -127,8 +128,21 @@ function DestinationReview({ address }: { address: string }) {
     if (!field) return;
     const measure = () => setClipped(field.scrollWidth > field.clientWidth);
     measure();
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
+      measure();
+      // Reflow can move the focused action off screen even when the value
+      // stays clipped. Leave pointer users and manual scrolling alone.
+      const action = document.activeElement;
+      if (action?.id === ACTION_ID && action.matches(":focus-visible:not(:active)")) {
+        const box = action.getBoundingClientRect();
+        if (box.top < 0 || box.bottom > window.innerHeight) {
+          action.scrollIntoView({ block: "center", behavior: "instant" });
+        }
+      }
+    });
     observer?.observe(field);
+    const card = field.closest(".test-coin-fields");
+    if (card) observer?.observe(card);
     document.fonts?.addEventListener("loadingdone", measure);
     return () => {
       observer?.disconnect();
@@ -360,7 +374,7 @@ function FaucetForm() {
 
         <Field label={FAUCET.address(network.name)}>
           <Input
-            className="!px-[12px] min-w-0"
+            className="!px-[12px] min-w-0 text-ellipsis focus:text-clip"
             disabled={submitting}
             id={ADDRESS_FIELD_ID}
             aria-invalid={showError || undefined}
@@ -391,6 +405,7 @@ function FaucetForm() {
       </Card>
 
       <Button
+        id={ACTION_ID}
         full
         size="lg"
         className="!px-[12px] flex-wrap min-h-[44px]"
