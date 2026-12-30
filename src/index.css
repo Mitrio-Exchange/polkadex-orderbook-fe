@@ -397,6 +397,28 @@ button.history-csv {
   }
 }
 
+/* Keep the 14rem wallet disclosure inside the phone. At larger text
+   it can use all but 8px on each side. */
+.wallet-actions {
+  container-type: inline-size;
+}
+@media (max-width: 767px) {
+  .wallet-actions {
+    right: clamp(8px, 50vw - 7rem, 16px);
+    max-width: calc(100vw - 16px);
+  }
+}
+/* Reserve 4.5rem for the longest label. When the icon, gap and padding
+   would take another 68px, give the words that space instead. */
+@container (max-width: calc(4.5rem + 68px)) {
+  .wallet-actions > button {
+    padding-inline: 7px;
+  }
+  .wallet-actions > button > [aria-hidden] {
+    display: none;
+  }
+}
+
 /* Advanced controls can narrow when the book and forms move beside each other. */
 .advanced-choices {
   flex-wrap: wrap;

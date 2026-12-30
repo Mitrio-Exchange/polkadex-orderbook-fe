@@ -117,7 +117,7 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
                   id={actionsId}
                   role="group"
                   aria-labelledby={walletId}
-                  className="absolute right-[16px] md:right-0 mt-[8px] w-56 max-w-[calc(100vw-32px)] max-h-[45dvh] md:max-h-[40dvh] z-20 bg-surface border border-border rounded-xl shadow-2xl overflow-y-auto"
+                  className="wallet-actions absolute md:right-0 mt-[8px] w-56 md:max-w-[calc(100vw-32px)] max-h-[45dvh] md:max-h-[40dvh] z-20 bg-surface border border-border rounded-xl shadow-2xl overflow-y-auto"
                 >
                   {/*
                     docs/UX.md 1 names the account menu's items: Settings,
@@ -164,7 +164,7 @@ function MenuItem({
       onClick={onClick}
       className="flex items-center gap-[12px] w-full px-[16px] py-[12px] [overflow-wrap:anywhere] text-sm font-medium hover:bg-surface-2 transition text-left text-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-current"
     >
-      <span className="grid place-items-center shrink-0 w-[24px] h-[24px] opacity-70">{icon}</span>
+      <span aria-hidden="true" className="grid place-items-center shrink-0 w-[24px] h-[24px] opacity-70">{icon}</span>
       {label}
     </button>
   );
