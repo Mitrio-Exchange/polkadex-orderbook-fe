@@ -2996,7 +2996,7 @@ test.describe("Advanced market messages scale through dismissal and recovery", (
 });
 
 for (const theme of ["light", "dark"]) {
-  for (const width of [320, 1280]) {
+  for (const width of [320, 375, 768, 1280]) {
     for (const size of [100, 200, 400]) {
       test(`Markets keeps short headings and guide totals together in ${theme} at ${width}px and ${size}% text`, async ({ page }) => {
         await page.setViewportSize({ width, height: 720 });
@@ -3034,6 +3034,21 @@ for (const theme of ["light", "dark"]) {
         });
         const checkGuide = async () => {
           await expect(progress).toBeVisible();
+          await connect.focus();
+          await page.keyboard.press("Shift+Tab");
+          await expect(close).toBeFocused();
+          const clear = await close.evaluate(async el => {
+            await new Promise(requestAnimationFrame);
+            const box = el.getBoundingClientRect();
+            const style = getComputedStyle(el);
+            const ring = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+            const header = document.querySelector("header")!;
+            const top = getComputedStyle(header).position === "sticky" ? header.getBoundingClientRect().bottom : 0;
+            return style.outlineStyle === "solid" && ring >= 4 && box.left >= ring && box.right + ring <= innerWidth &&
+              box.top - ring >= top && box.bottom + ring <= innerHeight &&
+              [box.top + 1, box.bottom - 1].every(y => el.contains(document.elementFromPoint(box.left + box.width / 2, y)));
+          });
+          expect.soft(clear, "Close has a clear keyboard focus outline").toBe(true);
           const rows = await lines(progress);
           expect.soft(rows.at(-1), "total stays with its context").toMatch(/of3$/);
           const bounds = (await close.boundingBox())!;
@@ -3045,6 +3060,9 @@ for (const theme of ["light", "dark"]) {
         await expect(connect).toBeFocused();
         await expect(heading).toBeVisible();
         const title = await lines(heading);
+        expect.soft(title, "Markets fits on one line at the tested sizes").toEqual([TERMS.markets]);
+        expect.soft(await heading.evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
+            el.getBoundingClientRect().left >= 0 && el.getBoundingClientRect().right <= innerWidth)).toBe(true);
         expect.soft(title, "no isolated letter in Markets").not.toContainEqual(expect.stringMatching(/^.$/));
         expect.soft(await heading.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(20 * size / 100);
         await show.press("Enter");
