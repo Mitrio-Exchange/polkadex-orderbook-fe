@@ -397,7 +397,7 @@ for (const theme of ["light", "dark"]) {
 for (const theme of ["light", "dark"]) {
   for (const [width, height, size] of [
     [320, 720, 100], [320, 720, 200], [320, 360, 400], [375, 540, 400],
-    [768, 360, 200], [768, 360, 400], [768, 540, 400], [1280, 720, 100], [1280, 720, 200], [1280, 720, 400],
+    [768, 360, 200], [768, 360, 400], [768, 492, 400], [768, 540, 400], [1280, 320, 400], [1280, 720, 100], [1280, 720, 200], [1280, 720, 400],
   ]) {
     test(`Wallet disclosure keeps each action clear in ${theme} at ${width}x${height}px and ${size}%`, async ({ page }) => {
       await page.setViewportSize({ width, height });
