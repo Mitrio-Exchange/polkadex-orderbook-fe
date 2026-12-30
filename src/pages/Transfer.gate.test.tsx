@@ -340,6 +340,8 @@ describe("canonical Send to wallet", () => {
     render("/wallet/send");
     expect(screen.getByRole("link", { name })).toHaveClass("min-h-[44px]");
     expect.soft(screen.getByRole("link", { name })).toHaveClass("text-text", "underline", "trade-focus");
+    // Leave the 4px focus indicator clear of the preceding instructions.
+    expect(screen.getByRole("link", { name })).toHaveClass("mt-1");
   });
 
   it.each(["/wallet/send", "/wallet/transfer?direction=to-trading"])("marks network guidance in blue at %s", path => {

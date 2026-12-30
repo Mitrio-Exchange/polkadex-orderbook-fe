@@ -37,6 +37,11 @@ for (const theme of ["dark", "light"]) {
       await page.keyboard.press("Tab");
       await expect(main.getByRole("link", { name: ADD_FUNDS.toTrading, exact: true })).toBeFocused();
       await check(ADD_FUNDS.toTrading);
+      const next = main.getByRole("link", { name: ADD_FUNDS.toTrading, exact: true });
+      const box = (await next.boundingBox())!;
+      const guidance = (await main.getByText(ADD_FUNDS.afterArrival).boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.y - guidance.y - guidance.height).toBeGreaterThanOrEqual(4);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     });
   }
