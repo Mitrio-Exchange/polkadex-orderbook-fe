@@ -3080,3 +3080,51 @@ for (const theme of ["light", "dark"]) {
     }
   }
 }
+
+for (const theme of ["light", "dark"]) {
+  test(`Markets wallet chooser keeps the title words together at 320px and 400% in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+    await page.goto("/markets");
+    await page.addStyleTag({ content: "html { font-size: 400% !important; }" });
+    const opener = page.getByRole("banner").getByRole("button", { name: TERMS.connectWallet, exact: true });
+    await opener.press("Enter");
+    const dialog = page.getByRole("dialog", { name: CONNECT_WALLET.title, exact: true });
+    const close = dialog.getByRole("button", { name: SHELL.close, exact: true });
+    await expect(dialog.getByRole("heading", { name: CONNECT_WALLET.getWallet })).toBeVisible();
+    await expect(close).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const view = await dialog.evaluate(el => {
+      const title = document.getElementById(el.getAttribute("aria-labelledby")!)!;
+      const walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      const lines = new Map<number, string>();
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const text = node.textContent ?? "";
+        for (let i = 0; i < text.length; i++) {
+          range.setStart(node, i);
+          range.setEnd(node, i + 1);
+          const y = Math.round(range.getBoundingClientRect().top);
+          lines.set(y, (lines.get(y) ?? "") + text[i]);
+        }
+      }
+      const box = title.getBoundingClientRect();
+      return {
+        words: Array.from(lines.values()).join(" ").trim().split(/\s+/),
+        font: parseFloat(getComputedStyle(title).fontSize),
+        fits: box.left >= 0 && box.right <= innerWidth && title.scrollWidth <= title.clientWidth + 1,
+      };
+    });
+    expect.soft(view.words, "whole words in the visible chooser name").toEqual(CONNECT_WALLET.title.split(" "));
+    expect.soft(view.font).toBeGreaterThanOrEqual(64);
+    expect.soft(view.fits).toBe(true);
+    const target = (await close.boundingBox())!;
+    expect.soft(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(44);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(opener).toBeFocused();
+  });
+}
