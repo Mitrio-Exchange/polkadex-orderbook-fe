@@ -143,6 +143,7 @@ for (const theme of ["light", "dark"]) {
         }
         await expect(main.getByRole("combobox", { name: MARKET_SWITCH.label })).toHaveValue("native-local:7");
         await expect(sell).toBeVisible();
+        if (width === 1280) await expect(sell.getByText(TERMINAL.active, { exact: true })).toBeVisible({ timeout: 800 });
         await expect(price).toHaveValue("17");
         await expect(amount).toHaveValue("2");
         await expect(page.getByRole("dialog")).toHaveCount(0);
