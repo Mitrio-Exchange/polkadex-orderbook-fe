@@ -233,3 +233,63 @@ for (const [width, theme] of [[320, "light"], [1280, "dark"]] as const) {
     }
   });
 }
+
+for (const [width, theme, text] of [[320, "dark", 100], [320, "light", 200], [1280, "light", 100], [1280, "dark", 200]] as const) {
+  test(`Advanced book overflow follows both sides at ${width}px in ${theme} with ${text}% text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    const asks = Array.from({ length: 12 }, (_, i) => [String(210 + i * 10), "3"]);
+    const bids = Array.from({ length: 12 }, (_, i) => [String(120 - i * 10), "2"]);
+    await page.route("**/layout-depth", route => route.fulfill({ json: { asks, bids } }));
+    await page.goto(`/e2e/layout/index.html?connected&recoverDepth&text=${text}`);
+    await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    if (width === 320) await main.getByRole("button", { name: SIMPLE_TRADE.sell, exact: true }).click();
+    const sell = main.getByRole("group", { name: TERMINAL.sellForm, exact: true });
+    const amount = sell.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+    const price = sell.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+    await price.fill("17");
+    await amount.fill("2");
+    const group = main.getByRole("combobox", { name: TERMINAL.grouping });
+    await group.selectOption("10");
+    await expect(main.getByText(TERMINAL.deepError)).toBeVisible();
+    await main.getByRole("button", { name: SHELL.tryAgain, exact: true }).click();
+    const ask = main.getByRole("button", { name: TERMINAL.useAsk("210", "VQ"), exact: true });
+    const bid = main.getByRole("button", { name: TERMINAL.useBid("120", "VQ"), exact: true });
+    await expect(ask).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    for (const row of [ask, bid]) {
+      expect(await row.evaluate(el => {
+        const list = el.closest(".overflow-y-auto")!.getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        return r.height >= 44 && r.top >= list.top - 1 && r.bottom <= list.bottom + 1;
+      })).toBe(true);
+    }
+    const asksAbove = main.getByText("More asks above", { exact: true });
+    const bidsBelow = main.getByText("More bids below", { exact: true });
+    await expect.soft(asksAbove).toBeVisible({ timeout: 500 });
+    await expect.soft(bidsBelow).toBeVisible({ timeout: 500 });
+    await ask.focus();
+    for (let i = 0; i < 11; i++) await page.keyboard.press("ArrowUp");
+    const lastAsk = main.getByRole("button", { name: TERMINAL.useAsk("320", "VQ"), exact: true });
+    await expect(lastAsk).toBeFocused();
+    await expect(lastAsk).toBeInViewport();
+    await expect.soft(main.getByText("More asks below", { exact: true })).toBeVisible({ timeout: 500 });
+    await expect(asksAbove).toHaveCount(0);
+    await expect(price).toHaveValue("17");
+    await page.keyboard.press("Enter");
+    await expect(price).toHaveValue("320");
+    const lastBid = main.getByRole("button", { name: TERMINAL.useBid("10", "VQ"), exact: true });
+    await lastBid.click();
+    await expect.soft(main.getByText("More bids above", { exact: true })).toBeVisible({ timeout: 500 });
+    await expect(bidsBelow).toHaveCount(0);
+    await expect(price).toHaveValue("10");
+    await group.selectOption("100");
+    await main.getByRole("button", { name: SHELL.tryAgain, exact: true }).click();
+    await expect(main.getByRole("group", { name: TERMINAL.bidsBelow("100", "VQ") })).toBeVisible();
+    await expect(main.getByText(/More (asks|bids)/)).toHaveCount(0);
+    await expect(amount).toHaveValue("2");
+    await expect(price).toHaveValue("10");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+}
