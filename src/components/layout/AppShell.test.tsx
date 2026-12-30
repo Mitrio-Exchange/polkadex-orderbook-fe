@@ -775,3 +775,49 @@ it("makes space for messages before history and holds it while a history tab is 
     host.remove();
   }
 });
+
+it("keeps chart spacing stable when it pushes the book below the viewport after recovery", () => {
+  const host = document.createElement("div");
+  host.dataset.noticeHost = "";
+  const notice = document.createElement("li");
+  notice.dataset.sonnerToast = "";
+  notice.dataset.front = "true";
+  host.append(notice);
+  document.body.append(host);
+  try {
+    render(<MemoryRouter><AppShell /></MemoryRouter>);
+    const main = screen.getByRole("main");
+    const chart = document.createElement("div");
+    chart.dataset.priceChart = "unconfigured";
+    const status = document.createElement("p");
+    status.setAttribute("role", "status");
+    chart.append(status);
+    const book = document.createElement("div");
+    book.dataset.bookHeading = "";
+    const side = document.createElement("fieldset");
+    side.dataset.side = "Bid";
+    main.append(chart, book, side);
+    const box = (y: number, h: number) => new DOMRect(16, y, 288, h);
+    vi.spyOn(notice, "getBoundingClientRect").mockReturnValue(box(16, 62));
+    vi.spyOn(chart, "getBoundingClientRect").mockReturnValue(box(-440, 340));
+    vi.spyOn(status, "getBoundingClientRect").mockReturnValue(box(-330, 60));
+    const space = () => parseFloat(main.style.getPropertyValue("--chart-notice-space")) || 0;
+    // History fills the screen between chart and book. The extra room
+    // below the chart moves the next heading beyond the bottom edge.
+    vi.spyOn(book, "getBoundingClientRect").mockImplementation(() => box(innerHeight - 40 + space(), 60));
+    const warning = vi.spyOn(main.parentElement!.firstElementChild!, "getBoundingClientRect").mockReturnValue(box(-920, 60));
+    window.dispatchEvent(new Event("scroll"));
+    expect(space()).toBe(70);
+    warning.mockReturnValue(new DOMRect());
+    const samples = Array.from({ length: 4 }, () => {
+      window.dispatchEvent(new Event("resize"));
+      return space();
+    });
+    expect.soft(samples).toEqual([70, 70, 70, 70]);
+    notice.remove();
+    window.dispatchEvent(new Event("resize"));
+    expect(space()).toBe(0);
+  } finally {
+    host.remove();
+  }
+});
