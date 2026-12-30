@@ -39,12 +39,16 @@ export function Help({ ipfs }: { ipfs: boolean }) {
   const text = JSON.stringify(fields, null, 2);
 
   useEffect(() => {
-    if (details.current) details.current.open = false;
-    heading.current?.focus();
-  }, [fields]);
-  useEffect(() => {
-    if (feedback === "copyFailed" && details.current) details.current.open = true;
-  }, [feedback]);
+    if (!report) return;
+    if (report.feedback === null) {
+      if (details.current) details.current.open = false;
+      heading.current?.focus({ preventScroll: true });
+      heading.current?.scrollIntoView?.({ block: "start" });
+    } else if (report.feedback === "copyFailed" && details.current) {
+      // Synchronous refusals can repeat without a separate pending render.
+      details.current.open = true;
+    }
+  }, [report]);
 
   const words = search.toLowerCase().trim().split(/\s+/).filter(Boolean);
   const matching = topics.filter(key => {
@@ -111,7 +115,7 @@ export function Help({ ipfs }: { ipfs: boolean }) {
     <section className="space-y-3 border-t border-border pt-4">
       <button type="button" onClick={review} className="font-semibold text-text underline">{HELP.review}</button>
       {fields && <div className="space-y-3 rounded-xl border border-border bg-surface p-4 [overflow-wrap:anywhere]">
-        <h2 ref={heading} tabIndex={-1} className="font-semibold">{HELP.support}</h2>
+        <h2 ref={heading} tabIndex={-1} className="scroll-mt-4 font-semibold">{HELP.support}</h2>
         <p className="text-sm text-muted">{HELP.privacy}</p>
         <dl className="grid gap-3 text-sm">
           <div>
