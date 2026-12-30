@@ -77,6 +77,7 @@ const reset = () => {
   data.trades = [];
   data.tradesPaused = data.tradesLoading = data.tradesFailed = data.tradesFetching = false;
   data.refreshTrades.mockReset();
+  data.toggle.mockClear();
   data.orders = [ORDER];
 };
 reset();
