@@ -69,6 +69,7 @@ async function expectSideInView(form: Locator) {
     const range = document.createRange();
     range.selectNodeContents(el);
     const word = range.getClientRects()[0];
+    if (el.tagName === "BUTTON" && range.getClientRects().length !== 1) return false;
     return [word.top + 2, word.bottom - 2].every(y =>
       el.contains(document.elementFromPoint(word.left + word.width / 2, y)));
   }), await side.innerText()).toBe(true);
