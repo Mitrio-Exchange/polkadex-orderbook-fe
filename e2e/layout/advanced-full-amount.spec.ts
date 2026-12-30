@@ -44,10 +44,17 @@ for (const theme of ["light", "dark"]) {
       const main = page.getByRole("main");
       await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
       await page.evaluate(() => document.fonts.ready);
+      const typed = "0001234567890123456.123456789012345600";
       for (const buy of [true, false]) {
         if (!buy && width === 320) await main.getByRole("button", { name: SIMPLE_TRADE.sell, exact: true }).click();
         const form = main.getByRole("group", { name: buy ? TERMINAL.buyForm : TERMINAL.sellForm, exact: true });
         const amount = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+        if (!buy && width === 320) {
+          // First switch carries the current market draft. Inspect it before starting a fresh limit order.
+          await checkAmount(amount, typed, true);
+          await amount.fill("");
+          await form.getByRole("button", { name: O.limit, exact: true }).click();
+        }
         await form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") }).fill("2");
         await checkAmount(amount, "", false);
         const all = form.getByRole("button", { name: "100%", exact: true });
@@ -69,9 +76,9 @@ for (const theme of ["light", "dark"]) {
         await expect(slider).toBeFocused();
 
         await form.getByRole("button", { name: O.market, exact: true }).click();
-        const typed = "0001234567890123456.123456789012345600";
-        await amount.fill(typed);
-        await checkAmount(amount, typed, true);
+        const manual = buy ? typed : typed + "0";
+        await amount.fill(manual);
+        await checkAmount(amount, manual, true);
         await expect(amount).toBeFocused();
         await amount.fill(typed + "x");
         await expect(amount).toHaveAccessibleDescription(AMOUNT_INPUT.amount.format);
@@ -80,7 +87,7 @@ for (const theme of ["light", "dark"]) {
         await checkAmount(amount, "3.10", false);
         await amount.fill("");
         await checkAmount(amount, "", false);
-        await amount.fill(typed);
+        await amount.fill(manual);
         if (width === 320 && !buy) {
           await main.getByRole("button", { name: SIMPLE_TRADE.buy, exact: true }).click();
           const restored = main.getByRole("group", { name: TERMINAL.buyForm, exact: true });

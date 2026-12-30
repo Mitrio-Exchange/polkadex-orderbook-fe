@@ -929,6 +929,18 @@ describe("Advanced order form essentials", () => {
     expect(state.place).not.toHaveBeenCalled();
   });
 
+  it("keeps a very long decimal paste exact without creating thousands of break elements", async () => {
+    openQuick(); await toPro();
+    const amount = screen.getByRole("textbox", { name: /Amount/ });
+    Object.defineProperties(amount, { clientWidth: { value: 120 }, scrollWidth: { value: 8000 } });
+    const exact = "1." + "0".repeat(6000);
+    fireEvent.change(amount, { target: { value: exact } });
+    const full = screen.getByText(exact + " PDEX");
+    expect(full.querySelectorAll("wbr").length).toBeLessThan(100);
+    expect(amount).toHaveValue(exact);
+    expect(state.place).not.toHaveBeenCalled();
+  });
+
   it("sizes a draft with each chip and slider and sends exact text only on explicit submit", async () => {
     state.freeQuote = "18014398509481987.400001";
     openQuick(); await toPro();
