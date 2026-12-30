@@ -58,6 +58,13 @@ test("only a named offline suite and explicit target reach the local CLI", async
   }
 });
 
+test("the hosted layout job allows 25 minutes for all four browser suites", () => {
+  const flow = read("../../.github/workflows/layout.yml");
+  const job = flow.split(/^  layout:\s*$/m)[1]?.split(/^  \S/m)[0];
+  assert.ok(job, "missing hosted layout job");
+  assert.deepEqual(job.match(/^    timeout-minutes:.*$/gm), ["    timeout-minutes: 25"]);
+});
+
 test("project configs and the hosted workflow keep the same four regression suites", () => {
   const flow = read("../../.github/workflows/layout.yml");
   assert.match(flow, /runs-on: ubuntu-latest/);
