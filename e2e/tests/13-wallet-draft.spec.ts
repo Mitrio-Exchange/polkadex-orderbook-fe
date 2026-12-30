@@ -962,6 +962,14 @@ test("Advanced grouping keeps both actions reachable when a second notice expand
   await expect(stack.last()).toHaveAttribute("data-expanded", "true");
   const side = main.locator(".advanced-side");
   for (const item of [title, failed, check, side]) {
+    // Reach the order panel by scrolling further on enlarged phones.
+    // The read, both notices and the full form do not fit in one viewport.
+    if (item === side) {
+      await side.evaluate(el => el.scrollIntoView({ block: "center" }));
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+      await front.hover();
+      await expect(stack.last()).toHaveAttribute("data-expanded", "true");
+    }
     const clear = await item.evaluate(el => {
       const r = el.getBoundingClientRect();
       return [r.top + 1, r.top + r.height / 2, r.bottom - 1].every(y =>
