@@ -2231,3 +2231,75 @@ test.describe("Advanced sizing under a market notice", () => {
     });
   }
 });
+
+for (const [side, theme, size] of [["buy", "dark", 100], ["sell", "light", 200]] as const) {
+  test(`Advanced sizing under a market notice keeps ${side} controls clear during a second failure at ${size}%`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+    await page.clock.install();
+    await page.goto("/trading/UnitVQ?view=simple&marketNotice=1&sizingBalance=funded");
+    await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    const buy = side === "buy";
+    const sideButton = main.getByRole("button", { name: buy ? SIMPLE_TRADE.buy : SIMPLE_TRADE.sell, exact: true });
+    if (!buy) await sideButton.click();
+    const form = main.getByRole("group", { name: buy ? TERMINAL.buyForm : TERMINAL.sellForm, exact: true });
+    const price = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+    const amount = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+    const expiry = form.getByRole("combobox", { name: ORDER_OPTIONS.expires });
+    await price.fill("0.80");
+    await expiry.selectOption("1h");
+    await amount.fill("8");
+    const available = form.getByText(ORDER_OPTIONS.available, { exact: true });
+    const choices = form.getByRole("group", { name: ORDER_OPTIONS.share });
+    const slider = form.getByRole("slider", { name: ORDER_OPTIONS.share });
+    const stack = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+    const front = stack.first().locator("[data-close-button]");
+    await front.hover();
+    for (let tick = 0; tick < 12 && await stack.count() === 1; tick++) await page.clock.runFor(1000);
+    await expect(stack.filter({ hasText: MARKET_SWITCH.failed })).toBeVisible();
+    await expect(stack).toHaveCount(2);
+    await available.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 72));
+    await front.hover();
+    await expect(stack.last()).toHaveAttribute("data-expanded", "true");
+    const check = async () => {
+      await page.evaluate(async () => {
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+      });
+      for (const item of [available, ...await choices.getByRole("button").all(), slider, ...await stack.locator("[data-close-button]").all()]) {
+        expect.soft(await item.evaluate(el => {
+          const r = el.getBoundingClientRect();
+          return [r.top + 1, r.bottom - 1].every(y => el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+        }), item.toString() + " clear while the stack is open").toBe(true);
+      }
+    };
+    await check();
+    const half = choices.getByRole("button", { name: "50%" });
+    const target = (await half.boundingBox())!;
+    await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2);
+    await page.mouse.down();
+    const warning = page.getByRole("alert").filter({ hasText: SHELL.connectionLabels.unavailable });
+    await warning.evaluate(node => node.setAttribute("hidden", ""));
+    await expect(warning).toBeHidden();
+    expect.soft(await half.boundingBox()).toEqual(target);
+    await page.mouse.up();
+    await expect(amount).toHaveValue(buy ? "25" : "20");
+    await front.hover();
+    await check();
+    await front.click();
+    await expect(stack).toHaveCount(1);
+    await front.press("Enter");
+    await expect(stack).toHaveCount(0);
+    await expect(sideButton).toHaveAttribute("aria-pressed", "true");
+    await expect(price).toHaveValue("0.80");
+    await expect(expiry).toHaveValue("1h");
+    await expect(slider).toHaveAttribute("aria-valuetext", "50%");
+    await expect(amount).toHaveValue(buy ? "25" : "20");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+}
