@@ -119,6 +119,30 @@ for (const theme of ["light", "dark"]) {
         }
         const star = table.getByRole("button", { name: MARKET_SWITCH.addFavourite(pair) });
         const open = table.getByRole("button", { name: pair, exact: true });
+        await expect(open).toHaveAccessibleName(pair);
+        const lines = await open.evaluate(button => {
+          // Read actual line breaks across text nodes without depending on the markup.
+          const rows = new Map<number, string>();
+          const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+          const range = document.createRange();
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            const text = node.textContent!;
+            for (let i = 0; i < text.length; i++) {
+              range.setStart(node, i);
+              range.setEnd(node, i + 1);
+              const { top } = range.getBoundingClientRect();
+              rows.set(top, (rows.get(top) ?? "") + text[i]);
+            }
+          }
+          return [...rows.values()];
+        });
+        expect(lines.join("")).toBe(pair);
+        if (lines.length > 1) {
+          expect.soft(lines.some(line => line.endsWith("/") || line.startsWith("/")),
+            "separate the two symbols when the pair wraps: " + lines.join(" | ")).toBe(true);
+          expect.soft(lines.filter(line => line.replace("/", "").length < 2),
+            "avoid isolated letters or a lone separator: " + lines.join(" | ")).toEqual([]);
+        }
         await page.keyboard.press("Tab");
         await checkAction(star);
         await page.keyboard.press("Tab");
