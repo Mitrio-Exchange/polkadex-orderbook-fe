@@ -38,13 +38,14 @@ for (const theme of ["dark", "light"]) {
       await coin.tap();
       await page.keyboard.press("Escape");
       await expect(coin).toBeFocused();
-      await coin.press("End");
+      // Native select Home and End differ by platform. Type the shared initial to cycle matches.
+      await coin.press("u");
       await expect(coin).toBeFocused();
       await check(longId);
       const frame = coin.locator("..");
       await expect(frame).toHaveCSS("outline-width", "2px");
       await expect(frame).toHaveCSS("outline-color", await page.evaluate(() => getComputedStyle(document.body).color));
-      await coin.press("Home");
+      await coin.press("u");
       await check("native");
       await open("fixed");
       await expect(coin).toBeDisabled();
