@@ -21,7 +21,7 @@ export function RecentPrices({ marketId, base, quote }: { marketId: string; base
   return <section aria-labelledby={`${id}-title`} className="min-w-0 border-y border-border py-3 text-xs space-y-2">
     <div className="flex items-center justify-between gap-2">
       <h2 id={`${id}-title`} className="font-semibold text-sm">{T.title}</h2>
-      <button type="button" className="text-muted underline underline-offset-4 min-h-[44px] py-1 aria-disabled:opacity-60"
+      <button type="button" className="trade-focus md:scroll-mt-[min(40dvh,calc(6rem+5px))] max-md:scroll-mb-[calc(40dvh+5px)] text-muted underline underline-offset-4 min-h-[44px] py-1 aria-disabled:opacity-60"
         aria-describedby={warning} aria-disabled={checking || busy} onClick={refresh}>{checking ? T.checking : T.refresh}</button>
     </div>
     <div id={id + "-status"} role="status">
