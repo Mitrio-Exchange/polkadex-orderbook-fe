@@ -266,7 +266,7 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
                 <Button
                   variant="secondary"
                   aria-expanded={exporting === e.address}
-                  className="col-start-2 sm:col-start-auto justify-self-start min-h-[44px] max-w-full flex-wrap !gap-[8px] !px-[12px] !py-[8px]"
+                  className="device-backup-action col-start-2 sm:col-start-auto justify-self-start min-h-[44px]"
                   onClick={event => {
                     trigger.current = event.currentTarget;
                     setExporting(exporting === e.address ? null : e.address);
@@ -530,7 +530,7 @@ function ImportBackup() {
   if (!open) {
     return (
       <Button id={triggerId} variant="ghost" onClick={() => setOpen(true)}
-        className="self-start min-h-[44px] max-w-full flex-wrap !gap-[8px] !px-[12px] !py-[8px]">
+        className="device-backup-action self-start min-h-[44px]">
         <RiUpload2Line className="w-[16px] h-[16px] shrink-0" /> {R.restore}
       </Button>
     );

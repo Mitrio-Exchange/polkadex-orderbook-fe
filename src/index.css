@@ -386,6 +386,23 @@ button.history-csv {
   }
 }
 
+/* Keep the text scalable and reserve room for the sticky navigation on focus. */
+.device-backup-action {
+  font-size: 0.8125rem;
+  line-height: 1.375;
+  padding: 8px 12px;
+  gap: 8px;
+  flex-wrap: wrap;
+  max-width: 100%;
+  scroll-margin-bottom: calc(40dvh + 5px);
+}
+@media (min-width: 768px) {
+  .device-backup-action {
+    scroll-margin-bottom: 5px;
+    scroll-margin-top: min(45dvh, calc(6rem + 5px));
+  }
+}
+
 /* Scale the header labels without increasing the space around the text. */
 .header-action {
   font-size: 0.8125rem;
