@@ -34,6 +34,27 @@ function noticeTop(notice: DOMRect, start: number, preferred: number, limit: num
   return Math.ceil(choices[0]);
 }
 
+// Sonner measures on mount and copy changes only. At larger text sizes
+// measure the rendered cards, including older, currently collapsed messages.
+// offsetHeight excludes the scale applied to a collapsed card.
+function measureMessages(front: Element, items: HTMLElement[]) {
+  const gap = parseFloat(getComputedStyle(front).getPropertyValue("--gap") ||
+    front.parentElement?.style.getPropertyValue("--gap") || "0");
+  let height = 0;
+  for (const item of items) {
+    const live = item.offsetHeight;
+    const offset = live ? height : parseFloat(item.style.getPropertyValue("--offset")) || 0;
+    item.style.setProperty("--notice-offset", offset + "px");
+    const content = item.querySelector<HTMLElement>("[data-content]");
+    if (content) {
+      if (content.scrollHeight > content.clientHeight) content.setAttribute("tabindex", "0");
+      else content.removeAttribute("tabindex");
+    }
+    height = offset + (live || parseFloat(item.style.getPropertyValue("--initial-height")) || 0) + gap;
+  }
+  return Math.max(0, height - gap);
+}
+
 // The warning scrolls with the page. Sonner stays fixed, above the header
 // layer but below dialogs. Never remount it when the connection changes.
 function useWarningSpace() {
@@ -61,10 +82,20 @@ function useWarningSpace() {
       for (const panel of region.children) panel.removeAttribute("tabindex");
     };
     const first = () => host.querySelector('[data-sonner-toast][data-front="true"]');
+    let items: HTMLElement[] = [];
     const place = () => {
       const front = first();
       if (tradePointer !== null || closePointer !== null || front?.getAttribute("data-removed") === "true") return;
-      if (!front) return clear();
+      const visible = Array.from(host.querySelectorAll<HTMLElement>('[data-sonner-toast][data-visible="true"][data-removed="false"]'));
+      for (const item of items) if (!visible.includes(item)) sizes?.unobserve(item);
+      for (const item of visible) if (!items.includes(item)) sizes?.observe(item);
+      items = visible;
+      if (!front) {
+        host.style.removeProperty("--notice-face");
+        return clear();
+      }
+      const stack = measureMessages(front, items);
+      host.style.setProperty("--notice-face", front.getBoundingClientRect().height + "px");
       const heading = main?.querySelector("[data-book-heading]");
       const recovery = main?.querySelector("[data-book-recovery]");
       const trades = main?.querySelector("[data-recent-trades]");
@@ -95,7 +126,7 @@ function useWarningSpace() {
       // Keep the warning reservation independent of scroll and hover. Otherwise
       // the book entering the viewport can resize the banner and shift the book.
       const inset = 16;
-      const available = bottom - face.height - (header?.getBoundingClientRect().height ?? 0) - 2 * inset;
+      const available = bottom - Math.max(face.height, stack) - (header?.getBoundingClientRect().height ?? 0) - 2 * inset;
       region.style.maxHeight = Math.max(48, Math.floor(available)) + "px";
       for (const panel of region.children) {
         if (panel.scrollHeight > panel.clientHeight) panel.setAttribute("tabindex", "0");
@@ -103,17 +134,8 @@ function useWarningSpace() {
       }
       const start = Math.max(0, region.getBoundingClientRect().bottom) + inset;
       const preferred = (header?.getBoundingClientRect().bottom ?? 0) + inset;
-      // Sonner supplies each visible message's expanded offset and height.
-      // Reserve them before hover so expanding the stack cannot cover Retry
-      // or move Close out from under a pointer.
       const notice = DOMRect.fromRect(face);
-      if (editing) {
-        for (const item of host.querySelectorAll<HTMLElement>('[data-sonner-toast][data-visible="true"][data-removed="false"]')) {
-          const offset = parseFloat(item.style.getPropertyValue("--offset")) || 0;
-          const height = parseFloat(item.style.getPropertyValue("--initial-height")) || item.getBoundingClientRect().height;
-          notice.height = Math.max(notice.height, offset + height);
-        }
-      }
+      notice.height = Math.max(notice.height, stack);
       // In the single-column layout there may be no free strip between
       // Retry, the read status and the order fields. Leave room for the
       // expanded stack after Retry without moving the grouping controls.
@@ -171,8 +193,6 @@ function useWarningSpace() {
       const next = first();
       if (next !== current) {
         closePointer = null;
-        if (current) sizes?.unobserve(current);
-        if (next) sizes?.observe(next);
         current = next;
       }
       place();
