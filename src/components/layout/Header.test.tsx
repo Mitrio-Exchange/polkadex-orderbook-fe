@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
+import { WALLET } from "@/lib/routes/wallet";
 
 import { Header } from "./Header";
 import { SHELL } from "@/copy/shell";
@@ -91,6 +92,45 @@ describe("Header", () => {
     await user.click(screen.getByRole("button", { name: SHELL.disconnect }));
     expect(state.logout).toHaveBeenCalledTimes(1);
     expect(wallet).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("keeps wallet actions named without their icons and separates device access, settings and logout", async () => {
+    const user = userEvent.setup();
+    const settings = vi.fn();
+    function Location() {
+      return <output>{useLocation().pathname}</output>;
+    }
+    render(
+      <MemoryRouter initialEntries={["/markets"]}>
+        <Header onOpenSettings={settings} onOpenMobileNav={vi.fn()} />
+        <Location />
+      </MemoryRouter>
+    );
+    const wallet = screen.getByRole("button", { name: SHELL.wallet(trunc(state.address)) });
+    wallet.focus();
+    await user.keyboard("{Enter}");
+    for (const name of [SHELL.thisDevice, SHELL.settings, SHELL.disconnect]) {
+      await user.tab();
+      const action = screen.getByRole("button", { name });
+      expect(action).toHaveFocus();
+      expect.soft(action.querySelector("svg")?.closest('[aria-hidden="true"]')).not.toBeNull();
+      expect(action).toHaveTextContent(name);
+    }
+    expect(state.logout).not.toHaveBeenCalled();
+    expect(settings).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toHaveTextContent("/markets");
+    await user.tab({ shift: true });
+    expect(screen.getByRole("button", { name: SHELL.settings })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(settings).toHaveBeenCalledTimes(1);
+    expect(wallet).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("status")).toHaveTextContent("/markets");
+    await user.click(wallet);
+    await user.click(screen.getByRole("button", { name: SHELL.thisDevice }));
+    expect(wallet).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("status")).toHaveTextContent(WALLET.accounts);
+    expect(settings).toHaveBeenCalledTimes(1);
+    expect(state.logout).not.toHaveBeenCalled();
   });
 
   it("closes as Tab leaves without pulling focus back to the wallet", async () => {

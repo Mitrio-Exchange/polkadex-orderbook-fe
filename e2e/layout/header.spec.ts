@@ -339,3 +339,214 @@ test.describe("grouped notices", () => {
     }
   }
 });
+
+for (const theme of ["light", "dark"]) {
+  test(`Wallet disclosure keeps each word readable at 320px with 400% text in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.goto("/e2e/layout/index.html?connected&text=400");
+    await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+    await page.getByRole("main").getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    const header = page.getByRole("banner");
+    const wallet = header.getByRole("button", { name: new RegExp("^" + SHELL.wallet("")) });
+    await wallet.press("Enter");
+    await expect(wallet).toHaveAttribute("aria-expanded", "true");
+    await page.evaluate(() => document.fonts.ready);
+    for (const name of [SHELL.thisDevice, SHELL.settings, SHELL.disconnect]) {
+      await page.keyboard.press("Tab");
+      const item = header.getByRole("button", { name, exact: true });
+      await expect(item).toBeFocused();
+      const layout = await item.evaluate(async el => {
+        await new Promise(requestAnimationFrame);
+        const box = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        const range = document.createRange();
+        const lines = new Map<number, string>();
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          if (node.parentElement?.closest("svg")) continue;
+          const text = node.textContent ?? "";
+          for (let i = 0; i < text.length; i++) {
+            range.setStart(node, i);
+            range.setEnd(node, i + 1);
+            const y = Math.round(range.getBoundingClientRect().top);
+            lines.set(y, (lines.get(y) ?? "") + text[i]);
+          }
+        }
+        return {
+          words: Array.from(lines.values()).join(" ").trim().split(/\s+/),
+          font: parseFloat(style.fontSize),
+          target: Math.min(box.width, box.height),
+          fits: el.scrollWidth <= el.clientWidth + 1 && box.left >= 0 && box.right <= innerWidth &&
+            [box.top + 1, box.bottom - 1].every(y => el.contains(document.elementFromPoint(box.left + box.width / 2, y))),
+          focus: style.outlineStyle === "solid" && parseFloat(style.outlineWidth) >= 2 &&
+            parseFloat(style.outlineOffset) <= -parseFloat(style.outlineWidth),
+        };
+      });
+      expect.soft(layout.words, name + " keeps words together").toEqual(name.split(" "));
+      expect.soft(layout.font).toBeGreaterThanOrEqual(56);
+      expect.soft(layout.target).toBeGreaterThanOrEqual(44);
+      expect.soft(layout.fits && layout.focus, name + " focus in view").toBe(true);
+    }
+    await page.keyboard.press("Escape");
+    await expect(wallet).toHaveAttribute("aria-expanded", "false");
+    await expect(wallet).toBeFocused();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+}
+
+for (const theme of ["light", "dark"]) {
+  for (const [width, height, size] of [
+    [320, 720, 100], [320, 720, 200], [320, 360, 400], [375, 540, 400],
+    [768, 360, 200], [768, 360, 400], [768, 492, 400], [768, 540, 400], [1280, 320, 400], [1280, 720, 100], [1280, 720, 200], [1280, 720, 400],
+  ]) {
+    test(`Wallet disclosure keeps each action clear in ${theme} at ${width}x${height}px and ${size}%`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto(`/e2e/layout/index.html?connected&text=${size}`);
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      const header = page.getByRole("banner");
+      const wallet = header.getByRole("button", { name: new RegExp("^" + SHELL.wallet("")) });
+      await wallet.press("Space");
+      await expect(wallet).toHaveAttribute("aria-expanded", "true");
+      await page.evaluate(() => document.fonts.ready);
+      for (const name of [SHELL.thisDevice, SHELL.settings, SHELL.disconnect]) {
+        await page.keyboard.press("Tab");
+        const item = header.getByRole("button", { name, exact: true });
+        await expect(item).toBeFocused();
+        const paint = await item.evaluate(async el => {
+          await new Promise(requestAnimationFrame);
+          const box = el.getBoundingClientRect();
+          const style = getComputedStyle(el);
+          const range = document.createRange();
+          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          const rows = new Set<number>();
+          let clear = true;
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            if (!node.textContent?.trim() || node.parentElement?.closest("svg")) continue;
+            range.selectNodeContents(node);
+            for (const r of range.getClientRects()) {
+              rows.add(Math.round(r.top));
+              clear &&= r.left >= box.left + 4 && r.right <= box.right - 4;
+            }
+          }
+          return {
+            lines: rows.size,
+            clear: clear && el.scrollWidth <= el.clientWidth + 1 && box.left >= 0 && box.right <= innerWidth,
+            font: parseFloat(style.fontSize),
+            target: Math.min(box.height, box.width),
+            focus: style.outlineStyle === "solid" && parseFloat(style.outlineWidth) >= 2 &&
+              parseFloat(style.outlineOffset) <= -parseFloat(style.outlineWidth) &&
+              [box.top + 1, box.bottom - 1].every(y => el.contains(document.elementFromPoint(box.left + box.width / 2, y))),
+          };
+        });
+        expect.soft(paint.lines, name + " on one line").toBe(1);
+        expect.soft(paint.clear && paint.focus, name + " fully visible").toBe(true);
+        expect.soft(paint.font).toBeGreaterThanOrEqual(14 * size / 100);
+        expect.soft(paint.target).toBeGreaterThanOrEqual(44);
+      }
+      await page.keyboard.press("Shift+Tab");
+      await expect(header.getByRole("button", { name: SHELL.settings, exact: true })).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(wallet).toBeFocused();
+      await expect(wallet).toHaveAttribute("aria-expanded", "false");
+    });
+  }
+}
+
+test("Wallet disclosure uses the available width on a fractional phone viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 750 });
+  const path = "/e2e/layout/index.html?connected&text=400";
+  await page.goto(path);
+  await page.evaluate(src => {
+    const frame = document.createElement("iframe");
+    frame.src = src;
+    frame.style.cssText = "position:fixed;inset:0;width:767.5px;height:720px;border:0";
+    document.body.append(frame);
+  }, path);
+  const frame = page.frameLocator("iframe");
+  const wallet = frame.getByRole("button", { name: new RegExp("^" + SHELL.wallet("")) });
+  await wallet.press("Enter");
+  const menu = frame.getByRole("banner").getByRole("group");
+  await expect(menu).toBeVisible();
+  const within = await menu.evaluate(el => {
+    const box = el.getBoundingClientRect();
+    const parent = el.closest("header")!.getBoundingClientRect();
+    return box.left >= parent.left && box.right <= parent.right;
+  });
+  expect(within).toBe(true);
+});
+
+test("Wallet disclosure uses the available width beside a reserved scrollbar", async ({ page }) => {
+  await page.setViewportSize({ width: 335, height: 720 });
+  await page.goto("/e2e/layout/index.html?connected&text=400");
+  // Reserve the same space as a classic scrollbar on overlay-scrollbar systems.
+  await page.addStyleTag({ content: "header { width: calc(100vw - 15px); }" });
+  const header = page.getByRole("banner");
+  const wallet = header.getByRole("button", { name: new RegExp("^" + SHELL.wallet("")) });
+  await wallet.press("Enter");
+  const menu = header.getByRole("group");
+  await expect(menu).toBeVisible();
+  const bounds = (await menu.boundingBox())!;
+  expect.soft(bounds.x).toBeGreaterThanOrEqual(0);
+  expect.soft(bounds.x + bounds.width).toBeLessThanOrEqual(320);
+  await page.evaluate(() => document.fonts.ready);
+  for (const name of [SHELL.thisDevice, SHELL.settings, SHELL.disconnect]) {
+    await page.keyboard.press("Tab");
+    const action = header.getByRole("button", { name, exact: true });
+    await expect(action).toBeFocused();
+    await expect.soft(action).toBeInViewport({ ratio: 1, timeout: 500 });
+  }
+  await page.keyboard.press("Escape");
+  await expect(wallet).toBeFocused();
+});
+
+test("Wallet disclosure stays clear of the opener when the enlarged header wraps", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 720 });
+  await page.goto("/e2e/layout/index.html?connected&text=400");
+  await page.evaluate(() => document.fonts.ready);
+  const header = page.getByRole("banner");
+  const wallet = header.getByRole("button", { name: new RegExp("^" + SHELL.wallet("")) });
+  await wallet.press("Enter");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  const settings = header.getByRole("button", { name: SHELL.settings, exact: true });
+  for (const height of [720, 360, 720]) {
+    await page.setViewportSize({ width: 768, height });
+    await expect(settings).toBeFocused();
+    const view = await wallet.evaluate(async button => {
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      const menu = document.getElementById(button.getAttribute("aria-controls")!)!.getBoundingClientRect();
+      const opener = button.getBoundingClientRect();
+      const active = document.activeElement!.getBoundingClientRect();
+      return {
+        clear: menu.bottom <= opener.top || menu.top >= opener.bottom,
+        inside: menu.top >= 0 && menu.bottom <= innerHeight,
+        focused: active.top >= menu.top && active.bottom <= menu.bottom,
+      };
+    });
+    expect.soft(view, "after resizing to " + height).toEqual({ clear: true, inside: true, focused: true });
+  }
+  await page.keyboard.press("Escape");
+  await expect(wallet).toBeFocused();
+});
+
+for (const [width, height] of [[320, 360], [375, 540]]) {
+  test(`Wallet disclosure shows all three actions together at ${width}x${height}px with quadruple text`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/e2e/layout/index.html?connected&text=400");
+    const header = page.getByRole("banner");
+    const wallet = header.getByRole("button", { name: new RegExp("^" + SHELL.wallet("")) });
+    await page.evaluate(() => document.fonts.ready);
+    await wallet.click();
+    const menu = header.getByRole("group");
+    await expect(menu).toBeVisible();
+    for (const name of [SHELL.thisDevice, SHELL.settings, SHELL.disconnect]) {
+      const item = header.getByRole("button", { name, exact: true });
+      expect.soft(await item.evaluate(el => {
+        const box = el.getBoundingClientRect();
+        return [box.top + 1, box.bottom - 1].every(y => el.contains(document.elementFromPoint(box.left + box.width / 2, y)));
+      }), name).toBe(true);
+    }
+    expect.soft(await menu.evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
+  });
+}

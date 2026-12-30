@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import {
   RiArrowDownSLine,
@@ -35,6 +35,41 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
     walletButton.current?.focus();
   };
   const connected = useIsConnected();
+  const actions = useRef<HTMLDivElement>(null);
+
+  // A wrapped sticky header can leave less than one row below the wallet.
+  // Move the same disclosure above the opener when that side has more room.
+  useLayoutEffect(() => {
+    const opener = walletButton.current;
+    const panel = actions.current;
+    if (!menu || !opener || !panel) return;
+    const place = () => {
+      const box = opener.getBoundingClientRect();
+      const below = window.innerHeight - box.bottom - 8;
+      const above = box.top - 8;
+      // Use the content height plus borders, independent of the last cap.
+      // Otherwise the observer could flip the panel back after it shrinks.
+      const openAbove = below < panel.scrollHeight + 2 && above > below;
+      panel.toggleAttribute("data-above", openAbove);
+      panel.style.setProperty("--wallet-room", `${Math.floor(openAbove ? above : below)}px`);
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && panel.contains(active)) {
+        const bounds = panel.getBoundingClientRect();
+        const row = active.getBoundingClientRect();
+        if (row.bottom > bounds.bottom) panel.scrollTop += Math.ceil(row.bottom - bounds.bottom);
+        else if (row.top < bounds.top) panel.scrollTop -= Math.ceil(bounds.top - row.top);
+      }
+    };
+    place();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
+    observer?.observe(opener.closest("header")!);
+    observer?.observe(panel);
+    window.addEventListener("resize", place);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", place);
+    };
+  }, [menu, connected]);
 
   return (
     // Let labels grow and wrap. Keep spacing compact so a wrapped sticky bar
@@ -114,10 +149,11 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
               <>
                 <div className="fixed inset-0 z-10" onClick={dismissWallet} />
                 <div
+                  ref={actions}
                   id={actionsId}
                   role="group"
                   aria-labelledby={walletId}
-                  className="absolute right-[16px] md:right-0 mt-[8px] w-56 max-w-[calc(100vw-32px)] max-h-[45dvh] md:max-h-[40dvh] z-20 bg-surface border border-border rounded-xl shadow-2xl overflow-y-auto"
+                  className="wallet-actions absolute md:right-0 mt-[8px] w-56 md:max-w-[calc(100vw-32px)] md:max-h-[min(40dvh,var(--wallet-room,40dvh))] z-20 bg-surface border border-border rounded-xl shadow-2xl overflow-y-auto"
                 >
                   {/*
                     docs/UX.md 1 names the account menu's items: Settings,
@@ -164,7 +200,7 @@ function MenuItem({
       onClick={onClick}
       className="flex items-center gap-[12px] w-full px-[16px] py-[12px] [overflow-wrap:anywhere] text-sm font-medium hover:bg-surface-2 transition text-left text-text focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-current"
     >
-      <span className="grid place-items-center shrink-0 w-[24px] h-[24px] opacity-70">{icon}</span>
+      <span aria-hidden="true" className="grid place-items-center shrink-0 w-[24px] h-[24px] opacity-70">{icon}</span>
       {label}
     </button>
   );
