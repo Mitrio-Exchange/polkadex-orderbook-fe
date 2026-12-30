@@ -149,3 +149,32 @@ it("does not open the keyboard when Show all topics is clicked with a pointer", 
   expect(screen.getByRole("link", { name: HELP.restore })).toBeVisible();
   expect(screen.getByRole("searchbox", { name: HELP.search })).not.toHaveFocus();
 });
+
+it.each([
+  ["production", "/help?topic=constructor", "general", "General help", "web", "Website", false],
+  ["ipfs", "/nested/#/help?topic=funds", "funds", "Coins held for trades", "ipfs", "IPFS copy", true],
+] as const)("explains the reviewed values before copying in %s", async (mode, path, topic, title, hosting, site, online) => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  const browser = { ...navigator, clipboard: { writeText }, onLine: online as boolean };
+  vi.stubGlobal("navigator", browser);
+  window.history.replaceState(null, "", path);
+  render(<AppRouter mode={mode}><p>Live exchange</p></AppRouter>);
+  expect(screen.queryByRole("term")).toBeNull();
+  expect(screen.queryByRole("button", { name: HELP.copy })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: HELP.review }));
+  expect(writeText).not.toHaveBeenCalled();
+  const report = JSON.stringify({ topic, hosting, browserOnline: online }, null, 2);
+  expect(screen.getByLabelText(HELP.preview).textContent).toBe(report);
+  const checkValues = () => {
+    const terms = screen.getAllByRole("term");
+    expect(terms.map(term => term.textContent)).toEqual(["Help topic", "Site type", "Browser connection"]);
+    expect(terms.map(term => term.nextElementSibling?.textContent)).toEqual([title, site, online ? "Online" : "Offline"]);
+    for (const term of terms) expect(term.nextElementSibling?.tagName).toBe("DD");
+  };
+  checkValues();
+  browser.onLine = !online;
+  fireEvent.click(screen.getByRole("button", { name: HELP.copy }));
+  expect(await screen.findByText(HELP.copied)).toBeVisible();
+  expect(writeText).toHaveBeenCalledExactlyOnceWith(report);
+  checkValues();
+});
