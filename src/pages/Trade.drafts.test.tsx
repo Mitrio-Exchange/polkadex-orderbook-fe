@@ -809,6 +809,24 @@ describe("Advanced order form essentials", () => {
     expect(state.place).not.toHaveBeenCalled();
   });
 
+  it("keeps long figures exact with optional breaks at group boundaries in the unsent draft", async () => {
+    state.freeQuote = "9007199254740993.123456";
+    openQuick(); await toPro();
+    await userEvent.type(screen.getByRole("textbox", { name: /Price/ }), "2");
+    const amount = screen.getByRole("textbox", { name: /Amount/ });
+    await userEvent.type(amount, "1234567.1");
+
+    const check = (label: string, groups: string[]) => {
+      const figure = screen.getByText(label).nextElementSibling!;
+      expect(figure.textContent).toBe(groups.join(""));
+      expect.soft(figure.innerHTML.split("<wbr>")).toEqual(groups);
+    };
+    check(O.available, ["9,", "007,", "199,", "254,", "740,", "993.", "123", "456 USDT"]);
+    check(O.limitValue, ["2,", "469,", "134.", "2 USDT"]);
+    expect(amount).toHaveFocus();
+    expect(state.place).not.toHaveBeenCalled();
+  });
+
   it("keeps a typed quantity through unknown, zero and funded states and leaves a visible keyboard path", async () => {
     state.balanceState = "loading";
     const view = openQuick(); await toPro();
