@@ -297,3 +297,59 @@ for (const [width, theme, text] of [[320, "dark", 100], [320, "light", 200], [12
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 }
+
+for (const theme of ["light", "dark"]) {
+  for (const width of [320, 1280]) {
+    test(`Long book sizes keep prices in view while scrolling at ${width}px in ${theme} with quadruple text`, async ({ page }) => {
+      const raw = "9007199254740993.000000000000000001";
+      const shown = "9,007,199,254,740,993.000000000000000001";
+      await page.setViewportSize({ width, height: 720 });
+      await page.route("**/layout-depth", route => route.fulfill({ json: {
+        asks: [["201", raw]], bids: [["100", raw], ["3", raw]],
+      } }));
+      await page.goto("/e2e/layout/index.html?connected&longBook&recoverDepth&sizingBalance=long&text=400");
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+      const group = main.getByRole("combobox", { name: TERMINAL.grouping });
+      await page.evaluate(() => document.fonts.ready);
+      for (const multiple of ["10", "100"]) {
+        await group.selectOption(multiple);
+        await main.getByRole("button", { name: SHELL.tryAgain, exact: true }).click();
+        const ask = main.getByRole("button", { name: TERMINAL.useAsk(multiple === "10" ? "210" : "300", "VQ") });
+        const bid = main.getByRole("button", { name: TERMINAL.useBid("100", "VQ") });
+        const range = main.getByRole("group", { name: TERMINAL.bidsBelow(multiple, "VQ") });
+        await expect(range).toBeVisible();
+        for (const row of [ask, bid, range]) {
+          const size = row.locator(":scope > :last-child");
+          await expect(row).toHaveAccessibleDescription("Size " + shown);
+          await expect(size).toHaveText(shown);
+          expect.soft(await splitGroups(size)).toEqual([]);
+          expect.soft(await size.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(48);
+          expect.soft(await size.evaluate(el => el.clientWidth >= 4 * parseFloat(getComputedStyle(el).fontSize) * 0.6 - 0.5)).toBe(true);
+        }
+        for (const row of [ask, bid]) {
+          const price = row.locator(":scope > :first-child");
+          const fits = () => price.evaluate(el => {
+            const box = el.getBoundingClientRect();
+            const list = el.closest(".overflow-y-auto")!.getBoundingClientRect();
+            const text = document.createRange();
+            text.selectNodeContents(el);
+            return text.getClientRects().length === 1 && box.top >= list.top - 1 && box.bottom <= list.bottom + 1;
+          });
+          expect.soft(await fits(), "best price at the midpoint").toBe(true);
+          for (const block of ["start", "end"] as const) {
+            await row.evaluate((el, block) => el.scrollIntoView({ block }), block);
+            expect.soft(await fits(), "price at the " + block + " of the size").toBe(true);
+          }
+        }
+        await range.click();
+        await expect(range).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(range).not.toHaveAttribute("data-book-price");
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      }
+    });
+  }
+}
