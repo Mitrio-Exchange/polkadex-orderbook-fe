@@ -646,6 +646,27 @@ describe("an Advanced limit order's options", () => {
     expect(expiry).toHaveValue("never");
   });
 
+  it("marks the current option explanations for notice placement without changing their descriptions", async () => {
+    open(); await toPro();
+    const duration = screen.getByRole("combobox", { name: O.tif });
+    const post = screen.getByRole("checkbox", { name: O.postOnly });
+    const expiry = screen.getByRole("combobox", { name: O.expires });
+    await userEvent.click(post);
+    await userEvent.selectOptions(expiry, "1h");
+    for (const [control, text, kind] of [
+      [duration, O.tifHelp.gtc, "duration"], [post, O.postOnlyHelp, "post"], [expiry, O.expiresHelp, "expiry"],
+    ] as const) {
+      expect(control).toHaveAccessibleDescription(text);
+      expect.soft(screen.getByText(text)).toHaveAttribute("data-order-help", kind);
+    }
+    expect.soft(screen.getByText(O.tifHelp.gtc)).toHaveClass("max-lg:mb-[var(--duration-notice-space,0px)]");
+    await userEvent.selectOptions(duration, "ioc");
+    expect(screen.getByText(O.tifHelp.ioc)).toHaveAttribute("data-order-help", "duration");
+    expect(screen.queryByText(O.postOnlyHelp)).not.toBeInTheDocument();
+    expect(screen.queryByText(O.expiresHelp)).not.toBeInTheDocument();
+    expect(state.place).not.toHaveBeenCalled();
+  });
+
   it("describes the selected time in force as it changes", async () => {
     open(); await toPro();
     const tif = screen.getByRole("combobox", { name: O.tif });

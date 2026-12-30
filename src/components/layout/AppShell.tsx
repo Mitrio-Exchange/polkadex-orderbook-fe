@@ -52,6 +52,7 @@ function useWarningSpace() {
       if (!host.hasAttribute("data-warning")) return;
       main?.style.removeProperty("--book-notice-space");
       main?.style.removeProperty("--sizing-notice-space");
+      main?.style.removeProperty("--duration-notice-space");
       host.style.removeProperty("--notice-top");
       host.removeAttribute("data-warning");
       host.removeAttribute("data-advanced");
@@ -71,7 +72,8 @@ function useWarningSpace() {
       // tapped while a different field has focus.
       const fields = Array.from(main?.querySelectorAll("[data-side] label, [data-side] input.advanced-entry, [data-side] select") ?? []);
       const sizing = Array.from(main?.querySelectorAll("[data-order-sizing]") ?? []);
-      const editing = [heading, recovery, trades, ...fields, ...sizing].some(node => {
+      const help = Array.from(main?.querySelectorAll<HTMLElement>("[data-order-help]") ?? []);
+      const editing = [heading, recovery, trades, ...fields, ...help, ...sizing].some(node => {
         const rect = node?.getBoundingClientRect();
         return rect && rect.bottom > 0 && rect.top < window.innerHeight;
       });
@@ -116,6 +118,12 @@ function useWarningSpace() {
       // stack past the balance does not hide the total or the fee figures.
       if (sizing.length) main?.style.setProperty("--sizing-notice-space", Math.ceil(notice.height + 4) + "px");
       else main?.style.removeProperty("--sizing-notice-space");
+      // When the explanation grows taller than a touch target, leave a
+      // place for the stack after it. Keep compact forms together so the
+      // balance and shortcuts still fit below the options.
+      if (help.some(node => node.dataset.orderHelp === "duration" && node.getBoundingClientRect().height > 44)) {
+        main?.style.setProperty("--duration-notice-space", Math.ceil(notice.height + 8) + "px");
+      } else main?.style.removeProperty("--duration-notice-space");
       const limit = bottom - notice.height - gap;
       const market = main?.querySelector(".trade-actions");
       const focus = document.activeElement;
@@ -132,6 +140,7 @@ function useWarningSpace() {
           ...Array.from(recovery?.querySelectorAll("p") ?? []),
           ...Array.from(main.querySelectorAll("[data-side] h2, .advanced-side")),
           ...fields,
+          ...help,
           ...sizing,
           ...Array.from(trades?.querySelectorAll("h2, p, button") ?? []),
           main.querySelector(`[aria-label="${CHART_COPY.interval}"]`),
