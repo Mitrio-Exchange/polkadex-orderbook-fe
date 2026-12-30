@@ -62,11 +62,11 @@ The variables in `src/index.css` that carry each role today. "None" means no tok
 
 | Role | Token today (dark; light) | Matches the palette | What the app does today |
 |---|---|---|---|
-| Pink | `--accent` #E6007A in both; `--accent-2` #EA268E; #9F005F for hover and link text; `--on-accent` #FFFFFF for labels on the fill | `--accent` yes, `--accent-2` no | Primary buttons keep their fill and use a 20% pink glow (`--focus`) on hover and keyboard focus. Pink also appears in navigation, links, icons and cautions |
-| Violet | `--structure` #6745D2 in both | yes | Completed tour steps |
+| Pink | `--accent` #E6007A in both, `--on-accent` #FFFFFF on the fill | yes | Primary buttons, logo, active page indicator and focus accents. Text links use `--text` with an underline |
+| Violet | `--structure` #6745D2 in both | yes | Completed tour steps, order size slider and chosen key outline |
 | Green | `--up` #00E676 and `--success` #0CA564 on dark, both #087F4C on light | dark values match, light value approved for contrast (#448) | Figures and chart candles use `--up`. Successful outcomes use `--success`. Buy fills use `--up-fill` |
-| Amber | `--attention` #FFA500 in both | yes | Spinner, waiting and attention dots, unread badge with dark `--on-attention` text |
-| Blue | `--info` #148FE8 in both | yes | Information dot in notices |
+| Amber | `--attention` #FFA500 in both | yes | Spinner, waiting and attention dots, unread badge with dark `--on-attention` text and edges beside cautions |
+| Blue | `--info` #148FE8 in both | yes | Information dot in notices and a 15% tint behind the Demo mode label |
 | Red | `--failure` and `--down`, both #FF4D4D on dark and #A41313 on light | dark value yes, light value approved for contrast (#448) | `--failure` for failures and removals; `--down` for falling prices and sells, `--down-fill` for the sell button |
 | Disabled | none | - | Opacity 0.4 to 0.6 |
 
@@ -76,36 +76,10 @@ The red-up setting (`data-updown="redup"`) swaps `--up` with `--down` and `--up-
 
 The neutral tokens (`--bg`, `--surface`, `--surface-2`, `--border`, `--text`, `--muted`) are the levels of the original Polkadex app. The guidelines name no neutral colours, so they are not listed as differences.
 
-`src/index.css` lines 1 to 31 record why the hover pink and the darker light-theme values were chosen: contrast on each surface. Any change has to keep that contrast.
+`src/index.css` records the contrast on each surface. The practice label keeps the theme text colour on the blue tint. The contrast tests check it against the header surface in both themes.
 
 ## Open differences
 
-The design that answers them is in [BRAND_DESIGN.md](BRAND_DESIGN.md).
+The reviewed items #389 to #394 have no remaining rows in this inventory. [BRAND_DESIGN.md](BRAND_DESIGN.md) records the design and the approved choices in #448. The app uses no brand gradient.
 
-As read on 2026-12-23 at 20e3e1bd. Token names follow #388. See the approved exceptions in BRAND_DESIGN.md (#448). Line numbers drift; search for the class when they do. "Unclear" marks a use the guidelines do not settle.
-
-**Gradient:** the app uses no gradient today, in `src/`, `tailwind.config.ts` or `index.html`.
-
-**Not listed because they agree:** the primary button fill, the logo's pink dot, the pink border on focus and hover, the done mark after connecting a wallet, and error text in `--failure` (its role is right; its value is in the first table).
-
-### Colour values
-
-The colour literals in `src/` are in two files. Neutral values are left out.
-
-| File | Line | Value and use | What the guidelines say |
-|---|---|---|---|
-| `src/index.css` | 120 | #EA268E, `--accent-2` (dark), hover and link text | Not a palette value |
-| `src/index.css` | 152 | #9F005F, `--accent-2` (light), hover and link text | Not a palette value |
-
-### Shared tokens and components
-
-The remaining shared colour work is the two `--accent-2` values above and their uses below. The approved design keeps the 60% black shade behind dialogs and the pink selection on standalone switches. Transfer and Bridge use a raised selection with a text-coloured label and underline when the form has a pink primary action. Bridge preview keeps the standalone selection.
-
-### Home, History, Help, Legal and Demo
-
-| File | Line | Current colour and use | What the guidelines say |
-|---|---|---|---|
-| `src/pages/History.tsx` | 178 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
-| `src/pages/Home.tsx` | 21 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
-| `src/pages/Legal.tsx` | 93, 99, 103 | Pink text on a link or text button (`--accent-2`) | The hover pink is not a palette value, and pink is for the one primary action, not for text |
-| `src/pages/Demo.tsx` | 113 | Practice label: pink tint and text | Information is blue; pink is not a state |
+The approved design keeps the 60% black shade behind dialogs and the pink selection on standalone switches. Transfer and Bridge use a raised selection with a text-coloured label and underline when the form has a pink primary action. Bridge preview keeps the standalone selection.

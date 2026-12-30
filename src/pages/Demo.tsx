@@ -110,8 +110,8 @@ export function Demo() {
   return <div className="min-h-screen bg-bg text-text">
     <header className="sticky top-0 z-10 border-b border-border bg-surface">
       <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3">
-        <span className="rounded-md bg-accent/15 px-3 py-1 font-semibold text-text">{T.label}</span>
-        <Link to={TRADE.markets} className="text-sm font-semibold underline">{T.leave}</Link>
+        <span className="rounded-md bg-info/15 px-3 py-1 font-semibold text-text">{T.label}</span>
+        <Link to={TRADE.markets} className="text-sm font-semibold text-text underline trade-focus">{T.leave}</Link>
       </div>
     </header>
     <main className="mx-auto flex max-w-4xl flex-col gap-5 px-4 py-6">

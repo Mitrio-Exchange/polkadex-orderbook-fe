@@ -31,9 +31,9 @@ export function Legal() {
     <LegalLayout title={LEGAL_COPY.title}>
       <div className="flex flex-col gap-3">
         {(Object.keys(LEGAL_DOCS) as LegalDoc[]).map((key) => (
-          <Link key={key} to={LEGAL[key]}>
+          <Link key={key} to={LEGAL[key]} className="rounded-xl trade-focus">
             <Card className="p-5 hover:border-accent transition">
-              <div className="font-semibold text-sm">{LEGAL_DOCS[key].title}</div>
+              <div className="font-semibold text-sm text-text underline">{LEGAL_DOCS[key].title}</div>
               <p className="text-sm text-muted mt-1">{LEGAL_DOCS[key].summary}</p>
             </Card>
           </Link>
@@ -72,6 +72,8 @@ function InterimBanner() {
   );
 }
 
+const linkStyle = "text-text underline trade-focus";
+
 function LegalPage({ name }: { name: LegalDoc }) {
   const doc = LEGAL_DOCS[name];
   return (
@@ -90,18 +92,18 @@ function LegalPage({ name }: { name: LegalDoc }) {
         ))}
         {name === "terms" && <div className="flex flex-wrap gap-4 text-sm">
           {SANCTIONS_REFERENCES.map(({ title, href }) => (
-            <a key={href} href={href} target="_blank" rel="noopener noreferrer" className="text-accent-2 underline">{title}</a>
+            <a key={href} href={href} target="_blank" rel="noopener noreferrer" className={linkStyle}>{title}</a>
           ))}
         </div>}
       </Card>
       <div className="flex flex-wrap gap-4 mt-4 text-xs">
         {(Object.keys(LEGAL_DOCS) as LegalDoc[]).filter(key => key !== name).map(key => (
-          <Link key={key} to={LEGAL[key]} className="text-accent-2 hover:underline">
+          <Link key={key} to={LEGAL[key]} className={linkStyle}>
             {LEGAL_DOCS[key].title}
           </Link>
         ))}
-        <Link to={HELP_PATH} className="text-accent-2 hover:underline">{HELP.title}</Link>
-        <Link to="/markets" className="text-muted hover:text-text hover:underline">
+        <Link to={HELP_PATH} className={linkStyle}>{HELP.title}</Link>
+        <Link to="/markets" className={linkStyle}>
           {SHELL.backToMarkets}
         </Link>
       </div>
