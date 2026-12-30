@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { Fragment, useId, useState } from "react";
 import { useFunds } from "@orderbook/core/hooks";
 import type { Market } from "@orderbook/core/utils/orderbookService";
 import { ORDER_OPTIONS as O } from "@/copy/orderOptions";
@@ -17,9 +17,24 @@ type Props = {
 
 const sizingFocus = "advanced-sizing-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text focus-visible:shadow-[0_0_0_4px_var(--focus)]";
 
+// Add optional breaks only inside formatted amounts. Leave fee rates,
+// unavailable states and the entire ticker untouched.
+function groupedFigure(value: string) {
+  const amount = /^(<?\d[\d,]*)(?:\.(\d+))?( .+)$/.exec(value);
+  if (!amount) return value;
+  const [, integer, fraction, unit] = amount;
+  const parts = integer.split(",").map((part, i, all) => i < all.length - 1 ? part + "," : part);
+  if (fraction) {
+    parts[parts.length - 1] += ".";
+    parts.push(...(fraction.match(/.{1,3}/g) ?? []));
+  }
+  parts[parts.length - 1] += unit;
+  return parts.map((part, i) => <Fragment key={i}>{i > 0 && <wbr />}{part}</Fragment>);
+}
+
 function Figure({ label, value }: { label: string; value: string }) {
   return <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-xs text-muted">
-    <span>{label}</span><span className="mono min-w-0 [overflow-wrap:anywhere]">{value}</span>
+    <span>{label}</span><span className="mono min-w-0 [overflow-wrap:anywhere]">{groupedFigure(value)}</span>
   </div>;
 }
 
