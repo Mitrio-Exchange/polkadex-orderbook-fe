@@ -1815,6 +1815,29 @@ test.describe("grouped notices in storage", () => {
           expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
           expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
         }
+        expect(await details.ariaSnapshot()).toBe("- paragraph: " + description);
+        for (const action of [
+          row.getByRole("link", { name: SHELL.openNotice }),
+          row.getByRole("button", { name: SHELL.readNotice }),
+          row.getByRole("button", { name: SHELL.dismissNotice("Order filled") }),
+          panel.getByRole("button", { name: SHELL.clearNotices }),
+        ]) {
+          await page.keyboard.press("Tab");
+          await expect(action).toBeFocused();
+          await expect.soft(action).toBeInViewport({ ratio: 0.99, timeout: 500 });
+        }
+        if (width === 1280) {
+          // With room for the complete short price, avoid stranding USDT.
+          await page.setViewportSize({ width: 768, height: 720 });
+          await page.evaluate(() => document.documentElement.style.setProperty("font-size", "200%", "important"));
+          expect.soft(await details.evaluate(el => {
+            const text = el.lastChild!;
+            const range = document.createRange();
+            range.setStart(text, text.textContent!.indexOf("1.20"));
+            range.setEnd(text, text.textContent!.length);
+            return range.getClientRects().length;
+          }), "short price beside its unit").toBe(1);
+        }
         expect(await page.evaluate(k => JSON.parse(localStorage.getItem(k)!).map(
           (n: { description: string; active: boolean }) => [n.description, n.active]), key))
           .toEqual([[description, true], [description, true]]);
