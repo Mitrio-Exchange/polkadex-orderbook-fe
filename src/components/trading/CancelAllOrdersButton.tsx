@@ -63,6 +63,10 @@ export function CancelAllOrdersButton({
   return <MarketCancel key={scope.market} scope={scope} marketLabel={marketLabel?.trim() || scope.market} />;
 }
 
+// Keep room for the market name as text grows. Long pairs may still
+// need to wrap inside both the panel and the confirmation.
+const actionSize = "min-h-[44px] max-w-full !px-[6px] !py-[10px] [overflow-wrap:anywhere]";
+
 function MarketCancel({ scope, marketLabel }: {
   scope: Extract<CancelAllScope, { kind: "ready" }>;
   marketLabel: string;
@@ -101,7 +105,8 @@ function MarketCancel({ scope, marketLabel }: {
     <>
       <Button
         variant="secondary"
-        className="min-h-[44px] max-w-full [overflow-wrap:anywhere]"
+        className={`${actionSize} trade-focus md:scroll-mt-[min(6rem,45dvh)]`}
+        aria-haspopup="dialog"
         disabled={busy}
         aria-describedby={result || problem ? outcomeId : undefined}
         onClick={event => { trigger.current = event.currentTarget; setConfirming(true); }}
@@ -120,10 +125,10 @@ function MarketCancel({ scope, marketLabel }: {
           <p className="text-xs text-muted mt-2">{TRADE_VIEW.losePlace}</p>
         </div>
         <div className="flex flex-wrap gap-2 justify-end mt-4">
-          <Button variant="secondary" className="min-h-[44px] max-w-full" onClick={() => setConfirming(false)}>
+          <Button variant="secondary" className={`${actionSize} trade-focus`} onClick={() => setConfirming(false)}>
             {TERMINAL.keep}
           </Button>
-          <Button className="min-h-[44px] max-w-full" aria-describedby={detailsId} onClick={run}>
+          <Button className={actionSize} aria-describedby={detailsId} onClick={run}>
             {label}
           </Button>
         </div>
