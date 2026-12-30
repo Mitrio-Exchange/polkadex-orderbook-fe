@@ -556,6 +556,22 @@ function OrderbookPanel({
   const tradesHeading = useId();
   const tradesWarning = useId();
   const tradesTitle = useRef<HTMLHeadingElement>(null);
+  const tradeColumns = useRef<HTMLDivElement>(null);
+  const hasTrades = trades.length > 0;
+  const [pinColumns, setPinColumns] = useState(false);
+  useLayoutEffect(() => {
+    const row = tradeColumns.current;
+    if (!row || typeof ResizeObserver === "undefined") return;
+    const table = row.parentElement!;
+    // A wrapped unit can occupy almost the whole table. Let the headings
+    // scroll with the trades unless at least half remains for the figures.
+    const measure = () => setPinColumns(row.offsetHeight * 2 <= table.clientHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(table);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [hasTrades]);
   const grouping = useRef<HTMLSelectElement>(null);
   const [multiple, setMultiple] = useState<1 | 10 | 100>(1);
   const asks = bestLevels(book?.asks ?? [], "Ask").slice(0, 12).reverse();
@@ -607,11 +623,12 @@ function OrderbookPanel({
         ) : !trades.length && (
           <p role="status" className="px-3 pb-2 text-sm">{loading || isFetching ? TERMINAL.tradesLoading : TERMINAL.tradesEmpty}</p>
         )}
-        {trades.length > 0 && (
+        {hasTrades && (
           <div role="table" aria-labelledby={tradesHeading} tabIndex={0}
             aria-describedby={isPaused || isError ? tradesWarning : undefined}
             className="border-2 border-transparent overflow-y-auto text-xs [overflow-wrap:anywhere] trade-focus-inset">
-            <div role="row" className="sticky top-0 grid grid-cols-2 gap-2 px-[calc(0.75rem-2px)] py-1 bg-surface text-muted">
+            <div ref={tradeColumns} role="row" className={cn("grid grid-cols-2 gap-2 px-[calc(0.75rem-2px)] py-1 bg-surface text-muted",
+              pinColumns && "sticky top-0")}>
               <span role="columnheader">{TERMINAL.tradeColumn(HISTORY.tradePrice, market?.quoteAsset?.ticker)}</span>
               <span role="columnheader" className="text-right">{TERMINAL.tradeColumn(TERMINAL.size, market?.baseAsset?.ticker)}</span>
             </div>
