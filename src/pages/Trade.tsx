@@ -524,14 +524,15 @@ function Chart({ market }: { market: any }) {
   return <PriceChart marketName={market?.name} />;
 }
 
-// A market step is a minimum display precision, not permission to round
-// a reported fill. Only older trades lack the gateway's exact decimal.
+// Use market precision as a minimum so an actual fill retains every digit.
+// Only older trades lack the gateway's exact decimal.
 function recentTradeFigure(exact: string | null | undefined, legacy: unknown, places?: number) {
   const value = exact !== undefined ? balanceText(exact)
     : typeof legacy === "number" ? numberText(legacy)
     : typeof legacy === "string" ? balanceText(legacy.trim()) : null;
   const shown = displayHistoryDecimal(value, places);
-  if (shown.length <= 5) return shown;
+  // One group and its separator fit even in the narrow layout.
+  if (shown.length <= 4) return shown;
   // Leave separators with the digits before them. Inline break opportunities
   // preserve selection and the accessible name without inserting spaces.
   const parts = shown.match(/\d{1,3}[,.]?/g);
