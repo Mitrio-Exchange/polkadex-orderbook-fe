@@ -4,6 +4,7 @@ import { DEFAULTNOTIFICATIONNAME } from "../../src/core/providers/public/setting
 import { HISTORY_TAB, historyLink } from "../../src/lib/routes/history";
 import { readFile } from "node:fs/promises";
 import { CHART_COPY } from "../../src/copy/chart";
+import { RECENT_PRICES } from "../../src/copy/recentPrices";
 import { ADVANCED_TERMS } from "../../src/copy/advancedTerms";
 import { HISTORY } from "../../src/copy/history";
 import { MARKET_SWITCH } from "../../src/copy/marketSwitch";
@@ -1977,4 +1978,65 @@ test.describe("Grouping guidance with a second failure during retry", () => {
       });
     }
   }
+});
+
+test.describe("Recent price recovery", () => {
+  test.use({ reducedMotion: "reduce" });
+
+  for (const theme of ["light", "dark"]) {
+    for (const [width, size] of [[320, 100], [320, 200], [1280, 100], [1280, 200]]) {
+      const pairs = theme === "light" ? (size === 100 ? 1 : 2) : (size === 100 ? 2 : 1);
+      test(`missing terms stay inline for ${pairs} markets in ${theme} at ${width}px and ${size}% text`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 720 });
+        await page.route("https://**/*", route => route.abort());
+        await page.routeWebSocket("wss://**/*", socket => socket.close());
+        await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+        await page.goto("/trading/UnitVQ?view=simple" + (pairs === 2 ? "&pairs=2" : ""));
+        await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+        const main = page.getByRole("main");
+        const market = main.getByRole("combobox", { name: MARKET_SWITCH.label });
+        await expect.soft(market.getByRole("option")).toHaveCount(pairs, { timeout: 700 });
+        const chart = main.getByRole("region", { name: RECENT_PRICES.title });
+        const retry = chart.getByRole("button", { name: RECENT_PRICES.refresh });
+        const status = chart.getByRole("status");
+        const notice = page.locator("[data-sonner-toast]");
+        await expect(retry).toBeEnabled();
+        await expect.soft(status).toHaveText(/market details.*Check prices/i, { timeout: 500 });
+        await expect.soft(notice).toHaveCount(0, { timeout: 300 });
+        const sell = main.getByRole("tab", { name: SIMPLE_TRADE.sell });
+        await sell.click();
+        const amount = main.getByRole("textbox").first();
+        await amount.fill("8");
+        await retry.press("Enter");
+        await expect(retry).toBeEnabled();
+        await expect(retry).toBeFocused();
+        await expect.soft(retry).toHaveAccessibleDescription(/market details.*Check prices/i, { timeout: 500 });
+        await expect(status).not.toHaveText(RECENT_PRICES.empty);
+        await expect(chart.getByRole("img")).toHaveCount(0);
+        await expect(market).toHaveValue("native-local:7");
+        await expect(amount).toHaveValue("8");
+        await expect(sell).toHaveAttribute("aria-selected", "true");
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+        await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+        await expect(chart).toHaveCount(0);
+        await expect.soft(notice).toHaveCount(0, { timeout: 300 });
+        await expect(market).toHaveValue("native-local:7");
+        await main.getByRole("button", { name: TERMS.simple, exact: true }).click();
+        await expect(amount).toHaveValue("8");
+        await expect(sell).toHaveAttribute("aria-selected", "true");
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+      });
+    }
+  }
+
+  test("can exercise an independent temporary notice without relying on the missing terms error", async ({ page }) => {
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+    const message = page.locator("[data-sonner-toast]").filter({ hasText: CHART_COPY.unsupported });
+    await expect(message).toBeVisible({ timeout: 1500 });
+    await message.locator("[data-close-button]").press("Enter");
+    await expect(message).toHaveCount(0);
+  });
 });
