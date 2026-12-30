@@ -45,6 +45,19 @@ for (const theme of ["dark", "light"]) {
         });
         expect.soft(style.slice(0, 3)).toEqual(["2px", "solid", ink]);
         expect.soft(style[3]).toContain(glow);
+        if (await control.getAttribute("role") === "table") {
+          // The sticky header can paint over an otherwise correct inset outline.
+          await control.evaluate(el => el.scrollIntoView({ block: "center" }));
+          for (const position of [0, 100]) {
+            const exposed = await control.evaluate((el, top) => {
+              el.scrollTop = top;
+              const rect = el.getBoundingClientRect();
+              return [rect.top + 1, rect.bottom - 1].map(y =>
+                document.elementFromPoint(rect.x + rect.width / 2, y) === el);
+            }, position);
+            expect.soft(exposed, "both edges clear of header and rows").toEqual([true, true]);
+          }
+        }
       }
       const form = main.getByRole("group", { name: TERMINAL.buyForm, exact: true });
       await form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") }).fill("2");
