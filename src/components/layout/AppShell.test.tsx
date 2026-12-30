@@ -732,3 +732,46 @@ it("repositions on chart status changes without a page resize and holds a presse
     host.remove();
   }
 });
+
+it("makes space for messages before history and holds it while a history tab is pressed", () => {
+  const host = document.createElement("div");
+  host.dataset.noticeHost = "";
+  const notice = document.createElement("li");
+  notice.dataset.sonnerToast = "";
+  notice.dataset.front = "true";
+  host.append(notice);
+  document.body.append(host);
+  try {
+    render(<MemoryRouter><AppShell /></MemoryRouter>);
+    const main = screen.getByRole("main");
+    const chart = document.createElement("div");
+    chart.dataset.priceChart = "ready";
+    const coverage = document.createElement("div");
+    coverage.dataset.chartCoverage = "";
+    const side = document.createElement("fieldset");
+    side.dataset.side = "Bid";
+    const tab = document.createElement("button");
+    chart.append(coverage);
+    main.append(chart, tab, side);
+    const box = (top: number, height: number) => new DOMRect(16, top, 288, height);
+    const size = vi.spyOn(notice, "getBoundingClientRect").mockReturnValue(box(16, 62));
+    vi.spyOn(chart, "getBoundingClientRect").mockReturnValue(box(8, 340));
+    vi.spyOn(coverage, "getBoundingClientRect").mockReturnValue(box(64, 22));
+    const space = () => parseFloat(main.style.getPropertyValue("--chart-notice-space"));
+    window.dispatchEvent(new Event("scroll"));
+    expect.soft(parseFloat(host.style.getPropertyValue("--notice-top"))).toBe(356);
+    expect.soft(space()).toBeGreaterThanOrEqual(70);
+    const before = space();
+    fireEvent.pointerDown(tab);
+    size.mockReturnValue(box(16, 118));
+    window.dispatchEvent(new Event("resize"));
+    expect(space()).toBe(before);
+    fireEvent.pointerCancel(window);
+    expect.soft(space()).toBeGreaterThanOrEqual(126);
+    chart.remove();
+    window.dispatchEvent(new Event("scroll"));
+    expect(main.style.getPropertyValue("--chart-notice-space")).toBe("");
+  } finally {
+    host.remove();
+  }
+});

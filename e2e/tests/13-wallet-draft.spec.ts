@@ -2638,6 +2638,18 @@ test.describe("Advanced chart status during market notices", () => {
       });
       await close.hover();
       await read(width === 320 ? [intervals, loading] : [loading]);
+      const waiting = main.getByRole("button", { name: TERMINAL.waitingTrades, exact: true });
+      const separate = async (target: typeof waiting) => {
+        const r = (await target.boundingBox())!;
+        for (const item of await notices.all()) {
+          const box = (await item.boundingBox())!;
+          const across = r.x < box.x + box.width && box.x < r.x + r.width;
+          const overlap = Math.min(r.y + r.height, box.y + box.height) - Math.max(r.y, box.y);
+          expect.soft(across && overlap > 0, target.toString() + " overlaps a market message").toBe(false);
+        }
+      };
+      await expect(waiting).toHaveAttribute("aria-pressed", "true");
+      await separate(waiting);
       const chart = main.getByRole("img", { name: /Unit\/VQ/ });
       await expect(chart).toHaveCount(0);
       fail();
@@ -2648,6 +2660,7 @@ test.describe("Advanced chart status during market notices", () => {
       await expect(loading).toHaveCount(0);
       await expect(chart).toHaveCount(0);
       await read([error, retry]);
+      await separate(waiting);
       await retry.focus();
       await read([error, retry]);
       recovered = true;
@@ -2666,6 +2679,20 @@ test.describe("Advanced chart status during market notices", () => {
       await expect(retry).toHaveCount(0);
       await intervals.evaluate(el => el.scrollIntoView({ block: "center" }));
       await read([intervals, selected]);
+      // Bring the recovered bars into view. Where the plot and stack fit
+      // together, neither should cover the other or the first history tab.
+      await intervals.evaluate(el => {
+        const top = innerWidth >= 768 ? document.querySelector("header")!.getBoundingClientRect().bottom + 12 : 8;
+        window.scrollBy(0, el.getBoundingClientRect().top - top);
+      });
+      await read([intervals, main.getByText(TRADE_VIEW.firstPrice, { exact: true })]);
+      await separate(waiting);
+      const plot = (await chart.boundingBox())!;
+      const bottom = (await page.locator("nav.sticky").boundingBox())?.y ?? 720;
+      const stackStart = (await notices.first().boundingBox())!.y;
+      const stackEnd = (await notices.last().boundingBox())!;
+      if (plot.y + plot.height + stackEnd.y + stackEnd.height - stackStart + 16 <= bottom)
+        await separate(chart);
       await expect(main.getByRole("combobox", { name: TERMINAL.grouping })).toBeEnabled();
       await close.click();
       if (stacked) await close.press("Enter");
