@@ -129,19 +129,15 @@ for (const theme of ["light", "dark"]) {
         await coin.selectOption(asset);
         await coin.press("Tab");
         for (const field of [network, coin]) {
-          // A native menu can expose the whole name while the closed field clips it.
-          const { label, fits, size } = await field.evaluate((el: HTMLSelectElement) => {
-            const label = el.selectedOptions[0].label;
-            const style = getComputedStyle(el);
-            const context = document.createElement("canvas").getContext("2d")!;
-            context.font = style.font;
-            const space = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-            return { label, fits: context.measureText(label).width <= space - 18, size: parseFloat(style.fontSize) };
-          });
-          if (fits) continue;
+          // Native options remain in the accessibility tree even when the
+          // field is transparent. Check the painted value at every width.
+          const { label, size } = await field.evaluate((el: HTMLSelectElement) => ({
+            label: el.selectedOptions[0].label, size: parseFloat(getComputedStyle(el).fontSize),
+          }));
           const full = main.getByText(label, { exact: true }).and(main.locator(":not(option)"));
           await expect.soft(full, label + " readable with the menu closed").toBeVisible({ timeout: 500 });
           if (await full.isVisible()) {
+            expect(await full.evaluate(el => el.checkVisibility({ checkOpacity: true }))).toBe(true);
             expect(await full.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(size);
             expect(await full.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
           }
