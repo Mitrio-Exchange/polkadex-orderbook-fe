@@ -106,6 +106,16 @@ for (const theme of ["light", "dark"]) {
         await expect(selected.locator("..")).toBeVisible();
         await expect(selected.locator("..")).toHaveText(name + device.selected);
         await page.evaluate(() => document.fonts.ready);
+        const checkFocus = async (control: typeof backup) => {
+          await expect(control).toBeFocused();
+          const visible = await control.evaluate(el => {
+            const r = el.getBoundingClientRect();
+            const x = r.left + r.width / 2;
+            const hit = (y: number) => el.contains(document.elementFromPoint(x, y));
+            return { top: hit(r.top + 2), bottom: hit(r.bottom - 2) };
+          });
+          expect.soft(visible, "focused action clear of navigation").toEqual({ top: true, bottom: true });
+        };
         for (const size of [100, 200, 400]) {
           await page.evaluate(percent => document.documentElement.style.setProperty("font-size", percent + "%", "important"), size);
           const label = await selected.boundingBox();
@@ -113,7 +123,7 @@ for (const theme of ["light", "dark"]) {
           expect.soft(label!.x + label!.width <= target!.x || label!.y + label!.height <= target!.y, "separate chosen key").toBe(true);
           for (const control of [backup, restore]) {
             await control.focus();
-            await expect(control).toBeFocused();
+            await checkFocus(control);
             const layout = await control.evaluate(el => {
               const r = el.getBoundingClientRect();
               const icon = el.querySelector("svg")!.getBoundingClientRect();
@@ -137,11 +147,13 @@ for (const theme of ["light", "dark"]) {
         await expect(main.getByLabel(copy.backupPassword, { exact: true })).toBeVisible();
         await main.getByRole("button", { name: copy.fileCancel, exact: true }).press("Enter");
         await expect(backup).toBeFocused();
+        await checkFocus(backup);
         await expect(backup).toHaveAttribute("aria-expanded", "false");
         await restore.press("Enter");
         await expect(main.getByLabel(copy.restoreFile, { exact: true })).toBeFocused();
         await main.getByRole("button", { name: copy.fileCancel, exact: true }).press("Enter");
         await expect(restore).toBeFocused();
+        await checkFocus(restore);
       });
     }
   }
