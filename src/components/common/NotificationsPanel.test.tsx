@@ -161,14 +161,14 @@ describe("the actions reach the store", () => {
   it("marks one read", async () => {
     notifications = [entry({ id: "n1" })];
     await open();
-    await userEvent.click(screen.getByRole("button", { name: "Mark read" }));
+    await userEvent.click(screen.getByRole("button", { name: SHELL.noticeAction(SHELL.readNotice, "Order filled", 1, 1) }));
     expect(onReadNotification).toHaveBeenCalledWith("n1");
   });
 
   it("dismisses one, naming it so the control is not ambiguous", async () => {
     notifications = [entry({ id: "n1" })];
     await open();
-    await userEvent.click(screen.getByRole("button", { name: "Dismiss: Order filled" }));
+    await userEvent.click(screen.getByRole("button", { name: SHELL.noticeAction(SHELL.dismissNotice, "Order filled", 1, 1) }));
     expect(onRemoveNotification).toHaveBeenCalledWith("n1");
   });
 
@@ -198,7 +198,7 @@ describe("the actions reach the store", () => {
     notifications = [entry({ active: false })];
     await open();
     // A control that does nothing is the 5.8a defect.
-    expect(screen.queryByRole("button", { name: "Mark read" })).toBeNull();
+    expect(screen.queryByRole("button", { name: new RegExp("^" + SHELL.readNotice) })).toBeNull();
   });
 });
 
@@ -258,8 +258,8 @@ it("shows an exact closed partial trade beside a stored older notice", async () 
   expect(screen.getByText("An older notice")).toBeVisible();
   expect(screen.getByText("Sell at your price: Part done")).toBeVisible();
   expect(screen.getByText(/9007199254740993\.01 of 9007199254740993\.02 PDEX/)).toHaveTextContent("0.01 PDEX was cancelled");
-  expect(screen.getByRole("link", { name: "View" })).toHaveClass("text-text", "underline");
-  expect(screen.getByRole("link", { name: "View" })).toHaveAttribute("href", historyLink(HISTORY_TAB.orders));
+  expect(screen.getByRole("link", { name: SHELL.noticeAction(SHELL.openNotice, closed.message, 1, 2) })).toHaveClass("text-text", "underline");
+  expect(screen.getByRole("link", { name: SHELL.noticeAction(SHELL.openNotice, closed.message, 1, 2) })).toHaveAttribute("href", historyLink(HISTORY_TAB.orders));
 });
 
 it("keeps unread numbers dark on the amber badge", () => {
@@ -302,7 +302,8 @@ it("keeps the count, time and actions as readable as the grouped notice", async 
   const row = within(screen.getByRole("listitem"));
   for (const item of [
     screen.getByText("1"), row.getByText("x2"), row.getByText(SHELL.noticeJustNow),
-    row.getByRole("link", { name: SHELL.openNotice }), row.getByRole("button", { name: SHELL.readNotice }),
+    row.getByRole("link", { name: SHELL.noticeAction(SHELL.openNotice, "Order filled", 1, 1) }),
+    row.getByRole("button", { name: SHELL.noticeAction(SHELL.readNotice, "Order filled", 1, 1) }),
   ]) expect.soft(item).toHaveClass("text-xs");
   expect(onReadNotification).not.toHaveBeenCalled();
   expect(onRemoveNotification).not.toHaveBeenCalled();

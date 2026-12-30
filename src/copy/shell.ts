@@ -78,7 +78,9 @@ export const SHELL = {
   noticeDaysAgo: (days: number) => `${days} ${days === 1 ? "day" : "days"} ago`,
   openNotice: "View",
   readNotice: "Mark read",
-  dismissNotice: (notice: string) => `Dismiss: ${notice}`,
+  noticeAction: (action: string, message: string, position: number, total: number) =>
+    total > 1 ? `${action}: ${message}, notice ${position} of ${total}` : `${action}: ${message}`,
+  dismissNotice: "Dismiss",
   wentWrong: "Something went wrong",
   maintenance: (name: string) =>
     `${name} is closed for maintenance and will be back soon. ` +

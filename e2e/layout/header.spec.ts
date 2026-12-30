@@ -298,6 +298,8 @@ test.describe("grouped notices", () => {
           const view = current.getByRole("link", { name: SHELL.openNotice });
           await expect(view).toHaveAttribute("href", "/wallet/activity");
           const mark = current.getByRole("button", { name: SHELL.readNotice });
+          await expect.soft(view).toHaveAccessibleName(SHELL.noticeAction(SHELL.openNotice, "Order filled", 1, 2), { timeout: 500 });
+          await expect.soft(mark).toHaveAccessibleName(SHELL.noticeAction(SHELL.readNotice, "Order filled", 1, 2), { timeout: 500 });
           const clear = panel.getByRole("button", { name: SHELL.clearNotices });
           for (const part of [bell.getByText("1"), current.getByText("x2"), current.getByText(SHELL.noticeJustNow),
             current.getByText(/0\.5 PDEX/), view, mark, clear]) {
@@ -308,7 +310,7 @@ test.describe("grouped notices", () => {
             expect.soft(metrics.overflow).toBeLessThanOrEqual(1);
           }
           expect.soft(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-          for (const action of [view, mark, current.getByRole("button", { name: SHELL.dismissNotice("Order filled") }),
+          for (const action of [view, mark, current.getByRole("button", { name: SHELL.noticeAction(SHELL.dismissNotice, "Order filled", 1, 2), exact: true }),
             read.getByRole("button"), clear]) {
             await page.keyboard.press("Tab");
             await expect(action).toBeFocused();

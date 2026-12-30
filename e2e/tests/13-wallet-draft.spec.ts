@@ -1819,7 +1819,7 @@ test.describe("grouped notices in storage", () => {
         for (const action of [
           row.getByRole("link", { name: SHELL.openNotice }),
           row.getByRole("button", { name: SHELL.readNotice }),
-          row.getByRole("button", { name: SHELL.dismissNotice("Order filled") }),
+          row.getByRole("button", { name: SHELL.noticeAction(SHELL.dismissNotice, "Order filled", 1, 1), exact: true }),
           panel.getByRole("button", { name: SHELL.clearNotices }),
         ]) {
           await page.keyboard.press("Tab");
@@ -1876,6 +1876,15 @@ test.describe("grouped notices in storage", () => {
         await bell(2).press("Enter");
         await expect(panel.getByRole("button", { name: SHELL.closeNotices })).toBeFocused();
         await expect(panel.getByText("x2")).toHaveCount(2);
+        // A links or buttons list must name the event even outside the row.
+        for (const [row, title] of [[first, "Order filled"], [next, "Another trade"]] as const) {
+          const view = row.getByRole("link", { name: SHELL.openNotice });
+          const mark = row.getByRole("button", { name: SHELL.readNotice });
+          await expect.soft(view).toHaveAccessibleName(new RegExp("^" + SHELL.openNotice + "\\b.*" + title), { timeout: 500 });
+          await expect.soft(mark).toHaveAccessibleName(new RegExp("^" + SHELL.readNotice + "\\b.*" + title), { timeout: 500 });
+          await expect(view).toHaveText(SHELL.openNotice);
+          await expect(mark).toHaveText(SHELL.readNotice);
+        }
         const before = await stored();
         await page.keyboard.press("Tab");
         await page.keyboard.press("Escape");
@@ -1896,7 +1905,7 @@ test.describe("grouped notices in storage", () => {
         await scale();
         await bell(1).tap();
         await expect(next.getByRole("button", { name: SHELL.readNotice })).toHaveCount(0);
-        await next.getByRole("button", { name: SHELL.dismissNotice("Another trade") }).tap();
+        await next.getByRole("button", { name: SHELL.noticeAction(SHELL.dismissNotice, "Another trade", 1, 2), exact: true }).tap();
         await expect(rows).toHaveCount(1);
         await expect(first.getByText("x2")).toBeVisible();
         await expect(panel).toBeFocused();
