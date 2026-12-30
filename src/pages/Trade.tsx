@@ -610,7 +610,7 @@ function OrderbookPanel({
         {trades.length > 0 && (
           <div role="table" aria-labelledby={tradesHeading} tabIndex={0}
             aria-describedby={isPaused || isError ? tradesWarning : undefined}
-            className="max-h-[calc(10rem+4px)] border-2 border-transparent overflow-y-auto text-xs [overflow-wrap:anywhere] trade-focus-inset">
+            className="border-2 border-transparent overflow-y-auto text-xs [overflow-wrap:anywhere] trade-focus-inset">
             <div role="row" className="sticky top-0 grid grid-cols-2 gap-2 px-[calc(0.75rem-2px)] py-1 bg-surface text-muted">
               <span role="columnheader">{TERMINAL.tradeColumn(HISTORY.tradePrice, market?.quoteAsset?.ticker)}</span>
               <span role="columnheader" className="text-right">{TERMINAL.tradeColumn(TERMINAL.size, market?.baseAsset?.ticker)}</span>
