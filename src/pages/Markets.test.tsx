@@ -82,7 +82,9 @@ describe("the markets list's 24-hour columns (issue #52)", () => {
       expect.soft(last).toHaveAccessibleName(groups.join(""));
       // Narrow cells are grids with a generated label. Keep the entire price in one grid item.
       expect.soft(last.childElementCount).toBe(1);
-      expect.soft(last.firstElementChild?.innerHTML.split("<wbr>")).toEqual(groups);
+      const nodes = Array.from(last.firstElementChild!.childNodes);
+      expect(nodes.map(n => n.nodeName)).toEqual(groups.flatMap((_, i) => i ? ["WBR", "#text"] : ["#text"]));
+      expect(nodes.filter(n => n.nodeType === Node.TEXT_NODE).map(n => n.textContent)).toEqual(groups);
     });
   });
 

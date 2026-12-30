@@ -49,7 +49,9 @@ async function checkLast(cell: Locator, groups: string[]) {
   const selected = await cell.evaluate(el => {
     const selection = window.getSelection()!;
     const range = document.createRange();
-    range.selectNodeContents(el);
+    // Select the displayed number itself. Selecting the surrounding grid
+    // also copies the block boundary after the number on narrow screens.
+    range.selectNodeContents(el.firstElementChild ?? el);
     selection.removeAllRanges();
     selection.addRange(range);
     const text = selection.toString();
