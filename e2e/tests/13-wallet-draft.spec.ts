@@ -2706,3 +2706,57 @@ test.describe("Advanced chart status during market notices", () => {
     });
   }
 });
+
+for (const [width, theme] of [[320, "light"], [1280, "dark"]] as const) {
+  test(`Advanced market messages scale the title and retry guidance in ${theme} at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+    await page.clock.install();
+    await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    const form = main.getByRole("group", { name: TERMINAL.buyForm, exact: true });
+    const price = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+    const amount = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+    await price.fill("0.80");
+    await amount.fill("8");
+    const stack = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+    const close = stack.first().locator("[data-close-button]");
+    const title = stack.getByText(CHART_COPY.unsupported, { exact: true });
+    const failure = stack.getByText(MARKET_SWITCH.failed, { exact: true });
+    const hint = stack.getByText(MARKET_SWITCH.retryHint, { exact: true });
+    await expect(stack).toHaveCount(1);
+    await expect(title).toBeVisible();
+    const font = (target: typeof title) => target.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+    const normal = await font(title);
+    expect(normal).toBeGreaterThanOrEqual(12);
+    await close.hover();
+    for (let tick = 0; tick < 12 && await stack.count() === 1; tick++) await page.clock.runFor(1000);
+    await expect(stack).toHaveCount(2);
+    await close.hover();
+    await expect(stack.last()).toHaveAttribute("data-expanded", "true");
+    await expect(failure).toBeVisible();
+    await expect(hint).toBeVisible();
+    const sizes = [normal, await font(failure), await font(hint)];
+    for (const scale of [2, 4, 1]) {
+      await page.evaluate(async value => {
+        document.documentElement.style.setProperty("font-size", value + "%", "important");
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+      }, 100 * scale);
+      for (const [index, item] of [title, failure, hint].entries()) {
+        expect.soft(await font(item), item.toString() + " at " + scale + "x").toBeCloseTo(sizes[index] * scale, 1);
+      }
+    }
+    await close.click();
+    await expect(stack).toHaveCount(1);
+    await close.press("Enter");
+    await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+    await expect(price).toHaveValue("0.80");
+    await expect(amount).toHaveValue("8");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+}
