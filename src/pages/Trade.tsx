@@ -967,16 +967,14 @@ function LabeledInput({
 
   return (
     <div>
-      <label htmlFor={id} className="block text-xs [overflow-wrap:anywhere] text-muted mb-1">
-        {amountSide ? (
-          <>
-            {/* The fieldset already names the side. Repeat it for sighted readers
-                who have scrolled past the heading or the side switch. */}
-            <span aria-hidden="true" className={cn("font-semibold", sideTone(amountSide))}>{tradeSide(amountSide)} </span>
-            <span>{label}</span>
-          </>
-        ) : label}
-      </label>
+      <div className="flex items-start gap-2 text-xs [overflow-wrap:anywhere] text-muted mb-1">
+        <label htmlFor={id} className="min-w-0 flex-1">{label}</label>
+        {/* Repeat the group direction beside the field, keeping the visible
+            label identical to the name used for voice input. */}
+        {amountSide && (
+          <span aria-hidden="true" className={cn("shrink-0 font-semibold", sideTone(amountSide))}>{tradeSide(amountSide)}</span>
+        )}
+      </div>
       <Input id={id} className={cn("advanced-entry", showFull && "text-ellipsis focus:text-clip")}
         aria-invalid={problem ? true : undefined} aria-describedby={problem ? errorId : showFull ? fullId : undefined}
         inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} placeholder="0.00" autoFocus={autoFocus} />
