@@ -101,17 +101,23 @@ for (const theme of ["light", "dark"]) {
       const copy = Array.from(el.closest("label")!.querySelectorAll("span")).find(node =>
         node.textContent === option && !node.contains(el) && node.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
       if (!copy) {
-        const style = getComputedStyle(el);
-        const context = document.createElement("canvas").getContext("2d")!;
-        context.font = style.fontWeight + " " + style.fontSize + " " + style.fontFamily;
-        return { required: context.measureText(option).width, available: el.clientWidth -
-          parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) };
+        // Measure the native arrow, borders and padding as well as the option text.
+        const probe = el.cloneNode(false) as HTMLSelectElement;
+        probe.append(el.selectedOptions[0].cloneNode(true));
+        Object.assign(probe.style, { position: "fixed", visibility: "hidden", width: "max-content", maxWidth: "none" });
+        el.after(probe);
+        const required = probe.getBoundingClientRect().width;
+        probe.remove();
+        return { required, available: el.getBoundingClientRect().width };
       }
       const range = document.createRange();
       range.selectNodeContents(copy);
       const label = copy.getBoundingClientRect();
-      return { required: Math.max(...Array.from(range.getClientRects(), r => r.width)),
-        available: Math.min(label.width, innerWidth - label.left) };
+      const lines = Array.from(range.getClientRects());
+      const fits = lines.length > 0 && lines.every(r =>
+        r.left >= Math.max(0, label.left) - 1 && r.right <= Math.min(innerWidth, label.right) + 1 &&
+        r.top >= label.top - 1 && r.bottom <= label.bottom + 1);
+      return { required: Math.max(...lines.map(r => r.width)), available: fits ? label.width : 0 };
     });
     expect.soft(view.required, "full selected name fits without opening the list").toBeLessThanOrEqual(view.available + 1);
     await page.keyboard.press("Tab");
