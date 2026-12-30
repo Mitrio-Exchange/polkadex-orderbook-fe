@@ -819,7 +819,7 @@ function PlaceOrder({
   }
 
   return (
-    <Card className="flex flex-col py-3 px-[min(0.75rem,20px)] gap-3 h-fit">
+    <Card className="flex flex-col py-3 px-[min(0.75rem,20px)] xl:px-[min(0.75rem,26px)] gap-3 h-fit">
       <fieldset disabled={busy} className="flex flex-col gap-3 min-w-0">
       {wide ? <h2 className="text-sm font-semibold">{side === "Bid" ? TERMINAL.buyForm : TERMINAL.sellForm}</h2> : <Segmented
         className="advanced-choices advanced-side"
