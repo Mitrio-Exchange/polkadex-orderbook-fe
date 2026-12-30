@@ -222,10 +222,12 @@ export function AppShell() {
         <HelpLink />
       </footer>
 
+      {/* Scale the labels, but keep the tap minimum and vertical padding in
+          pixels. Two rows at double text must still leave room to recover. */}
       <nav aria-label={HOME.mainPages} className="sticky bottom-0 z-20 focus-within:z-[31] max-h-[40dvh] overflow-y-auto grid grid-cols-[repeat(auto-fit,minmax(min(100%,5rem),1fr))] border-t border-border bg-bg pb-[env(safe-area-inset-bottom)] md:hidden">
         {PRIMARY_NAV.map(item => (
           <NavLink key={item.to} to={item.to} end={item.to === "/"}
-            className={({ isActive }) => cn("flex min-h-12 items-center justify-center px-1 py-2 text-center text-sm font-semibold border-b-2",
+            className={({ isActive }) => cn("flex min-h-[48px] items-center justify-center px-1 py-[4px] text-center text-sm font-semibold border-b-2",
               isActive ? "bg-surface-2 text-text border-accent" : "text-muted border-transparent")}>
             {item.label}
           </NavLink>
