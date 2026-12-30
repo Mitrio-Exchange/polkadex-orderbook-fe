@@ -66,10 +66,10 @@ for (const theme of ["dark", "light"]) {
       await expect.soft(field).toHaveAttribute("aria-invalid", "false", { timeout: 700 });
       await expect(field).toHaveAccessibleDescription(T.gettingPrices);
       release();
-      const retry = main.getByRole("button", { name: "Retry prices" });
+      const retry = main.getByRole("button", { name: T.retryPrices });
       await expect(retry).toBeVisible({ timeout: 3000 });
       await expect(field).toBeFocused();
-      await expect(field).toHaveAccessibleDescription(/could not get current prices/i);
+      await expect(field).toHaveAccessibleDescription(T.pricesUnavailable + " " + T.retryPrices);
       await expect(field).toHaveAttribute("aria-invalid", "false");
       await expect(loading).toHaveCount(0);
       await retry.scrollIntoViewIfNeeded();

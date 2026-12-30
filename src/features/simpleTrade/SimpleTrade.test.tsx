@@ -805,12 +805,12 @@ it.each(["buy", "sell"])("separates failed %s prices from empty liquidity and re
   state.bookFailed = true;
   redraw();
   expect(field).toHaveFocus();
-  expect.soft(field).toHaveAccessibleDescription(/could not get current prices/i);
+  expect.soft(field).toHaveAccessibleDescription(expect.stringContaining(T.pricesUnavailable));
   expect(field).toHaveAttribute("aria-invalid", "false");
   expect.soft(review).toHaveAttribute("aria-disabled", "true");
   expect.soft(screen.queryByText(/^about /i)).toBeNull();
-  const retry = screen.getByRole("button", { name: "Retry prices" });
-  expect(screen.getByText(/could not get current prices/i)).toHaveAttribute("role", "alert");
+  const retry = screen.getByRole("button", { name: T.retryPrices });
+  expect(screen.getByText(T.pricesUnavailable)).toHaveAttribute("role", "alert");
   await user.click(review);
   expect(screen.queryByRole("dialog")).toBeNull();
   retry.focus();

@@ -43,6 +43,8 @@ export const SIMPLE_TRADE = {
   // At the amount field, before anything is sent.
   typeANumber: "Type a number, like 25 or 0.5.",
   gettingPrices: "Getting prices...",
+  pricesUnavailable: "We could not get current prices.",
+  retryPrices: "Retry prices",
   spendUpTo: (max: string, coin: string) => `You can spend up to ${max} ${coin}.`,
   sellUpTo: (max: string, coin: string) => `You can sell up to ${max} ${coin}.`,
   smallestBuy: (min: string, coin: string) => `The smallest buy is ${min} ${coin}.`,

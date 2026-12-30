@@ -11,10 +11,10 @@ const BOOK_MAX_AGE_MS = 60_000;
  * arithmetic on the book (lib/trade); useOrderbook's levels are grouped for
  * display and must not be used for that.
  */
-export function useBookLevels(marketId: string | undefined) {
+function useBookQuery(marketId: string | undefined, simple: boolean) {
   const client = useQueryClient();
   const key = QUERY_KEYS.orderBook(marketId ?? "");
-  const { data } = useQuery({
+  const query = useQuery({
     queryKey: key,
     queryFn: async () => {
       // [price, size] text in whole tokens, as the subscription provider writes it.
@@ -24,21 +24,40 @@ export function useBookLevels(marketId: string | undefined) {
       return { bids, asks };
     },
     enabled: Boolean(marketId),
+    // Simple has its own inline failure and retry. Do not queue an offline
+    // read indefinitely or show a second error in a toast.
+    ...(simple && { networkMode: "always" as const, retry: false, meta: { errorShownInline: true } }),
     refetchOnMount: false,
     refetchOnWindowFocus: "always",
     staleTime: BOOK_MAX_AGE_MS,
     // Subscribers showing an estimate need a render even when cached levels stay identical.
-    notifyOnChangeProps: ["data", "dataUpdatedAt", "status", "isStale"],
+    notifyOnChangeProps: ["data", "dataUpdatedAt", "status", "isStale", "fetchStatus"],
     refetchInterval: 30 * 1000,
   });
-  if (!data) return null;
+  const { data } = query;
   // A delayed unlock can resume before React renders a stream update or read failure.
   const readCurrent = () => {
     const state = client.getQueryState<typeof data>(key);
     const age = Date.now() - (state?.dataUpdatedAt ?? 0);
     return state?.status === "success" && !state.isInvalidated && age >= 0 && age < BOOK_MAX_AGE_MS ? state.data ?? null : null;
   };
-  return { ...data, readCurrent };
+  return { query, readCurrent };
+}
+
+export function useBookLevels(marketId: string | undefined) {
+  const { query, readCurrent } = useBookQuery(marketId, false);
+  return query.data ? { ...query.data, readCurrent } : null;
+}
+
+export function useSimpleBook(marketId: string | undefined) {
+  const { query, readCurrent } = useBookQuery(marketId, true);
+  const levels = readCurrent();
+  return {
+    levels,
+    readCurrent,
+    failed: !!marketId && !levels && !query.isFetching && !query.isPending,
+    retry: () => { if (marketId && !query.isFetching) void query.refetch(); },
+  };
 }
 
 /** The 20-level stream must never overwrite the 200-level display snapshot. */

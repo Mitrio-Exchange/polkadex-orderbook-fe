@@ -1213,12 +1213,12 @@ it.each(["review", "confirm", "unlock"])("requires fresh Simple prices at %s eve
   expect.soft(state.unlock).toHaveBeenCalledTimes(point === "unlock" ? 1 : 0);
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.getByRole("textbox")).toHaveValue("30");
-  expect(screen.getByText(/could not get current prices/i)).toBeVisible();
+  expect(screen.getByText(S.pricesUnavailable)).toBeVisible();
   state.ask = "2";
   state.bookReady = true;
   view.redraw();
   expect(screen.queryByRole("dialog")).toBeNull();
   await userEvent.click(buy());
-  expect(within(screen.getByRole("dialog")).getByText("about 29.6 USDT")).toBeVisible();
+  expect(within(screen.getByRole("dialog")).getByText(S.about("29.6", "USDT"))).toBeVisible();
   expect(state.simple).not.toHaveBeenCalled();
 });
