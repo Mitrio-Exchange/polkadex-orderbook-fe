@@ -2490,3 +2490,62 @@ test.describe("Advanced duration guidance under a market notice", () => {
     });
   }
 });
+
+for (const [side, theme] of [["buy", "light"], ["sell", "dark"]]) {
+  test(`Advanced chart status during market notices stays readable while editing ${side} at double text`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+    await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+    await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    const notice = page.locator('[data-sonner-toast][data-front="true"][data-removed="false"]').first();
+    const warning = page.getByRole("alert").filter({ hasText: SHELL.connectionLabels.unavailable });
+    await expect(warning).toBeVisible();
+    await expect(notice).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const form = main.getByRole("group", { name: side === "buy" ? TERMINAL.buyForm : TERMINAL.sellForm, exact: true });
+    const label = TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ");
+    const price = form.getByRole("textbox", { name: label });
+    const amount = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+    const duration = form.getByRole("combobox", { name: ORDER_OPTIONS.tif });
+    await price.fill("0.80");
+    await amount.fill("8");
+    await price.press("Tab");
+    await expect(duration).toBeFocused();
+    const caption = form.getByText(label, { exact: true });
+    await duration.evaluate((el, start) => {
+      const top = document.querySelector("header")!.getBoundingClientRect().bottom;
+      const middle = (el.getBoundingClientRect().bottom + start.getBoundingClientRect().top) / 2;
+      window.scrollBy(0, middle - (top + innerHeight) / 2);
+    }, await caption.elementHandle());
+    const status = main.getByRole("status").filter({ hasText: CHART_COPY.unconfigured });
+    await expect(status).toBeVisible();
+    const obstructed = () => status.evaluate(async el => {
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return Array.from(range.getClientRects()).filter(r =>
+        [r.left + 1, r.left + r.width / 2, r.right - 1].some(x =>
+          !el.contains(document.elementFromPoint(x, r.top + r.height / 2))))
+        .map(r => [r.top, r.bottom]);
+    });
+    expect.soft(await obstructed(), "chart guidance during the warning").toEqual([]);
+    await warning.evaluate(el => el.setAttribute("hidden", ""));
+    await expect(warning).toBeHidden();
+    expect.soft(await obstructed(), "chart guidance on recovery").toEqual([]);
+    await expect(duration).toBeFocused();
+    await notice.locator("[data-close-button]").click();
+    await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+    expect(await obstructed()).toEqual([]);
+    await expect(status).toHaveText(CHART_COPY.unconfigured);
+    await expect(price).toHaveValue("0.80");
+    await expect(amount).toHaveValue("8");
+    await expect(form.getByText(TERMINAL.active)).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+}
