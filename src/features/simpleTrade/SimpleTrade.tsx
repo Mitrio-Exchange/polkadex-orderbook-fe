@@ -1,4 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { RiArrowDownDoubleLine } from "@remixicon/react";
 import { Link, useNavigate } from "react-router-dom";
 import { useSimpleBook, useFunds, useSimpleOrder } from "@orderbook/core/hooks";
 import { useOrderReadiness, type OrderReadinessView } from "@orderbook/core/hooks/useOrderReadiness";
@@ -561,10 +562,31 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
 
 const resultLink = "inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-sm text-text underline";
 
-// React focuses Done before it attaches the parent. Start at the outcome
-// once, without resetting the reader's position on later balance updates.
-function startAtOutcome(node: HTMLDivElement | null) {
-  if (node) node.scrollTop = 0;
+function useResultScroll() {
+  const viewport = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState<"fits" | "more" | "end">("fits");
+  useLayoutEffect(() => {
+    const list = viewport.current!;
+    // Done receives focus on mount. Show the outcome first, then respect
+    // the reader's position even if the balance read changes the content.
+    list.scrollTop = 0;
+    function measure() {
+      const extent = list.scrollHeight - list.clientHeight;
+      // Heights are rounded but scrollTop can be fractional.
+      setPosition(extent <= 1 ? "fits" : extent - list.scrollTop > 1 ? "more" : "end");
+    }
+    measure();
+    list.addEventListener("scroll", measure);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(list);
+    // The viewport can stay capped while text or the balance section grows.
+    for (const child of Array.from(list.children)) observer?.observe(child);
+    return () => {
+      list.removeEventListener("scroll", measure);
+      observer?.disconnect();
+    };
+  }, []);
+  return { viewport, position };
 }
 
 export function Result({
@@ -580,14 +602,16 @@ export function Result({
   onDone: () => void;
   onAgain: () => void;
 }) {
+  const { viewport, position } = useResultScroll();
   const v = resultView(result, side, coins);
   const refusal = "error" in result && result.error.kind === "rejected" ? result.error.reason : null;
   const deviceProblem = "error" in result ? deviceFailureProblem(result.error) : null;
   return (
-    <div ref={startAtOutcome} className="simple-result grid justify-items-center gap-[12px] px-[6px] pt-[4px] text-center overflow-y-auto overscroll-contain [overflow-wrap:anywhere]" role="status" aria-live="polite">
+    <div ref={viewport} data-overflow={position === "fits" ? undefined : ""}
+      className="simple-result grid justify-items-center gap-[12px] px-[6px] pt-[4px] text-center overflow-y-auto overscroll-contain [overflow-wrap:anywhere]" role="status" aria-live="polite">
       <div
         className={cn(
-          "w-[min(3.5rem,128px)] aspect-square rounded-full grid place-items-center text-2xl leading-none font-bold",
+          "result-mark w-[min(3.5rem,128px)] aspect-square rounded-full grid place-items-center text-2xl leading-none font-bold",
           v.tone === "good" ? "bg-success/12 text-success" : v.tone === "warn" ? "bg-attention/12 text-text" : "bg-failure/12 text-failure"
         )}
         aria-hidden
@@ -613,7 +637,15 @@ export function Result({
           {T.tryAgain}
         </button>
       )}
-      <div className="sticky bottom-0 w-full bg-surface py-[8px]">
+      <div className="result-footer sticky bottom-0 w-full bg-surface">
+        {position === "more" && (
+          <div data-result-more aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 flex items-center gap-[8px] text-muted">
+            <span className="flex-1 border-t border-current" />
+            <RiArrowDownDoubleLine className="w-[24px] h-[24px]" />
+            <span className="flex-1 border-t border-current" />
+          </div>
+        )}
         <Button full size="lg" onClick={onDone} autoFocus>
           {T.done}
         </Button>
