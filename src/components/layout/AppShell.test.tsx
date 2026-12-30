@@ -902,3 +902,38 @@ it("fits the notice below a five-line duration explanation just above phone navi
     host.remove();
   }
 });
+
+it("places a notice below the recovered plot when the disclosure makes the card too tall", () => {
+  const host = document.createElement("div");
+  host.dataset.noticeHost = "";
+  const notice = document.createElement("li");
+  notice.dataset.sonnerToast = "";
+  notice.dataset.front = "true";
+  host.append(notice);
+  document.body.append(host);
+  try {
+    render(<MemoryRouter><AppShell /></MemoryRouter>);
+    const main = screen.getByRole("main");
+    const chart = document.createElement("div");
+    chart.dataset.priceChart = "ready";
+    const coverage = document.createElement("div");
+    coverage.dataset.chartCoverage = "";
+    const plot = document.createElement("div");
+    plot.setAttribute("role", "img");
+    const side = document.createElement("fieldset");
+    side.dataset.side = "Bid";
+    chart.append(coverage, plot);
+    main.append(chart, side);
+    const box = (top: number, height: number) => new DOMRect(16, top, 288, height);
+    vi.spyOn(notice, "getBoundingClientRect").mockReturnValue(box(16, 180));
+    vi.spyOn(chart, "getBoundingClientRect").mockReturnValue(box(8, innerHeight - 120));
+    vi.spyOn(coverage, "getBoundingClientRect").mockReturnValue(box(8, 92));
+    vi.spyOn(plot, "getBoundingClientRect").mockReturnValue(box(100, innerHeight - 320));
+    window.dispatchEvent(new Event("scroll"));
+    const top = parseFloat(host.style.getPropertyValue("--notice-top"));
+    expect(top).toBeGreaterThanOrEqual(plot.getBoundingClientRect().bottom + 8);
+    expect(top + 180).toBeLessThanOrEqual(innerHeight);
+  } finally {
+    host.remove();
+  }
+});
