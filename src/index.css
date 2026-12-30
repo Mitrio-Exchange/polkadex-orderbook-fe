@@ -330,6 +330,25 @@ body {
   font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+.book-levels {
+  container-type: inline-size;
+}
+/* At enlarged text a narrow book still needs four mono characters for
+   a size group and its trailing comma or decimal point. */
+@container (max-width: 6rem) {
+  .book-levels > .grid {
+    padding-inline: 6px;
+    column-gap: 6px;
+    grid-template-columns: minmax(0, 1fr) minmax(min(4.1ch, 60%), 1fr);
+  }
+  /* A single size can be taller than the scroll area. Keep its price
+     beside it until the whole row scrolls away, including reversed asks. */
+  .book-levels > .grid > :first-child {
+    position: sticky;
+    inset-block: 4px;
+  }
+}
+
 .order-history-controls button,
 .saved-order-actions button,
 button.history-csv {

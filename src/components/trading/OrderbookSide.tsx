@@ -113,9 +113,9 @@ export function OrderbookSide({
           event.currentTarget.scrollIntoView?.({ block: "nearest" });
         }
       }}>
-      <div ref={levels} className="grid shrink-0">
+      <div ref={levels} className="book-levels grid shrink-0">
         {rows.map((r, i) => {
-          const grid = "grid grid-cols-2 gap-x-2 items-center px-3 py-0.5 text-xs w-full [overflow-wrap:anywhere]";
+          const grid = "grid mono grid-cols-2 gap-x-2 items-center px-3 py-0.5 text-xs w-full [overflow-wrap:anywhere]";
           const size = bookSize(Array.isArray(r) ? r[1] : r.amount ?? ("qty" in r ? r.qty : undefined), sizePlaces);
           const description = `${TERMINAL.size} ${size}`;
           const sizeCell = (
