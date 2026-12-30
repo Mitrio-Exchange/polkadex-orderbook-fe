@@ -1889,6 +1889,7 @@ test.describe("Grouping guidance with a second failure during retry", () => {
           if (++requests === 2) await pending;
           await route.fulfill({ status: 503 });
         });
+        await page.clock.install();
         await page.goto("/trading/UnitVQ?view=simple&bookFixture=depth");
         await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
         const main = page.getByRole("main");
@@ -1917,6 +1918,11 @@ test.describe("Grouping guidance with a second failure during retry", () => {
         await expect(loading).toBeVisible();
         await expect.poll(() => requests).toBe(2);
         const before = await retry.boundingBox();
+        // Advance the browser's retry timers, leaving the pending request,
+        // notices and assertions on their real application paths.
+        for (let tick = 0; tick < 12 && await stack.count() === 1; tick++) {
+          await page.clock.runFor(1000);
+        }
         // Keep the repeated matrix within the browser job budget. The
         // separate grouping smoke case also runs the real retry delays.
         await expect(stack.filter({ hasText: MARKET_SWITCH.failed })).toBeVisible({ timeout: 5000 });
