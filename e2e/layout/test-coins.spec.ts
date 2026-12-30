@@ -222,3 +222,53 @@ test.describe("Test coins native selection", () => {
     }
   }
 });
+
+for (const theme of ["dark", "light"]) {
+  test(`Test coins selection stability and whole symbols in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    await page.route("**/faucet-api/**", async route => {
+      await pending;
+      await route.fulfill({ status: 400, json: { success: false } });
+    });
+    await page.goto("/e2e/layout/index.html?testCoins&text=400");
+    await page.evaluate(t => document.documentElement.dataset.theme = t, theme);
+    const main = page.getByRole("main");
+    const network = main.getByRole("combobox", { name: FAUCET.network });
+    const coin = main.getByRole("combobox", { name: FAUCET.coin });
+    await coin.selectOption("WSTETH");
+    await page.evaluate(() => document.fonts.ready);
+    for (const field of [network, coin]) {
+      const label = await field.locator("option:checked").innerText();
+      const value = field.locator("..").getByText(label, { exact: true }).and(main.locator("span"));
+      const split = await value.evaluate(el => {
+        const range = document.createRange();
+        return Array.from(el.textContent!.matchAll(/\S+/g)).filter(match => {
+          range.setStart(el.firstChild!, match.index);
+          range.setEnd(el.firstChild!, match.index + match[0].length);
+          return range.getClientRects().length > 1;
+        }).map(match => match[0]);
+      });
+      expect.soft(split, label).toEqual([]);
+    }
+    await page.evaluate(() => document.documentElement.style.fontSize = "200%");
+    await network.selectOption("sepolia");
+    await coin.selectOption("USDC");
+    await main.getByRole("textbox").fill("0x" + "c".repeat(40));
+    const bounds = () => main.getByRole("combobox").evaluateAll(fields =>
+      fields.map(el => [el.clientWidth, el.clientHeight]));
+    const before = await bounds();
+    await main.getByRole("button").press("Enter");
+    try {
+      await expect(network).toBeDisabled();
+      await expect(coin).toBeDisabled();
+      expect.soft(await bounds(), "request lock keeps both selections in place").toEqual(before);
+    } finally {
+      release();
+    }
+    await expect(main.getByRole("alert")).toBeVisible();
+    await expect(coin).toBeEnabled();
+    expect(await bounds()).toEqual(before);
+  });
+}
