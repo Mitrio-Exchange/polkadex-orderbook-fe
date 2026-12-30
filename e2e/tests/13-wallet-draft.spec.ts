@@ -2516,12 +2516,13 @@ for (const [side, theme] of [["buy", "light"], ["sell", "dark"]]) {
     await amount.fill("8");
     await price.press("Tab");
     await expect(duration).toBeFocused();
-    const caption = form.getByText(label, { exact: true });
+    // Centre the actual inputs. Including the caption shifts the chart
+    // down and a line-centre hit test can miss a partly covered first line.
     await duration.evaluate((el, start) => {
       const top = document.querySelector("header")!.getBoundingClientRect().bottom;
       const middle = (el.getBoundingClientRect().bottom + start.getBoundingClientRect().top) / 2;
       window.scrollBy(0, middle - (top + innerHeight) / 2);
-    }, await caption.elementHandle());
+    }, await price.elementHandle());
     const status = main.getByRole("status").filter({ hasText: CHART_COPY.unconfigured });
     await expect(status).toBeVisible();
     const obstructed = () => status.evaluate(async el => {
@@ -2534,10 +2535,18 @@ for (const [side, theme] of [["buy", "light"], ["sell", "dark"]]) {
           !el.contains(document.elementFromPoint(x, r.top + r.height / 2))))
         .map(r => [r.top, r.bottom]);
     });
-    expect.soft(await obstructed(), "chart guidance during the warning").toEqual([]);
+    const clear = async (phase: string) => {
+      expect.soft(await obstructed(), phase).toEqual([]);
+      const message = (await notice.boundingBox())!;
+      const text = (await status.boundingBox())!;
+      const overlap = Math.min(message.y + message.height, text.y + text.height) - Math.max(message.y, text.y);
+      const crosses = text.x < message.x + message.width && message.x < text.x + text.width;
+      expect.soft(crosses && overlap > 0, phase + " clears the whole status").toBe(false);
+    };
+    await clear("chart guidance during the warning");
     await warning.evaluate(el => el.setAttribute("hidden", ""));
     await expect(warning).toBeHidden();
-    expect.soft(await obstructed(), "chart guidance on recovery").toEqual([]);
+    await clear("chart guidance on recovery");
     await expect(duration).toBeFocused();
     await notice.locator("[data-close-button]").click();
     await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
