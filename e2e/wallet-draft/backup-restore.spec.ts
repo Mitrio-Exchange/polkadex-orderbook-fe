@@ -149,6 +149,17 @@ for (const theme of ["light", "dark"]) {
         await expect(backup).toBeFocused();
         await checkFocus(backup);
         await expect(backup).toHaveAttribute("aria-expanded", "false");
+        // Follow the ordinary tab order, including any permissions and removal controls.
+        const traverse = async (key: string, destination: typeof backup) => {
+          for (let step = 0; step < 8; step++) {
+            await page.keyboard.press(key);
+            if (await destination.evaluate(el => el === document.activeElement)) break;
+            expect(await main.evaluate(el => el.contains(document.activeElement))).toBe(true);
+          }
+          await checkFocus(destination);
+        };
+        await traverse("Tab", restore);
+        await traverse("Shift+Tab", backup);
         await restore.press("Enter");
         await expect(main.getByLabel(copy.restoreFile, { exact: true })).toBeFocused();
         await main.getByRole("button", { name: copy.fileCancel, exact: true }).press("Enter");
