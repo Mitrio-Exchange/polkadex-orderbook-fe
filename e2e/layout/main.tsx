@@ -1,6 +1,7 @@
 import { KeyLockFixture } from "./key-lock";
 import { DevicePermissions } from "../../src/components/account/DevicePermissions";
 import { OrderRecovery } from "../../src/components/trading/OrderRecovery";
+import { TransferForm } from "../../src/components/wallet/TransferForm";
 import { Deposit } from "../../src/pages/Deposit";
 import { RpcUnavailable } from "../../src/components/common/RpcUnavailable";
 import { Faucet } from "../../src/pages/Faucet";
@@ -70,7 +71,16 @@ createRoot(document.getElementById("root")!).render(
     : <div className="flex flex-col min-h-screen">
       <Header onOpenSettings={() => {}} onOpenMobileNav={() => {}} />
       <main className="flex-1 flex flex-col">
-        {params.has("keyLock") ? <KeyLockFixture /> : params.has("testCoins") ? <Faucet /> : params.has("priceChart") ? <div className="p-3"><PriceChart marketName="PDEX/USDT" /></div> : params.has("marketsList") ? <Markets /> : params.has("singleCancel") ? (
+        {params.has("transferCoin") ? (
+          <div className="w-full max-w-lg mx-auto px-4 py-6">
+            <TransferForm mainAddress="fixture-wallet-address" sendToWallet={params.get("transferCoin") !== "fixed"}
+              onFundingBusy={params.get("transferCoin") === "fixed" ? () => {} : undefined}
+              draft={params.get("transferCoin") === "fixed" ? {
+                version: 1, mainAddress: "fixture-wallet-address", genesisHash: "fixture", venueId: 0,
+                pallet: "VenueSettlement", assetId: "local:340282366920938463463374607431768211455", amount: null,
+              } : null} />
+          </div>
+        ) : params.has("keyLock") ? <KeyLockFixture /> : params.has("testCoins") ? <Faucet /> : params.has("priceChart") ? <div className="p-3"><PriceChart marketName="PDEX/USDT" /></div> : params.has("marketsList") ? <Markets /> : params.has("singleCancel") ? (
           <div className="px-3">
             {["61", "62"].map(orderId => (
               <div key={orderId} className="flex justify-between items-center gap-2 py-2">

@@ -457,12 +457,64 @@ it.each(["/wallet/send", "/wallet/send?asset=Unit", "/wallet/transfer?direction=
   expect(withdrawMutate).not.toHaveBeenCalled();
 });
 
+it.each(["/wallet/send", "/wallet/transfer?direction=to-trading"])("shows the selected coin ID outside the closed picker at %s", async path => {
+  const id = "local:340282366920938463463374607431768211455";
+  funds = [nativeFunds, { ...localFunds, asset: { ...localFunds.asset, id, ticker: "Unit" } }];
+  render(path);
+  const coin = screen.getByRole("combobox", { name: M.coin });
+  const outsidePicker = { selector: ":not(option)" };
+  expect(coin).toHaveValue("native");
+  expect.soft(screen.queryByText("Unit (native)", outsidePicker)).toBeVisible();
+  expect(screen.queryByText(`Unit (${id})`, outsidePicker)).not.toBeInTheDocument();
+  await typeAmount("3");
+  await userEvent.selectOptions(coin, id);
+  expect(coin).toHaveValue(id);
+  expect(coin).toHaveAccessibleName(M.coin);
+  expect(screen.getByPlaceholderText("0.00")).toHaveValue("");
+  expect(screen.queryByText("Unit (native)", outsidePicker)).not.toBeInTheDocument();
+  expect.soft(screen.queryByText(`Unit (${id})`, outsidePicker)).toBeVisible();
+  expect(depositMutate).not.toHaveBeenCalled();
+  expect(withdrawMutate).not.toHaveBeenCalled();
+});
+
+it("keeps the closed Coin label in step with the exact linked asset through refresh and loss", async () => {
+  const path = "/wallet/send?asset=local%3A7";
+  const twin = { ...localFunds, asset: { ...localFunds.asset, ticker: "Unit" } };
+  funds = [nativeFunds, twin];
+  const view = render(path);
+  const refresh = () => view.rerender(<MemoryRouter initialEntries={[path]}><Transfer /></MemoryRouter>);
+  const coin = screen.getByRole("combobox", { name: M.coin });
+  const outside = (name: string) => screen.queryByText(name, { selector: ":not(option)" });
+  expect.soft(outside("Unit (local:7)")).toBeVisible();
+  await typeAmount("2");
+  funds = [localFunds, nativeFunds];
+  refresh();
+  expect(coin).toHaveValue("local:7");
+  expect(coin).toHaveDisplayValue("Other");
+  expect.soft(outside("Other")).toBeVisible();
+  expect(outside("Unit (local:7)")).not.toBeInTheDocument();
+  expect(screen.getByPlaceholderText("0.00")).toHaveValue("2");
+  funds = [nativeFunds];
+  refresh();
+  expect(coin).toHaveValue("");
+  expect(outside("Other")).not.toBeInTheDocument();
+  expect.soft(outside(ADD_FUNDS.pickCoin)).toBeVisible();
+  expect(screen.getByRole("button", { name: M.confirm })).toBeDisabled();
+  funds = [twin, nativeFunds];
+  refresh();
+  expect.soft(outside("Unit (local:7)")).toBeVisible();
+  expect(coin).toHaveValue("local:7");
+  expect(withdrawMutate).not.toHaveBeenCalled();
+});
+
 it("requires a coin ID for an ambiguous ticker and identifies both options", async () => {
   funds = [nativeFunds, { ...localFunds, asset: { ...localFunds.asset, ticker: "Unit" } }];
   render("/wallet/send?asset=Unit");
   expect(screen.getByRole("combobox")).toHaveValue("");
   expect(screen.getByText("More than one coin has this name. Choose the coin by its ID.")).toBeVisible();
   expect(screen.getByRole("option", { name: "Unit (native)" })).toBeVisible();
+  expect.soft(screen.queryByText(ADD_FUNDS.pickCoin, { selector: ":not(option)" })).toBeVisible();
+  expect(screen.queryByText(/^Unit \(/, { selector: ":not(option)" })).not.toBeInTheDocument();
   await userEvent.selectOptions(screen.getByRole("combobox"), screen.getByRole("option", { name: "Unit (local:7)" }));
   await typeAmount("1");
   await userEvent.click(screen.getByRole("button", { name: M.confirm }));

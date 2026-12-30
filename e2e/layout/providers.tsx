@@ -80,10 +80,13 @@ export function useDepthBook() {
     },
   };
 }
-export const useFunds = () => (new URLSearchParams(location.search).has("funds") ||
+const transferCoin = new URLSearchParams(location.search).get("transferCoin");
+export const useFunds = () => transferCoin === "loading" ? { balances: [], loading: true } : (transferCoin ||
+  new URLSearchParams(location.search).has("funds") ||
   sizingBalance === "long" || sizingBalance === "zero") ? {
   assetsState: "ready", walletBalanceState: "ready", tradingBalanceState: "ready",
-  balances: ["native", "local:7"].map(id => ({ asset: { id, ticker: "UNIT", name: "Unit", decimal: 18 },
+  balances: ["native", transferCoin ? "local:340282366920938463463374607431768211455" : "local:7"].map(id => ({
+    asset: { id, ticker: "UNIT", name: "Unit", decimal: 18 },
     freeText: sizingBalance === "zero" ? "0" : "9007199254740993.000000000000000001",
     reservedText: "0.000000000000000009", onChainBalance: "3", walletTotalText: id === "native" ? "9007199254740993.000000000000000019" : "3" })),
 } : { balances: [], tradingBalanceState: "loading" };
@@ -117,3 +120,10 @@ export const useSimpleOrder = () => ({ mutateAsync: refused });
 export const useProxyAccounts = () => [];
 
 export const useOrderbookService = () => ({ assets: [] });
+
+export const useDeposit = () => ({ mutateAsync: refused });
+export const useWithdraw = () => ({ mutateAsync: refused });
+export const useLocalDepositLimit = () => ({ limit: null });
+export const useDepositRecovery = () => ({ attempt: null });
+export const useTransactionFee = () => ({});
+export const useNativeApi = () => ({});

@@ -17,7 +17,7 @@ import { useConnectWalletProvider } from "@orderbook/core/providers/user/connect
 import { RiArrowLeftRightLine, RiInformationLine } from "@remixicon/react";
 import { toast } from "sonner";
 
-import { Card, Button, Input, Field, Select, Segmented, Spinner } from "@/ui";
+import { Card, Button, Input, Field, Segmented, Spinner } from "@/ui";
 import { WALLET } from "@/lib/routes/wallet";
 import { balanceText, exactCapacity } from "@/lib/wallet/exactCapacity";
 import { walletRemainder } from "@/lib/wallet/walletRemainder";
@@ -109,6 +109,9 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
   }, [rows]);
   const tickerMatch = !exactAsset && !/^(native|local:[0-9]+)$/.test(assetId) ? byTicker.get(assetId) : undefined;
   const row = assetId ? rows.find(r => r.id === assetId) ?? tickerMatch ?? undefined : rows[0];
+  const coinLabel = (coin: (typeof rows)[number]) =>
+    byTicker.get(coin.ticker) === null ? S.namedCoin(coin.ticker, coin.id) : coin.ticker;
+  const placeholder = loading ? T.loadingCoin : T.pickCoin;
   const selectedId = row?.id;
   const balanceLabel = !withdrawal && selectedId === "native" ? FUNDS.unlocked : copy.from;
   // Bind a bookmark or default to the ID before a balance refresh can repoint the entered amount.
@@ -414,16 +417,21 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
       </div>}
 
       <Field label={M.coin}>
-        <Select id={savedId + "-coin"} disabled={busy || inTrade} value={row?.id ?? ""} onChange={(e) => {
-          setAssetChoice({ value: e.target.value, exact: true }); setAmount(""); setSuggested(false);
-        }}>
-          {!row && <option value="">{loading ? T.loadingCoin : T.pickCoin}</option>}
-          {rows.map((r) => (
-            <option key={r.id} value={r.id}>
-              {byTicker.get(r.ticker) === null ? S.namedCoin(r.ticker, r.id) : r.ticker}
-            </option>
-          ))}
-        </Select>
+        {/* Size the native picker to its full, wrapping value, including the ID for a shared ticker. */}
+        <span className="relative flex min-h-[46px] items-center justify-between gap-[8px] rounded-xl border border-muted bg-surface-2 px-[12px] py-3 text-sm font-semibold text-text focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-current focus-within:shadow-[0_0_0_4px_var(--focus)]">
+          <span aria-hidden="true" className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">
+            {row ? coinLabel(row) : placeholder}
+          </span>
+          {!busy && !inTrade && <span aria-hidden="true" className="mb-1 h-2 w-2 shrink-0 rotate-45 border-b-2 border-r-2 border-current" />}
+          <select id={savedId + "-coin"} disabled={busy || inTrade} value={selectedId ?? ""}
+            className="absolute inset-0 h-full w-full min-w-0 cursor-pointer opacity-0 disabled:cursor-default [color-scheme:dark] [[data-theme=light]_&]:[color-scheme:light]"
+            onChange={(e) => {
+              setAssetChoice({ value: e.target.value, exact: true }); setAmount(""); setSuggested(false);
+            }}>
+            {!row && <option value="">{placeholder}</option>}
+            {rows.map(r => <option key={r.id} value={r.id}>{coinLabel(r)}</option>)}
+          </select>
+        </span>
       </Field>
       {assetId && !row && !loading && <p role="alert" className="text-xs text-failure">{tickerMatch === null ? S.sharedName : T.chooseCoin}</p>}
 
