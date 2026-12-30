@@ -2,7 +2,9 @@
 // amounts before a ticker or the "of" in a partial fill. Slice the original
 // so copying preserves every separator, sign and decimal place.
 export function noticeParts(text: string): string[] {
-  const amount = /(?:^|\s)[+-]?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?(?=\s+(?:of\s+\d|[a-z0-9]*[A-Z]))/g;
+  // Use the position of the unit in fill, request and transfer notices.
+  // Symbols come from the chain and need not contain capital letters.
+  const amount = /(?:^|\s)[+-]?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?(?=\s+(?:of\s+\d|\S+(?:$|\s+(?:at|for|traded|is|was)\b)))/g;
   const parts: string[] = [];
   let start = 0;
   function split(at: number) {
