@@ -339,3 +339,57 @@ test.describe("grouped notices", () => {
     }
   }
 });
+
+for (const theme of ["light", "dark"]) {
+  test(`Wallet disclosure keeps each word readable at 320px with 400% text in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.goto("/e2e/layout/index.html?connected&text=400");
+    await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+    await page.getByRole("main").getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    const header = page.getByRole("banner");
+    const wallet = header.getByRole("button", { name: new RegExp("^" + SHELL.wallet("")) });
+    await wallet.press("Enter");
+    await expect(wallet).toHaveAttribute("aria-expanded", "true");
+    await page.evaluate(() => document.fonts.ready);
+    for (const name of [SHELL.thisDevice, SHELL.settings, SHELL.disconnect]) {
+      await page.keyboard.press("Tab");
+      const item = header.getByRole("button", { name, exact: true });
+      await expect(item).toBeFocused();
+      const layout = await item.evaluate(async el => {
+        await new Promise(requestAnimationFrame);
+        const box = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        const range = document.createRange();
+        const lines = new Map<number, string>();
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          if (node.parentElement?.closest("svg")) continue;
+          const text = node.textContent ?? "";
+          for (let i = 0; i < text.length; i++) {
+            range.setStart(node, i);
+            range.setEnd(node, i + 1);
+            const y = Math.round(range.getBoundingClientRect().top);
+            lines.set(y, (lines.get(y) ?? "") + text[i]);
+          }
+        }
+        return {
+          words: Array.from(lines.values()).join(" ").trim().split(/\s+/),
+          font: parseFloat(style.fontSize),
+          target: Math.min(box.width, box.height),
+          fits: el.scrollWidth <= el.clientWidth + 1 && box.left >= 0 && box.right <= innerWidth &&
+            [box.top + 1, box.bottom - 1].every(y => el.contains(document.elementFromPoint(box.left + box.width / 2, y))),
+          focus: style.outlineStyle === "solid" && parseFloat(style.outlineWidth) >= 2 &&
+            parseFloat(style.outlineOffset) <= -parseFloat(style.outlineWidth),
+        };
+      });
+      expect.soft(layout.words, name + " keeps words together").toEqual(name.split(" "));
+      expect.soft(layout.font).toBeGreaterThanOrEqual(56);
+      expect.soft(layout.target).toBeGreaterThanOrEqual(44);
+      expect.soft(layout.fits && layout.focus, name + " focus in view").toBe(true);
+    }
+    await page.keyboard.press("Escape");
+    await expect(wallet).toHaveAttribute("aria-expanded", "false");
+    await expect(wallet).toBeFocused();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+}
