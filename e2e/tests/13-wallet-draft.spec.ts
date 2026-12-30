@@ -2465,6 +2465,13 @@ test.describe("Advanced duration guidance under a market notice", () => {
       await expect(post).toBeFocused();
       await page.keyboard.press("Space");
       await read(post, ORDER_OPTIONS.postOnlyHelp);
+      const instruction = (await form.getByText(ORDER_OPTIONS.postOnlyHelp, { exact: true }).boundingBox())!;
+      for (const item of await notices.all()) {
+        const box = (await item.boundingBox())!;
+        expect.soft(box.x >= instruction.x + instruction.width || box.x + box.width <= instruction.x ||
+          box.y + box.height <= instruction.y || box.y >= instruction.y + instruction.height,
+        "all lines of Post only stay clear").toBe(true);
+      }
       await expiry.selectOption("1h");
       await expiry.focus();
       await read(expiry, ORDER_OPTIONS.expiresHelp);
@@ -2771,7 +2778,12 @@ for (const [width, theme] of [[320, "light"], [1280, "dark"]] as const) {
           return r.width >= 44 && r.height >= 44 && [r.top + 1, r.bottom - 1].every(y =>
             el.contains(document.elementFromPoint(r.left + 22, y)));
         })).toBe(true);
-        if (await text.evaluate(el => el.scrollHeight > el.clientHeight)) {
+        const overflow = await text.evaluate(el => el.scrollHeight > el.clientHeight);
+        if (scale === 1) expect.soft(overflow, "entire standard-size message fits").toBe(false);
+        if (overflow) {
+          // Overlay scrollbars can be hidden even for a scrollable area.
+          expect.soft(await text.evaluate(el => getComputedStyle(el, "::-webkit-scrollbar").width),
+            "show a persistent scroll track in Chromium").not.toBe("auto");
           await button.focus();
           await page.keyboard.press("Tab");
           await expect(text).toBeFocused({ timeout: 800 });
@@ -2784,6 +2796,29 @@ for (const [width, theme] of [[320, "light"], [1280, "dark"]] as const) {
         }
       }
     }
+    // Keyboard users can reach an older notice without moving the mouse.
+    await page.mouse.move(1, 1);
+    await expect(stack.last()).toHaveAttribute("data-expanded", "false");
+    const rear = stack.last().locator("[data-close-button]");
+    await stack.last().focus();
+    await page.keyboard.press("Tab");
+    await expect(rear).toBeFocused();
+    expect.soft(await rear.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return getComputedStyle(el).opacity === "1" && el.contains(document.elementFromPoint(r.left + 22, r.top + 22));
+    }), "older Close visible on Tab").toBe(true);
+
+    // Cross the phone breakpoint without remounting the notifications.
+    await page.keyboard.press("Alt+t");
+    await page.setViewportSize({ width: width === 320 ? 1280 : 320, height: 640 });
+    await expect(stack.last()).toHaveAttribute("data-expanded", "true");
+    await expect.poll(async () => {
+      const first = (await stack.first().boundingBox())!;
+      const last = (await stack.last().boundingBox())!;
+      const bar = await page.locator("nav.sticky").boundingBox();
+      return last.y >= first.y + first.height && last.y + last.height <= (bar?.y ?? 640);
+    }).toBe(true);
+    await page.setViewportSize({ width, height: 720 });
     await expect(page.locator('[data-notice-host] [aria-live="polite"]')).toHaveCount(1);
     await close.hover();
     const before = await close.boundingBox();
