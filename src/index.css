@@ -461,6 +461,23 @@ button.history-csv {
   white-space: normal;
   font-size: 0.8125rem;
 }
+/* Wrap between order types. Fixed padding leaves room for the scaled
+   words even when two order forms share the last column. */
+.advanced-side > button {
+  padding: 8px 4px;
+}
+.advanced-order-types > button {
+  padding: 8px 12px;
+}
+.advanced-order-types > button[aria-pressed="true"] {
+  border-color: currentColor;
+  text-decoration: underline;
+  text-underline-offset: 0.12em;
+}
+.advanced-order-types > button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -4px;
+}
 .advanced-entry, .advanced-sizing-control {
   scroll-margin-block: 5px;
 }
@@ -476,8 +493,12 @@ button.history-csv {
   outline-offset: 2px;
 }
 @media (max-width: 767px) {
+  /* Keep the side selector above the wrapped order types in view. */
+  .advanced-order-types > button {
+    scroll-margin-top: min(4.75rem, 45dvh);
+  }
   /* Leave space for the sticky navigation and the keyboard focus outline. */
-  .advanced-entry, .advanced-sizing-control, .markets-row button {
+  .advanced-order-types > button, .advanced-entry, .advanced-sizing-control, .markets-row button {
     scroll-margin-bottom: calc(40dvh + 5px);
   }
   /* Keep a three-line unit label, its gap and the focus ring in view. */
@@ -486,6 +507,10 @@ button.history-csv {
   }
 }
 @media (min-width: 768px) {
+  /* Allow for the header, side heading and first type when Market wraps. */
+  .advanced-order-types > button {
+    scroll-margin-top: clamp(5px, 100dvh - 1.5rem - 20px, 9rem);
+  }
   /* The sticky desktop header can wrap to two rows at enlarged text sizes. */
   .advanced-entry, .advanced-sizing-control, .markets-row button {
     scroll-margin-top: min(40dvh, calc(6rem + 5px));
