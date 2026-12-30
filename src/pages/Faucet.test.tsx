@@ -259,6 +259,101 @@ describe("test coin outcomes", () => {
     expect(network).toHaveAccessibleDescription(/Ethereum wallet/i);
   });
 
+  it("reviews only clipped destinations and follows edits, resizing and network resets", async () => {
+    const user = userEvent.setup();
+    let measure = () => {};
+    const disconnect = vi.fn();
+    const observe = vi.fn();
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(update: () => void) { measure = update; }
+      observe = observe;
+      disconnect = disconnect;
+    });
+    const app = render(<MemoryRouter><Faucet /></MemoryRouter>);
+    const network = screen.getByRole("combobox", { name: FAUCET.network });
+    const coin = screen.getByRole("combobox", { name: FAUCET.coin });
+    const field = screen.getByRole("textbox");
+    const preview = () => app.container.querySelector("[data-full-address]");
+    const destination = "0x" + "aB1c".repeat(10);
+    let width = 200;
+    Object.defineProperties(field, {
+      clientWidth: { get: () => width }, scrollWidth: { get: () => 400 },
+    });
+    expect(preview()).toBeNull();
+    await user.selectOptions(network, "sepolia");
+    await user.selectOptions(coin, "USDC");
+    await user.click(field);
+    await user.paste(" " + destination + " ");
+    // Compare as booleans to keep destinations out of failure messages.
+    expect(preview()?.textContent === destination).toBe(true);
+    expect(preview()?.parentElement).toHaveAttribute("aria-hidden", "true");
+    expect(preview()?.parentElement?.textContent?.includes("Full address")).toBe(true);
+    expect(field).toHaveFocus();
+    expect(observe).toHaveBeenCalledWith(field);
+    width = 400;
+    act(measure);
+    expect(preview()).toBeNull();
+    width = 250;
+    act(measure);
+    expect(preview()?.textContent === destination).toBe(true);
+    await user.clear(field);
+    expect(preview()).toBeNull();
+    await user.paste(address);
+    expect(preview()).toBeNull();
+    expect(field).toHaveAccessibleDescription(FAUCET.wrongLocal(CHAIN.name));
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("button")).toBeDisabled();
+    await user.clear(field);
+    await user.paste(destination);
+    await user.tab();
+    expect(screen.getByRole("button", { name: FAUCET.request })).toHaveFocus();
+    expect(preview()?.textContent === destination).toBe(true);
+    await user.selectOptions(network, "polkadex");
+    expect(preview()).toBeNull();
+    expect(field).toHaveValue("");
+    await user.click(field);
+    await user.paste(address);
+    expect(preview()?.textContent === address).toBe(true);
+    expect(send).not.toHaveBeenCalled();
+    disconnect.mockClear();
+    app.unmount();
+    expect(disconnect).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the reviewed destination equal to the request through a refusal and correction", async () => {
+    let finish!: (reply: Response) => void;
+    send.mockImplementationOnce(() => new Promise<Response>(resolve => { finish = resolve; }));
+    const user = userEvent.setup();
+    const { container } = render(<MemoryRouter><Faucet /></MemoryRouter>);
+    const [network, coin] = screen.getAllByRole("combobox");
+    await user.selectOptions(network, "sepolia");
+    await user.selectOptions(coin, "USDC");
+    const field = screen.getByRole("textbox");
+    Object.defineProperties(field, { clientWidth: { value: 200 }, scrollWidth: { value: 410 } });
+    const preview = () => container.querySelector("[data-full-address]")?.textContent;
+    const destination = "0x" + "F2e4".repeat(10);
+    await user.click(field);
+    await user.paste("  " + destination + " ");
+    expect(preview() === destination).toBe(true);
+    expect(send).not.toHaveBeenCalled();
+    const action = screen.getByRole("button", { name: FAUCET.request });
+    await user.click(action);
+    expect(field).toBeDisabled();
+    expect(preview() === destination).toBe(true);
+    expect(JSON.parse(String(send.mock.calls[0][1]?.body)).address === destination).toBe(true);
+    await user.click(action);
+    finish(response({ success: false }, 400));
+    await screen.findByRole("alert");
+    expect(preview() === destination).toBe(true);
+    await user.click(field);
+    await user.keyboard("{Control>}a{/Control}");
+    const changed = "0x" + "Aa10".repeat(10);
+    await user.paste(changed);
+    expect(preview() === changed).toBe(true);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(send.mock.calls.length).toBe(1);
+  });
+
   it("links the wrong network remedy to the address until corrected", async () => {
     render(<MemoryRouter><Faucet /></MemoryRouter>);
     const addressField = screen.getByRole("textbox");
