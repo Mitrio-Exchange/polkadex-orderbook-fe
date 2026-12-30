@@ -4,9 +4,9 @@ import { bridgeCosts } from "@/lib/bridge/feeBreakdown";
 import { BRIDGE } from "@/copy/bridge";
 import { BridgeFees, feeDescription } from "./BridgeFees";
 
-const show = (amount: number, relayerFeeRate: number) => {
+const show = (amount: number, relayerFeeRate: number, pdexBalance = 2) => {
   const costs = bridgeCosts({ amount, relayerFeeRate, assetTicker: "ETH", sourceNativeTicker: "ETH",
-    minPdexForGas: 1, pdexBalance: 2, autoGasEnabled: false });
+    minPdexForGas: 1, pdexBalance, autoGasEnabled: false });
   render(<><BridgeFees summaryId="s" costs={costs} assetTicker="ETH" sourceNativeTicker="ETH" />
     <button aria-describedby={feeDescription("s", costs)}>Send</button></>);
   return feeDescription("s", costs).split(" ");
@@ -36,4 +36,22 @@ it("keeps the payer, fee review and unquoted cost as readable as the receipt", (
   for (const label of [BRIDGE.walletPayer, BRIDGE.feeReview, BRIDGE.extraFee("ETH")]) {
     expect.soft(screen.getByText(label)).toHaveClass("text-xs");
   }
+});
+
+it.each([0, 0.5])("keeps a network fee shortfall with %s available visible and announced at Send", balance => {
+  show(1, 0, balance);
+  const guidance = screen.getByRole("alert");
+  expect(guidance).toBeVisible();
+  expect(guidance).toHaveTextContent(balance === 0 ? /you hold none/ : /before you send/);
+  expect(screen.getByRole("button")).toHaveAccessibleDescription(expect.stringContaining(guidance.textContent!));
+  expect.soft(guidance).toHaveClass("text-text", "border-l-2", "border-attention/45");
+  expect.soft(guidance).not.toHaveClass("text-failure");
+});
+
+it("leaves the fee alert out when the balance covers the network fee exactly", () => {
+  const ids = show(1, 0, 1);
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(ids).not.toContain("s-guidance");
+  expect(ids).not.toContain("s-shortfall");
+  expect(screen.getByRole("button")).toHaveAccessibleDescription(/You receive 1 ETH/);
 });
