@@ -202,3 +202,23 @@ test.describe("Advanced order types with touch", () => {
     });
   }
 });
+
+test("Advanced order types preserve single-column sizing on return from quadruple text", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/e2e/layout/index.html?connected&sizingBalance=long&text=400");
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+  await page.evaluate(() => document.fonts.ready);
+  const buy = main.getByRole("group", { name: TERMINAL.buyForm, exact: true });
+  const price = buy.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+  await price.fill("2.00");
+  await page.evaluate(() => document.documentElement.style.fontSize = "250%");
+  for (const name of [TERMINAL.buyForm, TERMINAL.sellForm]) {
+    const form = main.getByRole("group", { name, exact: true });
+    const presets = form.getByRole("group", { name: ORDER_OPTIONS.share }).getByRole("button");
+    const rows = await presets.evaluateAll(buttons => new Set(buttons.map(el => el.getBoundingClientRect().top)).size);
+    expect.soft(rows, name).toBe(4);
+  }
+  await expect(price).toHaveValue("2.00");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
