@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useSimpleBook, useFunds, useSimpleOrder } from "@orderbook/core/hooks";
 import { useOrderReadiness, type OrderReadinessView } from "@orderbook/core/hooks/useOrderReadiness";
@@ -136,6 +136,12 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
   // Set when the main button is pressed with nothing sendable, so the field says why (UX learnings 5.6).
   const [tried, setTried] = useState(false);
   const field = useRef<HTMLInputElement>(null);
+  // A background refresh can remove Retry prices while a keyboard user is on it.
+  const retryButton = useRef<HTMLButtonElement | null>(null);
+  const trackRetry = useCallback((node: HTMLButtonElement | null) => {
+    if (!node && retryButton.current === document.activeElement) field.current?.focus();
+    retryButton.current = node;
+  }, []);
   const submitting = useRef(false);
 
   const coins: Coins = {
@@ -163,6 +169,13 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
   useEffect(() => {
     if ((stage.at === "funding" && !funding) || expiredReview) setStage({ at: "form" });
   }, [stage, funding, expiredReview]);
+  // A later successful poll must not revive an approval across a lost book.
+  useEffect(() => {
+    if (stage.at !== "review" || book) return;
+    if (gate.unlockFor !== null) gate.onDismiss();
+    setStage({ at: "form" });
+  }, [stage, book, gate.unlockFor, gate.onDismiss]);
+
   const addFunds = () => {
     const state = fundingState(fundingContext(mainAddress, config), payAsset?.id ?? "", missing);
     if (market && state) setStage({ at: "funding", scope: fundingScope, draft: state.addFunds });
@@ -376,7 +389,7 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
           {needsPrices && prices.failed ? (
             <>
               <span role="alert" className="text-failure">{T.pricesUnavailable}</span>
-              <button type="button" className="self-start min-h-[44px] max-w-full text-text underline [overflow-wrap:anywhere]"
+              <button type="button" ref={trackRetry} className="self-start min-h-[44px] max-w-full text-text underline [overflow-wrap:anywhere]"
                 onClick={() => { field.current?.focus(); prices.retry(); }}>
                 {T.retryPrices}
               </button>
