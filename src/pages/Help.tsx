@@ -1,4 +1,4 @@
-import { useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { HELP, HELP_TOPICS } from "@/copy/help";
 import { BRAND } from "@/config/brand";
@@ -7,6 +7,13 @@ import { EXIT_PATH } from "@/lib/routes/appPaths";
 import { TRADE, WALLET } from "@/lib/routes/wallet";
 
 type Topic = keyof typeof HELP_TOPICS;
+type SupportFields = {
+  topic: Topic | "general";
+  hosting: "ipfs" | "web";
+  browserOnline: boolean;
+};
+type Review = { fields: SupportFields; feedback: "copying" | "copied" | "copyFailed" | null };
+
 const destinations: Record<Topic, string> = {
   legacy: `https://${BRAND.domain}`,
   risks: LEGAL.risks, privacy: LEGAL.privacy, terms: LEGAL.terms,
@@ -24,8 +31,21 @@ export function Help({ ipfs }: { ipfs: boolean }) {
   const topic = topics.find(key => key === params.get("topic"));
   const searchInput = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState("");
-  const [report, setReport] = useState("");
-  const [feedback, setFeedback] = useState("");
+  const [report, setReport] = useState<Review | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const details = useRef<HTMLDetailsElement>(null);
+  const fields = report?.fields;
+  const feedback = report?.feedback;
+  const text = JSON.stringify(fields, null, 2);
+
+  useEffect(() => {
+    if (details.current) details.current.open = false;
+    heading.current?.focus();
+  }, [fields]);
+  useEffect(() => {
+    if (feedback === "copyFailed" && details.current) details.current.open = true;
+  }, [feedback]);
+
   const words = search.toLowerCase().trim().split(/\s+/).filter(Boolean);
   const matching = topics.filter(key => {
     if (!words.length) return !topic || key === topic;
@@ -40,22 +60,26 @@ export function Help({ ipfs }: { ipfs: boolean }) {
     if (event.detail === 0) searchInput.current?.focus();
     setSearch("");
     setParams({});
-    setReport("");
-    setFeedback("");
+    setReport(null);
   }
 
   function review() {
     // Enumerate these three fields. URLs, storage, logs and typed text can all contain private data.
-    setReport(JSON.stringify({ topic: topic ?? "general", hosting: ipfs ? "ipfs" : "web", browserOnline: navigator.onLine }, null, 2));
-    setFeedback("");
+    setReport({
+      fields: { topic: topic ?? "general", hosting: ipfs ? "ipfs" : "web", browserOnline: navigator.onLine },
+      feedback: null,
+    });
   }
 
   async function copy() {
+    if (!fields || feedback === "copying") return;
+    setReport({ fields, feedback: "copying" });
+    // A new review can replace this one while the browser asks for permission.
     try {
-      await navigator.clipboard.writeText(report);
-      setFeedback(HELP.copied);
+      await navigator.clipboard.writeText(text);
+      setReport(current => current?.fields === fields ? { fields, feedback: "copied" } : current);
     } catch {
-      setFeedback(HELP.copyFailed);
+      setReport(current => current?.fields === fields ? { fields, feedback: "copyFailed" } : current);
     }
   }
 
@@ -86,12 +110,32 @@ export function Help({ ipfs }: { ipfs: boolean }) {
     </div>
     <section className="space-y-3 border-t border-border pt-4">
       <button type="button" onClick={review} className="font-semibold text-text underline">{HELP.review}</button>
-      {report && <>
-        <p className="text-sm">{HELP.privacy}</p>
-        <pre aria-label={HELP.preview} className="whitespace-pre-wrap [overflow-wrap:anywhere] rounded-lg bg-surface p-3 text-sm">{report}</pre>
-        <button type="button" onClick={copy} className="text-text underline">{HELP.copy}</button>
-        {feedback && <p role="status">{feedback}</p>}
-      </>}
+      {fields && <div className="space-y-3 rounded-xl border border-border bg-surface p-4 [overflow-wrap:anywhere]">
+        <h2 ref={heading} tabIndex={-1} className="font-semibold">{HELP.support}</h2>
+        <p className="text-sm text-muted">{HELP.privacy}</p>
+        <dl className="grid gap-3 text-sm">
+          <div>
+            <dt className="text-muted">{HELP.topic}</dt>
+            <dd className="font-semibold">{fields.topic === "general" ? HELP.general : HELP_TOPICS[fields.topic].title}</dd>
+          </div>
+          <div>
+            <dt className="text-muted">{HELP.site}</dt>
+            <dd className="font-semibold">{HELP[fields.hosting]}</dd>
+          </div>
+          <div>
+            <dt className="text-muted">{HELP.connection}</dt>
+            <dd className="font-semibold">{fields.browserOnline ? HELP.online : HELP.offline}</dd>
+          </div>
+        </dl>
+        <button type="button" onClick={copy} aria-disabled={feedback === "copying"}
+          className="font-semibold text-text underline aria-disabled:cursor-wait">{HELP.copy}</button>
+        {feedback && <p role="status" className="text-sm">{HELP[feedback]}</p>}
+        <details ref={details} className="border-t border-border pt-2">
+          <summary className="min-h-11 cursor-pointer py-3 text-sm text-text underline trade-focus">{HELP.exact}</summary>
+          <textarea aria-label={HELP.preview} readOnly rows={5} value={text} spellCheck={false}
+            className="block w-full rounded-lg bg-bg p-2 text-sm [field-sizing:content] trade-focus" />
+        </details>
+      </div>}
     </section>
   </main>;
 }
