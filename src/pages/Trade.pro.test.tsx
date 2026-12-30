@@ -512,8 +512,10 @@ describe("the Pro terminal", () => {
       await userEvent.clear(amount);
       await userEvent.type(amount, "0");
       const label = amount.labels![0];
-      expect.soft(label).toHaveTextContent(side);
-      const word = within(label).queryByText(side);
+      const caption = label.parentElement!;
+      expect.soft(caption).toHaveTextContent(side);
+      expect.soft(label.textContent).toBe(name);
+      const word = within(caption).queryByText(side);
       expect.soft(word).toHaveClass(tone);
       await userEvent.tab();
       await userEvent.click(label);
@@ -526,7 +528,8 @@ describe("the Pro terminal", () => {
       await userEvent.type(amount, "1.200");
       expect(amount).not.toHaveAttribute("aria-invalid", "true");
       expect(amount).toHaveValue("1.200");
-      expect.soft(label).toHaveTextContent(side);
+      expect.soft(caption).toHaveTextContent(side);
+      expect.soft(label.textContent).toBe(name);
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       expect(data.place).not.toHaveBeenCalled();
     }

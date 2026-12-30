@@ -5,6 +5,7 @@ import { ORDER_OPTIONS } from "../../src/copy/orderOptions";
 import { SIMPLE_TRADE } from "../../src/copy/simpleTrade";
 import { TERMINAL } from "../../src/copy/terminal";
 import { TERMS } from "../../src/copy/terms";
+import { contrast } from "./contrast";
 
 test.use({ reducedMotion: "reduce" });
 for (const [width, text] of [[320, 100], [320, 200], [1024, 100], [1280, 100], [1280, 200]]) {
@@ -244,15 +245,25 @@ for (const theme of ["light", "dark"]) {
           };
           const style = getComputedStyle(el);
           const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+          const marker = Array.from(caption.parentElement!.children).find(child => child.textContent === side);
+          let card = caption.parentElement!;
+          while (getComputedStyle(card).backgroundColor === "rgba(0, 0, 0, 0)") card = card.parentElement!;
+          const labelBox = caption.getBoundingClientRect();
+          const box = marker?.getBoundingClientRect();
           return {
-            direction: caption.innerText.includes(side),
+            direction: !!marker && !!box && onTop(marker) && box.width >= 12 && box.height >= 12 &&
+              box.top >= labelBox.top && box.bottom <= labelBox.bottom && (box.left > labelBox.right || box.right < labelBox.left),
+            ink: marker && getComputedStyle(marker).color,
+            background: getComputedStyle(card).backgroundColor,
             caption: onTop(caption) && caption.getBoundingClientRect().bottom <= input.top - ring,
             focus: onTop(el) && style.outlineStyle === "solid" && ring >= 4,
             error: onTop(error) && error.getBoundingClientRect().top >= input.bottom + ring,
             fits: document.documentElement.scrollWidth <= innerWidth,
           };
         }, word);
-        expect.soft(view, word + " correction").toEqual({ direction: true, caption: true, focus: true, error: true, fits: true });
+        const { ink, background, ...parts } = view;
+        if (ink) expect.soft(contrast(ink, background), word + " text contrast").toBeGreaterThanOrEqual(4.5);
+        expect.soft(parts, word + " correction").toEqual({ direction: true, caption: true, focus: true, error: true, fits: true });
         await expect(amount).toHaveValue("0");
         await expect(price).toHaveValue(rate);
         await expect(form.getByRole("button", { name: ORDER_OPTIONS.limit, exact: true })).toHaveAttribute("aria-pressed", "true");
