@@ -107,6 +107,19 @@ async function openFunding() {
   const sheet = await screen.findByRole("dialog", { name: S.addFunds });
   return { view, sheet, form: within(sheet) };
 }
+it("keeps the fixed Add funds coin ID readable beside a matching ticker", async () => {
+  mock.funds.push({ asset: { ...assets[1], id: "local:18" }, freeText: "0", onChainBalance: "1" });
+  const { form } = await openFunding();
+  const coin = await form.findByRole("combobox", { name: M.coin });
+  expect(coin).toBeDisabled();
+  expect(coin).toHaveValue("local:7");
+  expect(coin).toHaveDisplayValue("USDT (local:7)");
+  expect(form.queryByText("USDT (local:18)", { selector: ":not(option)" })).not.toBeInTheDocument();
+  expect(form.queryByText("USDT (local:7)", { selector: ":not(option)" })).toBeVisible();
+  expect(mock.deposit).not.toHaveBeenCalled();
+  expect(mock.order).not.toHaveBeenCalled();
+});
+
 it("keeps signing progress in the funding sheet and prevents dismissal or a duplicate send while busy", async () => {
   let finish!: (receipt: unknown) => void;
   mock.deposit.mockReturnValue(new Promise(resolve => { finish = resolve; }));
