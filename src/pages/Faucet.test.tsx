@@ -191,6 +191,60 @@ describe("test coin outcomes", () => {
     expect(screen.queryByText(/12 USDC/)).toBeNull();
   });
 
+  it("shows the full selection next to each native field and clears obsolete values on network change", async () => {
+    const user = userEvent.setup();
+    render(<MemoryRouter><Faucet /></MemoryRouter>);
+    const network = screen.getByRole("combobox", { name: FAUCET.network });
+    const coin = screen.getByRole("combobox", { name: FAUCET.coin });
+    const recipient = screen.getByRole("textbox");
+    const current = (field: HTMLElement, label: string) => {
+      const value = field.parentElement!.querySelector('span[aria-hidden="true"]');
+      expect.soft(value?.textContent).toBe(label);
+      expect(field.querySelector("option:checked")?.textContent).toBe(label);
+    };
+    current(network, FAUCET.localName(CHAIN.name));
+    current(coin, FAUCET.chooseCoin);
+    await user.selectOptions(coin, "WSTETH");
+    current(coin, "WSTETH - Wrapped Liquid Staked ETH 2.0");
+    await user.type(recipient, address);
+    await user.selectOptions(network, "sepolia");
+    current(network, FAUCET.sepoliaName);
+    current(coin, FAUCET.chooseCoin);
+    expect(coin).toHaveValue("");
+    expect(recipient).toHaveValue("");
+    expect(network).toHaveAccessibleDescription(FAUCET.sepoliaPurpose);
+    await user.selectOptions(coin, "USDC");
+    current(coin, "USDC - USD Coin");
+    expect(coin).toHaveAccessibleName(FAUCET.coin);
+    expect(network).toHaveAccessibleName(FAUCET.network);
+    await user.type(recipient, "0x" + "b".repeat(40));
+    await user.selectOptions(network, "polkadex");
+    current(network, FAUCET.localName(CHAIN.name));
+    current(coin, FAUCET.chooseCoin);
+    expect(recipient).toHaveValue("");
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("keeps the restored network and pending selection visible through a refusal and correction", async () => {
+    localStorage.setItem("mm.faucet.network", "sepolia");
+    let finish!: (reply: Response) => void;
+    send.mockImplementationOnce(() => new Promise<Response>(resolve => { finish = resolve; }));
+    const user = await request(true);
+    const [network, coin] = screen.getAllByRole("combobox");
+    for (const field of [network, coin]) {
+      expect(field).toBeDisabled();
+      expect.soft(field.parentElement!.querySelector('span[aria-hidden="true"]')?.textContent)
+        .toBe(field.querySelector("option:checked")!.textContent);
+    }
+    finish(response({ success: false }, 400));
+    await screen.findByRole("alert");
+    expect(network).toBeEnabled();
+    await user.selectOptions(coin, "USDT");
+    expect.soft(coin.parentElement!.querySelector('span[aria-hidden="true"]')?.textContent).toBe("USDT - Tether USD");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
   it("describes the selected network separately from the field name", async () => {
     render(<MemoryRouter><Faucet /></MemoryRouter>);
     const [network] = screen.getAllByRole("combobox");
