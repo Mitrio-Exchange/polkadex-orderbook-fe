@@ -21,7 +21,22 @@ for (const theme of ["dark", "light"]) {
         await expect(coin.locator("option:checked")).toHaveText(name);
         const visible = coin.locator("..").locator("span").filter({ hasText: name });
         await expect(visible).toBeVisible({ timeout: 1500 });
+        const lines = await visible.evaluate(el => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return Array.from(range.getClientRects(), rect => ({
+            left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom,
+          }));
+        });
+        expect(lines.length).toBeGreaterThan(0);
+        if (label === "native") expect.soft(lines.length, "keep the short ID together").toBeLessThanOrEqual(2);
         const box = (await coin.boundingBox())!;
+        for (const line of lines) {
+          expect(line.left).toBeGreaterThanOrEqual(box.x - 1);
+          expect(line.right).toBeLessThanOrEqual(box.x + box.width + 1);
+          expect(line.top).toBeGreaterThanOrEqual(box.y - 1);
+          expect(line.bottom).toBeLessThanOrEqual(box.y + box.height + 1);
+        }
         const value = (await visible.boundingBox())!;
         expect(box.height).toBeGreaterThanOrEqual(44);
         expect(value.x).toBeGreaterThanOrEqual(box.x);
@@ -53,7 +68,13 @@ for (const theme of ["dark", "light"]) {
       await open("loading");
       await expect(coin).toHaveValue("");
       await expect(coin.locator("..")).toContainText(ADD_FUNDS.loadingCoin);
-      await expect(coin.locator("..").locator("span").filter({ hasText: ADD_FUNDS.loadingCoin })).toBeVisible();
+      const loading = coin.locator("..").locator("span").filter({ hasText: ADD_FUNDS.loadingCoin });
+      await expect(loading).toBeVisible();
+      expect.soft(await loading.evaluate(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getClientRects().length;
+      }), "keep the loading words intact").toBeLessThanOrEqual(2);
     });
   }
 }
