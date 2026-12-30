@@ -133,7 +133,8 @@ for (const theme of ["dark", "light"]) {
         const headline = reason === "traded" ? SIMPLE_TRADE.bought("1.9", "Unit", "4", "VQ")
           : reason === "lost" ? SIMPLE_TRADE.unknownResult : SIMPLE_TRADE.failedBuy;
         const cue = reason === "traded" ? headline.split("1.9")[0].trim() : headline.split(". ")[0] + ".";
-        const words = await dialog.getByText(headline, { exact: true }).evaluate((el, length) => {
+        const title = dialog.getByText(headline, { exact: true });
+        const words = await title.evaluate((el, length) => {
           const range = document.createRange();
           range.setStart(el.firstChild!, 0);
           range.setEnd(el.firstChild!, length);
@@ -182,11 +183,27 @@ for (const theme of ["dark", "light"]) {
         }
         if (size === 400) {
           expect.soft(hasMore, reason).toBe(true);
+          if (reason !== "lost") {
+            expect.soft(await title.evaluate(el => {
+              const range = document.createRange();
+              range.selectNodeContents(el);
+              return range.getBoundingClientRect().bottom;
+            }), reason + " complete outcome above cue").toBeLessThanOrEqual((await more.boundingBox())!.y);
+          }
           await page.keyboard.press("End");
           // Wait for native keyboard scrolling to finish before reversing it.
           await expect.poll(() => result.evaluate(el =>
             el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThanOrEqual(1);
           await expect.soft(more, reason + " at the end").toBeHidden({ timeout: 500 });
+          if (reason === "lost") {
+            expect.soft(await title.evaluate((el, offset) => {
+              const range = document.createRange();
+              range.setStart(el.firstChild!, offset);
+              range.setEnd(el.firstChild!, el.textContent!.length);
+              return range.getBoundingClientRect().top;
+            }, cue.length + 1), "the whole History instruction still fits at the end")
+              .toBeGreaterThanOrEqual((await result.boundingBox())!.y - 1);
+          }
           await expect.soft(mark, reason).not.toBeInViewport({ timeout: 800 });
           await expect.soft(done, reason).toBeInViewport({ ratio: 0.99, timeout: 500 });
           await page.keyboard.press("Home");
