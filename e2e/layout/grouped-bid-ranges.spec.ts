@@ -126,7 +126,7 @@ for (const theme of ["light", "dark"]) {
 
 for (const theme of ["light", "dark"]) {
   for (const width of [320, 1280]) {
-    for (const text of [100, 200]) {
+    for (const text of [100, 200, 400]) {
       test(`Grouped book sizes preserve selection and exact text at ${width}px in ${theme} with ${text}% text`, async ({ page }) => {
         await page.setViewportSize({ width, height: 720 });
         const shown = "9,007,199,254,740,993.000000000000000001";
@@ -173,13 +173,14 @@ for (const theme of ["light", "dark"]) {
           await expect(bid).toBeFocused();
           await expect(bid).toBeInViewport();
           for (const row of [ask, bid]) {
-            expect(await row.evaluate(el => {
+            expect(await row.evaluate((el, scale) => {
               const left = el.firstElementChild!;
               const right = el.lastElementChild!;
               return el.clientHeight >= 44 && el.clientWidth >= 44 &&
-                left.getBoundingClientRect().right < right.getBoundingClientRect().left &&
+                (left.getBoundingClientRect().right < right.getBoundingClientRect().left ||
+                  (scale === 400 && left.getBoundingClientRect().bottom < right.getBoundingClientRect().top)) &&
                 right.scrollWidth <= right.clientWidth && el.scrollWidth <= el.clientWidth;
-            })).toBe(true);
+            }, text)).toBe(true);
           }
           expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
           await expect(price).toHaveValue("17");
