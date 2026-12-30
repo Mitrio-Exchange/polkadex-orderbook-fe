@@ -192,3 +192,32 @@ it.each([false, true])("restores focus after pending unless the user moved elsew
   pending = false; view.rerender(tree());
   expect(moved ? other : trigger).toHaveFocus();
 });
+
+it("announces the market review and never sends on focus, resize or dismissal", async () => {
+  pair.isLocked = false;
+  const market = "LONGASSETNAME/LONGQUOTENAME";
+  render(control("UNIT-2", market));
+  const name = TERMINAL.marketCancel(market);
+  const trigger = screen.getByRole("button", { name });
+  await userEvent.tab();
+  expect(trigger).toHaveFocus();
+  expect.soft(trigger).toHaveAttribute("aria-haspopup", "dialog");
+  window.dispatchEvent(new Event("resize"));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await userEvent.keyboard("{Enter}");
+  const dialog = screen.getByRole("dialog", { name: TRADE_VIEW.cancelWaiting });
+  expect(within(dialog).getByRole("heading", { name: TRADE_VIEW.cancelWaiting })).toBeVisible();
+  const approve = within(dialog).getByRole("button", { name });
+  expect(approve).toHaveAccessibleDescription(
+    [TERMINAL.marketCount(1, market), TERMINAL.marketScope, TRADE_VIEW.losePlace].join(" "),
+  );
+  expect(approve).not.toHaveAttribute("aria-haspopup");
+  await userEvent.tab({ shift: true });
+  expect(approve).toHaveFocus();
+  window.dispatchEvent(new Event("resize"));
+  expect(dialog).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  expect(trigger).toHaveFocus();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(bulk).not.toHaveBeenCalled();
+});
