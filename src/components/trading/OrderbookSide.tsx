@@ -102,7 +102,17 @@ export function OrderbookSide({
   // for asks, so the keyboard and visual order still match.
   return <>
     {asks && cue}
-    <div ref={viewport} className={cn("max-h-[264px] overflow-y-auto", asks && "flex flex-col-reverse")}>
+    <div ref={viewport}
+      className={cn("max-h-[264px] overflow-y-auto",
+        "md:scroll-mt-[min(40dvh,7.5rem)] max-md:scroll-mb-[calc(40dvh+1.5rem)]",
+        asks ? "flex flex-col-reverse max-md:scroll-mt-6" : "md:scroll-mb-6")}
+      onFocus={event => {
+        // Scroll the page around the list, not a margin inside it. A single
+        // price can fill the list. Never move a row under a pressed pointer.
+        if (event.target.matches("button[data-book-price]:not(:active)")) {
+          event.currentTarget.scrollIntoView?.({ block: "nearest" });
+        }
+      }}>
       <div ref={levels} className="grid shrink-0">
         {rows.map((r, i) => {
           const grid = "grid grid-cols-2 gap-x-2 items-center px-3 py-0.5 text-xs w-full [overflow-wrap:anywhere]";
@@ -156,7 +166,7 @@ export function OrderbookSide({
               aria-label={fillLabel(r, tone, quoteTicker)}
               aria-description={description}
               className={cn(grid, "min-h-[44px] text-left hover:bg-price-highlight focus:bg-price-highlight",
-                hint && (asks ? "scroll-mt-6" : "scroll-mb-6"),
+                hint && (asks ? "first:scroll-mt-6" : "last:scroll-mb-6"),
                 "focus-visible:outline trade-focus-inset")}
             >
               {cells}
