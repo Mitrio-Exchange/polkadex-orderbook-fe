@@ -105,7 +105,11 @@ test("Advanced full amount follows field width without editing the draft", async
   const amount = page.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
   const typed = ".123456789012345600";
   await amount.fill(typed);
-  for (const width of [320, 768, 320]) {
+  // Let the amount and its monospaced readout finish loading fonts before
+  // changing the available space. A font event must not stand in for a resize.
+  await checkAmount(amount, typed, true);
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [600, 320, 768, 320]) {
     await page.setViewportSize({ width, height: 720 });
     await checkAmount(amount, typed, width === 320);
     await expect(amount).toBeFocused();
