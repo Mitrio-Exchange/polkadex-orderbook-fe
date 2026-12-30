@@ -208,6 +208,13 @@ function useWarningSpace() {
     // Scroll or reconnection can change both offsets. Keep Close under the
     // original pointer until its click has run, even if another finger lifts.
     const hold = (event: PointerEvent) => {
+      // A touch pan over long copy belongs to its scroll area. Otherwise
+      // Sonner starts a swipe and leaves the card translated on pointercancel.
+      if (event.pointerType === "touch" && event.target instanceof Element &&
+          event.target.closest("[data-content][tabindex]")) {
+        event.stopPropagation();
+        return;
+      }
       if (closePointer === null && event.target instanceof Element && event.target.closest("[data-close-button]")) {
         closePointer = event.pointerId;
       }
