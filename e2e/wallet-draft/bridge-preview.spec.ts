@@ -78,3 +78,44 @@ test("bridge fees take nothing from the amount, both ways", async ({ page }) => 
   await expect(deducted).toHaveCount(0);
   await expect(main.getByRole("button", { name: "Send USDT" })).toHaveCount(0);
 });
+
+for (const theme of ["light", "dark"]) {
+  test(`closed Bridge coin keeps its ticker and full name at double text on a narrow phone in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket(/^wss?:/, () => {});
+    await page.goto("/wallet/bridge");
+    const main = page.getByRole("main");
+    const coin = main.getByRole("combobox", { name: "Coin", exact: true });
+    await expect(coin).toBeVisible();
+    await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    await page.evaluate(() => document.fonts.ready);
+    await coin.focus();
+    await expect(coin).toBeFocused();
+    await expect(coin).toHaveValue("usdt");
+    await expect(coin.getByRole("option", { selected: true })).toHaveText("USDT - Tether USD");
+    const view = await coin.evaluate((el: HTMLSelectElement) => {
+      const option = el.selectedOptions[0].text;
+      const copy = Array.from(el.closest("label")!.querySelectorAll("span")).find(node =>
+        node.textContent === option && !node.contains(el) && node.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+      if (!copy) {
+        const style = getComputedStyle(el);
+        const context = document.createElement("canvas").getContext("2d")!;
+        context.font = style.fontWeight + " " + style.fontSize + " " + style.fontFamily;
+        return { required: context.measureText(option).width, available: el.clientWidth -
+          parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) };
+      }
+      const range = document.createRange();
+      range.selectNodeContents(copy);
+      const label = copy.getBoundingClientRect();
+      return { required: Math.max(...Array.from(range.getClientRects(), r => r.width)),
+        available: Math.min(label.width, innerWidth - label.left) };
+    });
+    expect.soft(view.required, "full selected name fits without opening the list").toBeLessThanOrEqual(view.available + 1);
+    await page.keyboard.press("Tab");
+    await expect(main.getByRole("textbox", { name: "Amount" })).toBeFocused();
+    await expect(main.getByRole("status").filter({ hasText: "Sending is turned off." })).toBeVisible();
+  });
+}
