@@ -541,7 +541,7 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
       {direction === "to-funding" && <p role="note" className="text-xs text-muted">{S.collect}</p>}
       {direction === "to-funding" && <p role="note" className="text-xs text-muted">
         {S.collectFallback}{" "}
-        {sendToWallet && <Link to={historyLink(HISTORY_TAB.withdrawals)} className="flex items-center min-h-[44px] text-text underline trade-focus font-semibold">{TERMS.history}</Link>}
+        {sendToWallet && <Link to={historyLink(HISTORY_TAB.withdrawals)} className="flex items-center min-h-[44px] mt-1 text-text underline trade-focus font-semibold">{TERMS.history}</Link>}
       </p>}
       {unclearSend && unclear.asked && <div>
         <p role="alert" id={amountId + "-unclear"} className="text-sm">{S.checkFirst}</p>
@@ -571,7 +571,7 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
         <span>
           {/* The sentence that stops someone thinking this is an exit. */}
           {sendToWallet ? S.order : M.sameNetwork(CHAIN.name)}{" "}
-          <Link to={WALLET.bridge} state={suggested && draft && draft.assetId === row?.id ? { addFunds: draft } : undefined} className="flex items-center min-h-[44px] text-text underline trade-focus font-semibold">
+          <Link to={WALLET.bridge} state={suggested && draft && draft.assetId === row?.id ? { addFunds: draft } : undefined} className="flex items-center min-h-[44px] mt-1 text-text underline trade-focus font-semibold">
             {M.otherNetwork}
           </Link>
         </span>

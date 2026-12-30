@@ -93,13 +93,10 @@ function DepositChoices() {
             {T.addressUnknown}
           </p>
         )}
-        <p className="text-xs text-muted">
-          {T.afterArrival}{" "}
-          <Link to={toTrading} state={state} className="text-text underline trade-focus font-semibold">
-            {T.toTrading}
-          </Link>
-          .
-        </p>
+        <p className="text-xs text-muted">{T.afterArrival}</p>
+        <Link to={toTrading} state={state} className="inline-flex items-center self-start min-h-[44px] text-xs text-text underline trade-focus font-semibold">
+          {T.toTrading}
+        </Link>
       </Card>
       <p className="text-xs text-muted">{T.notTrade}</p>
     </div>
