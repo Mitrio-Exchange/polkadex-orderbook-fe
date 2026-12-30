@@ -35,7 +35,7 @@ for (const hasTouch of [false, true]) test.describe(hasTouch ? "touch" : "mouse"
 for (const theme of ["dark", "light"]) {
   for (const touch of [true, false]) test.describe(`${theme} ${touch ? "touch" : "keyboard"}`, () => {
     test.use({ hasTouch: touch, reducedMotion: "reduce" });
-    test("Simple price recovery preserves the amount and focus", async ({ page }) => {
+    for (const side of [T.buy, T.sell]) test(`Simple price recovery preserves the amount and focus on ${side}`, async ({ page }) => {
       const width = touch ? 320 : 1280;
       await page.setViewportSize({ width, height: 720 });
       await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
@@ -56,7 +56,7 @@ for (const theme of ["dark", "light"]) {
       if (touch) await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
       const main = page.getByRole("main");
       const field = main.getByRole("textbox").first();
-      const tab = main.getByRole("tab", { name: touch ? T.sell : T.buy, exact: true });
+      const tab = main.getByRole("tab", { name: side, exact: true });
       if (touch) await tab.tap();
       else await tab.press("Enter");
       await field.fill("30");
