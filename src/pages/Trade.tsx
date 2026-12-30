@@ -19,7 +19,7 @@ import { useSettingsProvider } from "@orderbook/core/providers/public/settings";
 import { useProfile } from "@orderbook/core/providers/user/profile";
 
 import { Card, Segmented, Button, Input, Tabs, Spinner, cn } from "@/ui";
-import { stepped } from "@/lib/format";
+import { numberText } from "@orderbook/core/utils/orderbookService/venue/units";
 import { ListState } from "@/components/common/ListState";
 import { CancelOrderButton } from "@/components/trading/CancelOrderButton";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
@@ -524,6 +524,23 @@ function Chart({ market }: { market: any }) {
   return <PriceChart marketName={market?.name} />;
 }
 
+// A market step is a minimum display precision, not permission to round
+// a reported fill. Only older trades lack the gateway's exact decimal.
+function recentTradeFigure(exact: string | null | undefined, legacy: unknown, places?: number) {
+  const value = exact !== undefined ? balanceText(exact)
+    : typeof legacy === "number" ? numberText(legacy)
+    : typeof legacy === "string" ? balanceText(legacy.trim()) : null;
+  const shown = displayHistoryDecimal(value, places);
+  if (shown.length <= 5) return shown;
+  // Leave separators with the digits before them. Inline break opportunities
+  // preserve selection and the accessible name without inserting spaces.
+  const parts = shown.match(/\d{1,3}[,.]?/g);
+  if (!parts || parts.join("") !== shown) return shown;
+  return parts.map((part, i) => (
+    <Fragment key={i}>{i > 0 && <wbr style={{ display: "inline" }} />}{part}</Fragment>
+  ));
+}
+
 function OrderbookPanel({
   market,
   id,
@@ -602,14 +619,10 @@ function OrderbookPanel({
               <div key={i} role="row" className="grid grid-cols-2 gap-2 px-[calc(0.75rem-2px)] py-1">
                 {/* No price_change is unknown, not a rise: neutral, like the ticker (3.4 U3). */}
                 <span role="cell" className={cn("mono", tradeToneClass(t.price_change))}>
-                  {t.priceText === undefined
-                    ? stepped(t.price ?? t[0], market?.quotePrecision)
-                    : displayHistoryDecimal(balanceText(t.priceText), market?.quotePrecision)}
+                  {recentTradeFigure(t.priceText, t.price ?? t[0], market?.quotePrecision)}
                 </span>
                 <span role="cell" className="text-right mono text-muted">
-                  {t.qtyText === undefined
-                    ? stepped(t.qty ?? t.amount ?? t[1], market?.basePrecision)
-                    : displayHistoryDecimal(balanceText(t.qtyText), market?.basePrecision)}
+                  {recentTradeFigure(t.qtyText, t.qty ?? t.amount ?? t[1], market?.basePrecision)}
                 </span>
               </div>
             ))}
