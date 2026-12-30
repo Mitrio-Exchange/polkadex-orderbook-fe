@@ -23,6 +23,20 @@ import { useTourFacts } from "@/lib/onboarding/useTourFacts";
 import { useProfile } from "@orderbook/core/providers/user/profile";
 import { favouriteLabel } from "@/lib/markets/favourites";
 
+// Keep each symbol on its own line when the pair cannot fit together.
+// Only split a symbol when it exceeds the entire available width.
+function pairName(label: string) {
+  const slash = label.indexOf("/");
+  if (slash <= 0 || slash === label.length - 1 || slash !== label.lastIndexOf("/")) return label;
+  const symbol = "inline-block max-w-full align-top break-all [text-wrap:balance] underline underline-offset-2";
+  return (
+    <>
+      <span className={symbol}>{label.slice(0, slash + 1)}</span>
+      <span className={symbol}>{label.slice(slash + 1)}</span>
+    </>
+  );
+}
+
 export function Markets() {
   const navigate = useNavigate();
   const { list, loading, isError, retryMarkets, tickersRead } = useMarkets();
@@ -181,10 +195,11 @@ export function Markets() {
                     </button>
                     <button
                       type="button"
+                      aria-label={label}
                       onClick={() => navigate(`/trading/${m.id}`)}
                       className="min-h-[44px] min-w-[44px] text-left text-text underline underline-offset-2"
                     >
-                      {label}
+                      {pairName(label)}
                     </button>
                   </span>
                   <span role="cell" data-label={DAY_FIGURES.last} className="text-right font-semibold mono [overflow-wrap:anywhere]">{tickerNumber(m.last)}</span>
