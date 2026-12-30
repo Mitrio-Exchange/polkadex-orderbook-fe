@@ -148,3 +148,55 @@ for (const theme of ["light", "dark"]) {
     });
   }
 }
+
+for (const [width, theme] of [[320, "light"], [1280, "dark"]] as const) {
+  test(`Advanced correction identifies the Sell side after returning to Amount at ${width}px in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await page.goto("/e2e/layout/index.html?connected&longTradeUnits&sizingBalance=long&text=200");
+    await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    if (width === 320) await main.getByRole("button", { name: SIMPLE_TRADE.sell, exact: true }).click();
+    await page.evaluate(() => document.fonts.ready);
+    const form = main.getByRole("group", { name: TERMINAL.sellForm, exact: true });
+    const price = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ"), exact: true });
+    const amount = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "WWWWWWWWWWWW"), exact: true });
+    await price.fill("3.00");
+    await amount.fill("0");
+    await expect(amount).toHaveAccessibleDescription(AMOUNT_INPUT.amount.zero);
+    await page.keyboard.press("Tab");
+    await expect(form.getByRole("button", { name: "25%", exact: true })).toBeFocused();
+    await amount.evaluate(el => {
+      const header = document.querySelector("header")!;
+      const edge = getComputedStyle(header).position === "sticky" ? header.getBoundingClientRect().bottom : 0;
+      window.scrollBy(0, el.getBoundingClientRect().top - edge - 2);
+    });
+    await page.keyboard.press("Shift+Tab");
+    await expect(amount).toBeFocused();
+    await expect(amount).toHaveAccessibleDescription(AMOUNT_INPUT.amount.zero);
+    // Accept the word in any readable part of this draft, including a
+    // heading or action that stays in view. An offscreen group name alone
+    // cannot help a sighted reader distinguish the two columns.
+    const readable = await form.evaluate(async (group, side) => {
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      const words = document.createTreeWalker(group, NodeFilter.SHOW_TEXT);
+      for (let node = words.nextNode(); node; node = words.nextNode()) {
+        const start = (node.textContent ?? "").indexOf(side);
+        const parent = node.parentElement;
+        if (start < 0 || !parent || !parent.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+        const range = document.createRange();
+        range.setStart(node, start);
+        range.setEnd(node, start + side.length);
+        const r = range.getBoundingClientRect();
+        if (r.width >= 12 && r.height >= 12 && [r.top + 1, r.bottom - 1].every(y =>
+          parent.contains(document.elementFromPoint(r.left + r.width / 2, y)))) return true;
+      }
+      return false;
+    }, SIMPLE_TRADE.sell);
+    expect.soft(readable, "Sell visible while correcting the focused amount").toBe(true);
+    await expect(amount).toHaveValue("0");
+    await expect(price).toHaveValue("3.00");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+}
