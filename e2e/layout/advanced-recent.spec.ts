@@ -149,3 +149,33 @@ for (const theme of ["light", "dark"]) {
     }
   }
 }
+
+for (const width of [320, 1280]) {
+  test(`Long Recent trades headings leave the last fill readable on resize at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 320 ? 568 : 720 });
+    await page.goto("/e2e/layout/index.html?advancedRecent&connected&text=200&longTradeUnits");
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    const table = main.getByRole("table", { name: TERMINAL.recentTrades });
+    const unit = table.getByRole("columnheader").last();
+    await expect(unit).toContainText("WWWWWWWWWWWW");
+    await page.evaluate(() => document.fonts.ready);
+    await table.focus();
+    for (const scale of [400, 100]) {
+      await page.evaluate(n => document.documentElement.style.fontSize = n + "%", scale);
+      await table.scrollIntoViewIfNeeded();
+      await page.keyboard.press("End");
+      await expect.poll(() => table.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThanOrEqual(1);
+      const size = table.getByRole("cell").last();
+      await expect(size).toHaveText("123,456,808.5");
+      await expect(size).toBeInViewport({ ratio: 0.99 });
+      const heading = (await unit.boundingBox())!;
+      expect.soft(heading.y + heading.height, "the unit must not cover the last size")
+        .toBeLessThanOrEqual((await size.boundingBox())!.y);
+      if (scale === 100) await expect(unit).toBeInViewport({ ratio: 0.99 });
+      await page.keyboard.press("Home");
+      await expect.poll(() => table.evaluate(el => el.scrollTop)).toBe(0);
+      await expect(table).toBeFocused();
+    }
+  });
+}
