@@ -95,6 +95,7 @@ for (const theme of ["light", "dark"]) {
     await coin.focus();
     await expect(coin).toBeFocused();
     await expect(coin).toHaveValue("usdt");
+    expect.soft((await coin.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await expect(coin.getByRole("option", { selected: true })).toHaveText("USDT - Tether USD");
     const view = await coin.evaluate((el: HTMLSelectElement) => {
       const option = el.selectedOptions[0].text;
@@ -156,6 +157,15 @@ test.describe("Bridge coin identity", () => {
             await expect(coin).toHaveValue(id);
             await expect(coin).toHaveAccessibleName("Coin");
             await expect(coin.getByRole("option", { selected: true })).toHaveText(name);
+            const edges = await coin.evaluate(el => {
+              if (document.activeElement !== el) return "inactive";
+              const box = el.getBoundingClientRect();
+              const hit = (y: number) => el.contains(document.elementFromPoint(box.x + box.width / 2, y));
+              return [hit(box.top + 1), hit(box.bottom - 1)];
+            });
+            if (edges !== "inactive") {
+              expect.soft(edges, `focused ${id} clear of navigation at ${size}%`).toEqual([true, true]);
+            }
             const view = await coin.evaluate((el: HTMLSelectElement) => {
               const box = el.getBoundingClientRect();
               const visible = Array.from(el.closest("label")!.querySelectorAll("span")).find(node =>
@@ -186,6 +196,18 @@ test.describe("Bridge coin identity", () => {
           await check("usdt", "USDT - Tether USD");
           await coin.selectOption("wsteth");
           await check("wsteth", "wstETH - Wrapped Staked Ether");
+          const words = await coin.evaluate(el => {
+            const node = el.closest("label")!.querySelector('span[aria-hidden="true"]')!.firstChild!;
+            const text = node.textContent!;
+            const range = document.createRange();
+            return text.split(" ").filter(word => {
+              const start = text.indexOf(word);
+              range.setStart(node, start);
+              range.setEnd(node, start + word.length);
+              return range.getClientRects().length > 1;
+            });
+          });
+          expect.soft(words, "keep the sample coin words together").toEqual([]);
           await coin.tap();
           await page.keyboard.press("Escape");
           await expect(coin).toBeFocused();
