@@ -2611,6 +2611,10 @@ test.describe("Advanced chart status during market notices", () => {
         await expect(notices.filter({ hasText: MARKET_SWITCH.failed })).toBeVisible();
       }
       const read = async (targets: typeof loading[]) => {
+        if (stacked) {
+          await close.hover();
+          await expect(notices.last()).toHaveAttribute("data-expanded", "true");
+        }
         await page.evaluate(async () => {
           await new Promise(requestAnimationFrame);
           await new Promise(requestAnimationFrame);
@@ -2628,8 +2632,9 @@ test.describe("Advanced chart status during market notices", () => {
       // A desktop reader can see the status alongside the order. Scroll
       // back to the interval controls on a single-column screen.
       await (width === 320 ? intervals : loading).evaluate(el => {
-        const top = Math.max(16, document.querySelector("header")!.getBoundingClientRect().bottom + 12);
-        window.scrollBy(0, el.getBoundingClientRect().top - top - (innerWidth >= 1024 ? 38 : 0));
+        // Leave room above the single loading line for the taller error.
+        const top = innerWidth >= 1024 ? document.querySelector("header")!.getBoundingClientRect().bottom + 92 : 8;
+        window.scrollBy(0, el.getBoundingClientRect().top - top);
       });
       await close.hover();
       await read(width === 320 ? [intervals, loading] : [loading]);
