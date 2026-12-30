@@ -186,3 +186,18 @@ it.each(["simple", "pro"])("uses the approved attention edge and readable recove
   expect(state.place).not.toHaveBeenCalled();
   expect(state.simple).not.toHaveBeenCalled();
 });
+
+it("keeps the first readiness check neutral before showing a failed read", async () => {
+  let fail!: (reason: Error) => void;
+  state.check.mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = reject; }));
+  await open();
+  const loading = await screen.findByText(T.loading);
+  expect.soft(loading).toHaveClass("text-muted");
+  expect(loading).not.toHaveClass("border-attention/45");
+  expect(screen.getByRole("button", { name: T.retry })).toBeDisabled();
+  fail(new Error("offline"));
+  const error = await screen.findByText(T.failed);
+  expect.soft(error).toHaveClass("text-text", "border-l-2", "border-attention/45");
+  expect(screen.getByRole("button", { name: T.retry })).toBeEnabled();
+  expect(state.unlock).not.toHaveBeenCalled();
+});
