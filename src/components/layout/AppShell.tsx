@@ -44,11 +44,13 @@ function useWarningSpace() {
     if (!region || !host) return;
     const header = region.parentElement?.querySelector(":scope > header");
     const bar = region.parentElement?.querySelector(":scope > nav");
-    const main = region.parentElement?.querySelector(":scope > main");
+    const main = region.parentElement?.querySelector<HTMLElement>(":scope > main");
+    let tradePointer: number | null = null;
     let closePointer: number | null = null;
     let releaseFrame = 0;
     const clear = () => {
       if (!host.hasAttribute("data-warning")) return;
+      main?.style.removeProperty("--book-notice-space");
       host.style.removeProperty("--notice-top");
       host.removeAttribute("data-warning");
       host.removeAttribute("data-advanced");
@@ -58,15 +60,16 @@ function useWarningSpace() {
     const first = () => host.querySelector('[data-sonner-toast][data-front="true"]');
     const place = () => {
       const front = first();
-      if (closePointer !== null || front?.getAttribute("data-removed") === "true") return;
+      if (tradePointer !== null || closePointer !== null || front?.getAttribute("data-removed") === "true") return;
       if (!front) return clear();
       const heading = main?.querySelector("[data-book-heading]");
       const recovery = main?.querySelector("[data-book-recovery]");
+      const trades = main?.querySelector("[data-recent-trades]");
       // Price and Amount have separate labels. Time in force and Expires
       // wrap their controls. Measure both kinds so a label can still be
       // tapped while a different field has focus.
       const fields = Array.from(main?.querySelectorAll("[data-side] label, [data-side] input.advanced-entry, [data-side] select") ?? []);
-      const editing = [heading, recovery, ...fields].some(node => {
+      const editing = [heading, recovery, trades, ...fields].some(node => {
         const rect = node?.getBoundingClientRect();
         return rect && rect.bottom > 0 && rect.top < window.innerHeight;
       });
@@ -102,6 +105,11 @@ function useWarningSpace() {
           notice.height = Math.max(notice.height, offset + height);
         }
       }
+      // In the single-column layout there may be no free strip between
+      // Retry, the read status and the order fields. Leave room for the
+      // expanded stack after Retry without moving the grouping controls.
+      if (recovery) main?.style.setProperty("--book-notice-space", Math.ceil(notice.height + 4) + "px");
+      else main?.style.removeProperty("--book-notice-space");
       const limit = bottom - notice.height - gap;
       const market = main?.querySelector(".trade-actions");
       const focus = document.activeElement;
@@ -118,6 +126,7 @@ function useWarningSpace() {
           ...Array.from(recovery?.querySelectorAll("p") ?? []),
           ...Array.from(main.querySelectorAll("[data-side] h2, .advanced-side")),
           ...fields,
+          ...Array.from(trades?.querySelectorAll("h2, p, button") ?? []),
           main.querySelector(`[aria-label="${CHART_COPY.interval}"]`),
           main.querySelector(".trade-actions + .trade-actions"),
         );
@@ -153,12 +162,22 @@ function useWarningSpace() {
         closePointer = event.pointerId;
       }
     };
+    // Do not add or collapse the reserved space under a pressed target.
+    const holdTrade = (event: PointerEvent) => {
+      if (tradePointer === null && event.target instanceof Element &&
+          event.target.closest("[data-side], [data-recent-trades], [data-book-recovery]")) {
+        tradePointer = event.pointerId;
+      }
+    };
     const release = (event: Event) => {
-      if (closePointer === null || ("pointerId" in event && event.pointerId !== closePointer)) return;
-      closePointer = null;
+      if (closePointer === null && tradePointer === null) return;
+      if (!("pointerId" in event) || event.pointerId === closePointer) closePointer = null;
+      if (!("pointerId" in event) || event.pointerId === tradePointer) tradePointer = null;
+      if (closePointer !== null || tradePointer !== null) return;
       if (event.type === "pointerup") releaseFrame = requestAnimationFrame(place);
       else place();
     };
+    main?.addEventListener("pointerdown", holdTrade, true);
     host.addEventListener("pointerdown", hold, true);
     window.addEventListener("pointerup", release, true);
     window.addEventListener("pointercancel", release, true);
@@ -170,6 +189,7 @@ function useWarningSpace() {
     return () => {
       sizes?.disconnect();
       messages.disconnect();
+      main?.removeEventListener("pointerdown", holdTrade, true);
       host.removeEventListener("pointerdown", hold, true);
       window.removeEventListener("pointerup", release, true);
       window.removeEventListener("pointercancel", release, true);

@@ -568,8 +568,10 @@ function OrderbookPanel({
       </div>
       {multiple === 1 ? <BookRows market={market} asks={asks} bids={bids} pick={onPickPrice} /> :
         <GroupedBook key={multiple} selector={grouping} market={market} multiple={multiple} pick={onPickPrice} />}
-      <section aria-labelledby={tradesHeading} className="border-t border-border">
-        <h2 id={tradesHeading} ref={tradesTitle} tabIndex={-1} className="px-3 py-2 text-xs font-semibold text-muted">{TERMINAL.recentTrades}</h2>
+      <section data-recent-trades aria-labelledby={tradesHeading} className="border-t border-border">
+        {/* The notice starts 16px below the viewport edge. Leave another
+            4px beyond its reserved space when navigating to the heading. */}
+        <h2 id={tradesHeading} ref={tradesTitle} tabIndex={-1} className="max-lg:scroll-mt-[calc(var(--book-notice-space,0px)+20px)] px-3 py-2 text-xs font-semibold text-muted">{TERMINAL.recentTrades}</h2>
         {isPaused ? (
           <p id={tradesWarning} role="status" className="px-3 pb-2 text-sm">{trades.length ? TERMINAL.tradesPausedCached : TERMINAL.tradesPaused}</p>
         ) : isError ? (
@@ -655,7 +657,7 @@ function GroupedBook({ market, multiple, pick, selector }: {
       }}
     >
       {loading || unavailable ? (
-        <div data-book-recovery className="px-3 py-[12px] text-sm [overflow-wrap:anywhere]">
+        <div data-book-recovery className="max-lg:mb-[var(--book-notice-space,0px)] px-3 py-[12px] text-sm [overflow-wrap:anywhere]">
           {loading ? <p role="status">{TERMINAL.deepLoading}</p> : <p role="alert">{TERMINAL.deepError}</p>}
           <p className="mt-1 text-muted" id={hint}>{TERMINAL.deepHint}</p>
           {(!loading || offeredRetry.current) && (
