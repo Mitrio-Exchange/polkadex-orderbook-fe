@@ -103,7 +103,8 @@ for (const theme of ["light", "dark"]) {
         await expect(selected).toBeVisible();
         await expect(main.getByText(status === "loading" ? device.loading :
           status === "ready" ? device.noCaps : device.failed)).toBeVisible();
-        await expect(main.getByText(name, { exact: true })).toBeVisible();
+        await expect(selected.locator("..")).toBeVisible();
+        await expect(selected.locator("..")).toHaveText(name + device.selected);
         await page.evaluate(() => document.fonts.ready);
         for (const size of [100, 200, 400]) {
           await page.evaluate(percent => document.documentElement.style.setProperty("font-size", percent + "%", "important"), size);
