@@ -40,3 +40,40 @@ test("checks a local backup file while the network is still connecting", async (
   await expect.soft(start).toBeFocused({ timeout: 600 });
   expect.soft((await start.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });
+
+for (const theme of ["light", "dark"]) {
+  for (const width of [320, 375]) {
+    test(`This device scales the restore action at ${width}px in ${theme} while connecting`, async ({ page }) => {
+      await page.addInitScript(({ key, theme }) => {
+        localStorage.setItem("nova-theme", theme);
+        localStorage.setItem(key, JSON.stringify({
+          mainAddress: "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY", tradeAddress: "",
+        }));
+      }, { key: savedAccountKey, theme });
+      await page.routeWebSocket(/^wss?:/, () => {});
+      await page.route("https://**/*", route => route.abort());
+      await page.setViewportSize({ width, height: 720 });
+      await page.goto("/wallet/accounts");
+      const main = page.getByRole("main");
+      const start = main.getByRole("button", { name: copy.restore, exact: true });
+      await expect(start).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const fontSize = () => start.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+      const baseline = await fontSize();
+      expect(baseline).toBeGreaterThanOrEqual(13);
+      await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+      await start.focus();
+      await expect(start).toBeFocused();
+      expect.soft(await fontSize(), "double the restore label").toBeGreaterThanOrEqual(baseline * 2);
+      const box = (await start.boundingBox())!;
+      expect.soft(box.x).toBeGreaterThanOrEqual(0);
+      expect.soft(box.x + box.width).toBeLessThanOrEqual(width);
+      expect.soft(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      expect.soft(await start.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      await page.keyboard.press("Enter");
+      await expect(main.getByLabel(copy.restoreFile, { exact: true })).toBeFocused();
+      await main.getByRole("button", { name: copy.fileCancel, exact: true }).press("Enter");
+      await expect(start).toBeFocused();
+    });
+  }
+}
