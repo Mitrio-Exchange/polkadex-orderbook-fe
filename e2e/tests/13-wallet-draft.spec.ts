@@ -2956,7 +2956,9 @@ test.describe("Advanced market messages scale through dismissal and recovery", (
     await expect(page.getByRole("dialog")).toBeVisible();
   });
 
-  test("a second market failure cannot replace Close under a pressed pointer", async ({ page }) => {
+  for (const width of [320, 1280]) test(`a second market failure cannot replace Close under a pressed pointer at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 640 });
+    await page.evaluate(() => new Promise(requestAnimationFrame));
     const messages = page.locator('[data-sonner-toast][data-removed="false"]');
     const chart = messages.filter({ hasText: CHART_COPY.unsupported });
     const close = chart.locator("[data-close-button]");
@@ -2966,6 +2968,10 @@ test.describe("Advanced market messages scale through dismissal and recovery", (
     for (let tick = 0; tick < 12 && await messages.count() === 1; tick++) await page.clock.runFor(1000);
     await expect(messages).toHaveCount(2);
     expect.soft(await close.boundingBox()).toEqual(before);
+    expect.soft(await close.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(box.left + 22, box.top + 22));
+    }), "the pressed Close remains on top").toBe(true);
     await page.mouse.up();
     await expect(chart).toHaveCount(0, { timeout: 1000 });
     await expect(messages).toHaveCount(1);
