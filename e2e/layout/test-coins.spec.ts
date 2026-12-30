@@ -320,3 +320,67 @@ for (const theme of ["light", "dark"]) {
     });
   }
 }
+
+test.describe("Test coins destination touch", () => {
+  test.use({ hasTouch: true });
+  for (const theme of ["dark", "light"]) {
+    test(`Test coins destination touch and resize in ${theme}`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 720 });
+      const wallet = "5" + "A".repeat(47);
+      const first = "0x" + "aB13".repeat(10);
+      const second = "0x" + "07Bc".repeat(10);
+      let logged = false;
+      let requests = 0;
+      page.on("console", message => {
+        if ([wallet, first, second].some(value => message.text().includes(value))) logged = true;
+      });
+      await page.route("**/faucet-api/**", route => {
+        requests++;
+        return route.abort();
+      });
+      await page.goto("/e2e/layout/index.html?testCoins&addFunds&text=200");
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      const main = page.getByRole("main");
+      const network = main.getByRole("combobox", { name: FAUCET.network });
+      const coin = main.getByRole("combobox", { name: FAUCET.coin });
+      const address = main.getByRole("textbox");
+      const review = main.locator("[data-full-address]");
+      const check = async (expected: string) => {
+        await expect.poll(() => review.evaluateAll((nodes, value) =>
+          nodes.length === 1 && nodes[0].textContent === value &&
+          nodes[0].checkVisibility({ checkOpacity: true }) &&
+          nodes[0].scrollWidth <= nodes[0].clientWidth + 1, expected), { timeout: 1200 }).toBe(true);
+      };
+      await page.evaluate(() => document.fonts.ready);
+      await check(wallet);
+      await expect(address).toHaveAccessibleDescription(FAUCET.walletHint);
+      await network.selectOption("sepolia");
+      await expect(review).toHaveCount(0);
+      await coin.selectOption("USDC");
+      await address.tap();
+      await address.fill(first);
+      await check(first);
+      await address.fill(second);
+      await check(second);
+      await expect(address).toBeFocused();
+      await page.keyboard.press("Tab");
+      const request = main.getByRole("button", { name: FAUCET.request });
+      await expect(request).toBeFocused();
+      await check(second);
+      await page.evaluate(() => document.documentElement.style.fontSize = "100%");
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await expect.poll(() => address.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await expect(review).toHaveCount(0);
+      await page.evaluate(() => document.documentElement.style.fontSize = "200%");
+      await check(second);
+      await expect(request).toBeFocused();
+      await address.tap();
+      await address.fill("");
+      await expect(review).toHaveCount(0);
+      await network.selectOption("polkadex");
+      await check(wallet);
+      expect(requests).toBe(0);
+      expect(logged).toBe(false);
+    });
+  }
+});
