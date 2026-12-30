@@ -236,7 +236,8 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
   const label = RESOLUTIONS.find((r) => r.value === resolution)?.label ?? resolution;
 
   return (
-    <Card className="relative min-h-[340px] overflow-hidden flex flex-col">
+    <Card data-price-chart={view.state === "ready" && error ? "ready-" + error : error ?? view.state}
+      className="relative min-h-[340px] overflow-hidden flex flex-col">
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-border">
         <div role="group" aria-label={CHART_COPY.interval} className="flex flex-wrap gap-1">
           {RESOLUTIONS.map((r) => (
@@ -262,7 +263,7 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
       </div>
 
       {view.state === "ready" && firstPrice && (
-        <div className="flex flex-wrap gap-x-2 px-3 py-1 text-xs text-muted">
+        <div data-chart-coverage className="flex flex-wrap gap-x-2 px-3 py-1 text-xs text-muted">
           <span>{TRADE_VIEW.firstPrice}</span>
           <time dateTime={firstPrice}>{firstPrice.slice(0, 19).replace("T", " ")}</time>
           {candleRows.length > bars.length && <span>{TRADE_VIEW.gaps}</span>}
@@ -286,7 +287,7 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
             ) : view.state === "failed" && error === "busy" ? (
               <p key="busy" role="alert" className="text-sm text-muted">{CHART_COPY.busy}</p>
             ) : view.state === "failed" ? (
-              <div key="retry" ref={trackRetry} className="flex flex-col items-center gap-3">
+              <div key="retry" data-chart-retry ref={trackRetry} className="flex flex-col items-center gap-2">
                 <p id={errorId} role="alert" className="text-sm text-muted">{CHART_COPY.failed}</p>
                 <Button aria-describedby={errorId} className="min-h-[44px] min-w-[44px]" variant="secondary" size="sm" onClick={() => {
                   selectedInterval.current?.focus();

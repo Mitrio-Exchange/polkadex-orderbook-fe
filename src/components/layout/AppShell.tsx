@@ -73,7 +73,9 @@ function useWarningSpace() {
       const fields = Array.from(main?.querySelectorAll("[data-side] label, [data-side] input.advanced-entry, [data-side] select") ?? []);
       const sizing = Array.from(main?.querySelectorAll("[data-order-sizing]") ?? []);
       const help = Array.from(main?.querySelectorAll<HTMLElement>("[data-order-help]") ?? []);
-      const editing = [heading, recovery, trades, ...fields, ...help, ...sizing].some(node => {
+      const chart = main?.querySelector("[data-price-chart]");
+      const chartText = Array.from(chart?.querySelectorAll("[role=status], [role=alert], [data-chart-retry], [data-chart-coverage]") ?? []);
+      const editing = [heading, recovery, trades, ...fields, ...help, ...sizing, ...chartText].some(node => {
         const rect = node?.getBoundingClientRect();
         return rect && rect.bottom > 0 && rect.top < window.innerHeight;
       });
@@ -144,6 +146,7 @@ function useWarningSpace() {
           ...sizing,
           ...Array.from(trades?.querySelectorAll("h2, p, button") ?? []),
           main.querySelector(`[aria-label="${CHART_COPY.interval}"]`),
+          ...chartText,
           main.querySelector(".trade-actions + .trade-actions"),
         );
       }
@@ -168,6 +171,9 @@ function useWarningSpace() {
     };
     const messages = new MutationObserver(update);
     messages.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-front", "data-mounted", "data-visible", "data-removed"] });
+    // The chart can replace a single loading line with a taller retry
+    // panel without resizing the grid. Ignore redraws of the candles.
+    if (main) messages.observe(main, { subtree: true, attributeFilter: ["data-price-chart"] });
     const onFocus = () => {
       if (!host.contains(document.activeElement)) place();
     };
@@ -181,7 +187,7 @@ function useWarningSpace() {
     // Do not add or collapse the reserved space under a pressed target.
     const holdTrade = (event: PointerEvent) => {
       if (tradePointer === null && event.target instanceof Element &&
-          event.target.closest("[data-side], [data-recent-trades], [data-book-recovery]")) {
+          event.target.closest("[data-side], [data-recent-trades], [data-book-recovery], [data-price-chart]")) {
         tradePointer = event.pointerId;
       }
     };
