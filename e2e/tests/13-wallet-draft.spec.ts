@@ -2075,8 +2075,8 @@ for (const [width, theme] of [[320, "dark"], [375, "light"], [1280, "light"]] as
       const rect = el.getBoundingClientRect();
       return [rect.top + 2, rect.bottom - 2].every(y => el.contains(document.elementFromPoint(rect.left + 6, y)));
     };
-    const below = main.getByText("More bids below", { exact: true });
-    const above = main.getByText("More bids above", { exact: true });
+    const below = main.getByText("Scroll bids down", { exact: true });
+    const above = main.getByText("Scroll bids up", { exact: true });
     for (const key of ["Tab", "ArrowDown", "ArrowUp"]) {
       if (key !== "Tab") await page.keyboard.press(key);
       const current = key === "ArrowDown" ? second : best;
@@ -2086,10 +2086,10 @@ for (const [width, theme] of [[320, "dark"], [375, "light"], [1280, "light"]] as
         const cue = key === "ArrowDown" ? above : below;
         await expect.soft(cue).toBeInViewport({ ratio: 0.99, timeout: 500 });
         if (await cue.count()) expect.soft(await cue.evaluate(clear), key + " cue").toBe(true);
-      } else await expect(main.getByText(/More bids/)).toHaveCount(0);
+      } else await expect(main.getByText(/Scroll bids/)).toHaveCount(0);
     }
     await scale.evaluate(el => { el.textContent = ""; });
-    await expect(main.getByText(/More bids/)).toHaveCount(0);
+    await expect(main.getByText(/Scroll bids/)).toHaveCount(0);
     await expect(best).toBeFocused();
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });

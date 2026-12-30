@@ -207,8 +207,8 @@ for (const [width, theme] of [[320, "light"], [1280, "dark"]] as const) {
     await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
     const grouping = main.getByRole("combobox", { name: TERMINAL.grouping });
     const best = main.getByRole("button", { name: TERMINAL.useBid("100", "VQ"), exact: true });
-    const below = main.getByText(/more bids below/i);
-    const above = main.getByText(/more bids above/i);
+    const below = main.getByText(/scroll bids down/i);
+    const above = main.getByText(/scroll bids up/i);
     for (const step of ["1", "10", "100"]) {
       if (step !== "1") {
         await grouping.selectOption(step);
@@ -225,7 +225,7 @@ for (const [width, theme] of [[320, "light"], [1280, "dark"]] as const) {
       await expect.soft(below, step + "x hides a bid or range below the best bid").toBeVisible({ timeout: 500 });
       await expect.soft(below).toBeInViewport({ ratio: 0.99, timeout: 500 });
       await expect(above).toHaveCount(0);
-      await expect(main.getByText(/more asks (above|below)/i)).toHaveCount(0);
+      await expect(main.getByText(/scroll asks (up|down)/i)).toHaveCount(0);
       await next.scrollIntoViewIfNeeded();
       await expect(next).toBeInViewport();
       await expect.soft(above, step + "x now hides the top of the best bid").toBeVisible({ timeout: 500 });
@@ -266,8 +266,8 @@ for (const [width, theme, text] of [[320, "dark", 100], [320, "light", 200], [12
         return r.height >= 44 && r.top >= list.top - 1 && r.bottom <= list.bottom + 1;
       })).toBe(true);
     }
-    const asksAbove = main.getByText("More asks above", { exact: true });
-    const bidsBelow = main.getByText("More bids below", { exact: true });
+    const asksAbove = main.getByText("Scroll asks up", { exact: true });
+    const bidsBelow = main.getByText("Scroll bids down", { exact: true });
     await expect.soft(asksAbove).toBeVisible({ timeout: 500 });
     await expect.soft(bidsBelow).toBeVisible({ timeout: 500 });
     await ask.focus();
@@ -275,22 +275,22 @@ for (const [width, theme, text] of [[320, "dark", 100], [320, "light", 200], [12
     const lastAsk = main.getByRole("button", { name: TERMINAL.useAsk("320", "VQ"), exact: true });
     await expect(lastAsk).toBeFocused();
     await expect(lastAsk).toBeInViewport();
-    await expect.soft(main.getByText("More asks below", { exact: true })).toBeInViewport({ ratio: 0.99, timeout: 500 });
-    await expect.soft(main.getByText("More asks below", { exact: true })).toBeVisible({ timeout: 500 });
+    await expect.soft(main.getByText("Scroll asks down", { exact: true })).toBeInViewport({ ratio: 0.99, timeout: 500 });
+    await expect.soft(main.getByText("Scroll asks down", { exact: true })).toBeVisible({ timeout: 500 });
     await expect(asksAbove).toHaveCount(0);
     await expect(price).toHaveValue("17");
     await page.keyboard.press("Enter");
     await expect(price).toHaveValue("320");
     const lastBid = main.getByRole("button", { name: TERMINAL.useBid("10", "VQ"), exact: true });
     await lastBid.click();
-    await expect.soft(main.getByText("More bids above", { exact: true })).toBeVisible({ timeout: 500 });
+    await expect.soft(main.getByText("Scroll bids up", { exact: true })).toBeVisible({ timeout: 500 });
     await expect(bidsBelow).toHaveCount(0);
-    await expect.soft(main.getByText("More bids above", { exact: true })).toBeInViewport({ ratio: 0.99, timeout: 500 });
+    await expect.soft(main.getByText("Scroll bids up", { exact: true })).toBeInViewport({ ratio: 0.99, timeout: 500 });
     await expect(price).toHaveValue("10");
     await group.selectOption("100");
     await main.getByRole("button", { name: SHELL.tryAgain, exact: true }).click();
     await expect(main.getByRole("group", { name: TERMINAL.bidsBelow("100", "VQ") })).toBeVisible();
-    await expect(main.getByText(/More (asks|bids)/)).toHaveCount(0);
+    await expect(main.getByText(/Scroll (asks|bids)/)).toHaveCount(0);
     await expect(amount).toHaveValue("2");
     await expect(price).toHaveValue("10");
     await expect(page.getByRole("dialog")).toHaveCount(0);

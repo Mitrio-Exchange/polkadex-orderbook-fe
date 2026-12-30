@@ -232,9 +232,24 @@ describe("overflow at the edges of the price list", () => {
     vi.unstubAllGlobals();
   });
 
+  it.each(["up", "down"] as const)("describes a single clipped %s size without implying another order", tone => {
+    vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(264);
+    vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(360);
+    const size = "9007199254740993.000000000000000001";
+    const side = tone === "up" ? "bids" : "asks";
+    render(<OrderbookSide rows={[["100", size]]} tone={tone} onPick={vi.fn()} />);
+    const row = screen.getByRole("button");
+    expect(row).toHaveAccessibleDescription("Size 9,007,199,254,740,993.000000000000000001");
+    expect.soft(screen.queryByText(/more (bids|asks)/i)).toBeNull();
+    expect(screen.getByText(`Scroll ${side} ${tone === "up" ? "down" : "up"}`)).toBeVisible();
+    fireEvent.scroll(row.closest(".overflow-y-auto")!, { target: { scrollTop: tone === "up" ? 96 : -96 } });
+    expect(screen.getByText(`Scroll ${side} ${tone === "up" ? "up" : "down"}`)).toBeVisible();
+    expect(screen.queryByText(/more (bids|asks)/i)).toBeNull();
+  });
+
   it.each([
-    ["up", "bids", 1, "below", "above"],
-    ["down", "asks", -1, "above", "below"],
+    ["up", "bids", 1, "down", "up"],
+    ["down", "asks", -1, "up", "down"],
   ] as const)("shows the hidden side of %s on scroll, resize and refreshed rows", (tone, side, sign, near, far) => {
     let content = 528;
     let height = 264;
@@ -252,7 +267,7 @@ describe("overflow at the edges of the price list", () => {
     const { rerender, unmount } = render(<OrderbookSide rows={BIDS} tone={tone} onPick={onPick} />);
     const row = screen.getAllByRole("button")[0];
     const list = row.closest(".overflow-y-auto")!;
-    const cue = screen.getByText(`More ${side} ${near}`);
+    const cue = screen.getByText(`Scroll ${side} ${near}`);
     expect(cue).toBeVisible();
     expect(cue.closest('[aria-live="polite"]')).not.toBeNull();
     expect(list.contains(cue)).toBe(false);
@@ -261,13 +276,13 @@ describe("overflow at the edges of the price list", () => {
 
     const scroll = (distance: number) => fireEvent.scroll(list, { target: { scrollTop: sign * distance } });
     scroll(-12);
-    expect(cue).toHaveTextContent(`More ${side} ${near}`);
+    expect(cue).toHaveTextContent(`Scroll ${side} ${near}`);
     scroll(60);
-    expect(cue).toHaveTextContent(`More ${side} both ways`);
+    expect(cue).toHaveTextContent(`Scroll ${side} both ways`);
     scroll(263.75);
-    expect(cue).toHaveTextContent(`More ${side} ${far}`);
+    expect(cue).toHaveTextContent(`Scroll ${side} ${far}`);
     scroll(280);
-    expect(cue).toHaveTextContent(`More ${side} ${far}`);
+    expect(cue).toHaveTextContent(`Scroll ${side} ${far}`);
     height = 528;
     act(notify);
     // Keep the live region mounted and accessible so subsequent content
@@ -275,16 +290,16 @@ describe("overflow at the edges of the price list", () => {
     expect(cue).toBeInTheDocument();
     expect(cue).toBeEmptyDOMElement();
     expect(cue).not.toHaveClass("empty:hidden");
-    expect(screen.queryByText(/More (asks|bids)/)).toBeNull();
+    expect(screen.queryByText(/Scroll (asks|bids)/)).toBeNull();
     height = 264;
     list.scrollTop = 0;
     act(notify);
-    expect(screen.getByText(`More ${side} ${near}`)).toBeVisible();
+    expect(screen.getByText(`Scroll ${side} ${near}`)).toBeVisible();
 
     content = 88;
     rerender(<OrderbookSide rows={[["2", "1"], ["1", "1"]]} tone={tone} onPick={onPick} />);
     act(notify);
-    expect(screen.queryByText(/More (asks|bids)/)).toBeNull();
+    expect(screen.queryByText(/Scroll (asks|bids)/)).toBeNull();
     expect(onPick).not.toHaveBeenCalled();
     unmount();
     expect(disconnect).toHaveBeenCalled();
