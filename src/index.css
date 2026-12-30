@@ -286,14 +286,46 @@ body {
   padding-bottom: calc(16px + env(safe-area-inset-bottom));
 }
 .simple-result {
+  --cue-space: 0px;
   container-type: inline-size;
   max-height: calc(100dvh - 34px - env(safe-area-inset-bottom));
   /* Keep links clear of Done when the browser scrolls to keyboard focus. */
-  scroll-padding-block: 6px calc(1.25rem + 48px);
+  scroll-padding-block: 6px calc(1.25rem + 48px + var(--cue-space));
+}
+/* Move 24px from the decorative mark to the scroll cue. This leaves the
+   space for text and the overall scroll extent unchanged. Keep the slot
+   at the end so hiding the arrow never moves the focused control. */
+.simple-result[data-overflow] {
+  --cue-space: 24px;
+}
+.simple-result[data-overflow] > .result-mark {
+  width: calc(min(3.5rem, 128px) - var(--cue-space));
+  font-size: min(1.5rem, 80px);
+}
+.simple-result > .result-footer {
+  padding-block: calc(8px + var(--cue-space)) 8px;
 }
 /* At very large text sizes keep the first sentence above Done.
    Use the available line width when the title fits only a few words. */
 @container (max-width: 7rem) {
+  /* A short sheet at very large text needs the full refusal and the
+     History instruction. Reuse Done's padding for the cue, including
+     when the content just fits, so measuring never changes overflow. */
+  .simple-result > .result-mark,
+  .simple-result[data-overflow] > .result-mark {
+    width: 64px;
+    font-size: 48px;
+  }
+  .simple-result > .result-footer {
+    padding-block: 24px 8px;
+  }
+  .simple-result .result-footer .primary-action {
+    min-height: 44px;
+    padding-block: 4px;
+  }
+  .simple-result > a {
+    line-height: 1.2;
+  }
   .simple-result > p:first-of-type {
     font-size: clamp(0.8125rem, 19cqi, 1.125rem);
     line-height: 1.15;

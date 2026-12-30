@@ -133,7 +133,8 @@ for (const theme of ["dark", "light"]) {
         const headline = reason === "traded" ? SIMPLE_TRADE.bought("1.9", "Unit", "4", "VQ")
           : reason === "lost" ? SIMPLE_TRADE.unknownResult : SIMPLE_TRADE.failedBuy;
         const cue = reason === "traded" ? headline.split("1.9")[0].trim() : headline.split(". ")[0] + ".";
-        const words = await dialog.getByText(headline, { exact: true }).evaluate((el, length) => {
+        const title = dialog.getByText(headline, { exact: true });
+        const words = await title.evaluate((el, length) => {
           const range = document.createRange();
           range.setStart(el.firstChild!, 0);
           range.setEnd(el.firstChild!, length);
@@ -166,16 +167,48 @@ for (const theme of ["dark", "light"]) {
         });
         expect.soft(bounds.margin, reason).toBeGreaterThanOrEqual(bounds.ring);
         expect.soft(await dialog.evaluate(el => el.scrollWidth - el.clientWidth), reason).toBeLessThanOrEqual(1);
+        const result = dialog.getByRole("status");
+        const more = dialog.locator("[data-result-more]");
+        const hasMore = await result.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop > 1);
+        if (hasMore) {
+          await expect.soft(more, reason + " has more guidance below").toBeInViewport({ ratio: 0.99, timeout: 500 });
+          if (await more.isVisible()) {
+            await expect(more).toHaveAttribute("aria-hidden", "true");
+            const box = (await more.boundingBox())!;
+            expect.soft(box.y, reason).toBeGreaterThanOrEqual(words.bottom - 1);
+            expect.soft(box.y + box.height, reason).toBeLessThanOrEqual((await done.boundingBox())!.y);
+          }
+        } else {
+          await expect.soft(more, reason + " fits").toBeHidden();
+        }
         if (size === 400) {
-          const result = dialog.getByRole("status");
+          expect.soft(hasMore, reason).toBe(true);
+          if (reason !== "lost") {
+            expect.soft(await title.evaluate(el => {
+              const range = document.createRange();
+              range.selectNodeContents(el);
+              return range.getBoundingClientRect().bottom;
+            }), reason + " complete outcome above cue").toBeLessThanOrEqual((await more.boundingBox())!.y);
+          }
           await page.keyboard.press("End");
           // Wait for native keyboard scrolling to finish before reversing it.
           await expect.poll(() => result.evaluate(el =>
             el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThanOrEqual(1);
+          await expect.soft(more, reason + " at the end").toBeHidden({ timeout: 500 });
+          if (reason === "lost") {
+            expect.soft(await title.evaluate((el, offset) => {
+              const range = document.createRange();
+              range.setStart(el.firstChild!, offset);
+              range.setEnd(el.firstChild!, el.textContent!.length);
+              return range.getBoundingClientRect().top;
+            }, cue.length + 1), "the whole History instruction still fits at the end")
+              .toBeGreaterThanOrEqual((await result.boundingBox())!.y - 1);
+          }
           await expect.soft(mark, reason).not.toBeInViewport({ timeout: 800 });
           await expect.soft(done, reason).toBeInViewport({ ratio: 0.99, timeout: 500 });
           await page.keyboard.press("Home");
           await expect.poll(() => result.evaluate(el => el.scrollTop)).toBe(0);
+          await expect.soft(more, reason + " after Home").toBeInViewport({ ratio: 0.99, timeout: 500 });
           await expect.soft(mark, reason).toBeInViewport({ ratio: 0.99, timeout: 800 });
         }
         for (const name of actions) {
@@ -196,4 +229,55 @@ for (const theme of ["dark", "light"]) {
       }
     });
   }
+}
+
+for (const theme of ["light", "dark"]) {
+  test(`Simple result guidance follows text changes and touch in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto("/e2e/layout/index.html?result=lost&text=100");
+    await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+    const dialog = page.getByRole("dialog");
+    const result = dialog.getByRole("status");
+    const done = dialog.getByRole("button", { name: SIMPLE_TRADE.done });
+    const history = dialog.getByRole("link", { name: SIMPLE_TRADE.viewHistory });
+    const more = result.locator("[data-result-more]");
+    await expect(dialog).toHaveCSS("opacity", "1");
+    await page.evaluate(() => document.fonts.ready);
+    const resize = (scale: number) => page.evaluate(n => {
+      document.documentElement.style.fontSize = n + "%";
+    }, scale);
+    const fits = async () => {
+      await expect(more).toBeHidden();
+      await expect(history).toBeInViewport({ ratio: 0.99 });
+      expect(await result.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+    };
+    await fits();
+    await resize(400);
+    await expect(done).toBeFocused();
+    await expect(more).toBeVisible({ timeout: 1500 });
+    await expect(more).toHaveAttribute("aria-hidden", "true");
+    const arrow = more.locator("svg");
+    await expect(arrow).toBeInViewport({ ratio: 0.99 });
+    const box = (await arrow.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(20);
+    expect(box.y + box.height).toBeLessThanOrEqual((await done.boundingBox())!.y - 4);
+    await resize(100);
+    await fits();
+    await resize(400);
+    await expect(more).toBeVisible();
+    const session = await page.context().newCDPSession(page);
+    for (let swipe = 0; swipe < 3 && await more.isVisible(); swipe++) {
+      await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 160, y: 360 }] });
+      for (const y of [320, 270, 220, 170, 120, 70]) {
+        await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 160, y }] });
+      }
+      await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    }
+    await expect(more).toBeHidden({ timeout: 2000 });
+    await expect.poll(() => result.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThanOrEqual(1);
+    await expect(history).toBeInViewport({ ratio: 0.99 });
+    await history.tap({ trial: true });
+    await done.tap({ trial: true });
+    await expect(dialog.getByRole("button", { name: SIMPLE_TRADE.tryAgain })).toHaveCount(0);
+  });
 }
