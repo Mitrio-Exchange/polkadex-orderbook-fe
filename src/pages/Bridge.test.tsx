@@ -405,6 +405,7 @@ it("links the disabled bridge maximum to its fee reason until the direction chan
   // The previous source controls disappear while the next balance loads.
   const outboundMax = screen.getByRole("button", { name: "Max" });
   expect(outboundMax).toBeEnabled();
+  expect.soft(outboundMax).toHaveClass("text-text", "underline", "trade-focus");
   expect(outboundMax).not.toHaveAccessibleDescription(/Max is off/i);
   expect(amount).not.toHaveAccessibleDescription(/Max is off/i);
   outboundMax.focus();

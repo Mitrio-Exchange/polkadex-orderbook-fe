@@ -24,3 +24,11 @@ it.each([
   expect(screen.getAllByRole("status").map(e => e.textContent)).toContain(said);
   expect(screen.queryByText(other)).not.toBeInTheDocument();
 });
+
+it("keeps both routes out of an uncertain transfer identifiable without colour", () => {
+  show({ state: "unknown", hash: "0x1" });
+  expect(screen.getByText(T.noRepeat)).toBeVisible();
+  for (const name of [T.funds, T.activity]) {
+    expect.soft(screen.getByRole("link", { name })).toHaveClass("text-text", "underline", "trade-focus");
+  }
+});

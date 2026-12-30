@@ -1277,6 +1277,7 @@ describe("collection evidence in Sends to wallet", () => {
     await userEvent.click(button());
     const link = await screen.findByRole("link", { name: "View network record" });
     expect(link).toHaveAttribute("href", `/wallet/activity/record/${healthFixture.data._metadata.genesisHash}/0/VenueSettlement/withdrawal/4826/12-0`);
+    expect.soft(link).toHaveClass("text-text", "underline", "trade-focus");
   });
   it("checks only the chosen collected row and displays its dated collection record with exact units", async () => {
     const calls = serve([{ data: { ...healthFixture.data, venueWithdrawals: { ...withdrawalFixture.data.venueWithdrawals,

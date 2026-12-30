@@ -333,11 +333,20 @@ describe("canonical Send to wallet", () => {
     expect(input).toHaveAccessibleDescription(/50 Unit/);
     expect(input).not.toHaveAccessibleDescription(expect.stringContaining(ADD_FUNDS.needsDevice));
     expect(screen.getByRole("link", { name: DEVICE_ACCESS.setup })).toHaveClass("min-h-[44px]");
+    expect.soft(screen.getByRole("link", { name: DEVICE_ACCESS.setup })).toHaveClass("text-text", "underline", "trade-focus");
   });
 
   it.each([TERMS.history, M.otherNetwork])("gives the %s link a touch target", name => {
     render("/wallet/send");
     expect(screen.getByRole("link", { name })).toHaveClass("min-h-[44px]");
+    expect.soft(screen.getByRole("link", { name })).toHaveClass("text-text", "underline", "trade-focus");
+  });
+
+  it.each(["/wallet/send", "/wallet/transfer?direction=to-trading"])("marks network guidance in blue at %s", path => {
+    render(path);
+    const route = screen.getByRole("link", { name: M.otherNetwork });
+    expect(route.parentElement?.previousElementSibling).toHaveClass("text-info");
+    expect(route).toHaveAttribute("href", WALLET.bridge);
   });
 
   it("names the amount independently of Max and describes the available balance", () => {
@@ -682,6 +691,7 @@ it("gives saved send History a touch target without moving focus on entry", () =
   const region = screen.getByRole("region", { name: SEND_TO_WALLET.saved });
   expect(region).not.toHaveFocus();
   expect(within(region).getByRole("link")).toHaveClass("min-h-[44px]");
+  expect.soft(within(region).getByRole("link")).toHaveClass("text-text", "underline", "trade-focus");
 });
 
 it("moves keyboard focus from a successful retry to the recovered sends", async () => {

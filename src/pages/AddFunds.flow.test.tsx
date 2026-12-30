@@ -476,6 +476,7 @@ describe("reloading the Simple funding tracker", () => {
     expect(await form.findByText(P.unknown)).toBeVisible();
     expect(form.getByText(hash)).toBeVisible();
     expect(form.getByRole("link", { name: P.activity })).toHaveClass("min-h-[44px]");
+    expect.soft(form.getByRole("link", { name: P.activity })).toHaveClass("text-text", "underline", "trade-focus");
     expect(form.getByRole("link", { name: P.activity })).toHaveAttribute("href", `#${historyLink(HISTORY_TAB.deposits)}`);
     expect(form.queryByText(P.applied)).toBeNull();
     expect(form.queryByRole("button", { name: M.confirm })).toBeNull();
