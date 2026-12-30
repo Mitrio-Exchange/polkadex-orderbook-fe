@@ -90,7 +90,7 @@ export function TourCard({
     <Card className="mb-4 p-[16px] md:p-5">
       <div className="flex items-center justify-between gap-[8px]">
         <div className="flex min-w-0 flex-wrap items-center gap-[8px] text-xs text-muted">
-          <span>{TOUR.step(completed + 1, total)}</span>
+          <span className="[text-wrap:balance]">{TOUR.step(completed + 1, total)}</span>
           <span className="flex min-w-0 gap-[4px]" aria-hidden>
             {Array.from({ length: total }).map((_, i) => (
               <span key={i} className={`h-[4px] w-[24px] rounded-full ${i < completed ? "bg-structure" : "bg-border"}`} />
@@ -99,7 +99,7 @@ export function TourCard({
         </div>
         {/* Allow the count to extend one line below Close, above the phone navigation. */}
         <button type="button" onClick={() => setDismissed(true)} aria-label={TOUR.close}
-          className={`${guideFocus} max-md:scroll-mb-[calc(40dvh+1rem+5px)] h-[44px] w-[44px] shrink-0 text-muted hover:text-text text-[min(1.125rem,36px)] leading-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-current`}>
+          className={`${guideFocus} max-md:scroll-mb-[calc(40dvh+1rem+5px)] h-[44px] w-[44px] shrink-0 text-muted hover:text-text text-[min(1.125rem,36px)] leading-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current`}>
           ×
         </button>
       </div>

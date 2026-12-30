@@ -164,3 +164,22 @@ it("keeps the step ahead of Close and lets the Markets title reflow when text gr
   expect(close).toHaveFocus();
   expect(state.open).not.toHaveBeenCalled();
 });
+
+it("balances the Markets heading and the guide count without changing their names or order", async () => {
+  render(page());
+  const heading = screen.getByRole("heading", { name: TERMS.markets, level: 1 });
+  const checkStep = () => {
+    const progress = screen.getByText(TOUR.step(1, 3));
+    expect.soft(progress).toHaveClass("[text-wrap:balance]");
+    expect(progress.compareDocumentPosition(button(TOUR.close)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(progress.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  };
+  checkStep();
+  await userEvent.click(button(TOUR.close));
+  expect.soft(heading.closest(".flex-1")).toHaveClass("[&_h1]:[text-wrap:balance]");
+  expect(heading).toHaveAccessibleName(TERMS.markets);
+  expect(connect()).toHaveFocus();
+  await userEvent.click(button(TOUR.show));
+  checkStep();
+  expect(state.open).not.toHaveBeenCalled();
+});

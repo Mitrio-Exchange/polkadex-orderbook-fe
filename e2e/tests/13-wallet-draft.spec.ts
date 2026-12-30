@@ -2994,3 +2994,89 @@ test.describe("Advanced market messages scale through dismissal and recovery", (
     await expect(messages).toContainText(MARKET_SWITCH.retryHint);
   });
 });
+
+for (const theme of ["light", "dark"]) {
+  for (const width of [320, 375, 768, 1280]) {
+    for (const size of [100, 200, 400]) {
+      test(`Markets keeps short headings and guide totals together in ${theme} at ${width}px and ${size}% text`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 720 });
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await page.route("https://**/*", route => route.abort());
+        await page.routeWebSocket("wss://**/*", socket => socket.close());
+        await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+        await page.goto("/markets");
+        await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+        const main = page.getByRole("main");
+        const heading = main.getByRole("heading", { level: 1, name: TERMS.markets, exact: true });
+        const progress = main.getByText(TOUR.step(1, 3), { exact: true });
+        const close = main.getByRole("button", { name: TOUR.close, exact: true });
+        const show = main.getByRole("button", { name: TOUR.show, exact: true });
+        const connect = main.getByRole("button", { name: TERMS.connectWallet, exact: true });
+        await expect(progress).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+
+        // Read rendered line breaks even when the text spans several elements.
+        const lines = (target: typeof heading) => target.evaluate(el => {
+          const rows = new Map<number, string>();
+          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          const range = document.createRange();
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            const text = node.textContent ?? "";
+            for (let i = 0; i < text.length; i++) {
+              if (/\s/.test(text[i])) continue;
+              range.setStart(node, i);
+              range.setEnd(node, i + 1);
+              const y = Math.round(range.getBoundingClientRect().top);
+              rows.set(y, (rows.get(y) ?? "") + text[i]);
+            }
+          }
+          return Array.from(rows.values());
+        });
+        const checkGuide = async () => {
+          await expect(progress).toBeVisible();
+          await connect.focus();
+          await page.keyboard.press("Shift+Tab");
+          await expect(close).toBeFocused();
+          const clear = await close.evaluate(async el => {
+            await new Promise(requestAnimationFrame);
+            const box = el.getBoundingClientRect();
+            const style = getComputedStyle(el);
+            const ring = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+            const header = document.querySelector("header")!;
+            const top = getComputedStyle(header).position === "sticky" ? header.getBoundingClientRect().bottom : 0;
+            return style.outlineStyle === "solid" && ring >= 4 && box.left >= ring && box.right + ring <= innerWidth &&
+              box.top - ring >= top && box.bottom + ring <= innerHeight &&
+              [box.top + 1, box.bottom - 1].every(y => el.contains(document.elementFromPoint(box.left + box.width / 2, y)));
+          });
+          expect.soft(clear, "Close has a clear keyboard focus outline").toBe(true);
+          const rows = await lines(progress);
+          expect.soft(rows.at(-1), "total stays with its context").toMatch(/of3$/);
+          const bounds = (await close.boundingBox())!;
+          expect.soft(Math.min(bounds.width, bounds.height)).toBeGreaterThanOrEqual(44);
+        };
+        await checkGuide();
+        await close.press("Enter");
+        await expect(progress).toHaveCount(0);
+        await expect(connect).toBeFocused();
+        await expect(heading).toBeVisible();
+        const title = await lines(heading);
+        expect.soft(title, "Markets fits on one line at the tested sizes").toEqual([TERMS.markets]);
+        expect.soft(await heading.evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
+            el.getBoundingClientRect().left >= 0 && el.getBoundingClientRect().right <= innerWidth)).toBe(true);
+        expect.soft(title, "no isolated letter in Markets").not.toContainEqual(expect.stringMatching(/^.$/));
+        expect.soft(await heading.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(20 * size / 100);
+        await show.press("Enter");
+        await expect(connect).toBeFocused();
+        await checkGuide();
+        expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await connect.press("Enter");
+        await expect(page.getByRole("dialog")).toHaveCount(1);
+        await expect(page.getByRole("dialog", { name: CONNECT_WALLET.title })).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(connect).toBeFocused();
+      });
+    }
+  }
+}
