@@ -52,6 +52,9 @@ const MARKET = {
 const state = vi.hoisted(() => ({
   connected: true,
   bookReady: true,
+  bookFailed: false,
+  emptyBook: false,
+  retryBook: vi.fn(),
   balances: [] as unknown[],
   mutateAsync: vi.fn(),
   issue: null as LocalDeviceProblem | null,
@@ -104,6 +107,9 @@ const open = () =>
 beforeEach(() => {
   state.connected = true;
   state.bookReady = true;
+  state.bookFailed = false;
+  state.emptyBook = false;
+  state.retryBook.mockReset();
   state.balanceState = "ready";
   state.balances = usdt(120);
   state.mutateAsync = vi.fn();
@@ -779,5 +785,49 @@ it.each(["stale", "loading", "failed"])("does not size Simple orders from a %s c
   expect(screen.getByText(status === "stale" ? "Your exchange balance is out of date." : T.balanceUnknown)).toBeVisible();
   for (const label of ["25%", "50%", "75%", "Max"]) expect(screen.getByRole("button", { name: label })).toBeDisabled();
   expect(screen.getByRole("textbox")).toHaveValue("");
+  expect(state.mutateAsync).not.toHaveBeenCalled();
+});
+
+it.each(["buy", "sell"])("separates failed %s prices from empty liquidity and retries without losing the draft", async side => {
+  const user = userEvent.setup();
+  const panel = open();
+  const redraw = () => panel.rerender(<MemoryRouter><Subject /></MemoryRouter>);
+  if (side === "sell") await user.click(screen.getByRole("tab", { name: T.sell }));
+  const field = screen.getByRole("textbox");
+  await user.type(field, "30");
+  const label = side === "buy" ? T.buyButton("PDEX") : T.sellButton("PDEX");
+  const review = screen.getByRole("button", { name: label });
+  expect(review).toHaveAttribute("aria-disabled", "false");
+  state.bookFailed = true;
+  redraw();
+  expect(field).toHaveFocus();
+  expect.soft(field).toHaveAccessibleDescription(/could not get current prices/i);
+  expect(field).toHaveAttribute("aria-invalid", "false");
+  expect.soft(review).toHaveAttribute("aria-disabled", "true");
+  expect.soft(screen.queryByText(/^about /i)).toBeNull();
+  const retry = screen.getByRole("button", { name: "Retry prices" });
+  expect(screen.getByText(/could not get current prices/i)).toHaveAttribute("role", "alert");
+  await user.click(review);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  retry.focus();
+  await user.keyboard("{Enter}");
+  expect(state.retryBook).toHaveBeenCalledOnce();
+  expect(field).toHaveFocus();
+  state.bookFailed = false;
+  state.bookReady = false;
+  redraw();
+  expect(screen.getByText(T.gettingPrices)).toHaveAttribute("role", "status");
+  state.bookReady = true;
+  state.emptyBook = true;
+  redraw();
+  const empty = side === "buy" ? T.nobodySelling("PDEX") : T.nobodyBuying("PDEX");
+  expect(screen.getByText(empty)).toHaveAttribute("role", "alert");
+  expect(review).toHaveAttribute("aria-disabled", "true");
+  state.emptyBook = false;
+  redraw();
+  expect(review).toHaveAttribute("aria-disabled", "false");
+  expect(field).toHaveValue("30");
+  expect(field).toHaveFocus();
+  expect(screen.queryByRole("dialog")).toBeNull();
   expect(state.mutateAsync).not.toHaveBeenCalled();
 });
