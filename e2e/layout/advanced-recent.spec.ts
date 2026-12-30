@@ -60,9 +60,9 @@ test("long units do not cover the last trade when text doubles on a phone", asyn
 
 for (const theme of ["light", "dark"]) {
   for (const width of [320, 1280]) {
-    for (const text of [100, 200]) {
+    for (const text of [100, 200, 400]) {
       test(`Advanced recent trade digits at ${width}px with ${text}% text in ${theme}`, async ({ page }) => {
-        await page.setViewportSize({ width, height: 720 });
+        await page.setViewportSize({ width, height: width === 320 && text === 400 ? 568 : 720 });
         await page.goto(`/e2e/layout/index.html?advancedRecent&connected&text=${text}`);
         await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
         const main = page.getByRole("main");
@@ -124,12 +124,18 @@ for (const theme of ["light", "dark"]) {
           await expect(table).toBeFocused();
           await expect(table).toHaveCSS("outline-width", "2px");
           await expect(table).toHaveCSS("outline-offset", "-2px");
+          await expect.soft(table).toBeInViewport({ ratio: 0.99, timeout: 500 });
+          const top = await table.evaluate(el => {
+            const box = el.getBoundingClientRect();
+            return el.contains(document.elementFromPoint(box.x + box.width / 2, box.top + 1));
+          });
+          expect.soft(top, "top of focus outline clear of the site header").toBe(true);
           const pair = table.getByRole("row").nth(key === "Home" ? 1 : 20).getByRole("cell");
           for (const i of [0, 1]) {
-            await expect(pair.nth(i)).toBeInViewport({ ratio: 0.99 });
+            await expect.soft(pair.nth(i)).toBeInViewport({ ratio: 0.99, timeout: 500 });
             const label = (await headings.nth(i).boundingBox())!;
             const box = (await pair.nth(i).boundingBox())!;
-            expect(box.y).toBeGreaterThanOrEqual(label.y + label.height - 1);
+            expect.soft(box.y).toBeGreaterThanOrEqual(label.y + label.height - 1);
             expect(Math.abs(box.x - label.x)).toBeLessThan(1);
           }
         }
