@@ -66,6 +66,7 @@ import { readOrderReadiness, assertOrderEntry, assertSendsOpen } from "./orderRe
 import { orderReadinessFresh } from "@/lib/trade/orderReadiness";
 import { readResultBalances } from "./resultBalances";
 import { readRecentPrices } from "./recentPrices";
+import { RECENT_PRICES } from "@/copy/recentPrices";
 import { readWaitingTrades } from "./waitingTrades";
 import { WAITING_TRADES_PAGE_LIMIT, WaitingTradesError } from "@/lib/trade/waitingTrades";
 import { ResultBalanceError } from "@/lib/trade/resultBalances";
@@ -1005,7 +1006,7 @@ export const createVenueService = (deps: {
       // Simple selects a market from this already-loaded catalogue. Do not
       // start an unbounded chain metadata read for a supplementary chart.
       const terms = loaded?.lookup.get(marketId)?.terms;
-      if (!terms) throw new VenueError({ kind: "invalid", message: "Choose a loaded market to read its prices." });
+      if (!terms) throw new VenueError({ kind: "invalid", message: RECENT_PRICES.missingMarket });
       return readRecentPrices(rest, terms, signal);
     },
     account,

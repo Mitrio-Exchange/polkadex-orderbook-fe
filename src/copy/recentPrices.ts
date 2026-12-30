@@ -1,3 +1,5 @@
+const refresh = "Check prices";
+
 export const RECENT_PRICES = {
   title: "Recent prices",
   chart: "Prices in trade order",
@@ -5,7 +7,8 @@ export const RECENT_PRICES = {
   failed: "We could not read recent prices. Try again.",
   empty: "The exchange returned no recent trades for this pair.",
   stale: "These prices are from an old check. We could not get fresh data yet.",
-  refresh: "Check prices",
+  refresh,
+  missingMarket: `Market details are unavailable. Select ${refresh} to try again.`,
   checking: "Checking prices...",
   limited: "Older trades may be missing. This view asks for up to 500 recent trades.",
   spacing: "Steps show trades, not time gaps.",

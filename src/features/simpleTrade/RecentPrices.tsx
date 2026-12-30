@@ -8,7 +8,7 @@ import { amountText } from "@/lib/trade/display";
 const timeText = (at: number) => new Date(at).toISOString().replace("T", " ").replace(/\.\d{3}Z$/, " UTC");
 
 export function RecentPrices({ marketId, base, quote }: { marketId: string; base: string; quote: string }) {
-  const { state, data, busy, stale, checking, refresh } = useRecentPrices(marketId);
+  const { state, data, busy, missingMarket, stale, checking, refresh } = useRecentPrices(marketId);
   const id = useId();
   const warning = stale ? id + "-status" : undefined;
   const points = state === "ready" ? data!.points : [];
@@ -26,9 +26,10 @@ export function RecentPrices({ marketId, base, quote }: { marketId: string; base
     </div>
     <div id={id + "-status"} role="status">
       {state === "loading" && <p>{T.loading}</p>}
-      {state === "failed" && <p>{busy ? CHART_COPY.busy : T.failed}</p>}
+      {state === "failed" && !missingMarket && <p>{busy ? CHART_COPY.busy : T.failed}</p>}
       {state === "empty" && <p>{T.empty}</p>}
       {state === "ready" && stale && <p className="font-semibold">{busy ? CHART_COPY.paused : T.stale}</p>}
+      {missingMarket && <p>{T.missingMarket}</p>}
     </div>
     {points.length > 0 && <>
       <div className="flex justify-between gap-3 text-muted">
