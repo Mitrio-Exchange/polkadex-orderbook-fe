@@ -60,3 +60,39 @@ test("the single cancellation warning uses the full width beneath the action", a
   await expect(alert).toBeVisible();
   expect(await alert.evaluate(el => el.clientWidth >= el.parentElement!.clientWidth - 1)).toBe(true);
 });
+
+for (const theme of ["light", "dark"]) {
+  test(`Advanced history tabs keep each word together at 1280px and 400% text in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto("/e2e/layout/index.html?connected&advancedWaiting&text=400");
+    await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    await page.evaluate(() => document.fonts.ready);
+    const waiting = main.getByRole("button", { name: TERMINAL.waitingTrades, exact: true });
+    await waiting.focus();
+    for (const name of [TERMINAL.waitingTrades, TERMINAL.orderHistory, TERMINAL.tradeHistory, TERMS.funds]) {
+      if (name !== TERMINAL.waitingTrades) await page.keyboard.press("Tab");
+      const tab = main.getByRole("button", { name, exact: true });
+      await expect(tab).toBeFocused();
+      const split = await tab.evaluate(el => {
+        const range = document.createRange();
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        const broken: string[] = [];
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          for (const word of node.textContent!.matchAll(/\S+/g)) {
+            range.setStart(node, word.index);
+            range.setEnd(node, word.index + word[0].length);
+            const lines = Array.from(range.getClientRects(), rect => Math.round(rect.top));
+            if (new Set(lines).size > 1) broken.push(word[0]);
+          }
+        }
+        return broken;
+      });
+      expect.soft(split, name).toEqual([]);
+      await expect(waiting).toHaveAttribute("aria-pressed", "true");
+    }
+    await expect(main.getByRole("table", { name: TERMINAL.waitingTrades })).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+}
