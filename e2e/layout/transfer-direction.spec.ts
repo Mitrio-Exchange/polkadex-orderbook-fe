@@ -7,7 +7,7 @@ async function checkSummary(main: Locator, source: string, destination: string) 
   const coin = main.getByRole("combobox", { name: M.coin });
   const coinTop = await coin.evaluate(el => el.getBoundingClientRect().top + scrollY);
   let previous: { top: number; right: number; bottom: number } | undefined;
-  for (const label of [source, destination]) {
+  for (const label of ["From", source, "To", destination]) {
     const value = main.getByText(label, { exact: true });
     await expect(value).toBeVisible();
     const words = await value.evaluate(el => {

@@ -107,6 +107,27 @@ async function openFunding() {
   const sheet = await screen.findByRole("dialog", { name: S.addFunds });
   return { view, sheet, form: within(sheet) };
 }
+it("names both transfer endpoints above the locked coin without changing the Simple draft", async () => {
+  mock.funds = assets.map(asset => ({ asset, free: 12.3, freeText: "12.3", onChainBalance: "100" }));
+  const { form } = await openFunding();
+  const coin = await form.findByRole("combobox", { name: M.coin });
+  expect(coin).toBeDisabled();
+  expect(coin).toHaveValue("local:7");
+  const amount = form.getByRole("textbox", { name: M.amount });
+  expect(amount).toHaveValue("17.7");
+  const from = form.getByText("From", { selector: "dt" });
+  const to = form.getByText("To", { selector: "dt" });
+  expect(from.nextElementSibling).toBe(form.getByText(M.inWallet, { selector: "dd" }));
+  expect(to.nextElementSibling).toBe(form.getByText(M.ready, { selector: "dd" }));
+  expect(to.compareDocumentPosition(coin) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  await userEvent.click(amount);
+  expect(amount).toHaveFocus();
+  expect(amount).toHaveValue("17.7");
+  expect(screen.getByDisplayValue("30")).toBeInTheDocument();
+  expect(mock.deposit).not.toHaveBeenCalled();
+  expect(mock.order).not.toHaveBeenCalled();
+});
+
 it("keeps the fixed Add funds coin ID readable beside a matching ticker", async () => {
   mock.funds.push({ asset: { ...assets[1], id: "local:18" }, freeText: "0", onChainBalance: "1" });
   const { form } = await openFunding();
