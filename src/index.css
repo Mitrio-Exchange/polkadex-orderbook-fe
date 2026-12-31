@@ -811,8 +811,8 @@ button.history-csv {
 }
 @media (max-width: 600px) and (height < 600px) {
   /* Keep standard copy in full. At double text fit one scrollable line
-     per message beside the 44px Close controls during book recovery. */
-  body:has([data-book-recovery]) [data-notice-host][data-advanced] [data-sonner-toaster]:has([data-visible="true"][data-front="false"]) {
+     per message beside the 44px Close controls during recovery. */
+  body:has([data-book-recovery], [data-price-chart]) [data-notice-host][data-advanced] [data-sonner-toaster]:has([data-visible="true"][data-front="false"]) {
     [data-content] {
       max-height: max(1.2em, 96px - 2.4em);
     }
@@ -820,6 +820,14 @@ button.history-csv {
       align-self: flex-start;
       margin-top: 4px;
     }
+  }
+}
+
+/* On a short phone, leave room for the UTC start, gap explanation,
+   stacked messages and navigation without scaling down the axes. */
+@media (max-width: 600px) and (max-height: 680px) {
+  [data-chart-coverage] + div {
+    min-height: max(180px, 6rem);
   }
 }
 
