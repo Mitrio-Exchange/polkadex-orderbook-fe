@@ -2793,6 +2793,19 @@ test.describe("Recovered candles with gaps during market notices", () => {
     const stacked = (size === 200) === (theme === "light");
     test(`${width}px in ${theme} at ${size}% with ${stacked ? "two messages" : "one message"}`, async ({ page }) => {
       await page.setViewportSize({ width, height: width === 320 ? 568 : width === 768 ? 720 : 800 });
+      await page.addInitScript(() => {
+        const paint = CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText = function (...args) {
+          if (/^\d+\.\d+$/.test(args[0]) && this.textBaseline === "middle" && this.textAlign === "left") {
+            const metrics = this.measureText(args[0]);
+            const top = args[2] - metrics.actualBoundingBoxAscent;
+            const bottom = args[2] + metrics.actualBoundingBoxDescent;
+            this.canvas.dataset.priceTick = args[0];
+            if (top < -1 || bottom > this.canvas.clientHeight + 1) this.canvas.dataset.cutPrice = args[0];
+          }
+          paint.apply(this, args);
+        };
+      });
       await page.route("https://**/*", route => route.abort());
       await page.routeWebSocket("wss://**/*", socket => socket.close());
       await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
@@ -2829,6 +2842,8 @@ test.describe("Recovered candles with gaps during market notices", () => {
       const context = main.locator("[data-chart-coverage]");
       await expect(context.getByText(TRADE_VIEW.gaps)).toBeVisible();
       await expect(context.locator("time")).toHaveText("2025-09-21 16:00:00");
+      await expect(chart.locator("canvas[data-price-tick]").first()).toBeVisible();
+      await expect.soft(chart.locator("canvas[data-cut-price]"), "price ticks fit within the plot").toHaveCount(0, { timeout: 800 });
       await context.evaluate(el => {
         const edge = innerWidth >= 768 ? document.querySelector("header")!.getBoundingClientRect().bottom : 0;
         window.scrollBy(0, el.getBoundingClientRect().top - edge - 8);

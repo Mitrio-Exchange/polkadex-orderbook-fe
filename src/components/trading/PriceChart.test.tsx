@@ -680,3 +680,10 @@ it("reserves space for the chart attribution below the lowest candle", async () 
     rightPriceScale: { scaleMargins: { bottom: 0.25 } },
   });
 });
+
+it("omits partial price ticks at the edges of a short chart", async () => {
+  fetchHistory.mockResolvedValueOnce({ kind: "bars", bars: bars(2), dropped: 0, status: 200 });
+  render(<PriceChart marketName="UNIT/VQ" />);
+  await flush();
+  expect(chartOptions.mock.calls[0][0]).toMatchObject({ rightPriceScale: { entireTextOnly: true } });
+});
