@@ -981,7 +981,8 @@ body:has([data-notice-host][data-advanced]) [data-history-panel]:has(> .py-14) {
      A stack still sets its own, shorter line limit. */
   body:has([data-price-chart="unlisted"]) [data-notice-host][data-advanced] {
     --notice-leading: 1.2;
-    --notice-height: clamp(78px, 4.8em, 156px);
+    /* Four lines at double text, two at quadruple text. */
+    --notice-height: clamp(78px, 4.8em, 125px);
   }
   /* Keep the unavailable explanation beside the intervals, leaving room
      below for both messages without moving the interval buttons. */
