@@ -209,7 +209,8 @@ function useWarningSpace() {
         const coverage = chart?.querySelector("[data-chart-coverage]");
         const readingDraft = bottom < window.innerHeight && reminder && reminder.getBoundingClientRect().top >= 0;
         avoid.push(
-          market?.querySelector('[role="status"]'),
+          main.querySelector("h1:has(+ .trade-actions)"),
+          market?.querySelector(':scope > div > [role="status"]'),
           heading?.querySelector("select"),
           recovery?.querySelector("button"),
           heading,

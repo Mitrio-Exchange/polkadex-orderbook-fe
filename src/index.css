@@ -974,6 +974,22 @@ body:has([data-notice-host][data-advanced]) [data-history-panel]:has(> .py-14) {
   margin-top: clamp(0px, 2 * (8rem - 100%), var(--chart-notice-space, 0px));
 }
 
+/* Native selects clip wide pairs. On narrow Advanced screens show the
+   existing trade heading as well, so the quote unit can wrap. */
+@media (width < 768px) {
+  main > div:has(> h1 + .trade-actions):has(fieldset[data-side]) {
+    container: trade-page / inline-size;
+  }
+  @container trade-page (width < 6rem) {
+    h1.sr-only:has(+ .trade-actions) {
+      @apply not-sr-only;
+      padding: 8px 16px;
+      font-size: 0.875rem;
+      line-height: 1.25;
+    }
+  }
+}
+
 /* While the stack is live, keep the enlarged pair and its note together.
    Allow 356px plus the edge offset and a gap on short screens.
    Phones need a vertical slot above the selector instead. */
