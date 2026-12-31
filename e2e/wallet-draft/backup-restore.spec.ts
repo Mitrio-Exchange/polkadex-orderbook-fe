@@ -244,7 +244,14 @@ test.describe("Backup form actions", () => {
             const layout = await control.evaluate(el => {
               const r = el.getBoundingClientRect();
               const hit = (y: number) => el.contains(document.elementFromPoint(r.left + r.width / 2, y));
+              const range = document.createRange();
+              const words = Array.from(el.textContent!.matchAll(/\S+/g)).map(match => {
+                range.setStart(el.firstChild!, match.index!);
+                range.setEnd(el.firstChild!, match.index! + match[0].length);
+                return range.getClientRects().length;
+              });
               return {
+                words,
                 font: parseFloat(getComputedStyle(el).fontSize),
                 target: Math.min(r.width, r.height),
                 fits: r.left >= 0 && r.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1 &&
@@ -252,6 +259,7 @@ test.describe("Backup form actions", () => {
                 visible: hit(r.top + 2) && hit(r.bottom - 2),
               };
             });
+            expect.soft(layout.words, `whole words at ${size}%`).toEqual([1, 1]);
             expect.soft(layout.font, `scale at ${size}%`).toBeGreaterThanOrEqual(13 * size / 100);
             expect.soft(layout.target).toBeGreaterThanOrEqual(44);
             expect.soft(layout.fits, `button fits at ${size}%`).toBe(true);
@@ -264,6 +272,17 @@ test.describe("Backup form actions", () => {
           await page.keyboard.press("Shift+Tab");
           await expect(cancel).toBeFocused();
           await page.keyboard.press("Enter");
+          await expect(start).toBeFocused();
+          await expect(download).toBeHidden();
+          await start.tap();
+          await password.fill("sample backup phrase");
+          await download.press("Enter");
+          const repeat = main.getByLabel(copy.backupConfirm, { exact: true });
+          await expect(repeat).toBeFocused();
+          await expect(repeat).toHaveAccessibleDescription(copy.backupMismatch);
+          await repeat.fill("sample backup phrase");
+          await expect(main.getByText(copy.backupMismatch)).toBeHidden();
+          await cancel.tap();
           await expect(start).toBeFocused();
           await expect(download).toBeHidden();
           expect(downloads).toEqual([]);

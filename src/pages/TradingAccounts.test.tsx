@@ -441,6 +441,32 @@ describe("linked keys page with its real query hook", () => {
     expect(state.export).toHaveBeenCalledOnce();
   });
 
+  it("keeps both backup choices scalable through mismatch, correction and safe cancellation", async () => {
+    const start = await startBackupExport();
+    const password = screen.getByLabelText(R.backupPassword);
+    const repeat = screen.getByLabelText(R.backupConfirm);
+    const download = screen.getByRole("button", { name: R.downloadBackup });
+    const cancel = screen.getByRole("button", { name: R.fileCancel });
+    await userEvent.type(password, "sample backup phrase");
+    await userEvent.click(download);
+    expect(repeat).toHaveFocus();
+    expect(repeat).toHaveAccessibleDescription(R.backupMismatch);
+    await userEvent.type(repeat, "sample backup phrase");
+    expect(screen.queryByRole("alert")).toBeNull();
+    for (const action of [cancel, download]) {
+      expect.soft(action).not.toHaveClass("text-[13px]");
+      expect(action).toHaveClass("min-h-[44px]");
+      expect(action).toBeEnabled();
+    }
+    await userEvent.click(cancel);
+    expect(start).toHaveFocus();
+    await userEvent.click(start);
+    expect(screen.getByLabelText(R.backupPassword)).toHaveValue("");
+    expect(screen.getByLabelText(R.backupConfirm)).toHaveValue("");
+    expect(state.export).not.toHaveBeenCalled();
+    expect(state.sign).not.toHaveBeenCalled();
+  });
+
   it("uses checked backup export actions and distinguishes the two password tasks", async () => {
     const start = await startBackupExport();
     expect(start).toHaveTextContent(R.backUp);
