@@ -3618,13 +3618,14 @@ for (const [width, height, theme] of [
   });
 }
 
-for (const [side, theme, width, size, count] of [
+for (const [side, theme, width, size, count, height = 720] of [
+  ["sell", "light", 320, 100, 2, 480],
   ["buy", "dark", 320, 200, 2], ["sell", "light", 320, 200, 2],
   ["sell", "dark", 320, 100, 2], ["buy", "light", 320, 200, 1],
   ["sell", "light", 1280, 100, 1], ["buy", "dark", 1280, 200, 2],
 ] as const) {
-  test(`Advanced amount beside expiry for ${side} in ${theme} at ${width}px and ${size}% with ${count} ${count === 1 ? "message" : "messages"}`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 720 });
+  test(`Advanced amount beside expiry for ${side} in ${theme} at ${width}px and ${size}% with ${count} ${count === 1 ? "message" : "messages"} at ${height}px high`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.route("https://**/*", route => route.abort());
     await page.routeWebSocket("wss://**/*", socket => socket.close());
@@ -3653,6 +3654,15 @@ for (const [side, theme, width, size, count] of [
     if (count === 2) {
       for (let tick = 0; tick < 12 && await stack.count() === 1; tick++) await page.clock.runFor(1000);
     }
+    const checkSizing = async () => {
+      const sizing = (await form.locator("[data-order-sizing]").boundingBox())!;
+      for (const item of await stack.all()) {
+        const card = (await item.boundingBox())!;
+        expect.soft(card.x >= sizing.x + sizing.width || card.x + card.width <= sizing.x ||
+          card.y + card.height <= sizing.y || card.y >= sizing.y + sizing.height,
+        "amount feedback leaves the balance and sizing area clear").toBe(true);
+      }
+    };
     const exact = "0001234567890123456.123456789012345600";
     for (const raw of [exact, "8x", "8.00"]) {
       await amount.fill(raw);
@@ -3685,6 +3695,7 @@ for (const [side, theme, width, size, count] of [
             ![r.left + 1, r.right - 1].every(x => el.contains(document.elementFromPoint(x, r.top + r.height / 2)))).length;
         });
         expect.soft(hidden, "every line of the full amount or correction stays readable").toBe(0);
+        await checkSizing();
       }
       if (raw !== exact) await expect(form.getByText(ORDER_OPTIONS.fullAmount, { exact: true })).toHaveCount(0);
       if (raw === "8.00") {
@@ -3730,6 +3741,7 @@ for (const [side, theme, width, size, count] of [
       })).toBe(true);
     }
     await close.hover();
+    await checkSizing();
     const pressed = await close.boundingBox();
     await page.mouse.down();
     await page.evaluate(() => window.dispatchEvent(new Event("resize")));
