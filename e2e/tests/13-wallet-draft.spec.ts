@@ -3623,7 +3623,7 @@ for (const [side, theme, width, size, count] of [
   ["sell", "dark", 320, 100, 2], ["buy", "light", 320, 200, 1],
   ["sell", "light", 1280, 100, 1], ["buy", "dark", 1280, 200, 2],
 ] as const) {
-  test(`Advanced amount beside expiry for ${side} in ${theme} at ${width}px and ${size}% with ${count} messages`, async ({ page }) => {
+  test(`Advanced amount beside expiry for ${side} in ${theme} at ${width}px and ${size}% with ${count} ${count === 1 ? "message" : "messages"}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 720 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.route("https://**/*", route => route.abort());
@@ -3715,10 +3715,20 @@ for (const [side, theme, width, size, count] of [
     await expect(form.getByRole("slider", { name: ORDER_OPTIONS.share })).toBeDisabled();
     // Dismiss the stack with the full value or its correction still present.
     const final = buy ? exact : "8x";
+    if (count === 2) await expiry.selectOption("never");
     await amount.fill(final);
     await amount.press("Shift+Tab");
     const description = buy ? ORDER_OPTIONS.fullAmount + " " + exact + " Unit" : AMOUNT_INPUT.amount.format;
     await expect(amount).toHaveAccessibleDescription(description);
+    const text = form.getByText(buy ? exact + " Unit" : AMOUNT_INPUT.amount.format, { exact: true });
+    if (width === 320) {
+      await caption.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 72));
+      await close.hover();
+      await expect.poll(() => text.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return [r.top + 1, r.bottom - 1].every(y => el.contains(document.elementFromPoint(r.left + 1, y)));
+      })).toBe(true);
+    }
     await close.hover();
     const pressed = await close.boundingBox();
     await page.mouse.down();
@@ -3730,7 +3740,7 @@ for (const [side, theme, width, size, count] of [
     await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
     await expect(amount).toHaveValue(final);
     await expect(amount).toHaveAccessibleDescription(description);
-    const text = form.getByText(buy ? exact + " Unit" : AMOUNT_INPUT.amount.format, { exact: true });
+    await expect(expiry).toHaveValue(count === 2 ? "never" : "1h");
     await expect.poll(() => text.evaluate(el => {
       const end = el.closest("p")!.getBoundingClientRect().bottom;
       return el.closest("fieldset")!.querySelector("[data-order-sizing]")!.getBoundingClientRect().top - end;
