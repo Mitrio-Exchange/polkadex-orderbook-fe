@@ -1,3 +1,4 @@
+import { checkPermissionLayout } from "../device-permission-layout";
 import { expect, test } from "@playwright/test";
 import { DEVICE_ACCESS as T } from "../../src/copy/deviceAccess";
 
@@ -45,38 +46,24 @@ for (const theme of ["light", "dark"]) {
         await expect(page.getByText(T.unitUnknown)).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
 
-        const cells = await list.locator("dt, dd").evaluateAll(elements => elements.map(el => {
-          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-          const range = document.createRange();
-          const split = [];
-          while (walker.nextNode()) {
-            for (const match of walker.currentNode.textContent!.matchAll(/\S+/g)) {
-              // Exact numbers and identifiers may use multiple lines.
-              if (/\d/.test(match[0])) continue;
-              range.setStart(walker.currentNode, match.index!);
-              range.setEnd(walker.currentNode, match.index! + match[0].length);
-              if (range.getClientRects().length !== 1) split.push(match[0]);
-            }
-          }
-          const { top, bottom, left, right } = el.getBoundingClientRect();
-          return { tag: el.localName, top, bottom, left, right, split,
-            size: parseFloat(getComputedStyle(el).fontSize),
-            fits: el.clientWidth >= el.scrollWidth && el.clientHeight >= el.scrollHeight };
-        }));
-        expect(cells.map(c => c.tag).join(" ")).toBe("dt dd dt dd dt dd dt dd");
-        expect.soft(cells.flatMap(c => c.split), "keep permission words intact").toEqual([]);
-        for (const cell of cells) {
-          expect(cell.size).toBeGreaterThanOrEqual(12 * text / 100);
-          expect(cell.fits).toBe(true);
-          expect(cell.left).toBeGreaterThanOrEqual(0);
-          expect(cell.right).toBeLessThanOrEqual(width);
-        }
+        await checkPermissionLayout(list, width, text);
 
         const summary = page.locator("main summary");
         await expect(summary).toHaveAccessibleName(T.details + " Device 2");
         await summary.tap();
         const raw = page.getByText(cap, { exact: true });
         await expect(raw).toBeVisible();
+        for (const term of await page.locator("main details dt").all()) {
+          const broken = await term.evaluate(el => {
+            const range = document.createRange();
+            return Array.from(el.textContent!.matchAll(/\S+/g)).filter(m => {
+              range.setStart(el.firstChild!, m.index!);
+              range.setEnd(el.firstChild!, m.index! + m[0].length);
+              return range.getClientRects().length > 1;
+            }).map(m => m[0]);
+          });
+          expect.soft(broken, "whole words inside Network details").toEqual([]);
+        }
         await expect(page.getByText(market, { exact: true })).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
         await summary.focus();
@@ -89,3 +76,14 @@ for (const theme of ["light", "dark"]) {
     }
   }
 }
+
+test("Device permission labels retain the expired warning and both caps", async ({ page }) => {
+  await page.goto("/e2e/layout/index.html?permissions=expired&text=200");
+  await expect(page.getByText(T.expired)).toBeVisible();
+  await expect(page.getByText(T.notExpired)).toHaveCount(0);
+  await expect(page.getByText(T.rawUnits("12,345"))).toBeVisible();
+  await expect(page.getByText(T.remainingUnknown)).toBeVisible();
+  await expect(page.getByText(T.windowUnknown)).toBeVisible();
+  await page.locator("main summary").press("Enter");
+  await expect(page.getByText("12345", { exact: true })).toBeVisible();
+});

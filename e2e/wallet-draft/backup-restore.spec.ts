@@ -1,3 +1,4 @@
+import { checkPermissionLayout } from "../device-permission-layout";
 import { DEVICE_ACCESS as device } from "../../src/copy/deviceAccess";
 import { DEVICE_REMOVAL as copy } from "../../src/copy/deviceRemoval";
 import { expect, test } from "@playwright/test";
@@ -169,3 +170,43 @@ for (const theme of ["light", "dark"]) {
     }
   }
 }
+
+test.describe("Device permission labels on This device", () => {
+  test.use({ hasTouch: true, reducedMotion: "reduce" });
+  for (const theme of ["light", "dark"]) {
+    for (const width of [320, 375, 768, 1280]) {
+      test(`uncapped key in ${theme} at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 800 });
+        await page.addInitScript(({ key, theme }) => {
+          localStorage.setItem("nova-theme", theme);
+          localStorage.setItem(key, JSON.stringify({
+            mainAddress: "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+            tradeAddress: "0x" + "22".repeat(32),
+          }));
+        }, { key: savedAccountKey, theme });
+        await page.routeWebSocket(/^wss?:/, () => {});
+        await page.route("https://**/*", route => route.abort());
+        await page.goto("/wallet/accounts?deviceFixture=ready");
+        const main = page.getByRole("main");
+        await expect(main.getByText(device.noCaps)).toBeVisible();
+        const list = main.locator("dl").filter({ hasText: device.pairs });
+        await expect(list.getByRole("term")).toHaveText([device.pairs, device.perOrder, device.rolling, device.expires]);
+        await expect(list.getByRole("definition")).toHaveText([
+          device.allPairs, device.noLimit, device.noLimit, device.noEnd,
+        ]);
+        await page.evaluate(() => document.fonts.ready);
+        const disclosure = main.getByText(device.details, { exact: true });
+        for (const size of [100, 200, 400]) {
+          await page.evaluate(percent => document.documentElement.style.setProperty("font-size", percent + "%", "important"), size);
+          await checkPermissionLayout(list, width, size);
+          await disclosure.tap();
+          await expect(main.getByText(device.rawPerOrder)).toBeVisible();
+          expect(await main.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+          await disclosure.press("Space");
+          await expect(main.getByText(device.rawPerOrder)).toBeHidden();
+          await expect(disclosure).toBeFocused();
+        }
+      });
+    }
+  }
+});
