@@ -59,7 +59,12 @@ export const useSettingsProvider = () => ({
   onClearNotifications() { document.documentElement.dataset.noticeAction = "clear"; },
   onToogleConnectExtension() {},
 });
-export const useConnectWalletProvider = () => ({ localTradingAccounts: [], onLogout() {} });
+const unconfirmed = new URLSearchParams(location.search).get("transferCoin") === "unconfirmed";
+export const useConnectWalletProvider = () => ({
+  localTradingAccounts: unconfirmed ? [{}] : [],
+  selectedWallet: unconfirmed ? { address: "fixture-wallet-address" } : undefined,
+  onLogout() {},
+});
 const book = new URLSearchParams(location.search).has("longBook")
   ? { asks: [["201", "3"]], bids: [["100", "9007199254740993.000000000000000001"], ["3", "0.125"]] }
   : { asks: [], bids: [] };
@@ -122,7 +127,18 @@ export const useProxyAccounts = () => [];
 export const useOrderbookService = () => ({ assets: [] });
 
 export const useDeposit = () => ({ mutateAsync: refused });
-export const useWithdraw = () => ({ mutateAsync: refused });
+// No wallet or network access. Only the transfer action fixture can release
+// the pending state and it can only report an unconfirmed outcome.
+function unconfirmedSend() {
+  const stats = document.documentElement.dataset;
+  stats.fixtureSends = String(Number(stats.fixtureSends ?? 0) + 1);
+  return new Promise(resolve => {
+    window.addEventListener("fixture-transfer-unknown", () => {
+      resolve({ state: "unknown", hash: "0x" + "aB12".repeat(16) });
+    }, { once: true });
+  });
+}
+export const useWithdraw = () => ({ mutateAsync: unconfirmed ? unconfirmedSend : refused });
 export const useLocalDepositLimit = () => ({ limit: null });
 export const useDepositRecovery = () => ({ attempt: null });
 export const useTransactionFee = () => ({});
