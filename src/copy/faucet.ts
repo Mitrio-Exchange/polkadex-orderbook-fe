@@ -9,6 +9,7 @@ export const FAUCET = {
   sepoliaName: "Sepolia (Ethereum testnet)",
   sepoliaPurpose: "The coins go to your Ethereum wallet. You can then try the bridge.",
   address: (network: string) => `${network} wallet address`,
+  fullAddress: "Full address",
   required: "A wallet address is required to get test coins.",
   wrongLocal: (name: string) => `That looks like a ${name} address. For Sepolia, paste one that starts with 0x.`,
   invalidEvm: "Enter a valid Ethereum address. Use 0x, then 40 digits or letters from A to F.",
