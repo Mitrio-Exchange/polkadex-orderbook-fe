@@ -143,6 +143,7 @@ async function checkPracticeFunds(funds: Locator, size: number) {
     const cells = Array.from(table.querySelectorAll("td"));
     const range = document.createRange();
     const problems = [];
+    const measure = document.createElement("canvas").getContext("2d")!;
     for (const match of caption.textContent!.matchAll(/\S+/g)) {
       range.setStart(caption.firstChild!, match.index!);
       range.setEnd(caption.firstChild!, match.index! + match[0].length);
@@ -158,6 +159,10 @@ async function checkPracticeFunds(funds: Locator, size: number) {
         const rect = label.getBoundingClientRect();
         if (getComputedStyle(label, "::before").content !== JSON.stringify(column.textContent)) problems.push("label " + i);
         if (rect.right > amount.left + 1 && rect.bottom > amount.top + 1) problems.push("overlap " + i);
+        measure.font = getComputedStyle(label, "::before").font;
+        for (const word of column.textContent!.split(" ")) {
+          if (measure.measureText(word).width > rect.width + 1) problems.push("split " + word);
+        }
       } else {
         const head = column.getBoundingClientRect();
         if (!visible(column) || head.left > amount.left + 1 || head.right < amount.right - 1) problems.push("heading " + i);
