@@ -3674,15 +3674,24 @@ test.describe("Advanced market messages scale through dismissal and recovery", (
     await expect(page.getByRole("dialog")).toBeVisible();
   });
 
-  for (const width of [320, 1280]) test(`a second market failure cannot replace Close under a pressed pointer at ${width}px`, async ({ page }) => {
+  for (const width of [320, 1280]) for (const moves of [false, true])
+  test(`a second market failure cannot replace Close under a pressed pointer at ${width}px${moves ? " with movement" : ""}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 640 });
     await page.evaluate(() => new Promise(requestAnimationFrame));
     const messages = page.locator('[data-sonner-toast][data-removed="false"]');
     const chart = messages.filter({ hasText: CHART_COPY.unsupported });
     const close = chart.locator("[data-close-button]");
     await close.hover();
-    const before = await close.boundingBox();
+    const before = (await close.boundingBox())!;
     await page.mouse.down();
+    if (moves) {
+      // Sonner sets swipe direction on the first move, then translates the card.
+      for (const drift of [2, 5]) {
+        await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2 - drift);
+      }
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      expect.soft(await close.boundingBox(), "Close stays still during a press").toEqual(before);
+    }
     for (let tick = 0; tick < 12 && await messages.count() === 1; tick++) await page.clock.runFor(1000);
     await expect(messages).toHaveCount(2);
     expect.soft(await close.boundingBox()).toEqual(before);
