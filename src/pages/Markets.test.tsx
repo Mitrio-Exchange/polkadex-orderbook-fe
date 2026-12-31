@@ -65,6 +65,7 @@ describe("the markets list's 24-hour columns (issue #52)", () => {
     const prices = [
       { name: "Unit/VQ", last: "9007199254740993.000001", groups: ["9,", "007,", "199,", "254,", "740,", "993.", "000", "001"] },
       { name: "Small/VQ", last: "0.0000001234", groups: ["0.", "000", "000", "123", "4"] },
+      { name: "Zero/VQ", last: "0", groups: ["0"] },
       { name: "Other/VQ", last: null, groups: [UNKNOWN_FIGURE] },
     ];
     data.list = prices.map(({ name, last }, i) => market("local:" + i, name, {

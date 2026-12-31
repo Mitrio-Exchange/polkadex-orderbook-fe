@@ -695,6 +695,27 @@ describe("the market bar's 24-hour figures (issue #52)", () => {
       </MemoryRouter>
     );
 
+  it.each([false, true])("keeps Last in the same digit groups as Markets with daily data %s", daily => {
+    data.markets = [{ ...MARKET, last: "9007199254740993.000001",
+      ...(daily ? { volume: 1234, price_change_percent_num: 1.5 } : {}) }];
+    renderBar();
+    const value = screen.getByText(DAY_FIGURES.last).nextElementSibling!;
+    expect(value.textContent).toBe("9,007,199,254,740,993.000001");
+    const groups = Array.from(value.childNodes).filter(node => node.nodeType === Node.TEXT_NODE);
+    expect(groups.map(group => group.textContent)).toEqual(["9,", "007,", "199,", "254,", "740,", "993.", "000", "001"]);
+    expect(value.querySelectorAll("wbr")).toHaveLength(7);
+    expect(data.place).not.toHaveBeenCalled();
+  });
+
+  it.each([[null, UNKNOWN_FIGURE], ["0", "0"], ["0.5", "0.5"]] as const)(
+    "distinguishes a missing last price from a measurement of %s", (last, expected) => {
+      data.markets = [{ ...MARKET, last }];
+      renderBar();
+      expect(screen.getByText(DAY_FIGURES.last).nextElementSibling?.textContent).toBe(expected);
+      expect(screen.getByText(DAY_FIGURES.notYet)).toBeVisible();
+    },
+  );
+
   it("says once that there are none yet, instead of a hyphen for each, when no market has any", () => {
     data.markets = [{ ...MARKET, last: 0.5, volume: null, price_change_percent_num: Number.NaN }, OTHER];
     renderBar();
