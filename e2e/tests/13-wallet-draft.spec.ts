@@ -5195,6 +5195,7 @@ for (const mobile of [false, true]) {
           await page.routeWebSocket("wss://**/*", socket => socket.close());
           await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
           await page.goto("/markets");
+          const start = page.url();
           const opener = page.getByRole("main").getByRole("button", { name: TERMS.connectWallet, exact: true });
           await opener.press("Enter");
           const dialog = page.getByRole("dialog", { name: CONNECT_WALLET.title });
@@ -5203,6 +5204,8 @@ for (const mobile of [false, true]) {
             await document.fonts.ready;
             await Promise.all(el.getAnimations().map(a => a.finished));
           });
+          await expect(dialog.getByRole("listitem")).toHaveCount(3);
+          await expect(dialog.getByText(mobile ? CONNECT_WALLET.mobileStep : CONNECT_WALLET.returnStep)).toBeVisible();
           const downloads = mobile ? ["nova", "subwallet"] as const : ["talisman", "subwallet", "polkadotJs"] as const;
           await expect(dialog.getByRole("link")).toHaveCount(downloads.length);
           for (const size of [100, 200, 400]) {
@@ -5235,6 +5238,7 @@ for (const mobile of [false, true]) {
                 const style = getComputedStyle(el);
                 return {
                   lines: [...rows.values()].map(s => s.trim()).filter(Boolean),
+                  ring: box.left >= 4 && box.right <= innerWidth - 4 && box.top >= 4 && box.bottom <= innerHeight - 4,
                   underline: style.textDecorationLine, size: parseFloat(style.fontSize),
                   target: Math.min(box.width, box.height),
                   fits: box.left >= 0 && box.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1 &&
@@ -5242,6 +5246,7 @@ for (const mobile of [false, true]) {
                 };
               });
               expect.soft(view.underline).toContain("underline");
+              expect.soft(view.ring, name + " focus at " + size + "%").toBe(true);
               expect.soft(view.target).toBeGreaterThanOrEqual(44);
               expect.soft(view.size).toBeGreaterThanOrEqual(14 * size / 100);
               expect.soft(view.fits, name).toBe(true);
@@ -5250,6 +5255,29 @@ for (const mobile of [false, true]) {
               expect.soft(view.lines, name + " at " + size + "%").toEqual(narrow && view.lines.length > 1 ? parts : [name]);
             }
           }
+          await page.keyboard.press("Tab");
+          const retry = dialog.getByRole("button", { name: CONNECT_WALLET.recheck });
+          await expect(retry).toBeFocused();
+          await retry.press("Enter");
+          await expect(dialog.getByText(CONNECT_WALLET.notFound)).toBeVisible();
+          await expect(dialog.getByRole("link")).toHaveCount(downloads.length);
+          await page.evaluate(() => {
+            const unexpected = async () => {
+              document.documentElement.dataset.unexpectedWalletRequest = "true";
+              throw new Error("Discovery must not request wallet access");
+            };
+            Object.assign(window, { injectedWeb3: {
+              "subwallet-js": { enable: unexpected, signer: { signPayload: unexpected, signRaw: unexpected } },
+            } });
+          });
+          await retry.press("Enter");
+          const detected = dialog.getByRole("button", { name: WALLET_NAMES.subwallet, exact: true });
+          await expect(detected).toBeFocused();
+          await expect(detected).toHaveAccessibleDescription(CONNECT_WALLET.detected);
+          await expect(dialog.getByRole("link")).toHaveCount(0);
+          await expect(page.locator("html")).not.toHaveAttribute("data-unexpected-wallet-request", "true");
+          expect(page.context().pages()).toHaveLength(1);
+          expect(page.url()).toBe(start);
           await page.keyboard.press("Escape");
           await expect(dialog).toHaveCount(0);
           await expect(opener).toBeFocused();

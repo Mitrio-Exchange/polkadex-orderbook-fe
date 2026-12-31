@@ -1110,6 +1110,27 @@ describe("when the chosen wallet shares no accounts", () => {
 });
 
 describe("getting a wallet", () => {
+  it.each([false, true])("keeps the full download names with optional breaks on mobile %s", mobile => {
+    if (mobile) vi.spyOn(navigator, "userAgent", "get").mockReturnValue("iPhone");
+    wallet.status = {};
+    Object.defineProperty(window, "injectedWeb3", { value: undefined, configurable: true });
+    render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+    const names = mobile ? [["Nova Wallet"], ["Sub", "Wallet"]] : [["Talisman"], ["Sub", "Wallet"], ["Polkadot", ".js"]];
+    for (const parts of names) {
+      const name = parts.join("");
+      const link = screen.getByRole("link", { name });
+      expect(link.textContent).toBe(name);
+      expect.soft(link.querySelectorAll("wbr")).toHaveLength(parts.length - 1);
+      if (parts.length > 1) {
+        const boundary = link.querySelector("wbr");
+        expect.soft(boundary?.previousSibling?.textContent).toBe(parts[0]);
+        expect.soft(boundary?.nextSibling?.textContent).toBe(parts[1]);
+      }
+    }
+    expect(wallet.connect).not.toHaveBeenCalled();
+    expect(provider.onSelectExtension).not.toHaveBeenCalled();
+  });
+
   it("offers three desktop wallets and three steps when none is usable", () => {
     wallet.status = {};
     Object.defineProperty(window, "injectedWeb3", { value: undefined, configurable: true });
