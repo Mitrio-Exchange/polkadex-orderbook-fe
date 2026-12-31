@@ -3349,11 +3349,13 @@ test.describe("Active market while reading notices", () => {
           const context = width + "px at " + size + "% with " + count + " message(s)";
           // Small screens may need a page scroll. Check the top first.
           const covered = await market.evaluate(el => {
+            const title = el.closest("main")!.querySelector("h1")!.getBoundingClientRect();
             const row = el.parentElement!.parentElement!;
             const box = row.getBoundingClientRect();
             return Array.from(document.querySelectorAll('[data-sonner-toast][data-visible="true"][data-removed="false"]'))
               .some(card => {
                 const r = card.getBoundingClientRect();
+                if (title.height > 1 && title.top < r.bottom && title.bottom > r.top) return true;
                 return box.top < r.bottom && box.bottom > r.top && box.left < r.right && box.right > r.left;
               });
           });
