@@ -1978,11 +1978,13 @@ test.describe("Grouping guidance with a second failure during retry", () => {
   test.use({ hasTouch: true, reducedMotion: "reduce" });
 
   for (const theme of ["light", "dark"]) {
-    for (const [width, size, height] of [
+    for (const [width, size, height, list] of [
       [320, 200, 720], [320, 100, 720], [1280, 100, 720], [1280, 200, 720],
       [320, 200, 640], [320, 100, 640], [320, 200, 568], [320, 100, 568],
-    ]) {
-      const short = height < 720 ? ` at ${height}px high` : "";
+      [320, 100, 640, TERMINAL.orderHistory], [320, 100, 640, TERMINAL.tradeHistory],
+      [320, 100, 640, TERMS.funds],
+    ] as const) {
+      const short = (height < 720 ? ` at ${height}px high` : "") + (list ? " after choosing " + list : "");
       test(`retry keeps 1x readable in ${theme} at ${width}px and ${size}% text${short}`, async ({ page }) => {
         await page.setViewportSize({ width, height });
         await page.route("https://**/*", route => route.abort());
@@ -2007,6 +2009,12 @@ test.describe("Grouping guidance with a second failure during retry", () => {
         const amount = draft.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
         await price.fill("3");
         await amount.fill("8");
+        const selected = main.getByRole("group", { name: HISTORY.lists })
+          .getByRole("button", { name: list ?? TERMINAL.waitingTrades, exact: true });
+        if (list) {
+          await selected.tap();
+          await expect(main.getByText(list === TERMS.funds ? FUNDS.connect : TERMINAL.coverage, { exact: true })).toBeVisible();
+        }
         const group = main.getByRole("combobox", { name: TERMINAL.grouping });
         await group.selectOption("100");
         const error = main.getByText(TERMINAL.deepError);
@@ -2040,6 +2048,7 @@ test.describe("Grouping guidance with a second failure during retry", () => {
         await expect(retry).toBeFocused();
         expect.soft(await retry.boundingBox()).toEqual(before);
         expect.soft(await heading.boundingBox(), "the grouping row stays in place during retry").toEqual(bookBefore);
+        await expect(selected).toHaveAttribute("aria-pressed", "true");
         const check = async (item: typeof retry) => {
           const clear = await item.evaluate(el => {
             const r = el.getBoundingClientRect();
