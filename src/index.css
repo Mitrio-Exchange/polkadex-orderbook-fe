@@ -823,6 +823,24 @@ button.history-csv {
   }
 }
 
+/* When the chart has less than eight rem of usable width, the error
+   can span several screens. Make room above its first line for notices
+   while the last interval button still has keyboard focus. */
+[data-chart-retry] {
+  margin-top: clamp(0px, 8rem - 100%, var(--chart-notice-space, 0px));
+}
+[data-chart-retry] > button {
+  font-size: 0.8125rem;
+  padding: 8px;
+  overflow-wrap: anywhere;
+  scroll-margin-bottom: 5px;
+}
+@media (max-width: 767px) {
+  [data-chart-retry] > button {
+    scroll-margin-bottom: calc(40dvh + 5px);
+  }
+}
+
 /* Keep recent-history guidance and the read result together while the
    notices are visible. Use the list's spare padding for the messages. */
 body:has([data-notice-host][data-advanced]) [data-history-panel]:has(> .py-14) {

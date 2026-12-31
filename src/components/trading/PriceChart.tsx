@@ -360,7 +360,7 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
             ) : view.state === "failed" ? (
               <div key="retry" data-chart-retry ref={trackRetry} className="flex flex-col items-center gap-2">
                 <p id={errorId} role="alert" className="text-sm text-muted">{CHART_COPY.failed}</p>
-                <Button aria-describedby={errorId} className="trade-focus min-h-[44px] min-w-[44px] max-w-full scroll-mb-[5px] max-md:scroll-mb-[calc(40dvh+5px)] [font-size:0.8125rem] [padding:8px] [overflow-wrap:anywhere]" variant="secondary" size="sm" onClick={() => {
+                <Button aria-describedby={errorId} className="trade-focus min-h-[44px] min-w-[44px] max-w-full" variant="secondary" size="sm" onClick={() => {
                   selectedInterval.current?.focus();
                   setReloadKey((k) => k + 1);
                 }}>
