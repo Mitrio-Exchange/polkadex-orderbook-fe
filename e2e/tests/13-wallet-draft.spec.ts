@@ -2885,6 +2885,23 @@ test.describe("Advanced chart status during market notices", () => {
       const retry = main.getByRole("button", { name: CHART_COPY.retry, exact: true });
       await expect(error).toBeVisible();
       await expect(retry).toHaveAccessibleDescription(CHART_COPY.failed);
+      const recovery = await retry.evaluate(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const box = el.getBoundingClientRect();
+        return {
+          font: parseFloat(getComputedStyle(el).fontSize),
+          height: box.height,
+          width: box.width,
+          fits: el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight &&
+            Array.from(range.getClientRects()).every(line =>
+              line.left >= box.left && line.right <= box.right && line.top >= box.top && line.bottom <= box.bottom),
+        };
+      });
+      expect.soft(recovery.font, "Try again follows the reader's text size").toBeGreaterThanOrEqual(13 * size / 100);
+      expect.soft(recovery.height).toBeGreaterThanOrEqual(44);
+      expect.soft(recovery.width).toBeGreaterThanOrEqual(44);
+      expect.soft(recovery.fits, "all lines of Try again fit inside the button").toBe(true);
       await expect(loading).toHaveCount(0);
       await expect(chart).toHaveCount(0);
       await read([error, retry]);
