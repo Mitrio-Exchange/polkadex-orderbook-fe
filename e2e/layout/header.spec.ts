@@ -556,6 +556,7 @@ for (const [width, height] of [[320, 360], [375, 540]]) {
 for (const theme of ["light", "dark"]) {
   for (const [width, height, size] of [
     [320, 240, 400], [320, 280, 400], [320, 360, 400], [375, 280, 400], [375, 540, 400], [768, 492, 400],
+    [1280, 320, 100], [1280, 320, 200],
     [1280, 320, 400], [1280, 720, 100], [1280, 720, 200], [1280, 720, 400],
   ]) {
     test(`Wallet disclosure indicates hidden actions in ${theme} at ${width}x${height}px and ${size}%`, async ({ page }) => {
@@ -593,7 +594,10 @@ for (const theme of ["light", "dark"]) {
           };
           return {
             shown: { up: visible("up"), down: visible("down") },
-            clipped: { up: first.top < box.top - 1, down: last.bottom > box.bottom + 1 },
+            clipped: {
+              up: first.top < box.top + el.clientTop - 1,
+              down: last.bottom > box.top + el.clientTop + el.clientHeight + 1,
+            },
           };
         });
         expect.soft(view.shown, "only point toward hidden wallet actions").toEqual(view.clipped);
