@@ -2942,6 +2942,30 @@ test.describe("Advanced chart status during market notices", () => {
       });
       expect.soft(covered, "market notices leave the draft reminder readable after chart recovery").toEqual([]);
       await expect(selected).toBeFocused();
+      const view = main.getByRole("button", { name: TERMS.advanced, exact: true });
+      await expect(view).toHaveAttribute("aria-pressed", "true");
+      if (width === 320) {
+        const coverage = main.locator("[data-chart-coverage]");
+        const nav = page.locator("nav.sticky");
+        await read([view, reminder, coverage, nav]);
+        await separate(reminder);
+        await separate(coverage);
+        for (const interval of await intervals.getByRole("button").all()) {
+          const rect = (await interval.boundingBox())!;
+          expect.soft(rect.width).toBeGreaterThanOrEqual(44);
+          expect.soft(rect.height).toBeGreaterThanOrEqual(44);
+        }
+        // When the whole set cannot fit, scroll through the switch and
+        // explanation, then the price context, without dismissing either card.
+        await page.setViewportSize({ width, height: 568 });
+        for (const section of [view, reminder, intervals]) {
+          await section.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 8));
+          await read(section === intervals ? [intervals, coverage, nav] : [section, nav]);
+          await separate(section);
+          await expect(selected).toBeFocused();
+        }
+        await page.setViewportSize({ width, height: 720 });
+      }
       // Bring the recovered bars into view. Where the plot and stack fit
       // together, neither should cover the other or the first history tab.
       await intervals.evaluate(el => {
@@ -2957,7 +2981,12 @@ test.describe("Advanced chart status during market notices", () => {
       if (plot.y + plot.height + stackEnd.y + stackEnd.height - stackStart + 16 <= bottom)
         await separate(chart);
       await expect(main.getByRole("combobox", { name: TERMINAL.grouping })).toBeEnabled();
-      await close.click();
+      await close.hover();
+      const pressed = await close.boundingBox();
+      await page.mouse.down();
+      await page.evaluate(() => window.dispatchEvent(new Event("resize")));
+      expect(await close.boundingBox()).toEqual(pressed);
+      await page.mouse.up();
       if (stacked) await close.press("Enter");
       await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
       await expect(main.getByRole("combobox", { name: MARKET_SWITCH.label })).toHaveValue("native-local:7");
