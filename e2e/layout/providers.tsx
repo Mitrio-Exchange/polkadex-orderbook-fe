@@ -63,10 +63,12 @@ export const useSettingsProvider = () => ({
   onClearNotifications() { document.documentElement.dataset.noticeAction = "clear"; },
   onToogleConnectExtension() {},
 });
-const unconfirmed = new URLSearchParams(location.search).get("transferCoin") === "unconfirmed";
+const unconfirmed = fundsParams.get("transferCoin") === "unconfirmed";
+const walletBalance = fundsParams.get("transferCoin") === "available";
+const transferWallet = unconfirmed || walletBalance;
 export const useConnectWalletProvider = () => ({
-  localTradingAccounts: unconfirmed ? [{}] : [],
-  selectedWallet: unconfirmed ? { address: "fixture-wallet-address" } : undefined,
+  localTradingAccounts: transferWallet ? [{}] : [],
+  selectedWallet: transferWallet ? { address: "fixture-wallet-address" } : undefined,
   onLogout() {},
 });
 const book = new URLSearchParams(location.search).has("longBook")
@@ -98,9 +100,10 @@ export const useFunds = () => transferCoin === "loading" ? { balances: [], loadi
     toWallet: new Map([["local:7", null]]),
   } : undefined,
   balances: ["native", transferCoin ? "local:340282366920938463463374607431768211455" : "local:7"].map(id => ({
-    asset: { id, ticker: fundsTab && id !== "native" ? "LONGASSETIDENTIFIER" : "UNIT", name: "Unit", decimal: 18 },
+    asset: { id, ticker: (walletBalance && id === "native") || (fundsTab && id !== "native") ? "LONGASSETIDENTIFIER" : "UNIT", name: "Unit", decimal: 18 },
     freeText: sizingBalance === "zero" ? "0" : "9007199254740993.000000000000000001",
-    reservedText: "0.000000000000000009", onChainBalance: "3", walletTotalText: id === "native" ? "9007199254740993.000000000000000019" : "3" })),
+    reservedText: "0.000000000000000009", onChainBalance: walletBalance && id === "native" ? "9007199254740993.000000000000000001" : "3",
+    walletTotalText: id === "native" ? "9007199254740993.000000000000000019" : "3" })),
 } : { balances: [], tradingBalanceState: "loading" };
 export const useRecentTrades = () => ({
   list: new URLSearchParams(location.search).has("advancedRecent")
