@@ -19,6 +19,8 @@ async function checkBalance(field: Locator, value: string) {
     selection.removeAllRanges();
 
     // Measure each character even when the formatter inserts wrap opportunities.
+    const bounds = el.getBoundingClientRect();
+    if (el.clientHeight && el.scrollHeight > el.clientHeight + 1) throw new Error("Clipped balance");
     const lines: string[] = [];
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     let baseline: number | undefined;
@@ -29,6 +31,8 @@ async function checkBalance(field: Locator, value: string) {
         range.setEnd(walker.currentNode, i + 1);
         const box = range.getBoundingClientRect();
         if (text[i] === " ") continue;
+        if (box.top < bounds.top - 1 || box.bottom > bounds.bottom + 1 ||
+            box.left < bounds.left - 1 || box.right > bounds.right + 1) throw new Error("Balance outside field");
         if (!box.width || box.left < -1 || box.right > innerWidth + 1) throw new Error("Missing balance character");
         if (baseline === undefined || Math.abs(box.top - baseline) > 1) {
           baseline = box.top;
