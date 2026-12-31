@@ -26,7 +26,7 @@ for (const theme of ["light", "dark"]) {
 }
 
 for (const [mode, failure] of [["available", "empty"], ["unconfirmed", "failed"]]) {
-  for (const [width, text, theme] of [[320, 200, "dark"], [375, 100, "light"], [1280, 200, "light"], [1280, 100, "dark"]] as const) {
+  for (const [width, text, theme] of [[320, 200, "dark"], [320, 400, "light"], [375, 100, "light"], [1280, 200, "light"], [1280, 100, "dark"]] as const) {
     test(`Transfer coin list recovery for ${mode} at ${width}px with ${text}% text in ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await page.goto(`/e2e/layout/index.html?connected&transferCoin=${mode}&coinList=${failure}&text=${text}`);
@@ -45,6 +45,15 @@ for (const [mode, failure] of [["available", "empty"], ["unconfirmed", "failed"]
       await expect(main.getByText(M.chooseCoin)).toHaveCount(0);
       await expect(main.getByText(T.chooseCoin)).toHaveCount(0);
       await expect(retry).toBeVisible();
+      expect(await retry.evaluate(button => {
+        const text = button.firstChild!;
+        const range = document.createRange();
+        return Array.from(text.textContent!.matchAll(/\S+/g), match => {
+          range.setStart(text, match.index!);
+          range.setEnd(text, match.index! + match[0].length);
+          return range.getClientRects().length;
+        });
+      })).toEqual([1, 1, 1]);
       expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       if (width === 320 || text === 100) await retry.tap();

@@ -229,6 +229,62 @@ describe("transfer coin list", () => {
     expect(withdrawMutate).not.toHaveBeenCalled();
   });
 
+  it.each(["Unit", "Lost"])("keeps a rejected %s ticker unselected through direction changes", async ticker => {
+    const path = "/wallet/transfer?direction=to-trading&asset=" + ticker;
+    funds = [nativeFunds, { ...localFunds, asset: { ...localFunds.asset, ticker: "Unit" } }];
+    const view = render(path);
+    expect(picker()).toHaveValue("");
+    funds = [{ ...localFunds, asset: { ...localFunds.asset, ticker } }];
+    readingCoins = ticker === "Lost";
+    redraw(view, path);
+    await userEvent.click(screen.getByRole("button", { name: M.toWallet }));
+    readingCoins = false;
+    redraw(view, path);
+    expect.soft(picker()).toHaveValue("");
+    expect.soft(amount()).toBeDisabled();
+    expect(confirm()).toBeDisabled();
+    await userEvent.selectOptions(picker(), "local:7");
+    await userEvent.click(screen.getByRole("button", { name: M.toTrading }));
+    expect(picker()).toHaveValue("local:7");
+    expect(depositMutate).not.toHaveBeenCalled();
+    expect(withdrawMutate).not.toHaveBeenCalled();
+  });
+
+  it.each(["asset=", "asset=native&asset=local:7"])("requires a choice for an invalid asset query %s", async query => {
+    funds = [nativeFunds, localFunds];
+    render("/wallet/send?" + query);
+    expect(picker()).toHaveValue("");
+    expect(picker()).toBeEnabled();
+    expect(amount()).toBeDisabled();
+    expect(confirm()).toBeDisabled();
+    await userEvent.selectOptions(picker(), "local:7");
+    expect(picker()).toHaveValue("local:7");
+  });
+
+  it.each(["reread", "reset"])("keeps focus at Coin after saved send %s while the list is unavailable", async action => {
+    const path = "/wallet/send";
+    savedFailed = true;
+    catalogueState = "failed";
+    const view = render(path);
+    if (action === "reread") {
+      screen.getByRole("button", { name: SEND_TO_WALLET.retryRead }).focus();
+      await userEvent.keyboard("{Enter}");
+      savedFailed = false;
+      redraw(view, path);
+    } else {
+      resetSaved.mockImplementationOnce(async () => { savedFailed = false; });
+      await userEvent.click(screen.getByText(SEND_TO_WALLET.resetTitle));
+      await userEvent.click(screen.getByRole("checkbox", { name: SEND_TO_WALLET.resetChecked }));
+      await userEvent.click(screen.getByRole("button", { name: SEND_TO_WALLET.reset }));
+      await screen.findByText(SEND_TO_WALLET.resetDone);
+    }
+    expect(picker()).toBeDisabled();
+    expect(picker().parentElement).toHaveFocus();
+    await userEvent.tab();
+    expect(retry()).toHaveFocus();
+    expect(withdrawMutate).not.toHaveBeenCalled();
+  });
+
   it("preserves a chosen ID across a direction switch during a refresh", async () => {
     funds = [nativeFunds, localFunds];
     const path = "/wallet/transfer?direction=to-trading";
