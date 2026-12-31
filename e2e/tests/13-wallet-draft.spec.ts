@@ -2579,10 +2579,33 @@ test.describe("Advanced duration guidance under a market notice", () => {
           expect.soft(await target.evaluate(clear), target.toString() + " clear when reading " + help).toBe(true);
         }
       };
+
+      const checkHistory = async () => {
+        const lists = main.getByRole("group", { name: HISTORY.lists });
+        const waiting = lists.getByRole("button", { name: TERMINAL.waitingTrades, exact: true });
+        await expect(waiting).toHaveAttribute("aria-pressed", "true");
+        const tabs = lists.getByRole("button");
+        await expect(tabs).toHaveCount(4);
+        for (const tab of await tabs.all()) {
+          const covered = await tab.evaluate(el => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return Array.from(range.getClientRects()).flatMap(r => {
+              const y = r.top + r.height / 2;
+              const hit = document.elementFromPoint(r.left + r.width / 2, y);
+              return hit?.closest("[data-sonner-toast]") ? [y] : [];
+            });
+          });
+          expect.soft(covered, (await tab.innerText()) + " stays clear of market messages").toEqual([]);
+        }
+        await expect(price).toHaveValue("0.80");
+        await expect(amount).toHaveValue("8");
+      };
       for (const key of ["ioc", "fok", "gtc"] as const) {
         await duration.selectOption(key);
         await duration.focus();
         await read(duration, ORDER_OPTIONS.tifHelp[key]);
+        if (width === 1280 && key === "gtc") await checkHistory();
         await expect(duration).toBeFocused();
         await expect(duration.locator("..")).toHaveCSS("outline-style", "solid");
         await expect(post).toBeEnabled({ enabled: key === "gtc" });
@@ -2616,6 +2639,7 @@ test.describe("Advanced duration guidance under a market notice", () => {
         }
       };
       await checkAmount(ORDER_OPTIONS.postOnly);
+      if (width === 1280) await checkHistory();
       const instruction = (await form.getByText(ORDER_OPTIONS.postOnlyHelp, { exact: true }).boundingBox())!;
       for (const item of await notices.all()) {
         const box = (await item.boundingBox())!;
