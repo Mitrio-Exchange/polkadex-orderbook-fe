@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { DAY_FIGURES } from "../../src/copy/dayFigures";
 import { MARKET_SWITCH } from "../../src/copy/marketSwitch";
 import { TERMS } from "../../src/copy/terms";
+import { UNKNOWN_FIGURE } from "../../src/lib/trading/tickerDisplay";
 
 // Real Trade markup and Tailwind CSS, with deterministic provider data. No live venue needed.
 for (const width of [320, 390, 1440]) {
@@ -200,5 +201,76 @@ for (const theme of ["light", "dark"]) {
         }
       }
     });
+  }
+}
+
+for (const theme of ["light", "dark"]) {
+  for (const width of [320, 1280]) {
+    for (const state of ["preciseLast", "preciseLast&tradeDaily", "tradeDaily", "noLast", "loadingMarkets"]) {
+      test(`Trade summary preserves last price for ${state} in ${theme} at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 720 });
+        await page.goto(`/e2e/layout/index.html?connected&${state}`);
+        await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+        const main = page.getByRole("main");
+        const caption = main.getByText(DAY_FIGURES.last, { exact: true });
+        const price = caption.locator("..").locator("span").last();
+        const daily = state.includes("tradeDaily");
+        const groups = state.includes("preciseLast") ? ["9,", "007,", "199,", "254,", "740,", "993.", "000", "001"]
+          : [daily ? "0.5" : UNKNOWN_FIGURE];
+        const expected = groups.join("");
+        const boundaries = groups.map((_, index) => groups.slice(0, index + 1).join("").length);
+        for (const size of [100, 200, 400]) {
+          await page.evaluate(value => document.documentElement.style.setProperty("font-size", value + "%", "important"), size);
+          for (const mode of [TERMS.simple, TERMS.advanced]) {
+            await main.getByRole("button", { name: mode, exact: true }).click();
+            await expect(caption).toBeVisible();
+            await expect(price).toHaveText(expected, { timeout: 1000 });
+            await expect(main.getByText(DAY_FIGURES.notYet)).toHaveCount(daily || state === "loadingMarkets" ? 0 : 1);
+            const volume = main.getByText(DAY_FIGURES.volume24h, { exact: true });
+            await expect(volume).toHaveCount(daily ? 1 : 0, { timeout: 1000 });
+            if (daily) {
+              await expect(volume.locator("..")).toContainText("1,234,567");
+              await expect(main.getByText(DAY_FIGURES.change, { exact: true }).locator("..")).toContainText("+2.50%");
+            }
+            await page.evaluate(() => document.fonts.ready);
+            await price.scrollIntoViewIfNeeded();
+            expect.soft(await price.ariaSnapshot()).toContain(expected);
+            const view = await price.evaluate(el => {
+              const rows = new Map<number, string>();
+              const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+              const range = document.createRange();
+              for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                const text = node.textContent!;
+                for (let i = 0; i < text.length; i++) {
+                  range.setStart(node, i);
+                  range.setEnd(node, i + 1);
+                  const y = Math.round(range.getBoundingClientRect().top);
+                  rows.set(y, (rows.get(y) ?? "") + text[i]);
+                }
+              }
+              range.selectNodeContents(el);
+              const selection = window.getSelection()!;
+              selection.removeAllRanges();
+              selection.addRange(range);
+              const copied = selection.toString();
+              selection.removeAllRanges();
+              const box = el.getBoundingClientRect();
+              return { copied, lines: [...rows.values()], font: parseFloat(getComputedStyle(el).fontSize),
+                fits: box.left >= 0 && box.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1 &&
+                  document.documentElement.scrollWidth <= innerWidth };
+            });
+            expect.soft(view.copied).toBe(expected);
+            expect.soft(view.font).toBeGreaterThanOrEqual(14 * size / 100);
+            expect.soft(view.fits).toBe(true);
+            expect.soft(view.lines.join("")).toBe(expected);
+            let end = 0;
+            for (const line of view.lines) {
+              end += line.length;
+              expect.soft(boundaries, mode + " " + size + "% " + view.lines.join(" | ")).toContain(end);
+            }
+          }
+        }
+      });
+    }
   }
 }
