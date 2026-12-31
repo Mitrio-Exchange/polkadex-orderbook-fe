@@ -3907,6 +3907,18 @@ test.describe("Advanced history during notices", () => {
       for (let tick = 0; tick < 12 && await notices.count() === 1; tick++) await page.clock.runFor(1000);
       await expect(notices.filter({ hasText: MARKET_SWITCH.failed })).toBeVisible();
       await review(0, 2);
+      if (width === 320 && size === 200) {
+        for (const message of await notices.locator("[data-content]").all()) {
+          const lines = await message.evaluate(el =>
+            el.clientHeight / parseFloat(getComputedStyle(el.querySelector("[data-title]")!).lineHeight));
+          expect.soft(lines, "two full lines beside Close").toBeGreaterThanOrEqual(2);
+          if (await message.evaluate(el => el.scrollHeight > el.clientHeight)) {
+            await expect(message).toHaveAttribute("tabindex", "0");
+            await message.press("End");
+            await expect.poll(() => message.evaluate(el => el.scrollTop + el.clientHeight >= el.scrollHeight - 1)).toBe(true);
+          }
+        }
+      }
       await tabs[0].focus();
       for (const index of [1, 2, 3]) {
         await page.keyboard.press("Tab");
