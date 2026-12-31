@@ -1825,14 +1825,17 @@ test.describe("Markets wallet action after guide dismissal", () => {
       }
       await close.press("Enter");
       await expect(show).toBeVisible();
-      await page.reload();
-      await page.evaluate(() => document.documentElement.style.setProperty("font-size", "400%", "important"));
-      await expect(guide).toHaveCount(0);
-      await expect(show).toBeVisible();
-      await page.evaluate(() => document.fonts.ready);
-      await show.focus();
-      await page.keyboard.press("Shift+Tab");
-      await check(400);
+      for (const size of [100, 200, 400]) {
+        await page.reload();
+        await page.evaluate(value => document.documentElement.style.setProperty("font-size", value + "%", "important"), size);
+        await expect(guide).toHaveCount(0);
+        await expect(show).toBeVisible();
+        await expect(main.getByText(SHELL.connectPrompt, { exact: true })).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        await show.focus();
+        await page.keyboard.press("Shift+Tab");
+        await check(size);
+      }
     });
   }
 });
