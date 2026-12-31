@@ -3219,6 +3219,22 @@ test.describe("Advanced chart status during market notices", () => {
   }
 });
 
+function renderedWords(el: Element) {
+  const text = el.firstChild!;
+  const range = document.createRange();
+  return Array.from(text.textContent!.matchAll(/\w+/g)).map(word => {
+    range.setStart(text, word.index!);
+    range.setEnd(text, word.index! + word[0].length);
+    const rects = Array.from(range.getClientRects());
+    return {
+      word: word[0], parts: rects.length,
+      clear: rects.length > 0 && rects.every(r =>
+        [r.left + 1, r.right - 1].every(x => [r.top + 1, r.bottom - 1].every(y =>
+          el.contains(document.elementFromPoint(x, y))))),
+    };
+  });
+}
+
 test.describe("Market messages before scrolling", () => {
   test.use({ reducedMotion: "reduce" });
   for (const [width, height] of [[320, 640], [1280, 720]]) for (const theme of ["light", "dark"]) {
@@ -3257,19 +3273,9 @@ test.describe("Market messages before scrolling", () => {
           await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
           for (const [card, topic] of [[chart, /\b(price|chart|history)\b/i], [list, /\b(markets?|list)\b/i]] as const) {
             if ((card === chart && state === "list") || (card === list && state === "chart")) continue;
-            const words = await card.locator("[data-title]").evaluate(title => {
-              const content = title.closest("[data-content]")!;
-              if (content.scrollTop !== 0) throw new Error("Expected the beginning of the message");
-              const text = title.firstChild!;
-              const range = document.createRange();
-              return Array.from(text.textContent!.matchAll(/\w+/g)).filter(word => {
-                range.setStart(text, word.index!);
-                range.setEnd(text, word.index! + word[0].length);
-                return Array.from(range.getClientRects()).every(r =>
-                  [r.left + 1, r.right - 1].every(x => [r.top + 1, r.bottom - 1].every(y =>
-                    title.contains(document.elementFromPoint(x, y)))));
-              }).map(word => word[0]).join(" ");
-            });
+            expect(await card.locator("[data-content]").evaluate(el => el.scrollTop)).toBe(0);
+            const rendered = await card.locator("[data-title]").evaluate(renderedWords);
+            const words = rendered.filter(part => part.clear).map(part => part.word).join(" ");
             expect.soft(words, state + " at " + size + "% before scrolling").toMatch(topic);
           }
         }
@@ -3317,24 +3323,29 @@ test.describe("Unlisted price history beside a market list failure", () => {
         }
         await close.hover();
         await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-        const lines = await chart.evaluate(el => {
-          const text = el.firstChild!;
-          const range = document.createRange();
-          return Array.from(text.textContent!.matchAll(/\w+/g)).map(word => {
-            range.setStart(text, word.index!);
-            range.setEnd(text, word.index! + word[0].length);
-            const rects = Array.from(range.getClientRects());
-            return {
-              word: word[0], parts: rects.length,
-              clear: rects.length > 0 && rects.every(r => [r.left + 1, r.right - 1].every(x =>
-                el.contains(document.elementFromPoint(x, r.top + r.height / 2)))),
-            };
-          });
-        });
+        const lines = await chart.evaluate(renderedWords);
+        expect(lines.length).toBeGreaterThan(1);
         expect.soft(lines.filter(line => line.parts !== 1), "keep words together at " + size + "%").toEqual([]);
         const first = size === 400 ? lines.slice(0, 2) : lines;
         expect.soft(first.filter(line => !line.clear), "chart behind the list failure at " + size + "%").toEqual([]);
         await expect(close).toBeInViewport({ ratio: 1 });
+        const content = list.locator("[data-content]");
+        if (width === 1280 && size === 400) {
+          // Do not show the top half of a third line at the end of the title.
+          const count = await content.evaluate(el =>
+            el.clientHeight / parseFloat(getComputedStyle(el.querySelector("[data-title]")!).lineHeight));
+          expect.soft(count).toBeGreaterThanOrEqual(1.99);
+          expect.soft(count).toBeCloseTo(Math.round(count), 1);
+        }
+        if (await content.evaluate(el => el.scrollHeight > el.clientHeight)) {
+          await close.focus();
+          await page.keyboard.press("Tab");
+          await expect(content).toBeFocused();
+          await page.keyboard.press("End");
+          await expect.poll(() => content.evaluate(el => el.scrollTop + el.clientHeight >= el.scrollHeight - 1)).toBe(true);
+          await page.keyboard.press("Home");
+          await expect.poll(() => content.evaluate(el => el.scrollTop)).toBe(0);
+        }
       }
       await close.press("Enter");
       await expect(cards).toHaveCount(0);
