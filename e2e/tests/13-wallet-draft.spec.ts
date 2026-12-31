@@ -4165,6 +4165,18 @@ for (const theme of ["light", "dark"]) {
               [box.top + 1, box.bottom - 1].every(y => el.contains(document.elementFromPoint(box.left + box.width / 2, y)));
           });
           expect.soft(clear, "Close has a clear keyboard focus outline").toBe(true);
+          const guidance = main.getByText(TOUR.beforeSetup, { exact: true });
+          await expect(guidance).toBeVisible();
+          const instruction = await lines(guidance);
+          expect.soft(instruction.join("")).toBe(TOUR.beforeSetup.replace(/\s/g, ""));
+          if (width === 1280) {
+            const lastPhrase = TOUR.beforeSetup.split(" ").slice(-3).join("");
+            expect.soft(instruction.at(-1), "the final phrase stays together on desktop").toContain(lastPhrase);
+          }
+          expect.soft(await guidance.evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
+            el.scrollHeight <= el.clientHeight + 1 && el.getBoundingClientRect().left >= 0 &&
+            el.getBoundingClientRect().right <= innerWidth)).toBe(true);
+          expect.soft(await guidance.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(14 * size / 100);
           const rows = await lines(progress);
           expect.soft(rows.at(-1), "total stays with its context").toMatch(/of3$/);
           const bounds = (await close.boundingBox())!;
