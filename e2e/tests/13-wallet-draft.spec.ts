@@ -2787,6 +2787,115 @@ for (const [side, theme] of [["buy", "light"], ["sell", "dark"]]) {
   });
 }
 
+test.describe("Recovered candles with gaps during market notices", () => {
+  test.use({ reducedMotion: "reduce" });
+  for (const width of [320, 768, 1280]) for (const size of [100, 200]) for (const theme of ["dark", "light"]) {
+    const stacked = (size === 200) === (theme === "light");
+    test(`${width}px in ${theme} at ${size}% with ${stacked ? "two messages" : "one message"}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: width === 320 ? 568 : width === 768 ? 720 : 800 });
+      await page.addInitScript(() => {
+        const paint = CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText = function (...args) {
+          if (/^\d+\.\d+$/.test(args[0]) && this.textBaseline === "middle" && this.textAlign === "left") {
+            const metrics = this.measureText(args[0]);
+            const top = args[2] - metrics.actualBoundingBoxAscent;
+            const bottom = args[2] + metrics.actualBoundingBoxDescent;
+            this.canvas.dataset.priceTick = args[0];
+            if (top < -1 || bottom > this.canvas.clientHeight + 1) this.canvas.dataset.cutPrice = args[0];
+          }
+          paint.apply(this, args);
+        };
+      });
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+      await page.clock.install();
+      let recovered = false;
+      await page.route("**/datafeed/gateway/history?**", route => recovered
+        ? route.fulfill({ json: {
+          s: "ok", t: [1758470400, 1758481200], o: [2, 3], h: [3, 4], l: [1, 2], c: [3, 4], v: [10, 20],
+        } })
+        : route.fulfill({ status: 503, body: "" }));
+      await page.goto("/trading/UnitVQ?view=simple&marketNotice=1&chartFeed=1");
+      await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+      await page.evaluate(() => document.fonts.ready);
+      const form = main.getByRole("group", { name: TERMINAL.buyForm, exact: true });
+      const amount = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+      await amount.fill("5");
+      const notices = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+      const close = notices.first().locator("[data-close-button]");
+      await close.hover();
+      if (stacked) {
+        for (let tick = 0; tick < 12 && await notices.count() === 1; tick++) await page.clock.runFor(1000);
+        await expect(notices.filter({ hasText: MARKET_SWITCH.failed })).toBeVisible();
+      }
+      const retry = main.getByRole("button", { name: CHART_COPY.retry });
+      await expect(retry).toHaveAccessibleDescription(CHART_COPY.failed);
+      recovered = true;
+      if (theme === "light") await retry.press("Enter");
+      else await retry.click();
+      const chart = main.getByRole("img", { name: /Unit\/VQ.*1h/ });
+      await expect(chart).toBeVisible();
+      const selected = main.getByRole("group", { name: CHART_COPY.interval }).getByRole("button", { pressed: true });
+      const context = main.locator("[data-chart-coverage]");
+      await expect(context.getByText(TRADE_VIEW.gaps)).toBeVisible();
+      await expect(context.locator("time")).toHaveText("2025-09-21 16:00:00");
+      await expect(chart.locator("canvas[data-price-tick]").first()).toBeVisible();
+      await expect.soft(chart.locator("canvas[data-cut-price]"), "price ticks fit within the plot").toHaveCount(0, { timeout: 800 });
+      const readChart = async (inset: number) => {
+        await context.evaluate((el, offset) => {
+          const edge = innerWidth >= 768 ? document.querySelector("header")!.getBoundingClientRect().bottom : 0;
+          window.scrollBy(0, el.getBoundingClientRect().top - edge - offset);
+        }, inset);
+        await close.hover();
+        await expect(notices).toHaveCount(stacked ? 2 : 1);
+        if (stacked) await expect(notices.last()).toHaveAttribute("data-expanded", "true");
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        await expect(selected).toBeFocused();
+        for (const target of [context, chart]) {
+          const rect = (await target.boundingBox())!;
+          expect.soft(rect.y).toBeGreaterThanOrEqual(0);
+          const bottom = (await page.locator("nav.sticky").boundingBox())?.y ?? page.viewportSize()!.height;
+          expect.soft(rect.y + rect.height).toBeLessThanOrEqual(bottom);
+          for (const message of await notices.all()) {
+            const box = (await message.boundingBox())!;
+            const overlaps = rect.x < box.x + box.width && box.x < rect.x + rect.width &&
+              rect.y < box.y + box.height && box.y < rect.y + rect.height;
+            expect.soft(overlaps, target.toString() + " behind a market message at " + page.viewportSize()!.height + "px high").toBe(false);
+          }
+        }
+        for (const button of await notices.locator("[data-close-button]").all()) {
+          expect.soft(await button.evaluate(el => {
+            const rect = el.getBoundingClientRect();
+            return el.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+          })).toBe(true);
+        }
+      };
+      await readChart(8);
+      if (width === 320) {
+        // The two notices grow back to two lines as the viewport gets taller.
+        // Leave room for a natural scroll position on both sides of the change.
+        for (const height of [568, 600, 640]) {
+          await page.setViewportSize({ width, height });
+          await readChart(24);
+        }
+      }
+      await close.click();
+      if (stacked) await close.press("Enter");
+      await expect(notices).toHaveCount(0);
+      await expect(selected).toHaveText("1h");
+      await main.getByText(CHART_COPY.closes, { exact: true }).press("Enter");
+      const prices = main.getByRole("region", { name: /Unit\/VQ.*1h/ });
+      await expect(prices.locator("dd")).toHaveText(["4 VQ", "3 VQ"]);
+      await expect(prices.locator("time")).toHaveText(["2025-09-21 19:00:00", "2025-09-21 16:00:00"]);
+      await expect(main.getByRole("combobox", { name: MARKET_SWITCH.label })).toHaveValue("native-local:7");
+      await expect(amount).toHaveValue("5");
+    });
+  }
+});
+
 test.describe("Advanced chart status during market notices", () => {
   test.use({ reducedMotion: "reduce" });
   for (const [width, size, theme, stacked] of [
@@ -2981,6 +3090,22 @@ test.describe("Advanced chart status during market notices", () => {
       });
       await read([intervals, main.getByText(TRADE_VIEW.firstPrice, { exact: true })]);
       await separate(waiting);
+      if (width === 320) {
+        // The first price and plot should both be legible on recovery.
+        // On a shorter phone scroll past the intervals without losing focus.
+        const context = main.locator("[data-chart-coverage]");
+        await separate(chart);
+        await page.setViewportSize({ width, height: 568 });
+        await context.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 8));
+        await read([context, chart, page.locator("nav.sticky")]);
+        await separate(context);
+        await separate(chart);
+        await expect(selected).toBeFocused();
+        await expect(context.locator("time")).toHaveAttribute("datetime", "2025-09-21T16:00:00.000Z");
+        await page.setViewportSize({ width, height: 720 });
+        await intervals.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 8));
+        await read([intervals, context]);
+      }
       const plot = (await chart.boundingBox())!;
       const bottom = (await page.locator("nav.sticky").boundingBox())?.y ?? 720;
       const stackStart = (await notices.first().boundingBox())!.y;
