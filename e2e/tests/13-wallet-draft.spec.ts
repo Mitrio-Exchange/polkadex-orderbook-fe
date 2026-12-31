@@ -3256,6 +3256,20 @@ for (const [width, theme] of [[320, "light"], [1280, "dark"]] as const) {
   });
 }
 
+async function checkWalletBeforeFocus(page: Page) {
+  const connect = page.getByRole("banner").getByRole("button", { name: TERMS.connectWallet });
+  await expect(connect).not.toBeFocused();
+  await page.evaluate(() => document.fonts.ready);
+  await expect.soft.poll(() => connect.evaluate(el => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const lines = Array.from(range.getClientRects()).filter(r => r.width && r.height);
+    return lines.length > 0 && lines.every(line =>
+      [line.left + 1, line.left + line.width / 2, line.right - 1].every(x =>
+        el.contains(document.elementFromPoint(x, line.top + line.height / 2))));
+  }), { message: "the entire Connect wallet label is readable before focus", timeout: 800 }).toBe(true);
+}
+
 test.describe("Advanced market messages scale for touch", () => {
   test.use({ hasTouch: true, reducedMotion: "reduce", viewport: { width: 320, height: 640 } });
 
@@ -3290,6 +3304,7 @@ test.describe("Advanced market messages scale for touch", () => {
       return first.top >= bounds.top && first.bottom <= bounds.bottom && el.scrollWidth <= el.clientWidth;
     });
     expect.soft(line, "the connection warning starts with a readable line").toBe(true);
+    await checkWalletBeforeFocus(page);
     await warning.focus();
     await page.keyboard.press("End");
     await expect.poll(() => warning.evaluate(el => el.scrollTop + el.clientHeight >= el.scrollHeight - 1)).toBe(true);
@@ -3362,6 +3377,7 @@ test.describe("Advanced market messages scale through dismissal and recovery", (
     await page.evaluate(() => window.scrollTo(0, 0));
     await close.hover();
     await expect(stack.last()).toHaveAttribute("data-expanded", "true");
+    await checkWalletBeforeFocus(page);
     const connect = page.getByRole("banner").getByRole("button", { name: TERMS.connectWallet });
     await connect.focus();
     await close.hover();
