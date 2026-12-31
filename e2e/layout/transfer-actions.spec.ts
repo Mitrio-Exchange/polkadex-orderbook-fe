@@ -8,6 +8,7 @@ async function readable(button: Locator, label: string) {
   await expect(button).toHaveAccessibleName(label);
   await expect(button).toHaveText(label);
   const metrics = await button.evaluate(el => {
+    if (!el.checkVisibility({ checkOpacity: true })) throw new Error("Invisible action");
     const box = el.getBoundingClientRect();
     const split: string[] = [];
     const tree = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -31,14 +32,30 @@ async function readable(button: Locator, label: string) {
   expect(metrics.fits).toBe(true);
 }
 
+async function keyboardFocus(button: Locator) {
+  await expect(button).toBeFocused();
+  await expect.soft(button).toHaveCSS("outline-style", "solid", { timeout: 500 });
+  await expect.soft.poll(() => button.evaluate(el => {
+    const box = el.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    return [box.top - 4, box.top + box.height / 2, box.bottom + 4].every(y =>
+      y >= 0 && y < innerHeight && !document.elementFromPoint(x, y)?.closest("nav, header"));
+  }), { timeout: 800 }).toBe(true);
+}
+
 for (const theme of ["light", "dark"]) {
   for (const [width, text] of [[320, 200], [320, 100], [1280, 100], [1280, 200]]) {
     test(`Transfer action labels in ${theme} at ${width}px with ${text}% text`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await page.addInitScript(() => {
+        let attempts = 0;
         Object.defineProperty(navigator, "clipboard", { value: {
           writeText: async (value: string) => {
             if (value !== "0x" + "aB12".repeat(16)) throw new Error("Unexpected fixture reference");
+            if (++attempts === 1) {
+              await new Promise<void>(resolve => window.addEventListener("deny-copy", () => resolve(), { once: true }));
+              throw new Error("Clipboard denied");
+            }
           },
         } });
       });
@@ -46,13 +63,24 @@ for (const theme of ["light", "dark"]) {
       await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
       await page.evaluate(() => document.fonts.ready);
       const main = page.getByRole("main");
+      // The isolated fixture has the real header. Reserve the maximum AppShell phone bar.
+      await main.evaluate(el => {
+        const bar = document.createElement("nav");
+        bar.className = "md:hidden";
+        bar.style.cssText = "position:sticky;bottom:0;z-index:20;height:40dvh;flex-shrink:0;background:var(--bg)";
+        el.after(bar);
+      });
       const confirm = main.getByRole("button", { name: M.confirm });
       await expect(confirm).toBeDisabled();
       await readable(confirm, M.confirm);
       await main.getByRole("textbox", { name: M.amount }).fill("1");
       await expect(confirm).toBeEnabled({ timeout: 1200 });
       await readable(confirm, M.confirm);
-      await confirm.focus();
+      await page.keyboard.press("Tab");
+      if (await main.getByRole("button", { name: M.max }).evaluate(el => el === document.activeElement)) {
+        await page.keyboard.press("Tab");
+      }
+      await keyboardFocus(confirm);
       await page.keyboard.press("Enter");
       await expect(confirm).toHaveAttribute("aria-busy", "true");
       await expect(confirm).toBeDisabled();
@@ -69,7 +97,20 @@ for (const theme of ["light", "dark"]) {
       expect(await reference.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
       const copy = main.getByRole("button", { name: T.copy });
       await readable(copy, T.copy);
+      await page.keyboard.press("Tab");
+      await keyboardFocus(copy);
+      await page.keyboard.press("Enter");
+      await expect(copy).toHaveAttribute("aria-busy", "true");
+      await expect(copy).toHaveAttribute("aria-disabled", "true");
+      await readable(copy, T.copy);
+      await page.keyboard.press("Enter");
+      await expect(main.getByRole("status", { name: T.copy })).toBeEmpty();
+      await page.evaluate(() => window.dispatchEvent(new Event("deny-copy")));
+      await expect(main.getByRole("alert")).toHaveText(T.copyFailed);
+      await expect(copy).toHaveAccessibleDescription(new RegExp(T.copyFailed));
+      await expect(copy).toBeFocused();
       await copy.tap();
+      await expect(main.getByRole("alert")).toHaveCount(0);
       await expect(main.getByRole("status", { name: T.copy })).toHaveText(T.copied);
       await expect(confirm).toHaveCount(0);
       await expect(page.locator("html")).toHaveAttribute("data-fixture-sends", "1");
