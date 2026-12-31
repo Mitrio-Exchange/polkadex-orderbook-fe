@@ -372,7 +372,11 @@ describe("canonical Send to wallet", () => {
     ["/wallet/send", M.ready, "0.01", "0|.01"],
   ])("keeps exact available balance groups for %s (%s, %s)", async (path, label, value, groups) => {
     const ticker = "LONG.ASSET,1234";
-    funds = [{ ...nativeFunds, asset: { ...nativeFunds.asset, ticker, decimal: 18 }, freeText: value, onChainBalance: value }];
+    funds = [{
+      ...nativeFunds, asset: { ...nativeFunds.asset, ticker, decimal: 18 },
+      freeText: path === "/wallet/send" ? value : "42",
+      onChainBalance: path === "/wallet/send" ? "37" : value,
+    }];
     render(path);
     const input = screen.getByRole("textbox", { name: M.amount });
     const field = document.getElementById(input.getAttribute("aria-describedby")!.split(" ")[0])!;
