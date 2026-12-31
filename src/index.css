@@ -529,6 +529,31 @@ button.history-csv {
   }
 }
 
+/* On phones with very large text, share the first row between Home
+   and Notices and the second between Connect wallet and the menu.
+   Keep all four in their tab order. */
+@media (max-width: 767px) {
+  header:has(> div > button.header-action) {
+    container: wallet-header / inline-size;
+  }
+  @container wallet-header (width < 7rem) {
+    header > div:has(> button.header-action) {
+      display: contents;
+    }
+    header .header-action {
+      /* Leave the menu its 44px target and the 12px column gap. */
+      width: calc(100% - 56px);
+      line-height: 1.2;
+      padding: 4px 8px;
+    }
+  }
+  /* Leave space for a warning line, the header and both messages.
+     Navigation already scrolls when its links wrap onto more rows. */
+  header:has(> div > button.header-action) ~ nav.sticky {
+    max-height: min(40dvh, max(101px, 100dvh - 6rem - 72px));
+  }
+}
+
 /* Keep the 14rem wallet disclosure inside the phone. At larger text
    it can use all but 8px on each side. */
 .wallet-actions {
