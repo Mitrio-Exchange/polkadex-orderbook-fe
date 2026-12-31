@@ -3,6 +3,9 @@ import { deviceAmountText } from "@/lib/account/deviceScope";
 import type { Asset } from "@orderbook/core/utils/orderbookService/types";
 import type { DeviceScope } from "@orderbook/core/utils/orderbookService/venue/deviceAccess";
 
+// Pair each term with its value even when the card only fits a single column.
+const permissionRow = "grid grid-cols-[repeat(auto-fit,minmax(min(100%,10em),1fr))] gap-x-3";
+
 export function DevicePermissions({ scope, block, dailyWindow, assets, keyLabel }: {
   keyLabel?: string;
   scope: DeviceScope | null; block: string; dailyWindow: string; assets: Asset[];
@@ -22,12 +25,20 @@ export function DevicePermissions({ scope, block, dailyWindow, assets, keyLabel 
 
   return <section className="flex flex-col gap-2 text-xs border-t border-border pt-3">
     {perOrder === null && rolling === null && expires === null && <p className="border-l-2 border-attention/45 pl-2 text-text">{T.noCaps}</p>}
-    <dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-x-3 gap-y-2 break-words">
-      <dt className="text-muted">{T.pairs}</dt>
-      <dd>{markets.length ? <ul>{markets.map((m) => <li key={m} title={m}>{m.split("_").map(name).join(" / ")}</li>)}</ul> : T.allPairs}</dd>
-      <dt className="text-muted">{T.perOrder}</dt><dd>{amount(perOrder)}</dd>
-      <dt className="text-muted">{T.rolling}</dt><dd>{amount(rolling)}</dd>
-      <dt className="text-muted">{T.expires}</dt><dd>{expires === null ? T.noEnd : number(expires)}</dd>
+    <dl className="flex flex-col gap-2 [overflow-wrap:anywhere]">
+      <div className={permissionRow}>
+        <dt className="text-muted">{T.pairs}</dt>
+        <dd>{markets.length ? <ul>{markets.map((m) => <li key={m} title={m}>{m.split("_").map(name).join(" / ")}</li>)}</ul> : T.allPairs}</dd>
+      </div>
+      <div className={permissionRow}>
+        <dt className="text-muted">{T.perOrder}</dt><dd>{amount(perOrder)}</dd>
+      </div>
+      <div className={permissionRow}>
+        <dt className="text-muted">{T.rolling}</dt><dd>{amount(rolling)}</dd>
+      </div>
+      <div className={permissionRow}>
+        <dt className="text-muted">{T.expires}</dt><dd>{expires === null ? T.noEnd : number(expires)}</dd>
+      </div>
     </dl>
     {expires !== null && <p className={BigInt(block) >= BigInt(expires) ? "border-l-2 border-attention/45 pl-2 text-text" : "text-muted"}>
       {BigInt(block) >= BigInt(expires) ? T.expired : T.notExpired}
@@ -40,7 +51,7 @@ export function DevicePermissions({ scope, block, dailyWindow, assets, keyLabel 
       <summary className="cursor-pointer" aria-label={keyLabel ? T.details + " " + keyLabel : undefined}>{T.details}</summary>
       <p className="mt-2">{T.window(number(dailyWindow))}</p>
       <ul className="break-all mt-2">{markets.map((m) => <li key={m}>{m}</li>)}</ul>
-      <dl className="mt-2 break-all"><dt>{T.rawPerOrder}</dt><dd>{perOrder ?? T.noLimit}</dd>
+      <dl className="mt-2 [overflow-wrap:anywhere]"><dt>{T.rawPerOrder}</dt><dd>{perOrder ?? T.noLimit}</dd>
         <dt>{T.rawRolling}</dt><dd>{rolling ?? T.noLimit}</dd></dl>
     </details>
   </section>;
