@@ -159,7 +159,9 @@ async function checkPracticeFunds(funds: Locator, size: number) {
         const rect = label.getBoundingClientRect();
         if (getComputedStyle(label, "::before").content !== JSON.stringify(column.textContent)) problems.push("label " + i);
         if (rect.right > amount.left + 1 && rect.bottom > amount.top + 1) problems.push("overlap " + i);
-        measure.font = getComputedStyle(label, "::before").font;
+        // Inherited tabular figures can leave the computed font shorthand empty.
+        const style = getComputedStyle(label, "::before");
+        measure.font = [style.fontWeight, style.fontSize, style.fontFamily].join(" ");
         for (const word of column.textContent!.split(" ")) {
           if (measure.measureText(word).width > rect.width + 1) problems.push("split " + word);
         }
