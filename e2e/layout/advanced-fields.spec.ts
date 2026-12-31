@@ -8,6 +8,66 @@ import { TERMS } from "../../src/copy/terms";
 import { contrast } from "./contrast";
 
 test.use({ reducedMotion: "reduce" });
+
+test.describe("Advanced Amount caption and coin unit", () => {
+  for (const theme of ["light", "dark"]) for (const long of [false, true]) {
+    test(`read both sides with ${long ? "long" : "typical"} units in ${theme}`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await page.goto("/e2e/layout/index.html?connected&sizingBalance=long" + (long ? "&longTradeUnits" : ""));
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+      await page.evaluate(() => document.fonts.ready);
+      const unit = long ? "WWWWWWWWWWWW" : "Unit";
+      const label = TERMINAL.tradeColumn(HISTORY.orderAmount, unit);
+      for (const buy of [true, false]) {
+        const word = buy ? SIMPLE_TRADE.buy : SIMPLE_TRADE.sell;
+        const form = main.getByRole("group", { name: buy ? TERMINAL.buyForm : TERMINAL.sellForm, exact: true });
+        const amount = form.getByRole("textbox", { name: label, exact: true });
+        const price = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ"), exact: true });
+        const rate = buy ? "2.000" : "3.00";
+        await page.setViewportSize({ width: 1280, height: 720 });
+        await price.fill(rate);
+        await amount.fill("0");
+        for (const width of [320, 1280]) {
+          await page.setViewportSize({ width, height: 720 });
+          const side = main.getByRole("button", { name: word, exact: true });
+          if (width === 320 && !buy) await side.click();
+          for (const size of [100, 200, 400]) {
+            await page.evaluate(value => document.documentElement.style.setProperty("font-size", value + "%", "important"), size);
+            await amount.focus();
+            await expect(amount).toBeFocused();
+            await expect(amount).toHaveAccessibleDescription(AMOUNT_INPUT.amount.zero);
+            const caption = form.getByText(label, { exact: true });
+            await caption.scrollIntoViewIfNeeded();
+            const lines = await caption.evaluate((el, name) => {
+              const range = document.createRange();
+              const text = el.firstChild!;
+              range.setStart(text, 0);
+              range.setEnd(text, name.length);
+              return {
+                word: range.toString(),
+                lines: new Set(Array.from(range.getClientRects(), r => r.top)).size,
+                size: parseFloat(getComputedStyle(el).fontSize),
+                fits: el.scrollWidth <= el.clientWidth && document.documentElement.scrollWidth <= innerWidth,
+              };
+            }, HISTORY.orderAmount);
+            const state = word + " at " + width + "px and " + size + "% text";
+            expect.soft(lines.word, state).toBe(HISTORY.orderAmount);
+            expect.soft(lines.lines, state).toBe(1);
+            expect.soft(lines.size, state).toBeGreaterThanOrEqual(12 * size / 100);
+            expect.soft(lines.fits, state).toBe(true);
+            await expect(amount).toHaveValue("0");
+            await expect(price).toHaveValue(rate);
+            await expect(form.getByRole("button", { name: ORDER_OPTIONS.limit, exact: true })).toHaveAttribute("aria-pressed", "true");
+            if (width === 320) await expect(side).toHaveAttribute("aria-pressed", "true");
+          }
+        }
+      }
+    });
+  }
+});
+
 for (const [width, text] of [[320, 100], [320, 200], [1024, 100], [1280, 100], [1280, 200]]) {
   test(`Advanced field corrections at ${width}px and ${text}% text`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 320 ? 568 : 720 });
