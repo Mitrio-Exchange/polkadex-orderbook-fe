@@ -4267,7 +4267,7 @@ for (const theme of ["light", "dark"]) {
 }
 
 for (const theme of ["light", "dark"]) {
-  for (const [width, text] of [[320, 100], [320, 200], [320, 400], [375, 400], [768, 400], [1280, 100], [1280, 200], [1280, 400]]) {
+  for (const [width, text] of [[320, 100], [320, 200], [320, 400], [375, 100], [375, 200], [375, 400], [768, 400], [1280, 100], [1280, 200], [1280, 400]]) {
     test(`Markets wallet chooser keeps guidance and discovered wallets reachable in ${theme} at ${width}px and ${text}%`, async ({ page }) => {
       await page.setViewportSize({ width, height: 720 });
       await page.emulateMedia({ reducedMotion: "reduce" });
@@ -5052,3 +5052,88 @@ test.describe("Advanced chart retry at quadruple text", () => {
     });
   }
 });
+
+for (const theme of ["light", "dark"]) {
+  for (const width of [320, 375, 1280]) {
+    for (const text of [100, 200, 400]) {
+      test(`Markets wallet discovery with several extensions in ${theme} at ${width}px and ${text}%`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 720 });
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await page.route("https://**/*", route => route.abort());
+        await page.routeWebSocket("wss://**/*", socket => socket.close());
+        await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+        await page.goto("/markets");
+        await page.addStyleTag({ content: `html { font-size: ${text}% !important; }` });
+        const opener = page.getByRole("main").getByRole("button", { name: TERMS.connectWallet, exact: true });
+        await opener.press("Enter");
+        const dialog = page.getByRole("dialog", { name: CONNECT_WALLET.title });
+        const retry = dialog.getByRole("button", { name: CONNECT_WALLET.recheck });
+        await expect(retry).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        const inject = async (available: boolean) => page.evaluate(ready => {
+          const unexpected = async () => {
+            document.documentElement.dataset.unexpectedWalletRequest = "true";
+            throw new Error("Wallet discovery must not request access");
+          };
+          const wallet = { enable: unexpected, signer: { signPayload: unexpected, signRaw: unexpected } };
+          Object.assign(window, { injectedWeb3: {
+            talisman: ready ? wallet : {}, "subwallet-js": wallet, "polkadot-js": wallet,
+          } });
+        }, available);
+        await inject(true);
+        await retry.press("Enter");
+        const first = dialog.getByRole("button", { name: "Talisman", exact: true });
+        await expect(first).toBeFocused();
+        await expect(first).toHaveCSS("outline-width", "2px");
+        const inspect = async (name: string, ready: boolean) => {
+          const choice = dialog.getByRole("button", { name, exact: true });
+          await expect(choice).toBeEnabled({ enabled: ready });
+          await expect(choice).toHaveAccessibleDescription(ready ? CONNECT_WALLET.detected : CONNECT_WALLET.unavailable);
+          const label = choice.getByText(name, { exact: true });
+          await expect(label).toBeVisible();
+          const layout = await label.evaluate(el => {
+            const button = el.closest("button")!;
+            button.scrollIntoView({ block: "center", behavior: "instant" });
+            const box = button.getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const lines = Array.from(range.getClientRects()).filter(r => r.width);
+            return {
+              rows: new Set(lines.map(r => Math.round(r.top))).size,
+              size: parseFloat(getComputedStyle(el).fontSize),
+              target: Math.min(box.width, box.height),
+              fits: box.left >= 0 && box.right <= innerWidth && button.scrollWidth <= button.clientWidth + 1 &&
+                lines.every(r => r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom),
+            };
+          });
+          expect.soft(layout.target).toBeGreaterThanOrEqual(44);
+          expect.soft(layout.size).toBeGreaterThanOrEqual(14 * text / 100);
+          expect.soft(layout.fits, name).toBe(true);
+          if (name === "Talisman" || text === 100 || width === 1280) expect.soft(layout.rows, name).toBe(1);
+        };
+        await inspect("Talisman", true);
+        await inspect("SubWallet", true);
+        await inspect("Polkadot.js", true);
+        // The first extension disappears after discovery, before the user returns to it.
+        await inject(false);
+        await first.press("Enter");
+        const check = dialog.getByRole("button", { name: CONNECT_WALLET.checkWallets });
+        await expect(check).toBeFocused();
+        await inspect("Talisman", false);
+        await check.press("Enter");
+        await expect(dialog.getByText(CONNECT_WALLET.someMissing)).toBeVisible();
+        await page.keyboard.press("Tab");
+        await expect(dialog.getByRole("button", { name: "SubWallet", exact: true })).toBeFocused();
+        await inject(true);
+        await check.press("Enter");
+        await expect(first).toBeFocused();
+        await expect(check).toHaveCount(0);
+        await inspect("Talisman", true);
+        await page.keyboard.press("Escape");
+        await expect(dialog).toHaveCount(0);
+        await expect(opener).toBeFocused();
+        await expect(page.locator("html")).not.toHaveAttribute("data-unexpected-wallet-request", "true");
+      });
+    }
+  }
+}
