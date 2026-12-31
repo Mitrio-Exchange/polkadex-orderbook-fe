@@ -3475,7 +3475,8 @@ for (const theme of ["light", "dark"]) {
 }
 
 for (const [width, height, theme] of [
-  [320, 640, "light"], [320, 640, "dark"], [320, 568, "dark"], [1280, 720, "light"], [1280, 720, "dark"],
+  [320, 640, "light"], [320, 640, "dark"], [320, 568, "dark"],
+  [320, 600, "light"], [1280, 720, "light"], [1280, 720, "dark"],
 ] as const) {
   test(`Advanced book captions during notices at ${width} by ${height} with double text in ${theme}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
@@ -3548,6 +3549,12 @@ for (const [width, height, theme] of [
         el.clientHeight / parseFloat(getComputedStyle(el.querySelector("[data-title]")!).lineHeight));
       expect.soft(lines, "leave complete lines beside Close").toBeGreaterThanOrEqual(height === 568 ? 1 : 2);
       if (await content.evaluate(el => el.scrollHeight > el.clientHeight)) {
+        const cueSpace = await item.evaluate(el => {
+          const icon = el.querySelector("[data-icon]")!;
+          const cue = getComputedStyle(icon, "::after");
+          return el.getBoundingClientRect().bottom - icon.getBoundingClientRect().bottom - parseFloat(cue.lineHeight);
+        });
+        expect.soft(cueSpace, "the scroll cue fits inside the card").toBeGreaterThanOrEqual(0);
         await item.locator("[data-close-button]").focus();
         await page.keyboard.press("Tab");
         await expect(content).toBeFocused();
