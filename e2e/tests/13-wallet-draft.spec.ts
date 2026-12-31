@@ -3291,6 +3291,8 @@ test.describe("Active market while reading notices", () => {
       // current name is also readable without opening it or leaving the draft.
       for (const width of [320, 375]) {
         await page.setViewportSize({ width, height: 720 });
+        // Let the desktop notice resize to its phone height before scrolling.
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         const title = main.getByRole("heading", { name: MARKET_SWITCH.heading("Unit-A/VQ"), level: 1 });
         await title.evaluate(el => el.scrollIntoView({ block: "start" }));
         await page.locator('[data-sonner-toast][data-front="true"]').hover();
