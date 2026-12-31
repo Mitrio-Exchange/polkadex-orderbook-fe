@@ -1,6 +1,8 @@
 import { KeyLockFixture } from "./key-lock";
 import { DevicePermissions } from "../../src/components/account/DevicePermissions";
 import { OrderRecovery } from "../../src/components/trading/OrderRecovery";
+import { Transfer } from "../../src/pages/Transfer";
+import { WALLET } from "../../src/lib/routes/wallet";
 import { TransferForm } from "../../src/components/wallet/TransferForm";
 import { Deposit } from "../../src/pages/Deposit";
 import { RpcUnavailable } from "../../src/components/common/RpcUnavailable";
@@ -64,14 +66,15 @@ function historySource(kind: "trades" | "orders", date: Date) {
   return { url: kind === "orders" ? "/layout-order-index" : "/layout-trade-index" };
 }
 
+const unconfirmedTransfer = params.get("transferCoin") === "unconfirmed";
 createRoot(document.getElementById("root")!).render(
-  <MemoryRouter initialEntries={[params.has("addFunds") ? "/wallet/deposit" : params.has("funds") ? "/wallet" : params.has("help") ? `/help?topic=${params.get("help")}` : "/trading/UnitVQ?view=simple"]}>
+  <MemoryRouter initialEntries={[unconfirmedTransfer ? WALLET.withdraw : params.has("addFunds") ? "/wallet/deposit" : params.has("funds") ? "/wallet" : params.has("help") ? `/help?topic=${params.get("help")}` : "/trading/UnitVQ?view=simple"]}>
     {params.has("startupFailure") ? <RpcUnavailable /> : params.has("help") ? <><Help ipfs={false} />
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-2"><LegalLinks /><HelpLink /></footer></>
     : <div className="flex flex-col min-h-screen">
       <Header onOpenSettings={() => {}} onOpenMobileNav={() => {}} />
       <main className="flex-1 flex flex-col">
-        {params.has("transferCoin") ? (
+        {unconfirmedTransfer ? <Transfer /> : params.has("transferCoin") ? (
           <div className="w-full max-w-lg mx-auto px-4 py-6">
             <TransferForm mainAddress="fixture-wallet-address" sendToWallet={params.get("transferCoin") !== "fixed"}
               onFundingBusy={params.get("transferCoin") === "fixed" ? () => {} : undefined}
