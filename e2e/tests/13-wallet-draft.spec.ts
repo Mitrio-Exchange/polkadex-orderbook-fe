@@ -3505,6 +3505,14 @@ for (const [width, height, theme] of [
         await new Promise(requestAnimationFrame);
         await new Promise(requestAnimationFrame);
       });
+      for (const control of [grouping, retry]) {
+        const clear = await control.evaluate(el => {
+          const r = el.getBoundingClientRect();
+          return [r.top + 1, r.bottom - 1].every(y =>
+            el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+        });
+        expect.soft(clear, stage + " keeps " + control.toString() + " reachable").toBe(true);
+      }
       for (const label of [HISTORY.tradePrice, TERMINAL.size, TERMINAL.deepError, TERMINAL.deepHint]) {
         const scope = label === HISTORY.tradePrice || label === TERMINAL.size ? captions : main;
         const covered = await scope.getByText(label, { exact: true }).evaluate(el => {
