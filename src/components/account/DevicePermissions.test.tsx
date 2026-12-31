@@ -14,6 +14,20 @@ describe("installed device permissions", () => {
     expect(screen.getByText(T.details, { selector: "summary" })).toHaveAccessibleName(T.details);
   });
 
+  it("groups each imported limit with its own value in the summary and Network details", () => {
+    open();
+    screen.getByText(T.details).click();
+    for (const [label, value] of [
+      [T.perOrder, "1,000.000001 USDT"], [T.rolling, "5,000 USDT"],
+      [T.rawPerOrder, "1000000001"], [T.rawRolling, "5000000000"],
+    ]) {
+      const term = screen.getByText(label, { selector: "dt" });
+      const definition = screen.getByText(value, { selector: "dd" });
+      expect(term.closest("dl")).toBe(definition.closest("dl"));
+      expect(Array.from(term.parentElement!.children)).toEqual([term, definition]);
+    }
+  });
+
   it("shows exact limits in the price coin and never guesses remaining usage", () => {
     open();
     expect(screen.getByText("PDEX / USDT")).toBeInTheDocument();

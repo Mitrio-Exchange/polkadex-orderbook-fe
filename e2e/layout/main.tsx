@@ -136,7 +136,8 @@ createRoot(document.getElementById("root")!).render(
           <div className="p-4">
             <DevicePermissions keyLabel="Device 2" assets={[]} dailyWindow="7200" block="1000"
               scope={{ markets: ["native_local:18446744073709551615"], perOrder: "340282366920938463463374607431768211455",
-                rolling: null, expiresAt: "18446744073709551615" }} />
+                rolling: params.get("permissions") === "expired" ? "12345" : null,
+                expiresAt: params.get("permissions") === "expired" ? "1000" : "18446744073709551615" }} />
           </div>
         ) : params.has("setup") ? (
           <Modal open title="Connect wallet" onClose={() => {}}>
