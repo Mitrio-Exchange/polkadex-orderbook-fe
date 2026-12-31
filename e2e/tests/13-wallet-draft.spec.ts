@@ -5069,7 +5069,11 @@ for (const theme of ["light", "dark"]) {
         const dialog = page.getByRole("dialog", { name: CONNECT_WALLET.title });
         const retry = dialog.getByRole("button", { name: CONNECT_WALLET.recheck });
         await expect(retry).toBeVisible();
-        await page.evaluate(() => document.fonts.ready);
+        await dialog.evaluate(async el => {
+          await document.fonts.ready;
+          await Promise.all(el.getAnimations().map(a => a.finished));
+          if (document.documentElement.dataset.theme === "dark") el.parentElement!.style.scrollbarGutter = "stable";
+        });
         const inject = async (available: boolean) => page.evaluate(ready => {
           const unexpected = async () => {
             document.documentElement.dataset.unexpectedWalletRequest = "true";
@@ -5098,7 +5102,19 @@ for (const theme of ["light", "dark"]) {
             const range = document.createRange();
             range.selectNodeContents(el);
             const lines = Array.from(range.getClientRects()).filter(r => r.width);
+            const words = new Map<number, string>();
+            const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+              const chars = node.textContent!;
+              for (let i = 0; i < chars.length; i++) {
+                range.setStart(node, i);
+                range.setEnd(node, i + 1);
+                const y = Math.round(range.getBoundingClientRect().top);
+                words.set(y, (words.get(y) ?? "") + chars[i]);
+              }
+            }
             return {
+              words: [...words.values()],
               rows: new Set(lines.map(r => Math.round(r.top))).size,
               size: parseFloat(getComputedStyle(el).fontSize),
               target: Math.min(box.width, box.height),
@@ -5110,6 +5126,15 @@ for (const theme of ["light", "dark"]) {
           expect.soft(layout.size).toBeGreaterThanOrEqual(14 * text / 100);
           expect.soft(layout.fits, name).toBe(true);
           if (name === "Talisman" || text === 100 || width === 1280) expect.soft(layout.rows, name).toBe(1);
+          if (text === 400 && width === 320 && name !== "Talisman") {
+            const parts = name === "SubWallet" ? ["Sub", "Wallet"] : ["Polkadot", ".js"];
+            expect.soft(layout.words).toEqual(layout.rows === 1 ? [name] : parts);
+          }
+          if (width === 375 && text === 400 && theme === "light") expect.soft(layout.rows, name).toBe(1);
+          if (text === 100) {
+            await expect(choice.locator("svg")).toBeVisible();
+            if (ready) await expect(choice.getByText("›")).toBeVisible();
+          }
         };
         await inspect("Talisman", true);
         await inspect("SubWallet", true);
