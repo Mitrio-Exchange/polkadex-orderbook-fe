@@ -125,3 +125,119 @@ for (const theme of ["dark", "light"]) {
     });
   }
 }
+
+
+async function checkPracticeFunds(funds: Locator, size: number) {
+  await expect(funds).toBeVisible();
+  await expect(funds.getByRole("rowheader")).toHaveText(["PDEX", "USDT"]);
+  await expect(funds.getByRole("columnheader")).toHaveCount(5);
+  await expect(funds.getByRole("cell")).toHaveCount(8);
+  const result = await funds.evaluate(table => {
+    const visible = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return el.checkVisibility({ checkOpacity: true }) && r.width > 1 && r.height > 1 &&
+        r.left >= -1 && r.right <= innerWidth + 1;
+    };
+    const headers = Array.from(table.querySelectorAll("thead th")).slice(1);
+    const caption = table.querySelector("caption")!;
+    const cells = Array.from(table.querySelectorAll("td"));
+    const range = document.createRange();
+    const problems = [];
+    const measure = document.createElement("canvas").getContext("2d")!;
+    for (const match of caption.textContent!.matchAll(/\S+/g)) {
+      range.setStart(caption.firstChild!, match.index!);
+      range.setEnd(caption.firstChild!, match.index! + match[0].length);
+      if (range.getClientRects().length !== 1) problems.push("split " + match[0]);
+    }
+    for (const [i, cell] of cells.entries()) {
+      const column = headers[i % 4];
+      const label = cell.querySelector("[data-label]");
+      range.selectNodeContents(cell.lastChild!);
+      const amount = range.getBoundingClientRect();
+      if (!visible(cell) || range.getClientRects().length !== 1 || !amount.width) problems.push("amount " + i);
+      if (label && visible(label)) {
+        const rect = label.getBoundingClientRect();
+        if (getComputedStyle(label, "::before").content !== JSON.stringify(column.textContent)) problems.push("label " + i);
+        if (rect.right > amount.left + 1 && rect.bottom > amount.top + 1) problems.push("overlap " + i);
+        // Inherited tabular figures can leave the computed font shorthand empty.
+        const style = getComputedStyle(label, "::before");
+        measure.font = [style.fontWeight, style.fontSize, style.fontFamily].join(" ");
+        for (const word of column.textContent!.split(" ")) {
+          if (measure.measureText(word).width > rect.width + 1) problems.push("split " + word);
+        }
+      } else {
+        const head = column.getBoundingClientRect();
+        if (!visible(column) || head.left > amount.left + 1 || head.right < amount.right - 1) problems.push("heading " + i);
+      }
+    }
+    const banner = document.querySelector("header")!;
+    const leave = banner.querySelector("a")!;
+    const pageFits = document.documentElement.scrollWidth <= innerWidth + 1;
+    return { pageFits, exit: visible(leave), problems, caption: visible(caption), overflow: table.parentElement!.scrollWidth - table.parentElement!.clientWidth,
+      amountSize: parseFloat(getComputedStyle(cells[0]).fontSize) };
+  });
+  expect.soft(result.problems, `readable pairs at ${size}%`).toEqual([]);
+  expect.soft(result.pageFits, `no horizontal page scroll at ${size}%`).toBe(true);
+  expect.soft(result.exit, `exit visible at ${size}%`).toBe(true);
+  expect.soft(result.caption).toBe(true);
+  expect.soft(result.overflow).toBeLessThanOrEqual(1);
+  expect.soft(result.amountSize).toBeGreaterThanOrEqual(14 * size / 100);
+}
+
+for (const theme of ["light", "dark"]) {
+  for (const width of [320, 375, 768, 1280]) {
+    test(`Practice balance layout in ${theme} at ${width}px with waiting funds`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 820 });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.goto("/demo");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      const funds = page.getByRole("table", { name: "Your practice funds" });
+      const balance = (coin: string) => funds.getByRole("row", { name: new RegExp("^" + coin) });
+      await expect(funds.getByRole("columnheader")).toHaveText([
+        "Coin", "Ready to trade", "In waiting trades", "In your wallet", "Total",
+      ]);
+      await expect(balance("USDT").getByRole("cell")).toHaveText(["0", "0", "100", "100"]);
+      const button = (name: string) => page.getByRole("button", { name, exact: true });
+      await page.evaluate(() => document.fonts.ready);
+      for (const size of [400, 200, 100]) {
+        await page.evaluate(percent => document.documentElement.style.setProperty("font-size", percent + "%", "important"), size);
+        await checkPracticeFunds(funds, size);
+      }
+      const amount = page.getByRole("textbox", { name: "Amount in USDT" });
+      await amount.fill("99.99");
+      await button("Review").click();
+      await button("Use demo wallet").click();
+      await button("Buy").click();
+      await page.getByText("Practice settings", { exact: true }).click();
+      await page.getByLabel("Practice result").selectOption("wait");
+      await amount.fill("12.34");
+      await button("Review").click();
+      await button("Place practice trade").click();
+      await expect(balance("PDEX").getByRole("cell")).toHaveText(["0", "0", "20", "20"]);
+      await expect(balance("USDT").getByRole("cell")).toHaveText(["87.65", "12.34", "0.01", "100"]);
+      await page.evaluate(() => document.fonts.ready);
+      for (const size of [100, 200, 400]) {
+        await page.evaluate(percent => document.documentElement.style.setProperty("font-size", percent + "%", "important"), size);
+        await checkPracticeFunds(funds, size);
+        const geometry = await funds.evaluate(table => {
+          const card = table.parentElement!;
+          const cells = Array.from(table.querySelectorAll("caption, tbody th, td"));
+          return {
+            overflow: card.scrollWidth - card.clientWidth,
+            hidden: cells.filter(cell => {
+              const r = cell.getBoundingClientRect();
+              return !cell.checkVisibility({ checkOpacity: true }) || r.width === 0 || r.left < -1 ||
+                r.right > innerWidth + 1 || cell.scrollWidth > cell.clientWidth + 1 ||
+                cell.scrollHeight > cell.clientHeight + 1;
+            }).map(cell => cell.textContent),
+          };
+        });
+        expect.soft(geometry.overflow, `no sideways balance scroll at ${size}%`).toBeLessThanOrEqual(1);
+        expect.soft(geometry.hidden, `all coins and amounts fit at ${size}%`).toEqual([]);
+      }
+    });
+  }
+}

@@ -19,11 +19,12 @@ function start() {
 }
 
 function Balances({ state }: { state: DemoState }) {
-  return <Card className="overflow-x-auto p-4 sm:p-6">
+  const columns = [T.ready, T.held, T.wallet, T.total];
+  return <Card className="practice-funds p-[12px] sm:p-[24px]">
     <table className="w-full text-right text-sm">
       <caption className="pb-4 text-left text-lg font-semibold">{T.balances}</caption>
       <thead className="text-xs text-muted"><tr>
-        {[T.coin, T.ready, T.held, T.wallet, T.total].map((heading, i) =>
+        {[T.coin, ...columns].map((heading, i) =>
           <th scope="col" key={heading} className={i === 0 ? "text-left" : "pl-2"}>{heading}</th>)}
       </tr></thead>
       <tbody>{COINS.map(coin => {
@@ -33,7 +34,9 @@ function Balances({ state }: { state: DemoState }) {
         return <tr key={coin} className="border-b border-border last:border-0">
           <th scope="row" className="py-3 text-left">{coin}</th>
           {[ready, held, wallet, ready + held + wallet].map((units, i) =>
-            <td key={i} className="pl-2 font-mono tabular-nums">{display(units)}</td>)}
+            <td key={i} className="pl-2 font-mono tabular-nums">
+              <span aria-hidden="true" data-label={columns[i]} />{display(units)}
+            </td>)}
         </tr>;
       })}</tbody>
     </table>
@@ -107,15 +110,15 @@ export function Demo() {
     setOutcome("fill");
   }
 
-  return <div className="min-h-screen bg-bg text-text">
+  return <div className="min-h-screen bg-bg text-text [overflow-wrap:anywhere]">
     <header className="sticky top-0 z-10 border-b border-border bg-surface">
-      <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3">
-        <span className="rounded-md bg-info/15 px-3 py-1 font-semibold text-text">{T.label}</span>
-        <Link to={TRADE.markets} className="text-sm font-semibold text-text underline trade-focus">{T.leave}</Link>
+      <div className="mx-auto flex max-w-4xl items-center justify-between gap-[8px] px-[12px] py-[12px]">
+        <span className="rounded-md bg-info/15 px-[8px] py-[4px] text-[length:min(1rem,14vw)] font-semibold text-text">{T.label}</span>
+        <Link to={TRADE.markets} className="text-[length:min(0.875rem,13vw)] font-semibold text-text underline trade-focus">{T.leave}</Link>
       </div>
     </header>
-    <main className="mx-auto flex max-w-4xl flex-col gap-5 px-4 py-6">
-      <div><h1 className="text-2xl font-bold">{T.title}</h1><p className="mt-1 text-muted">{T.intro}</p></div>
+    <main className="mx-auto flex max-w-4xl flex-col gap-5 px-[12px] py-6">
+      <div><h1 className="text-[length:min(1.5rem,22vw)] font-bold leading-tight">{T.title}</h1><p className="mt-1 text-muted">{T.intro}</p></div>
       {!saved && <p role="alert">{T.memory}</p>}
       {!session ? <Card className="space-y-3 p-5"><p role="alert">{T.badSave}</p>
         <Button onClick={() => persist(initialDemo(), [])}>{T.newDemo}</Button></Card>

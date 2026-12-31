@@ -656,6 +656,46 @@ button.history-csv {
 @container (max-width: max(92px, 5.5rem)) {
   .advanced-shares > button { grid-column: span 4; }
 }
+.practice-funds {
+  container-type: inline-size;
+}
+
+/* Keep one table with its column and row headers. Repeat the column label
+   visually next to each amount when the full row no longer fits. */
+@container (max-width: 26rem) {
+  .practice-funds :is(table, caption, tbody, tr, th) {
+    display: block;
+  }
+  .practice-funds caption {
+    font-size: min(1.125rem, 23cqi);
+  }
+  .practice-funds thead {
+    @apply sr-only;
+  }
+  .practice-funds tbody tr {
+    @apply space-y-2 pb-3 last:pb-0;
+  }
+  .practice-funds tbody th {
+    @apply pb-0;
+  }
+  .practice-funds td {
+    @apply grid items-center gap-x-2 pl-0;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .practice-funds [data-label] {
+    @apply text-left text-xs text-muted font-sans;
+  }
+  .practice-funds [data-label]::before {
+    content: attr(data-label);
+  }
+}
+@container (max-width: 13rem) {
+  .practice-funds td {
+    grid-template-columns: minmax(0, 1fr);
+    text-align: left;
+  }
+}
+
 .waiting-table {
   container-type: inline-size;
 }
