@@ -1526,3 +1526,37 @@ it.each(["before the first check", "after a missed check", "during a Space press
     expect(wallet.connect).not.toHaveBeenCalled();
   }
 );
+
+it("updates an untouched guide without taking focus when discovery finishes", () => {
+  wallet.status = {};
+  const app = () => <MemoryRouter><ConnectWallet /></MemoryRouter>;
+  const view = render(app());
+  expect(screen.getByRole("button", { name: C.recheck })).toBeVisible();
+  wallet.status = { talisman: "installed" };
+  view.rerender(app());
+  expect(screen.queryByRole("button", { name: C.recheck })).toBeNull();
+  expect(screen.getByRole("button", { name: WALLET_NAMES.talisman })).not.toHaveFocus();
+  expect(wallet.connect).not.toHaveBeenCalled();
+});
+
+it("keeps the mixed wallet check focused until the user finishes checking the missing wallet", async () => {
+  wallet.status = { talisman: "installed", "subwallet-js": "installed" };
+  const app = () => <MemoryRouter><ConnectWallet /></MemoryRouter>;
+  const view = render(app());
+  const retry = screen.getByRole("button", { name: C.checkWallets });
+  await userEvent.click(retry);
+  expect(retry).toHaveFocus();
+  expect(screen.getByText(C.someMissing)).toBeVisible();
+  const enable = vi.fn();
+  Object.defineProperty(window, "injectedWeb3", {
+    configurable: true, value: { talisman: { enable }, "subwallet-js": { enable } },
+  });
+  view.rerender(app());
+  expect.soft(retry).toHaveFocus();
+  expect.soft(screen.queryByText(C.someMissing)).toBeNull();
+  await userEvent.keyboard("{Enter}");
+  expect(screen.getByRole("button", { name: WALLET_NAMES.subwallet })).toHaveFocus();
+  expect(screen.queryByRole("button", { name: C.checkWallets })).toBeNull();
+  expect(enable).not.toHaveBeenCalled();
+  expect(wallet.connect).not.toHaveBeenCalled();
+});
