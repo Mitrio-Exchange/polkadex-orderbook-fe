@@ -809,8 +809,10 @@ button.history-csv {
     scroll-margin-bottom: 276px;
   }
 }
-@media (max-width: 600px) and (height < 600px) {
-  /* Keep standard copy in full. At double text fit one scrollable line
+@media (max-width: 600px) and (height < 616px) {
+  /* At double text the plot, four lines of context, two expanded
+     notices and navigation need about 610px including clearances.
+     Keep standard copy in full. At double text fit one scrollable line
      per message beside the 44px Close controls during recovery. */
   body:has([data-book-recovery], [data-price-chart]) [data-notice-host][data-advanced] [data-sonner-toaster]:has([data-visible="true"][data-front="false"]) {
     [data-content] {
