@@ -554,28 +554,37 @@ button.history-csv {
   }
 }
 
-/* Keep the 14rem wallet disclosure inside the phone. At larger text
-   it can use all but 8px on each side. */
+/* Keep the 14rem wallet disclosure inside the phone. Give the longest
+   label (4.5rem), padding and borders priority over the outer gutters.
+   Deriving width from the presence of a scroll cue can cause a resize loop. */
 .wallet-actions {
   container-type: inline-size;
 }
 @media (width < 768px) {
   .wallet-actions {
-    right: clamp(8px, 50% - 7rem, 16px);
-    max-width: calc(100% - 16px);
+    --wallet-edge: clamp(0px, 50% - 2.25rem - 8px, 8px);
+    right: clamp(var(--wallet-edge), 50% - 7rem, 16px);
+    max-width: calc(100% - 2 * var(--wallet-edge));
     max-height: min(75dvh, 100dvh - 68px);
-  }
-  /* A scrolling phone menu needs the outer gutters for its direction indicators. */
-  .wallet-actions:has([data-wallet-more]) {
-    right: 0;
-    max-width: 100%;
-  }
-  .wallet-actions:has([data-wallet-more]) > button {
-    padding-left: 7px;
   }
   .wallet-actions [data-wallet-more] {
     right: 5px;
     width: 17px;
+  }
+}
+/* Below 322px the three compact rows at 400% can exceed 75dvh.
+   Leave room at the right for the chevrons, even with a reserved scrollbar. */
+@media (width < 768px) and (height < 322px) {
+  .wallet-actions {
+    --wallet-edge: 0px;
+  }
+  .wallet-actions > button {
+    padding-left: 7px;
+  }
+  @container (max-width: calc(4.5rem + 29px)) {
+    .wallet-actions > button {
+      letter-spacing: -0.025em;
+    }
   }
 }
 @media (min-width: 768px) {
