@@ -140,6 +140,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
   }
   function recheckWallets() {
     readyBeforeCheck.current = checkInUse ?? readyIds();
+    setCheckInUse(null);
     setWalletProblem(null);
     const injected = injectedWallets();
     // Retain names while the provider catches up. Usability is always
@@ -224,8 +225,10 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
     const buttons = list.querySelectorAll<HTMLButtonElement>("[data-extension]:enabled");
     const added = Array.from(buttons).find(button => !previous.has(button.dataset.extension ?? ""));
     const retry = list.querySelector<HTMLButtonElement>("[data-wallet-check]");
-    if (added) setCheckInUse(null);
-    (added ?? retry ?? buttons[0])?.focus();
+    const target = added ?? retry ?? buttons[0];
+    // A failed check can leave focus on the same button, without a new focus event.
+    if (target === retry && retry === document.activeElement) holdCheck();
+    target?.focus();
   }, [found, step]);
 
   // A wallet shares its accounts only once it has allowed this site, so choosing it asks it to,
@@ -304,7 +307,10 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
   /* ---------- render ---------- */
   if (step === "extensions")
     return (
-      <div ref={choices} className="wallet-choices flex flex-col gap-3">
+      <div ref={choices} className="wallet-choices flex flex-col gap-3"
+        onBlur={event => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setCheckInUse(null);
+        }}>
         <p className="text-sm text-muted -mt-1 mb-1">
           {T.connectIntro}
         </p>
