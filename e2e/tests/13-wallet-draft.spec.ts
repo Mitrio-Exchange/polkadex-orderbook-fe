@@ -3283,6 +3283,67 @@ test.describe("Market messages before scrolling", () => {
   }
 });
 
+test.describe("Unlisted price history beside a market list failure", () => {
+  test.use({ reducedMotion: "reduce" });
+  for (const [width, height] of [[320, 640], [1280, 720]]) for (const theme of ["light", "dark"]) {
+    test(`identify the list and history in ${theme} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+      await page.clock.install();
+      await page.route("**/datafeed/gateway/history?**", route => route.fulfill({ status: 404, json: { errmsg: "symbol not found" } }));
+      await page.goto("/trading/UnitVQ?view=simple&chartFeed=1");
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+      const form = main.getByRole("group", { name: TERMINAL.buyForm, exact: true });
+      const price = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+      await price.fill("0.80");
+      await page.evaluate(() => document.fonts.ready);
+      const cards = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+      const chart = main.getByRole("status").filter({ hasText: CHART_COPY.unsupported });
+      const list = cards.filter({ hasText: MARKET_SWITCH.failed });
+      const close = cards.first().getByRole("button", { name: "Close toast" });
+      await expect(chart).toBeVisible();
+      for (let tick = 0; tick < 12 && await cards.count() === 0; tick++) await page.clock.runFor(1000);
+      await expect(cards).toHaveCount(1);
+      await expect(list).toContainText(MARKET_SWITCH.retryHint);
+      for (const size of [100, 200, 400]) {
+        await page.evaluate(value => document.documentElement.style.setProperty("font-size", value + "%", "important"), size);
+        await page.evaluate(() => window.scrollTo(0, 0));
+        if (width === 320 || size === 400) {
+          // On one column, scroll to the chart. Leave room for the notice above the first line.
+          await chart.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - (innerWidth === 320 ? 168 : 420)));
+        }
+        await close.hover();
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const lines = await chart.evaluate(el => {
+          const text = el.firstChild!;
+          const range = document.createRange();
+          return Array.from(text.textContent!.matchAll(/\w+/g)).map(word => {
+            range.setStart(text, word.index!);
+            range.setEnd(text, word.index! + word[0].length);
+            const rects = Array.from(range.getClientRects());
+            return {
+              word: word[0], parts: rects.length,
+              clear: rects.length > 0 && rects.every(r => [r.left + 1, r.right - 1].every(x =>
+                el.contains(document.elementFromPoint(x, r.top + r.height / 2)))),
+            };
+          });
+        });
+        expect.soft(lines.filter(line => line.parts !== 1), "keep words together at " + size + "%").toEqual([]);
+        const first = size === 400 ? lines.slice(0, 2) : lines;
+        expect.soft(first.filter(line => !line.clear), "chart behind the list failure at " + size + "%").toEqual([]);
+        await expect(close).toBeInViewport({ ratio: 1 });
+      }
+      await close.press("Enter");
+      await expect(cards).toHaveCount(0);
+      await expect(price).toHaveValue("0.80");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    });
+  }
+});
+
 async function checkNoticeClose(button: ReturnType<Page["locator"]>, scale: number) {
   await expect(button).toHaveAccessibleName("Close toast");
   // Measure the drawn cross. Its SVG has empty space around the lines.
