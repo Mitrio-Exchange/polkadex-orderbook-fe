@@ -953,6 +953,38 @@ button.history-csv {
   }
 }
 
+/* Room between the quantity and sizing lets the user read the balance
+   without a message covering the number. Use the measured stack once,
+   even when both an expiry and an amount explanation are present. */
+@media (max-width: 1023px) {
+  fieldset:has([data-order-help="expiry"]) > [data-order-amount] {
+    margin-bottom: var(--duration-notice-space, 0px);
+  }
+  /* An amount explanation also needs the gap at standard text, where
+     the duration can fit on two lines and reserve no space. */
+  fieldset > [data-order-amount]:has([data-order-help="amount"]) {
+    margin-bottom: var(--sizing-notice-space, 0px);
+  }
+}
+
+/* At enlarged text keep Amount above phone navigation when checking Post
+   only. Preserve the text size and touch targets as the labels wrap. */
+@media (max-width: 600px) {
+  [data-order-help="post"] {
+    margin-bottom: max(0px, var(--duration-notice-space, 0px) - 0.25rem);
+  }
+  [data-order-help="post"] + label {
+    row-gap: 8px;
+  }
+  [data-order-help="post"] + label select {
+    padding-block: 6px;
+  }
+  [data-order-amount] input.advanced-entry {
+    min-height: 46px;
+    padding-block: 8px;
+  }
+}
+
 /* Scrolling must be discoverable even on a system with overlay scrollbars. */
 [data-notice-host] [data-content]::-webkit-scrollbar {
   width: 6px;

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { AMOUNT_INPUT } from "../../src/copy/amountInput";
 import { LIST_STATE } from "../../src/copy/listState";
 import { WAITING_TRADES } from "../../src/copy/waitingTrades";
 import { DEFAULTNOTIFICATIONNAME } from "../../src/core/providers/public/settings/constants";
@@ -2591,6 +2592,30 @@ test.describe("Advanced duration guidance under a market notice", () => {
       await expect(post).toBeFocused();
       await page.keyboard.press("Space");
       await read(post, ORDER_OPTIONS.postOnlyHelp);
+      const checkAmount = async (option: string) => {
+        const label = form.getByText(TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit"), { exact: true });
+        await expect(amount).toHaveValue("8");
+        for (const field of [label, amount]) {
+          const clear = await field.evaluate(el => {
+            const r = el.getBoundingClientRect();
+            return [r.top + 1, r.top + r.height / 2, r.bottom - 1].every(y =>
+              el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+          });
+          expect.soft(clear, field.toString() + " readable above navigation beside " + option).toBe(true);
+          const overlaps = await field.evaluate(el => {
+            const rect = el.getBoundingClientRect();
+            const cards = document.querySelectorAll('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+            return Array.from(cards).flatMap(card => {
+              const box = card.getBoundingClientRect();
+              const top = Math.max(rect.top, box.top);
+              const bottom = Math.min(rect.bottom, box.bottom);
+              return top < bottom && rect.left < box.right && rect.right > box.left ? [[top, bottom]] : [];
+            });
+          });
+          expect.soft(overlaps, field.toString() + " stays clear while reading " + option).toEqual([]);
+        }
+      };
+      await checkAmount(ORDER_OPTIONS.postOnly);
       const instruction = (await form.getByText(ORDER_OPTIONS.postOnlyHelp, { exact: true }).boundingBox())!;
       for (const item of await notices.all()) {
         const box = (await item.boundingBox())!;
@@ -2601,6 +2626,15 @@ test.describe("Advanced duration guidance under a market notice", () => {
       await expiry.selectOption("1h");
       await expiry.focus();
       await read(expiry, ORDER_OPTIONS.expiresHelp);
+      await checkAmount(ORDER_OPTIONS.expires);
+      const sizing = form.locator("[data-order-sizing]");
+      const controls = (await sizing.boundingBox())!;
+      for (const notice of await notices.all()) {
+        const box = (await notice.boundingBox())!;
+        expect.soft(box.x >= controls.x + controls.width || box.x + box.width <= controls.x ||
+          box.y + box.height <= controls.y || box.y >= controls.y + controls.height,
+        "the notices clear the balance and sizing controls beside Expires").toBe(true);
+      }
       const target = (await close.boundingBox())!;
       const nav = await page.locator("nav.sticky").boundingBox();
       const last = (await notices.last().boundingBox())!;
@@ -3580,6 +3614,149 @@ for (const [width, height, theme] of [
     await close.press("Enter");
     await expect(stack).toHaveCount(0);
     await expect(grouping).toHaveValue("100");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+}
+
+for (const [side, theme, width, size, count, height = 720] of [
+  ["sell", "light", 320, 100, 2, 480],
+  ["buy", "dark", 320, 200, 2], ["sell", "light", 320, 200, 2],
+  ["sell", "dark", 320, 100, 2], ["buy", "light", 320, 200, 1],
+  ["sell", "light", 1280, 100, 1], ["buy", "dark", 1280, 200, 2],
+] as const) {
+  test(`Advanced amount beside expiry for ${side} in ${theme} at ${width}px and ${size}% with ${count} ${count === 1 ? "message" : "messages"} at ${height}px high`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+    await page.clock.install();
+    await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+    await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    await page.evaluate(() => document.fonts.ready);
+    const buy = side === "buy";
+    if (!buy && width === 320) await main.getByRole("button", { name: SIMPLE_TRADE.sell, exact: true }).click();
+    const form = main.getByRole("group", { name: buy ? TERMINAL.buyForm : TERMINAL.sellForm, exact: true });
+    const label = TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit");
+    const caption = form.getByText(label, { exact: true });
+    const amount = form.getByRole("textbox", { name: label });
+    const price = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+    const expiry = form.getByRole("combobox", { name: ORDER_OPTIONS.expires });
+    const post = form.getByRole("checkbox", { name: ORDER_OPTIONS.postOnly });
+    const stack = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+    const close = stack.first().locator("[data-close-button]");
+    await price.fill("0.80");
+    await post.check();
+    await expiry.selectOption("1h");
+    await close.hover();
+    if (count === 2) {
+      for (let tick = 0; tick < 12 && await stack.count() === 1; tick++) await page.clock.runFor(1000);
+    }
+    const checkSizing = async () => {
+      const sizing = (await form.locator("[data-order-sizing]").boundingBox())!;
+      for (const item of await stack.all()) {
+        const card = (await item.boundingBox())!;
+        expect.soft(card.x >= sizing.x + sizing.width || card.x + card.width <= sizing.x ||
+          card.y + card.height <= sizing.y || card.y >= sizing.y + sizing.height,
+        "amount feedback leaves the balance and sizing area clear").toBe(true);
+      }
+    };
+    const exact = "0001234567890123456.123456789012345600";
+    for (const raw of [exact, "8x", "8.00"]) {
+      await amount.fill(raw);
+      await amount.press("Shift+Tab");
+      await expect(expiry).toBeFocused();
+      await expect(expiry).toHaveAccessibleDescription(ORDER_OPTIONS.expiresHelp);
+      await expect(amount).toHaveValue(raw);
+      // Read down from Expires to the amount, leaving keyboard focus unchanged.
+      await caption.evaluate(el => {
+        const top = Math.max(72, document.querySelector("header")!.getBoundingClientRect().bottom + 12);
+        window.scrollBy(0, el.getBoundingClientRect().top - top);
+      });
+      await close.hover();
+      await expect(stack).toHaveCount(count);
+      if (count === 2) await expect(stack.last()).toHaveAttribute("data-expanded", "true");
+      await page.evaluate(async () => {
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+      });
+      const detail = raw === exact ? form.getByText(exact + " Unit", { exact: true }) :
+        raw === "8x" ? form.getByText(AMOUNT_INPUT.amount.format, { exact: true }) : null;
+      if (detail) {
+        await expect(amount).toHaveAccessibleDescription(raw === exact ?
+          ORDER_OPTIONS.fullAmount + " " + exact + " Unit" : AMOUNT_INPUT.amount.format);
+        await expect(detail).toBeVisible();
+        const hidden = await detail.evaluate(el => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return Array.from(range.getClientRects()).filter(r => r.width > 0 &&
+            ![r.left + 1, r.right - 1].every(x => el.contains(document.elementFromPoint(x, r.top + r.height / 2)))).length;
+        });
+        expect.soft(hidden, "every line of the full amount or correction stays readable").toBe(0);
+        await checkSizing();
+      }
+      if (raw !== exact) await expect(form.getByText(ORDER_OPTIONS.fullAmount, { exact: true })).toHaveCount(0);
+      if (raw === "8.00") {
+        const balance = form.getByText(ORDER_OPTIONS.available, { exact: true }).locator("..");
+        await expect(balance).toContainText(ORDER_OPTIONS.unknown);
+        const choices = form.getByRole("group", { name: ORDER_OPTIONS.share }).getByRole("button");
+        await expect(choices).toHaveCount(4);
+        for (const item of [balance, ...await choices.all(), form.getByRole("slider", { name: ORDER_OPTIONS.share })]) {
+          expect.soft(await item.evaluate(el => {
+            const r = el.getBoundingClientRect();
+            return [r.top + 1, r.bottom - 1].every(y =>
+              el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+          }), item.toString() + " readable after correction").toBe(true);
+        }
+      }
+      for (const target of [amount, caption, ...await stack.locator("[data-close-button]").all()]) {
+        expect.soft(await target.evaluate(el => {
+          const r = el.getBoundingClientRect();
+          return [r.top + 1, r.bottom - 1].every(y => el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+        }), target.toString() + " remains uncovered").toBe(true);
+      }
+      await expect(expiry).toBeFocused();
+      await expect(expiry).toHaveValue("1h");
+      await expect(post).toBeChecked();
+    }
+    await expect(price).toHaveValue("0.80");
+    await expect(main.getByRole("combobox", { name: MARKET_SWITCH.label })).toHaveValue("native-local:7");
+    await expect(form.getByRole("slider", { name: ORDER_OPTIONS.share })).toBeDisabled();
+    // Dismiss the stack with the full value or its correction still present.
+    const final = buy ? exact : "8x";
+    if (count === 2) await expiry.selectOption("never");
+    await amount.fill(final);
+    await amount.press("Shift+Tab");
+    const description = buy ? ORDER_OPTIONS.fullAmount + " " + exact + " Unit" : AMOUNT_INPUT.amount.format;
+    await expect(amount).toHaveAccessibleDescription(description);
+    const text = form.getByText(buy ? exact + " Unit" : AMOUNT_INPUT.amount.format, { exact: true });
+    if (width === 320) {
+      await caption.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 72));
+      await close.hover();
+      await expect.poll(() => text.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return [r.top + 1, r.bottom - 1].every(y => el.contains(document.elementFromPoint(r.left + 1, y)));
+      })).toBe(true);
+    }
+    await close.hover();
+    await checkSizing();
+    const pressed = await close.boundingBox();
+    await page.mouse.down();
+    await page.evaluate(() => window.dispatchEvent(new Event("resize")));
+    expect(await close.boundingBox()).toEqual(pressed);
+    await page.mouse.up();
+    await expect(stack).toHaveCount(count - 1);
+    if (count === 2) await close.press("Enter");
+    await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+    await expect(amount).toHaveValue(final);
+    await expect(amount).toHaveAccessibleDescription(description);
+    await expect(expiry).toHaveValue(count === 2 ? "never" : "1h");
+    await expect.poll(() => text.evaluate(el => {
+      const end = el.closest("p")!.getBoundingClientRect().bottom;
+      return el.closest("fieldset")!.querySelector("[data-order-sizing]")!.getBoundingClientRect().top - end;
+    })).toBeLessThanOrEqual(12 * size / 100 + 1);
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 }
