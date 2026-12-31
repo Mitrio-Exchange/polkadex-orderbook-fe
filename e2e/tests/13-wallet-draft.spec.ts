@@ -3235,6 +3235,72 @@ function renderedWords(el: Element) {
   });
 }
 
+test.describe("Active market while reading notices", () => {
+  test.use({ reducedMotion: "reduce", viewport: { width: 1280, height: 720 } });
+  for (const theme of ["light", "dark"]) {
+    test(`the pair stays identifiable at the top of Advanced in ${theme}`, async ({ page }) => {
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+      await page.clock.install();
+      await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+      const main = page.getByRole("main");
+      const advanced = main.getByRole("button", { name: TERMS.advanced, exact: true });
+      await advanced.click();
+      const price = (name: string) => main.getByRole("group", { name, exact: true })
+        .getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+      const sell = price(TERMINAL.sellForm);
+      const buy = price(TERMINAL.buyForm);
+      await sell.fill("1.25");
+      await buy.fill("0.80");
+      await page.evaluate(() => document.fonts.ready);
+      const market = main.getByRole("combobox", { name: MARKET_SWITCH.label });
+      const note = main.getByRole("status").filter({ hasText: MARKET_SWITCH.none });
+      const warning = page.getByRole("alert").filter({ hasText: SHELL.connectionLabels.unavailable });
+      const cards = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+      const close = cards.first().getByRole("button", { name: "Close toast" });
+      await expect(cards).toHaveCount(1);
+      for (const count of [1, 2]) {
+        if (count === 2) {
+          for (let tick = 0; tick < 12 && await cards.count() === 1; tick++) await page.clock.runFor(1000);
+          await expect(cards.filter({ hasText: MARKET_SWITCH.failed })).toBeVisible();
+        }
+        for (const size of [100, 200, 400]) {
+          await page.evaluate(value => {
+            document.documentElement.style.setProperty("font-size", value + "%", "important");
+            window.scrollTo(0, 0);
+          }, size);
+          await close.hover();
+          await expect(cards).toHaveCount(count);
+          if (count === 2) await expect(cards.last()).toHaveAttribute("data-expanded", "true");
+          await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+          expect(await page.evaluate(() => scrollY)).toBe(0);
+          await expect(warning).toBeInViewport();
+          await expect(market).toHaveValue("native-local:7");
+          await expect(market.locator("option:checked")).toHaveText("Unit/VQ");
+          const visible = await market.evaluate(el => {
+            const r = el.getBoundingClientRect();
+            return [r.left + 2, r.left + r.width / 2, r.right - 2].every(x =>
+              el.contains(document.elementFromPoint(x, r.top + r.height / 2)));
+          });
+          const phase = size + "% with " + count + " message(s)";
+          expect.soft(visible, "active market covered at " + phase).toBe(true);
+          const words = await note.evaluate(renderedWords);
+          expect.soft(words.filter(word => !word.clear), "market guidance covered at " + phase).toEqual([]);
+          await expect(advanced).toHaveAttribute("aria-pressed", "true");
+        }
+      }
+      await close.click();
+      await close.press("Enter");
+      await expect(cards).toHaveCount(0);
+      await expect(market).toHaveValue("native-local:7");
+      await expect(buy).toHaveValue("0.80");
+      await expect(sell).toHaveValue("1.25");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    });
+  }
+});
+
 test.describe("Market messages before scrolling", () => {
   test.use({ reducedMotion: "reduce" });
   for (const [width, height] of [[320, 640], [1280, 720]]) for (const theme of ["light", "dark"]) {
