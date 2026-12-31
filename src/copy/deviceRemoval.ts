@@ -14,6 +14,8 @@ export const DEVICE_REMOVAL = {
   removeUnavailable: "The key could not be removed here. Reload the page and try again.",
   restore: "Use a backup file to restore a key",
   restoreFile: "Backup file",
+  chooseBackup: "Choose file",
+  noBackupSelected: "No file selected",
   restorePassword: "Password for the file you saved",
   restoring: "Restoring your key in this browser...",
   restoreKey: "Restore key",

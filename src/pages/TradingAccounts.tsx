@@ -436,6 +436,7 @@ function ImportBackup() {
   const { isReady, localAddresses } = useUserAccounts();
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");
+  const [fileName, setFileName] = useState("");
   const [backup, setBackup] = useState<DecodedBackup | null>(null);
   const readVersion = useRef(0);
   const [reading, setReading] = useState(false);
@@ -448,6 +449,7 @@ function ImportBackup() {
   const passwordId = useId();
   const hintId = useId();
   const submitId = useId();
+  const fileId = useId();
   const fileInput = useRef<HTMLInputElement>(null);
   const wasOpen = useRef(false);
   const passwordError = error === R.wrongFilePassword || error === R.needsFilePassword;
@@ -475,6 +477,7 @@ function ImportBackup() {
     setOpen(false);
     setPassword("");
     setBackup(null);
+    setFileName("");
     setReading(false);
     setError(null);
   };
@@ -482,6 +485,7 @@ function ImportBackup() {
   const chooseFile = async (input: HTMLInputElement) => {
     const version = ++readVersion.current;
     const file = input.files?.[0];
+    setFileName(file?.name ?? "");
     setBackup(null);
     setPassword("");
     setError(null);
@@ -499,6 +503,7 @@ function ImportBackup() {
     if (parsed.ok) {
       setBackup(parsed.file);
     } else {
+      setFileName("");
       input.value = ""; // Allow the same file to be chosen again after a failed read.
       setError(parsed.message);
     }
@@ -538,25 +543,32 @@ function ImportBackup() {
   }
 
   return (
-    <Card className="p-4 flex flex-col gap-3">
+    <Card className="device-backup-form px-[16px] py-4 flex flex-col gap-3">
       <div className="text-sm font-semibold">{R.restore}</div>
       <p id={helpId} className="text-xs text-muted">
         {R.restoreHelp}
       </p>
 
-      <label className="text-xs flex flex-col gap-1.5">
-        <span className="text-muted font-semibold">{R.restoreFile}</span>
-        <input
-          ref={fileInput}
-          type="file"
-          aria-invalid={fileError}
-          aria-describedby={fileError ? `${helpId} ${errorId}` : helpId}
-          accept="application/json,.json"
-          disabled={busy}
-          onChange={(e) => void chooseFile(e.currentTarget)}
-          className="min-h-[44px] max-w-full text-xs"
-        />
-      </label>
+      <div className="text-xs flex flex-col gap-1.5 min-w-0">
+        <label htmlFor={fileId} className="text-muted font-semibold">{R.restoreFile}</label>
+        {/* The native control handles focus, keyboard, selection and cancellation.
+            Its visual label and value can wrap independently of browser chrome. */}
+        <div className="relative flex items-center justify-center min-h-[44px] rounded-xl border border-muted bg-surface-2 px-[8px] py-[8px] text-center font-semibold focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-current has-[:disabled]:opacity-50">
+          <span aria-hidden="true">{R.chooseBackup}</span>
+          <input
+            id={fileId}
+            ref={fileInput}
+            type="file"
+            aria-invalid={fileError}
+            aria-describedby={fileError ? `${helpId} ${errorId}` : helpId}
+            accept="application/json,.json"
+            disabled={busy}
+            onChange={(e) => void chooseFile(e.currentTarget)}
+            className="absolute inset-0 h-full w-full min-w-0 min-h-[44px] cursor-pointer opacity-0 disabled:cursor-default"
+          />
+        </div>
+        <bdi aria-hidden="true" className="text-muted whitespace-break-spaces [overflow-wrap:anywhere]">{fileName || R.noBackupSelected}</bdi>
+      </div>
       {reading && <p role="status" className="text-xs text-muted">{R.readingBackup}</p>}
 
       {backup && !busy && !isReady && <p role="status" className="text-xs text-muted">{R.checkingLocalKeys}</p>}
