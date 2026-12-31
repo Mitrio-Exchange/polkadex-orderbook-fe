@@ -365,6 +365,28 @@ describe("canonical Send to wallet", () => {
     expect(route).toHaveAttribute("href", WALLET.bridge);
   });
 
+  it.each([
+    ["/wallet/send", M.ready, "9007199254740993.000000000000000001", "9,|007,|199,|254,|740,|993|.000|000|000|000|000|001"],
+    ["/wallet/transfer?direction=to-trading", "Unlocked in wallet", "1234567.1234567", "1,|234,|567|.123|4567"],
+    ["/wallet/send", M.ready, "1000", "1,|000"],
+    ["/wallet/send", M.ready, "0.01", "0|.01"],
+  ])("keeps exact available balance groups for %s (%s, %s)", async (path, label, value, groups) => {
+    const ticker = "LONG.ASSET,1234";
+    funds = [{ ...nativeFunds, asset: { ...nativeFunds.asset, ticker, decimal: 18 }, freeText: value, onChainBalance: value }];
+    render(path);
+    const input = screen.getByRole("textbox", { name: M.amount });
+    const field = document.getElementById(input.getAttribute("aria-describedby")!.split(" ")[0])!;
+    const expected = label + ": " + groups + " " + ticker;
+    expect(input).toHaveAccessibleDescription(expected.replaceAll("|", ""));
+    expect(Array.from(field.childNodes, node => node.nodeName === "WBR" ? "|" : node.textContent).join("")).toBe(expected);
+    const max = screen.getByRole("button", { name: M.max });
+    await userEvent.click(max);
+    expect(input).toHaveValue(path === "/wallet/send" ? value : "1234567.110656699");
+    expect(screen.getByRole("button", { name: M.confirm })).toBeEnabled();
+    expect(withdrawMutate).not.toHaveBeenCalled();
+    expect(depositMutate).not.toHaveBeenCalled();
+  });
+
   it("names the amount independently of Max and describes the available balance", () => {
     render("/wallet/send");
     const input = screen.getByPlaceholderText("0.00");
