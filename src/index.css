@@ -974,6 +974,50 @@ body:has([data-notice-host][data-advanced]) [data-history-panel]:has(> .py-14) {
   margin-top: clamp(0px, 2 * (8rem - 100%), var(--chart-notice-space, 0px));
 }
 
+/* Native selects clip wide pairs. On narrow Advanced screens show the
+   existing trade heading as well, so the quote unit can wrap. */
+@media (width < 768px) {
+  main > div:has(> h1 + .trade-actions):has(fieldset[data-side]) {
+    container: trade-page / inline-size;
+  }
+  @container trade-page (width < 6rem) {
+    h1.sr-only:has(+ .trade-actions) {
+      @apply not-sr-only;
+      margin-top: calc(var(--chart-notice-space, 0px) + 16px);
+      padding: 8px 16px;
+      text-wrap: balance;
+      font-size: 0.875rem;
+      line-height: 1.25;
+    }
+  }
+}
+
+/* While the stack is live, keep the enlarged pair and its note together.
+   Allow 356px plus the edge offset and a gap on short screens.
+   Phones need a vertical slot above the selector instead. */
+body:has([data-notice-host][data-advanced]) div.trade-actions:has(select) {
+  @media (min-width: 1024px) {
+    --market-inset: clamp(16px, 40rem - 200dvh, 388px);
+    padding-left: var(--market-inset);
+    /* Find a market opens at the selector's left edge. */
+    > div:first-child fieldset {
+      max-width: min(90vw, 100vw - var(--market-inset) - 16px);
+    }
+  }
+  @media (768px <= width < 1024px) {
+    padding-left: 8px;
+    padding-right: clamp(16px, 40rem - 200dvh, 396px);
+    > div:first-child > div { column-gap: 4px; }
+    > div:first-child > [role="status"] { line-height: 1.25; }
+  }
+  @media (width < 768px) {
+    /* Two 75px messages plus the gap and clearance. A shorter viewport
+       can shrink both messages after scrolling to a recovered price. */
+    padding-top: calc(0.5rem + clamp(0px, 32rem - 100dvh, max(164px, var(--chart-notice-space, 0px))));
+    select { scroll-margin-bottom: calc(40dvh + 5px); }
+  }
+}
+
 /* In the wide terminal the chart is on the left. Keep the notice and its
    dismiss target away from both order forms, including price and amount. */
 @media (min-width: 1024px) {

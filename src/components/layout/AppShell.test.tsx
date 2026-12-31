@@ -166,6 +166,45 @@ it("keeps the notice clear of the visible outage and releases its space on recov
   }
 });
 
+it("leaves the market guidance readable as a tall row scrolls past the notices", () => {
+  const host = document.createElement("div");
+  host.dataset.noticeHost = "";
+  const notice = document.createElement("li");
+  notice.dataset.sonnerToast = "";
+  notice.dataset.front = "true";
+  host.append(notice);
+  document.body.append(host);
+  try {
+    const { unmount } = render(<MemoryRouter><AppShell /></MemoryRouter>);
+    const main = screen.getByRole("main");
+    const market = document.createElement("div");
+    market.className = "trade-actions";
+    const guidance = document.createElement("span");
+    guidance.setAttribute("role", "status");
+    const choices = document.createElement("div");
+    const finder = document.createElement("fieldset");
+    const emptySearch = document.createElement("p");
+    emptySearch.setAttribute("role", "status");
+    finder.append(emptySearch);
+    choices.append(finder, guidance);
+    market.append(choices);
+    const sell = document.createElement("fieldset");
+    sell.dataset.side = "Ask";
+    main.append(market, sell);
+    vi.spyOn(main.parentElement!.firstElementChild!, "getBoundingClientRect").mockReturnValue(new DOMRect(0, -81, 320, 81));
+    vi.spyOn(notice, "getBoundingClientRect").mockReturnValue(new DOMRect(16, 16, 288, 135));
+    vi.spyOn(market, "getBoundingClientRect").mockReturnValue(new DOMRect(0, -200, 320, window.innerHeight + 200));
+    vi.spyOn(guidance, "getBoundingClientRect").mockReturnValue(new DOMRect(16, 0, 288, 192));
+    window.dispatchEvent(new Event("scroll"));
+    const top = parseFloat(host.style.getPropertyValue("--notice-top"));
+    expect(top).toBeGreaterThanOrEqual(192);
+    expect(top + 135).toBeLessThanOrEqual(window.innerHeight);
+    unmount();
+  } finally {
+    host.remove();
+  }
+});
+
 it("puts a disconnected notice clear of the visible order headings and draft reminder", () => {
   const host = document.createElement("div");
   host.dataset.noticeHost = "";

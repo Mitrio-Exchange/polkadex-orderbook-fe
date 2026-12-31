@@ -3186,6 +3186,9 @@ test.describe("Advanced chart status during market notices", () => {
         await page.setViewportSize({ width, height: 568 });
         await context.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 8));
         await read([context, chart, page.locator("nav.sticky")]);
+        // Resizing the notices above the chart must not scroll the first
+        // price out of view after the reader has lined it up.
+        expect.soft((await context.boundingBox())!.y, "first price stays below the top edge").toBeGreaterThanOrEqual(0);
         await separate(context);
         await separate(chart);
         await expect(selected).toBeFocused();
@@ -3234,6 +3237,177 @@ function renderedWords(el: Element) {
     };
   });
 }
+
+test.describe("Active market while reading notices", () => {
+  test.use({ reducedMotion: "reduce", viewport: { width: 1280, height: 720 } });
+  for (const theme of ["light", "dark"]) {
+    test(`read a listed pair and exit Find a market at quadruple text in ${theme}`, async ({ page }) => {
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+      await page.goto("/trading/local:8-local:7?view=simple&marketNotice=1&pairs=hyphenated");
+      const main = page.getByRole("main");
+      const advanced = main.getByRole("button", { name: TERMS.advanced, exact: true });
+      await advanced.click();
+      const draft = main.getByRole("group", { name: TERMINAL.buyForm, exact: true })
+        .getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+      await draft.fill("0.80");
+      const market = main.getByRole("combobox", { name: MARKET_SWITCH.label });
+      const find = main.getByRole("button", { name: MARKET_SWITCH.find });
+      const panel = main.getByRole("group", { name: MARKET_SWITCH.find });
+      const search = panel.getByRole("searchbox");
+      await page.evaluate(async () => {
+        document.documentElement.style.setProperty("font-size", "400%", "important");
+        await document.fonts.ready;
+      });
+      for (const width of [768, 1024, 1280]) {
+        await page.setViewportSize({ width, height: 720 });
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await expect(page.getByText(CHART_COPY.unsupported, { exact: true }).first()).toBeVisible();
+        await expect(market.locator("option:checked")).toHaveText("Unit-A/VQ");
+        const fits = await market.evaluate(el => {
+          const ctx = document.createElement("canvas").getContext("2d")!;
+          ctx.font = getComputedStyle(el).font;
+          return ctx.measureText(el.querySelector("option:checked")!.textContent!).width + 16 <= el.clientWidth;
+        });
+        expect.soft(fits, "full pair before the selector arrow at " + width).toBe(true);
+        await market.focus();
+        await page.keyboard.press("Tab");
+        await expect(find).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expect(search).toBeFocused();
+        await expect(panel.getByRole("button", { name: "Unit-A/VQ", exact: true })).toBeVisible();
+        for (const item of [panel, search, ...await panel.getByRole("button").all()]) {
+          const rect = (await item.boundingBox())!;
+          expect.soft(rect.x).toBeGreaterThanOrEqual(0);
+          expect.soft(rect.x + rect.width, "finder fits at " + width).toBeLessThanOrEqual(width);
+        }
+        expect.soft(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        await page.keyboard.press("Escape");
+        await expect(panel).toBeHidden();
+        await expect(find).toBeFocused();
+        await expect(market).toHaveValue("local:8-local:7");
+        await expect(advanced).toHaveAttribute("aria-pressed", "true");
+        await expect(draft).toHaveValue("0.80");
+      }
+      // A native selector cannot wrap on short phones. Check that the full
+      // current name is also readable without opening it or leaving the draft.
+      for (const width of [320, 375]) {
+        await page.setViewportSize({ width, height: 720 });
+        // Let the desktop notice resize to its phone height before scrolling.
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const title = main.getByRole("heading", { name: MARKET_SWITCH.heading("Unit-A/VQ"), level: 1 });
+        await title.evaluate(el => el.scrollIntoView({ block: "start" }));
+        await page.locator('[data-sonner-toast][data-front="true"]').hover();
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const parts = await title.evaluate(renderedWords);
+        expect.soft(parts.filter(word => !word.clear), "read the full pair at " + width).toEqual([]);
+        expect.soft(await title.evaluate(el => el.clientHeight)).toBeGreaterThanOrEqual(44);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        await expect(market).toHaveValue("local:8-local:7");
+        await expect(draft).toHaveValue("0.80");
+      }
+    });
+  }
+  for (const [width, height] of [[1280, 720], [768, 720], [375, 720], [320, 640]]) for (const theme of ["light", "dark"]) {
+    test(`the pair stays identifiable at the top of Advanced in ${theme} at ${width}px`, async ({ page }) => {
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+      await page.clock.install();
+      await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+      const main = page.getByRole("main");
+      const advanced = main.getByRole("button", { name: TERMS.advanced, exact: true });
+      await advanced.click();
+      const price = (name: string) => main.getByRole("group", { name, exact: true })
+        .getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+      const sell = price(TERMINAL.sellForm);
+      const buy = price(TERMINAL.buyForm);
+      await sell.fill("1.25");
+      await buy.fill("0.80");
+      await page.evaluate(() => document.fonts.ready);
+      const market = main.getByRole("combobox", { name: MARKET_SWITCH.label });
+      const note = main.getByRole("status").filter({ hasText: MARKET_SWITCH.none });
+      const warning = page.getByRole("alert").filter({ hasText: SHELL.connectionLabels.unavailable });
+      const cards = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+      const close = cards.first().getByRole("button", { name: "Close toast" });
+      await expect(cards).toHaveCount(1);
+      await page.setViewportSize({ width, height });
+      for (const count of [1, 2]) {
+        if (count === 2) {
+          for (let tick = 0; tick < 12 && await cards.count() === 1; tick++) await page.clock.runFor(1000);
+          await expect(cards.filter({ hasText: MARKET_SWITCH.failed })).toBeVisible();
+        }
+        for (const size of [100, 200, 400]) {
+          await page.evaluate(value => {
+            document.documentElement.style.setProperty("font-size", value + "%", "important");
+            window.scrollTo(0, 0);
+          }, size);
+          await close.hover();
+          await expect(cards).toHaveCount(count);
+          if (count === 2) await expect(cards.last()).toHaveAttribute("data-expanded", "true");
+          await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+          expect(await page.evaluate(() => scrollY)).toBe(0);
+          await expect(warning).toBeInViewport();
+          await expect(market).toHaveValue("native-local:7");
+          await expect(market.locator("option:checked")).toHaveText("Unit/VQ");
+          const context = width + "px at " + size + "% with " + count + " message(s)";
+          // Small screens may need a page scroll. Check the top first.
+          const covered = await market.evaluate(el => {
+            const title = el.closest("main")!.querySelector("h1")!.getBoundingClientRect();
+            const row = el.parentElement!.parentElement!;
+            const box = row.getBoundingClientRect();
+            return Array.from(document.querySelectorAll('[data-sonner-toast][data-visible="true"][data-removed="false"]'))
+              .some(card => {
+                const r = card.getBoundingClientRect();
+                if (title.height > 1 && title.top < r.bottom && title.bottom > r.top) return true;
+                return box.top < r.bottom && box.bottom > r.top && box.left < r.right && box.right > r.left;
+              });
+          });
+          expect.soft(covered, "market under messages at " + context).toBe(false);
+          if (width === 1280) {
+            const visible = await market.evaluate(el => {
+              const r = el.getBoundingClientRect();
+              return [r.left + 2, r.left + r.width / 2, r.right - 2].every(x =>
+                el.contains(document.elementFromPoint(x, r.top + r.height / 2)));
+            });
+            expect.soft(visible, "active market covered at " + context).toBe(true);
+            const words = await note.evaluate(renderedWords);
+            expect.soft(words.filter(word => !word.clear), "market guidance covered at " + context).toEqual([]);
+          }
+          await market.focus();
+          await page.keyboard.press("Tab");
+          await expect(main.getByRole("button", { name: MARKET_SWITCH.find })).toBeFocused();
+          await page.keyboard.press("Shift+Tab");
+          await expect(market).toBeFocused();
+          await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+          expect.soft(await market.evaluate(el => {
+            const r = el.getBoundingClientRect();
+            return [r.left + 2, r.right - 2].every(x => [r.top + 2, r.bottom - 2].every(y =>
+              el.contains(document.elementFromPoint(x, y))));
+          }), "selector focus hidden at " + context).toBe(true);
+          if (width < 768) await note.evaluate(el => el.scrollIntoView({ block: "start" }));
+          await close.hover();
+          await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+          const guidance = await note.evaluate(renderedWords);
+          expect.soft(guidance.filter(word => !word.clear), "guidance hidden at " + context).toEqual([]);
+          await expect(market.locator("option")).toHaveCount(1);
+          await expect(market).toHaveValue("native-local:7");
+          await expect(advanced).toHaveAttribute("aria-pressed", "true");
+          expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        }
+      }
+      await close.click();
+      await close.press("Enter");
+      await expect(cards).toHaveCount(0);
+      await expect(market).toHaveValue("native-local:7");
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await expect(buy).toHaveValue("0.80");
+      await expect(sell).toHaveValue("1.25");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    });
+  }
+});
 
 test.describe("Market messages before scrolling", () => {
   test.use({ reducedMotion: "reduce" });
