@@ -565,6 +565,18 @@ button.history-csv {
     max-width: calc(100% - 16px);
     max-height: min(75dvh, 100dvh - 68px);
   }
+  /* A scrolling phone menu needs the outer gutters for its direction indicators. */
+  .wallet-actions:has([data-wallet-more]) {
+    right: 0;
+    max-width: 100%;
+  }
+  .wallet-actions:has([data-wallet-more]) > button {
+    padding-left: 7px;
+  }
+  .wallet-actions [data-wallet-more] {
+    right: 5px;
+    width: 17px;
+  }
 }
 @media (min-width: 768px) {
   .wallet-actions[data-above] {
