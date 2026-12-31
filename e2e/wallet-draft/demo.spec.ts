@@ -126,6 +126,52 @@ for (const theme of ["dark", "light"]) {
   }
 }
 
+
+async function checkPracticeFunds(funds: Locator, size: number) {
+  await expect(funds).toBeVisible();
+  await expect(funds.getByRole("rowheader")).toHaveText(["PDEX", "USDT"]);
+  await expect(funds.getByRole("columnheader")).toHaveCount(5);
+  await expect(funds.getByRole("cell")).toHaveCount(8);
+  const result = await funds.evaluate(table => {
+    const visible = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return el.checkVisibility({ checkOpacity: true }) && r.width > 1 && r.height > 1 &&
+        r.left >= -1 && r.right <= innerWidth + 1;
+    };
+    const headers = Array.from(table.querySelectorAll("thead th")).slice(1);
+    const caption = table.querySelector("caption")!;
+    const cells = Array.from(table.querySelectorAll("td"));
+    const range = document.createRange();
+    const problems = [];
+    for (const match of caption.textContent!.matchAll(/\S+/g)) {
+      range.setStart(caption.firstChild!, match.index!);
+      range.setEnd(caption.firstChild!, match.index! + match[0].length);
+      if (range.getClientRects().length !== 1) problems.push("split " + match[0]);
+    }
+    for (const [i, cell] of cells.entries()) {
+      const column = headers[i % 4];
+      const label = cell.querySelector("[data-label]");
+      range.selectNodeContents(cell.lastChild!);
+      const amount = range.getBoundingClientRect();
+      if (!visible(cell) || range.getClientRects().length !== 1 || !amount.width) problems.push("amount " + i);
+      if (label && visible(label)) {
+        const rect = label.getBoundingClientRect();
+        if (getComputedStyle(label, "::before").content !== JSON.stringify(column.textContent)) problems.push("label " + i);
+        if (rect.right > amount.left + 1 && rect.bottom > amount.top + 1) problems.push("overlap " + i);
+      } else {
+        const head = column.getBoundingClientRect();
+        if (!visible(column) || head.left > amount.left + 1 || head.right < amount.right - 1) problems.push("heading " + i);
+      }
+    }
+    return { problems, caption: visible(caption), overflow: table.parentElement!.scrollWidth - table.parentElement!.clientWidth,
+      amountSize: parseFloat(getComputedStyle(cells[0]).fontSize) };
+  });
+  expect.soft(result.problems, `readable pairs at ${size}%`).toEqual([]);
+  expect.soft(result.caption).toBe(true);
+  expect.soft(result.overflow).toBeLessThanOrEqual(1);
+  expect.soft(result.amountSize).toBeGreaterThanOrEqual(14 * size / 100);
+}
+
 for (const theme of ["light", "dark"]) {
   for (const width of [320, 375, 768, 1280]) {
     test(`Practice balance layout in ${theme} at ${width}px with waiting funds`, async ({ page }) => {
@@ -143,6 +189,11 @@ for (const theme of ["light", "dark"]) {
       ]);
       await expect(balance("USDT").getByRole("cell")).toHaveText(["0", "0", "100", "100"]);
       const button = (name: string) => page.getByRole("button", { name, exact: true });
+      await page.evaluate(() => document.fonts.ready);
+      for (const size of [400, 200, 100]) {
+        await page.evaluate(percent => document.documentElement.style.setProperty("font-size", percent + "%", "important"), size);
+        await checkPracticeFunds(funds, size);
+      }
       const amount = page.getByRole("textbox", { name: "Amount in USDT" });
       await amount.fill("99.99");
       await button("Review").click();
@@ -158,6 +209,7 @@ for (const theme of ["light", "dark"]) {
       await page.evaluate(() => document.fonts.ready);
       for (const size of [100, 200, 400]) {
         await page.evaluate(percent => document.documentElement.style.setProperty("font-size", percent + "%", "important"), size);
+        await checkPracticeFunds(funds, size);
         const geometry = await funds.evaluate(table => {
           const card = table.parentElement!;
           const cells = Array.from(table.querySelectorAll("caption, tbody th, td"));

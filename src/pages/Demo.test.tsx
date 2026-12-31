@@ -183,3 +183,25 @@ it("keeps Review primary and identifies the selected practice task without colou
   }
   expect(sessionStorage.getItem(key)).toBeNull();
 });
+
+it("pairs the same four headings with every practice coin without changing accessible amounts", () => {
+  open();
+  const funds = within(screen.getByRole("table", { name: "Your practice funds" }));
+  const headings = ["Ready to trade", "In waiting trades", "In your wallet", "Total"];
+  const columns = funds.getAllByRole("columnheader");
+  expect(columns.map(el => el.textContent)).toEqual(["Coin", ...headings]);
+  for (const column of columns) expect(column).toHaveAttribute("scope", "col");
+  for (const [coin, wallet] of [["PDEX", "20"], ["USDT", "100"]]) {
+    const row = within(funds.getByRole("row", { name: new RegExp("^" + coin) }));
+    expect(row.getByRole("rowheader", { name: coin })).toHaveAttribute("scope", "row");
+    const cells = row.getAllByRole("cell");
+    expect(cells.map(el => el.textContent)).toEqual(["0", "0", wallet, wallet]);
+    cells.forEach((cell, index) => {
+      expect(cell).toHaveAccessibleName(cell.textContent!);
+      const label = cell.querySelector("[data-label]");
+      expect(label).toHaveAttribute("data-label", headings[index]);
+      expect(label).toHaveAttribute("aria-hidden", "true");
+    });
+  }
+  expect(sessionStorage.getItem(key)).toBeNull();
+});
