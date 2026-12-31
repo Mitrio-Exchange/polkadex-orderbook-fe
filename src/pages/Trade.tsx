@@ -1137,7 +1137,7 @@ function OrdersPanel({ market }: { market: any }) {
           <p className="px-3 py-2 text-xs text-muted">{TERMINAL.coverage}</p>
           {tab === "orders" ? <OrderHistory /> : <TradeHistory />}
         </>}
-        {tab === "balances" && (connected ? <WalletOverview /> : <p>{FUNDS.connect}</p>)}
+        {tab === "balances" && (connected ? <WalletOverview /> : <p className="px-[8px] py-1 [overflow-wrap:anywhere]">{FUNDS.connect}</p>)}
         </Suspense>
       </div>
     </Card>

@@ -809,10 +809,10 @@ button.history-csv {
     scroll-margin-bottom: 276px;
   }
 }
-@media (max-width: 600px) and (height < 600px) {
+@media (max-width: 600px) and (height < 710px) {
   /* Keep standard copy in full. At double text fit one scrollable line
-     per message beside the 44px Close controls during book recovery. */
-  body:has([data-book-recovery]) [data-notice-host][data-advanced] [data-sonner-toaster]:has([data-visible="true"][data-front="false"]) {
+     per message beside the 44px Close controls above the phone bar. */
+  body:has(.advanced-history) [data-notice-host][data-advanced] [data-sonner-toaster]:has([data-visible="true"][data-front="false"]) {
     [data-content] {
       max-height: max(1.2em, 96px - 2.4em);
     }
@@ -831,6 +831,16 @@ body:has([data-notice-host][data-advanced]) [data-history-panel]:has(> .py-14) {
   }
   > p:first-child {
     padding: 4px 6px;
+  }
+}
+@media (max-width: 600px) and (height < 710px) {
+  body:has([data-notice-host][data-advanced]) {
+    .advanced-history {
+      row-gap: 4px;
+    }
+    [data-history-panel]:has(> .py-14) > :is(p:first-child, .py-14) {
+      line-height: 1.2;
+    }
   }
 }
 /* On narrow screens leave a strip before the book so the expanded stack
