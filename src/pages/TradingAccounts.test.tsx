@@ -1097,6 +1097,63 @@ describe("choosing a key backup to restore", () => {
     expect(restore()).toBeEnabled();
   });
 
+  it("shows the file action and empty selection without changing the native input name", async () => {
+    await show();
+    const input = screen.getByLabelText(R.restoreFile);
+    expect(input).toHaveFocus();
+    expect(input).toHaveAttribute("type", "file");
+    expect(input).toHaveAttribute("accept", "application/json,.json");
+    expect(input).toHaveAccessibleName(R.restoreFile);
+    expect(input).toHaveAccessibleDescription(R.restoreHelp);
+    expect(screen.getByText("Choose file")).toBeVisible();
+    expect(screen.getByText("No file selected")).toBeVisible();
+    expect(restore()).toBeDisabled();
+  });
+
+  it("mirrors the current file during reads and ignores an older failure after replacement", async () => {
+    state.restoreHere = vi.fn();
+    await show();
+    let fail!: () => void;
+    const first = file("first.json", () => new Promise((_, reject) => { fail = () => reject(new Error()); }));
+    const next = file("a  " + "b".repeat(96) + ".json", async () => data("replacement"));
+    const shown = (item: File) => document.body.textContent!.includes(item.name);
+    await choose(first);
+    expect.soft(shown(first)).toBe(true);
+    expect(screen.getByRole("status")).toHaveTextContent(R.readingBackup);
+    expect(restore()).toBeDisabled();
+    await choose(next);
+    expect.soft(shown(first)).toBe(false);
+    expect.soft(shown(next)).toBe(true);
+    await act(async () => fail());
+    expect.soft(shown(next)).toBe(true);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText("No file selected")).toBeNull();
+    expect(restore()).toBeEnabled();
+    expect(state.restoreHere).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: R.fileCancel }));
+    await userEvent.click(screen.getByRole("button", { name: R.restore }));
+    expect(shown(next)).toBe(false);
+    expect(screen.getByText("No file selected")).toBeVisible();
+    expect(restore()).toBeDisabled();
+  });
+
+  it.each(["", "{"])("clears the displayed selection after a rejected replacement %#", async text => {
+    state.restoreHere = vi.fn();
+    await show();
+    const first = file("original.json", async () => data("one"));
+    const invalid = file("invalid.json", async () => text);
+    await choose(first);
+    expect(restore()).toBeEnabled();
+    await choose(invalid);
+    expect(document.body.textContent!.includes(first.name)).toBe(false);
+    expect(document.body.textContent!.includes(invalid.name)).toBe(false);
+    expect(screen.getByLabelText(R.restoreFile)).toHaveValue("");
+    expect(screen.getByRole("alert")).toHaveTextContent(text ? R.invalidBackup : R.emptyBackup);
+    expect(restore()).toBeDisabled();
+    expect(state.restoreHere).not.toHaveBeenCalled();
+    expect(screen.getByText("No file selected")).toBeVisible();
+  });
+
   it("disables the previous backup and clears its password while reading its replacement", async () => {
     state.restoreHere = vi.fn();
     await show();

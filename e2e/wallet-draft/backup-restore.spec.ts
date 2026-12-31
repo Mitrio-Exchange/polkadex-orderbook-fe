@@ -385,3 +385,100 @@ for (const theme of ["light", "dark"]) {
     });
   }
 }
+
+for (const theme of ["light", "dark"]) {
+  for (const width of [320, 375, 1280]) {
+    test(`Backup file selection stays readable in ${theme} at ${width}px on This device`, async ({ page }) => {
+      await page.addInitScript(({ key, theme }) => {
+        localStorage.setItem("nova-theme", theme);
+        localStorage.setItem(key, JSON.stringify({
+          mainAddress: "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY", tradeAddress: "",
+        }));
+      }, { key: savedAccountKey, theme });
+      await page.routeWebSocket(/^wss?:/, () => {});
+      await page.route("https://**/*", route => route.abort());
+      await page.setViewportSize({ width, height: 720 });
+      await page.goto("/wallet/accounts");
+      const main = page.getByRole("main");
+      const open = main.getByRole("button", { name: copy.restore, exact: true });
+      await expect(open).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      for (const size of [100, 200, 400]) {
+        await page.evaluate(n => document.documentElement.style.setProperty("font-size", n + "%", "important"), size);
+        await open.press("Enter");
+        const input = main.getByLabel(copy.restoreFile, { exact: true });
+        await expect(input).toBeFocused();
+        const action = main.getByText("Choose file", { exact: true });
+        const empty = main.getByText("No file selected", { exact: true });
+        const submit = main.getByRole("button", { name: copy.restoreKey, exact: true });
+        await expect(action).toBeVisible({ timeout: 800 });
+        await expect(empty).toBeVisible();
+        const layout = await input.evaluate(el => {
+          const box = el.getBoundingClientRect();
+          const frame = el.parentElement!;
+          const style = getComputedStyle(frame);
+          return {
+            focus: style.outlineStyle === "solid" && parseFloat(style.outlineWidth) >= 2,
+            clear: [box.top + 1, box.bottom - 1].every(y => document.elementFromPoint(box.left + box.width / 2, y) === el),
+            size: Math.min(box.width, box.height),
+          };
+        });
+        expect.soft(layout.focus, "visible file focus").toBe(true);
+        expect.soft(layout.clear, "picker clear of navigation at " + size + "%").toBe(true);
+        expect.soft(layout.size).toBeGreaterThanOrEqual(44);
+        for (const text of [action, empty]) {
+          const view = await text.evaluate(el => {
+            const range = document.createRange();
+            const node = el.firstChild!;
+            const whole = [...node.textContent!.matchAll(/\S+/g)].every(word => {
+              range.setStart(node, word.index!);
+              range.setEnd(node, word.index! + word[0].length);
+              return new Set(Array.from(range.getClientRects(), r => Math.round(r.top))).size === 1;
+            });
+            return { whole, size: parseFloat(getComputedStyle(el).fontSize), fits: el.scrollWidth <= el.clientWidth + 1 };
+          });
+          expect.soft(view.whole && view.fits).toBe(true);
+          expect.soft(view.size).toBeGreaterThanOrEqual(12 * size / 100);
+        }
+        const choosing = page.waitForEvent("filechooser");
+        await page.keyboard.press("Enter");
+        const chooser = await choosing;
+        expect(chooser.isMultiple()).toBe(false);
+        // Synthetic files only. Compare the rendered name inside the page.
+        const valid = { mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ address: "fixture", encoded: "fixture" })) };
+        await chooser.setFiles({ ...valid, name: "first.json" });
+        await expect(submit).toBeEnabled();
+        await expect(empty).toHaveCount(0);
+        await input.setInputFiles({ ...valid, name: "other  " + "x".repeat(96) + ".json" });
+        await expect(submit).toBeEnabled();
+        const selection = await input.evaluate(el => {
+          const name = (el as HTMLInputElement).files![0].name;
+          const root = el.closest("main")!;
+          const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+          const range = document.createRange();
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            if (node.textContent !== name) continue;
+            range.selectNodeContents(node);
+            const box = node.parentElement!.getBoundingClientRect();
+            return !root.textContent!.includes("first.json") && parseFloat(getComputedStyle(node.parentElement!).fontSize) >=
+              0.75 * parseFloat(getComputedStyle(document.documentElement).fontSize) &&
+              Array.from(range.getClientRects()).every(r => r.left >= 0 && r.right <= innerWidth &&
+                r.top >= box.top - 1 && r.bottom <= box.bottom + 1) && box.height > 0 &&
+              document.documentElement.scrollWidth <= innerWidth;
+          }
+          return false;
+        });
+        expect.soft(selection, "complete current selection at " + size + "%").toBe(true);
+        for (const [text, message] of [["", copy.emptyBackup], ["{", copy.invalidBackup]]) {
+          await input.setInputFiles({ name: "test.json", mimeType: "application/json", buffer: Buffer.from(text) });
+          await expect(main.getByRole("alert").filter({ hasText: message })).toBeVisible();
+          await expect(input).toHaveAccessibleDescription(copy.restoreHelp + " " + message);
+          await expect(empty).toBeVisible();
+          await expect(submit).toBeDisabled();
+        }
+        await main.getByRole("button", { name: copy.fileCancel, exact: true }).press("Enter");
+        await expect(open).toBeFocused();
+      }
+    });
+  }
+}
