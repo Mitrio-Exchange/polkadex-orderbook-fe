@@ -998,6 +998,14 @@ it("keeps Waiting trades feedback clear as the read changes and freezes placemen
 });
 
 it("keeps the history strip and selected panel clear without a chart and defers changes under a pressed tab", async () => {
+  const observed = new Set<Element>();
+  let resize = () => {};
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(run: () => void) { resize = run; }
+    observe(target: Element) { observed.add(target); }
+    unobserve(target: Element) { observed.delete(target); }
+    disconnect() { observed.clear(); }
+  });
   const host = document.createElement("div");
   host.dataset.noticeHost = "";
   const notice = document.createElement("li");
@@ -1019,24 +1027,31 @@ it("keeps the history strip and selected panel clear without a chart and defers 
     const box = (top: number, height: number) => new DOMRect(16, top, 288, height);
     vi.spyOn(notice, "getBoundingClientRect").mockReturnValue(box(16, 62));
     const strip = vi.spyOn(tabs, "getBoundingClientRect").mockReturnValue(box(24, 100));
-    vi.spyOn(panel, "getBoundingClientRect").mockReturnValue(box(132, 56));
+    const feedback = vi.spyOn(panel, "getBoundingClientRect").mockReturnValue(box(132, 56));
     const top = () => parseFloat(host.style.getPropertyValue("--notice-top"));
     window.dispatchEvent(new Event("scroll"));
     expect.soft(top()).toBe(132);
     panel.dataset.historyPanel = "balances";
     await Promise.resolve();
     expect.soft(top()).toBe(196);
+    // The lazy history read can replace a spinner without resizing main.
+    expect.soft(observed.has(panel)).toBe(true);
+    feedback.mockReturnValue(box(132, 90));
+    if (observed.has(panel)) resize();
+    expect.soft(top()).toBe(230);
     fireEvent.pointerDown(choice);
     strip.mockReturnValue(box(24, 240));
     window.dispatchEvent(new Event("resize"));
-    expect.soft(top()).toBe(196);
+    expect.soft(top()).toBe(230);
     fireEvent.pointerCancel(window);
     expect.soft(top()).toBe(272);
     strip.mockReturnValue(box(-130, 100));
     delete panel.dataset.historyPanel;
     await Promise.resolve();
+    expect.soft(observed.has(panel)).toBe(false);
     expect(host.hasAttribute("data-warning")).toBe(false);
   } finally {
+    vi.unstubAllGlobals();
     host.remove();
   }
 });

@@ -2891,6 +2891,7 @@ test.describe("Advanced chart status during market notices", () => {
       } else await page.keyboard.press("Enter");
       await expect(chart).toBeVisible({ timeout: 1500 });
       await expect(selected).toBeFocused();
+      await expect(waiting).toHaveAttribute("aria-pressed", "true");
       await expect(error).toHaveCount(0);
       await expect(retry).toHaveCount(0);
       await intervals.evaluate(el => el.scrollIntoView({ block: "center" }));
@@ -3863,6 +3864,16 @@ test.describe("Advanced history during notices", () => {
           });
           expect.soft(clear, (await target.innerText()) + " reachable with " + names[selected] + " and " + count).toBe(true);
         }
+        if (selected === 1 || selected === 2) {
+          const coverage = main.getByText(TERMINAL.coverage, { exact: true });
+          expect.soft(await coverage.evaluate(el => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return Array.from(range.getClientRects()).every(r =>
+              [r.left + 1, r.left + r.width / 2, r.right - 1].every(x =>
+                el.contains(document.elementFromPoint(x, r.top + r.height / 2))));
+          }), "read the limit on recent history").toBe(true);
+        }
         const covered = await status.evaluate(el => {
           const range = document.createRange();
           range.selectNodeContents(el);
@@ -3873,6 +3884,14 @@ test.describe("Advanced history during notices", () => {
           });
         });
         expect.soft(covered, names[selected] + " wallet guidance").toEqual([]);
+        if (count) {
+          expect.soft(await status.evaluate(el => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return Array.from(range.getClientRects()).every(r =>
+              [r.left + 1, r.right - 1].every(x => el.contains(document.elementFromPoint(x, r.bottom - 2))));
+          }), names[selected] + " guidance above navigation").toBe(true);
+        }
       };
       await review(0, 1);
       for (let tick = 0; tick < 12 && await notices.count() === 1; tick++) await page.clock.runFor(1000);
