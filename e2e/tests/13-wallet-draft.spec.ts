@@ -5089,6 +5089,12 @@ for (const theme of ["light", "dark"]) {
         const first = dialog.getByRole("button", { name: "Talisman", exact: true });
         await expect(first).toBeFocused();
         await expect(first).toHaveCSS("outline-width", "2px");
+        const checkFocus = async () => {
+          const box = (await first.boundingBox())!;
+          expect.soft(box.y, "top of the focus ring").toBeGreaterThanOrEqual(4);
+          expect.soft(box.y + box.height, "bottom of the focus ring").toBeLessThanOrEqual(716);
+        };
+        await checkFocus();
         const inspect = async (name: string, ready: boolean) => {
           const choice = dialog.getByRole("button", { name, exact: true });
           await expect(choice).toBeEnabled({ enabled: ready });
@@ -5145,6 +5151,18 @@ for (const theme of ["light", "dark"]) {
         const check = dialog.getByRole("button", { name: CONNECT_WALLET.checkWallets });
         await expect(check).toBeFocused();
         await inspect("Talisman", false);
+        const guidance = first.getByText(CONNECT_WALLET.unavailable, { exact: true });
+        await expect(guidance).toBeVisible();
+        const colours = await guidance.evaluate(el => {
+          const button = getComputedStyle(el.closest("button")!);
+          const panel = getComputedStyle(el.closest('[role="dialog"]')!);
+          return {
+            ink: getComputedStyle(el).color, opacity: button.opacity,
+            fill: button.backgroundColor === "rgba(0, 0, 0, 0)" ? panel.backgroundColor : button.backgroundColor,
+          };
+        });
+        expect.soft(colours.opacity, "keep the recovery instruction at full contrast").toBe("1");
+        expect.soft(contrast(colours.ink, colours.fill)).toBeGreaterThanOrEqual(4.5);
         await check.press("Enter");
         await expect(dialog.getByText(CONNECT_WALLET.someMissing)).toBeVisible();
         await page.keyboard.press("Tab");
@@ -5153,6 +5171,7 @@ for (const theme of ["light", "dark"]) {
         await check.press("Enter");
         await expect(first).toBeFocused();
         await expect(check).toHaveCount(0);
+        await checkFocus();
         await inspect("Talisman", true);
         await page.keyboard.press("Escape");
         await expect(dialog).toHaveCount(0);
