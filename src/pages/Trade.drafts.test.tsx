@@ -920,6 +920,25 @@ describe("Advanced order form essentials", () => {
     expect(state.place).not.toHaveBeenCalled();
   });
 
+  it("keeps focus and the correction on Amount when the full price needs another line", async () => {
+    openQuick(); await toPro();
+    const price = screen.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "USDT") });
+    const amount = screen.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "PDEX") });
+    const reveal = vi.fn();
+    Object.defineProperty(amount, "scrollIntoView", { value: reveal });
+    Object.defineProperties(price, { clientWidth: { value: 120 }, scrollWidth: { value: 320 } });
+    amount.focus();
+    fireEvent.change(amount, { target: { value: "0" } });
+    expect(reveal).not.toHaveBeenCalled();
+    fireEvent.change(price, { target: { value: "2.000" } });
+    expect(reveal).toHaveBeenCalledWith({ block: "nearest" });
+    expect(amount).toHaveFocus();
+    expect(amount).toHaveValue("0");
+    expect(amount).toHaveAccessibleDescription(AMOUNT_INPUT.amount.zero);
+    expect(price).toHaveAccessibleDescription(O.fullPrice + " 2.000 USDT");
+    expect(state.place).not.toHaveBeenCalled();
+  });
+
   it("keeps a clipped price exact and separate from the base quantity and validation", async () => {
     openQuick(); await toPro();
     const price = screen.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "USDT") });
