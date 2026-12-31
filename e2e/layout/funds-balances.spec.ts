@@ -124,6 +124,11 @@ test("Funds balance groups also fit inside Advanced with pending transfers and a
   await expect(other.getByText(FUNDS.toExchange(amount, ticker))).toBeVisible();
   await expect(other.getByText(FUNDS.toWalletUnknown)).toBeVisible();
   for (const row of await rows.all()) {
+    expect.soft(await row.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      const panel = el.closest(".overflow-auto");
+      return box.left >= 0 && box.right <= innerWidth && panel !== null && panel.scrollWidth <= panel.clientWidth + 1;
+    }), "rows fit the Advanced panel").toBe(true);
     expect.soft(await row.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "no sideways row scrolling").toBe(true);
     expect.soft(await row.evaluate(el => Array.from(el.querySelectorAll("strong, dd, p")).every(field => {
       const range = document.createRange();
