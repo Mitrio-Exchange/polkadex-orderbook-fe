@@ -77,6 +77,8 @@ for (const theme of ["light", "dark"]) {
       await expect(send).toBeFocused();
       await expect(send).toHaveAttribute("aria-pressed", "true");
       await checkSummary(main, M.ready, M.inWallet);
+      // Check the newly mounted button after the destination has changed.
+      await expect(main.getByRole("button", { name: M.toWallet, pressed: true })).toBeFocused();
       await expect(coin).toHaveValue("native");
       // Existing safety behaviour clears the previous amount on direction change.
       await expect(input).toHaveValue("");
