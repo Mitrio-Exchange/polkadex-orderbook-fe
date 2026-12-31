@@ -124,7 +124,7 @@ export function Demo() {
         <Button onClick={() => persist(initialDemo(), [])}>{T.newDemo}</Button></Card>
       : <>
         <Balances state={session.state} />
-        <Card className="space-y-4 p-[12px] sm:p-[24px]">
+        <Card className="practice-form space-y-4 p-[12px] sm:p-[24px]">
           <p className="text-sm text-muted">{T.price(COINS[0], `${PRACTICE_PRICE} ${COINS[1]}`)}</p>
           <form ref={form} hidden={!!review || session.state.pending} onSubmit={e => { e.preventDefault(); preview(); }}>
             <div role="group" aria-label={T.actionGroup} className="mb-4 flex flex-wrap gap-[8px]">
