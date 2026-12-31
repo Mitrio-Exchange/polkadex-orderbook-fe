@@ -2981,6 +2981,22 @@ test.describe("Advanced chart status during market notices", () => {
       });
       await read([intervals, main.getByText(TRADE_VIEW.firstPrice, { exact: true })]);
       await separate(waiting);
+      if (width === 320) {
+        // The first price and plot should both be legible on recovery.
+        // On a shorter phone scroll past the intervals without losing focus.
+        const context = main.locator("[data-chart-coverage]");
+        await separate(chart);
+        await page.setViewportSize({ width, height: 568 });
+        await context.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 8));
+        await read([context, chart, page.locator("nav.sticky")]);
+        await separate(context);
+        await separate(chart);
+        await expect(selected).toBeFocused();
+        await expect(context.locator("time")).toHaveAttribute("datetime", "2025-09-21T16:00:00.000Z");
+        await page.setViewportSize({ width, height: 720 });
+        await intervals.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 8));
+        await read([intervals, context]);
+      }
       const plot = (await chart.boundingBox())!;
       const bottom = (await page.locator("nav.sticky").boundingBox())?.y ?? 720;
       const stackStart = (await notices.first().boundingBox())!.y;
