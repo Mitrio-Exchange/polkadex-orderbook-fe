@@ -648,3 +648,46 @@ test("Wallet disclosure indicates hidden actions after resize without activating
   await expect(wallet).toBeFocused();
   await expect(menu).toHaveCount(0);
 });
+
+for (const height of [280, 360]) {
+  test(`Wallet disclosure indicates hidden actions without oscillating beside a scrollbar at 320x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height });
+    await page.goto("/e2e/layout/index.html?connected&text=400");
+    await page.addStyleTag({ content: "header { width: calc(100vw - 15px); }" });
+    const header = page.getByRole("banner");
+    const wallet = header.getByRole("button", { name: new RegExp("^" + SHELL.wallet("")) });
+    await wallet.press("Enter");
+    const menu = header.getByRole("group");
+    await expect(menu).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    for (const end of [false, true]) {
+      const frames = await menu.evaluate(async (el, bottom) => {
+        el.scrollTop = bottom ? el.scrollHeight : 0;
+        const views = new Set<string>();
+        for (let i = 0; i < 10; i++) {
+          await new Promise(requestAnimationFrame);
+          if (i < 2) continue;
+          const box = el.getBoundingClientRect();
+          const cue = el.querySelector("[data-wallet-more]");
+          const range = document.createRange();
+          const buttons = el.querySelectorAll("button");
+          range.selectNodeContents(buttons[bottom ? 0 : buttons.length - 1]);
+          const label = range.getBoundingClientRect();
+          views.add(JSON.stringify({
+            width: box.width, height: box.height,
+            fits: box.left >= 0 && box.right <= 305 && el.scrollWidth === el.clientWidth,
+            direction: cue?.getAttribute("data-wallet-more") ?? "none",
+            clear: !cue || cue.getBoundingClientRect().left >= label.right,
+          }));
+        }
+        return [...views].map(view => JSON.parse(view));
+      }, end);
+      expect.soft(frames).toHaveLength(1);
+      expect.soft(frames[0]).toMatchObject({
+        fits: true, clear: true, direction: height === 360 ? "none" : end ? "up" : "down",
+      });
+    }
+    await page.keyboard.press("Escape");
+    await expect(wallet).toBeFocused();
+  });
+}
