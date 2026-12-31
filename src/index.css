@@ -656,6 +656,16 @@ button.history-csv {
 @container (max-width: max(92px, 5.5rem)) {
   .advanced-shares > button { grid-column: span 4; }
 }
+.practice-task {
+  font-size: 0.8125rem;
+  line-height: 1.375;
+  padding: 8px 12px;
+  max-width: 100%;
+  /* The sticky demo label can wrap onto a second line. */
+  scroll-margin-top: min(40dvh, calc(3rem + 40px));
+  scroll-margin-bottom: 5px;
+}
+
 .practice-funds {
   container-type: inline-size;
 }
