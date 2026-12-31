@@ -3368,6 +3368,35 @@ for (const width of [320, 375, 480, 600]) {
   });
 }
 
+for (const change of ["arrival", "expiry"]) {
+  test(`Enlarged navigation holds a pressed link through notice ${change}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.clock.install();
+    const expiry = change === "expiry";
+    await page.goto("/trading/UnitVQ?view=simple&marketNotice=" + (expiry ? "1" : "0"));
+    await page.getByRole("main").getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    await page.addStyleTag({ content: "html { font-size: 400% !important; }" });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const notices = page.locator("[data-sonner-toast]");
+    await expect(notices).toHaveCount(expiry ? 1 : 0);
+    const home = page.locator("nav.sticky").getByRole("link").first();
+    await home.hover();
+    const before = (await home.boundingBox())!;
+    await page.mouse.down();
+    for (let tick = 0; tick < 20 && !!await notices.count() === expiry; tick++) await page.clock.runFor(500);
+    await expect(notices).toHaveCount(expiry ? 0 : 1);
+    await page.clock.runFor(100);
+    expect.soft(await home.boundingBox(), "keep Home under the pointer").toEqual(before);
+    expect.soft(await home.evaluate((el, r) =>
+      el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)), before)).toBe(true);
+    await page.mouse.up();
+    await expect(page).toHaveURL(/\/$/, { timeout: 1200 });
+  });
+}
+
 test.describe("Advanced market messages scale for touch", () => {
   test.use({ hasTouch: true, reducedMotion: "reduce", viewport: { width: 320, height: 640 } });
 
