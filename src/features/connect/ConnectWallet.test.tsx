@@ -1560,3 +1560,48 @@ it("keeps the mixed wallet check focused until the user finishes checking the mi
   expect(enable).not.toHaveBeenCalled();
   expect(wallet.connect).not.toHaveBeenCalled();
 });
+
+it("removes the setup links before focusing the newly checked wallet", async () => {
+  wallet.status = {};
+  render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+  const retry = screen.getByRole("button", { name: C.recheck });
+  act(() => retry.focus());
+  const linksAtFocus: number[] = [];
+  const record = (event: FocusEvent) => {
+    if (!(event.target instanceof HTMLElement && event.target.matches("[data-extension]"))) return;
+    linksAtFocus.push(screen.queryAllByRole("link").length);
+  };
+  document.addEventListener("focusin", record);
+  try {
+    await userEvent.keyboard("{Enter}");
+  } finally {
+    document.removeEventListener("focusin", record);
+  }
+  expect(screen.getByRole("button", { name: WALLET_NAMES.talisman })).toHaveFocus();
+  expect(linksAtFocus).toEqual([0]);
+});
+
+it("returns to the setup check when the last usable wallet disappears during a mixed check", async () => {
+  wallet.status = { talisman: "installed", "subwallet-js": "installed" };
+  render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+  act(() => screen.getByRole("button", { name: C.checkWallets }).focus());
+  Object.defineProperty(window, "injectedWeb3", { configurable: true, value: undefined });
+  await userEvent.keyboard("{Enter}");
+  expect(screen.getByRole("button", { name: C.recheck })).toHaveFocus();
+  expect(screen.getByText(C.notFound)).toBeVisible();
+  expect(wallet.connect).not.toHaveBeenCalled();
+});
+
+it("releases the check when the user moves to Close before automatic discovery", () => {
+  wallet.status = {};
+  const app = () => <MemoryRouter><ConnectWallet /></MemoryRouter>;
+  const view = render(app());
+  act(() => screen.getByRole("button", { name: C.recheck }).focus());
+  const close = screen.getByRole("button", { name: /close/i });
+  act(() => close.focus());
+  wallet.status = { talisman: "installed" };
+  view.rerender(app());
+  expect(screen.queryByRole("button", { name: C.recheck })).toBeNull();
+  expect(close).toHaveFocus();
+  expect(wallet.connect).not.toHaveBeenCalled();
+});
