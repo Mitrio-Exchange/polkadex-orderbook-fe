@@ -762,11 +762,17 @@ it("keeps the complete draft reminder clear before price coverage but yields to 
     const nav = screen.getByRole("navigation", { name: "Main pages" });
     vi.spyOn(nav, "getBoundingClientRect").mockReturnValue(box(467, window.innerHeight - 467));
     vi.spyOn(notice, "getBoundingClientRect").mockReturnValue(box(16, 156));
-    vi.spyOn(reminder, "getBoundingClientRect").mockReturnValue(box(32, 160));
+    const position = vi.spyOn(reminder, "getBoundingClientRect").mockReturnValue(box(32, 160));
     vi.spyOn(interval, "getBoundingClientRect").mockReturnValue(box(225, 44));
     vi.spyOn(info, "getBoundingClientRect").mockReturnValue(box(274, 60));
     const top = () => parseFloat(host.style.getPropertyValue("--notice-top"));
     interval.focus();
+    expect.soft(top()).toBe(277);
+    position.mockReturnValue(box(-32, 224));
+    window.dispatchEvent(new Event("scroll"));
+    expect.soft(top()).toBe(16);
+    position.mockReturnValue(box(32, 160));
+    window.dispatchEvent(new Event("scroll"));
     expect.soft(top()).toBe(277);
     fireEvent.pointerDown(interval);
     chart.dataset.priceChart = "failed";
