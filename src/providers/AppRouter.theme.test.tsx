@@ -1,6 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { LEGAL_COPY } from "@/copy/legal";
+import { LEGAL_DOCS } from "@/config/legal";
+import { LEGAL } from "@/lib/routes/legal";
+import { SHELL } from "@/copy/shell";
 import { DEMO } from "@/copy/demo";
 import { HELP } from "@/copy/help";
 import { EXIT_RECOVERY } from "@/copy/exitRecovery";
@@ -118,4 +121,79 @@ it("falls back to dark if even obtaining local storage throws", () => {
   } finally {
     block.mockRestore();
   }
+});
+
+for (const [mode, network, prefix] of [
+  ["production", "mainnet", ""],
+  ["ipfs", "testnet", "/nested/#"],
+  ["ipfs", "mainnet", "/nested/#"],
+] as const) {
+  for (const key of ["root", "terms", "risks", "privacy"] as const) {
+    const path = prefix + LEGAL[key];
+    const title = key === "root" ? LEGAL_COPY.title : LEGAL_DOCS[key].title;
+    it.each(["light", "dark", null, "unknown", "blocked"])(
+      `themes the standalone ${network} ${path} from first render, preference %s`,
+      async saved => {
+        vi.stubEnv("VITE_NETWORK", network);
+        history.replaceState(null, "", path + "?from=link");
+        const original = location.href;
+        const expected = saved === "light" ? "light" : "dark";
+        document.documentElement.dataset.theme = expected === "light" ? "dark" : "light";
+        if (saved === "blocked") {
+          vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
+            throw new DOMException("Unavailable", "SecurityError");
+          });
+        } else if (saved === null) localStorage.removeItem(theme);
+        else localStorage.setItem(theme, saved);
+        const writes = vi.spyOn(Storage.prototype, "setItem");
+        const Live = vi.fn(() => null);
+        render(<AppRouter mode={mode}><Live /></AppRouter>);
+        expect.soft(document.documentElement.dataset.theme).toBe(expected);
+        expect(await screen.findByRole("heading", { name: title, level: 1 })).toBeVisible();
+        expect(document.documentElement.dataset.theme).toBe(expected);
+        expect(location.href).toBe(original);
+        expect(writes).not.toHaveBeenCalled();
+        expect(Live).not.toHaveBeenCalled();
+        expect(read).not.toHaveBeenCalled();
+      },
+    );
+  }
+}
+
+for (const [mode, prefix] of [["production", ""], ["ipfs", "/nested/#"]] as const) {
+  it(`uses the saved theme on the ${mode} Terms link without reversing a declined answer`, async () => {
+    vi.stubEnv("VITE_NETWORK", "mainnet");
+    history.replaceState(null, "", prefix + "/markets");
+    document.documentElement.dataset.theme = "dark";
+    localStorage.setItem(theme, "light");
+    const writes = vi.spyOn(Storage.prototype, "setItem");
+    const Live = vi.fn(() => null);
+    render(<AppRouter mode={mode}><Live /></AppRouter>);
+    fireEvent.click(screen.getByRole("button", { name: LEGAL_COPY.decline }));
+    for (const key of ["terms", "risks", "privacy"] as const) {
+      const title = LEGAL_DOCS[key].title;
+      fireEvent.click(screen.getByRole("link", { name: title }));
+      expect(await screen.findByRole("heading", { name: title, level: 1 })).toBeVisible();
+      expect.soft(document.documentElement.dataset.theme).toBe("light");
+      expect(location.pathname + location.hash).toBe(prefix + LEGAL[key]);
+    }
+    fireEvent.click(screen.getByRole("link", { name: SHELL.backToMarkets }));
+    expect(screen.getByRole("alert")).toHaveTextContent(LEGAL_COPY.declined);
+    expect(writes).not.toHaveBeenCalled();
+    expect(Live).not.toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
+  });
+}
+
+it("leaves ordinary testnet legal visits under the app's theme and providers", () => {
+  vi.stubEnv("VITE_NETWORK", "testnet");
+  history.replaceState(null, "", LEGAL.terms);
+  document.documentElement.dataset.theme = "light";
+  localStorage.setItem(theme, "dark");
+  const reads = vi.spyOn(Storage.prototype, "getItem");
+  const Live = vi.fn(() => null);
+  render(<AppRouter mode="production"><Live /></AppRouter>);
+  expect(Live).toHaveBeenCalled();
+  expect(reads).not.toHaveBeenCalledWith(theme);
+  expect(document.documentElement.dataset.theme).toBe("light");
 });
