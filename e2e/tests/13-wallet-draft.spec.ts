@@ -3406,7 +3406,7 @@ test("Advanced Waiting trades prompt beside two notices at 768px in light", asyn
 });
 
 for (const theme of ["light", "dark"]) {
-  for (const [width, size] of [[320, 100], [320, 200], [601, 400], [767, 200], [768, 100], [769, 200], [1280, 100], [1280, 200]]) {
+  for (const [width, size] of [[320, 100], [320, 200], [601, 400], [767, 200], [768, 100], [768, 400], [769, 200], [1280, 100], [1280, 200]]) {
     test(`Advanced Waiting trades prompt when scrolling in ${theme} at ${width}px and ${size}%`, async ({ page }) => {
       await page.setViewportSize({ width, height: 720 });
       await page.emulateMedia({ reducedMotion: "reduce" });
