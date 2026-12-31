@@ -5,7 +5,7 @@ test.use({ hasTouch: true, reducedMotion: "reduce" });
 
 async function checkSummary(main: Locator, source: string, destination: string) {
   const coin = main.getByRole("combobox", { name: M.coin });
-  const coinTop = (await coin.boundingBox())!.y;
+  const coinTop = await coin.evaluate(el => el.getBoundingClientRect().top + scrollY);
   let previous: { top: number; right: number; bottom: number } | undefined;
   for (const label of [source, destination]) {
     const value = main.getByText(label, { exact: true });
@@ -20,7 +20,7 @@ async function checkSummary(main: Locator, source: string, destination: string) 
           range.setEnd(walker.currentNode, match.index! + match[0].length);
           const box = range.getBoundingClientRect();
           parts.push({ word: match[0], lines: range.getClientRects().length, left: box.left, right: box.right,
-            top: box.top, bottom: box.bottom, viewport: innerWidth });
+            top: box.top + scrollY, bottom: box.bottom + scrollY, viewport: innerWidth });
         }
       }
       return { parts, visible: el.checkVisibility({ checkOpacity: true }),
@@ -45,7 +45,7 @@ async function checkSummary(main: Locator, source: string, destination: string) 
 }
 
 for (const theme of ["light", "dark"]) {
-  for (const [width, text] of [[320, 100], [320, 200], [375, 200], [1280, 100], [1280, 200]]) {
+  for (const [width, text] of [[320, 100], [320, 200], [320, 400], [375, 200], [1280, 100], [1280, 200]]) {
     test(`Transfer direction summary in ${theme} at ${width}px and ${text}% text`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       const open = async (mode: string) => {
@@ -77,7 +77,9 @@ for (const theme of ["light", "dark"]) {
       await expect(coin).toHaveValue("native");
       // Existing safety behaviour clears the previous amount on direction change.
       await expect(input).toHaveValue("");
-      await main.getByRole("button", { name: M.toTrading }).tap();
+      const add = main.getByRole("button", { name: M.toTrading });
+      await add.tap();
+      await expect(add).toHaveAttribute("aria-pressed", "true");
       await checkSummary(main, M.inWallet, M.ready);
       await expect(coin).toHaveValue("native");
       await expect(main.getByRole("button", { name: M.confirm })).toBeDisabled();
