@@ -5,10 +5,13 @@ test.use({ hasTouch: true, reducedMotion: "reduce" });
 
 async function checkSummary(main: Locator, source: string, destination: string) {
   const coin = main.getByRole("combobox", { name: M.coin });
+  const summary = main.locator("dl").filter({ has: main.page().getByText(source, { exact: true }) });
+  await expect(summary.getByRole("term")).toHaveText(["From", "To"]);
+  await expect(summary.getByRole("definition")).toHaveText([source, destination]);
   const coinTop = await coin.evaluate(el => el.getBoundingClientRect().top + scrollY);
   let previous: { top: number; right: number; bottom: number } | undefined;
   for (const label of ["From", source, "To", destination]) {
-    const value = main.getByText(label, { exact: true });
+    const value = summary.getByText(label, { exact: true });
     await expect(value).toBeVisible();
     const words = await value.evaluate(el => {
       const range = document.createRange();
@@ -97,6 +100,8 @@ for (const theme of ["light", "dark"]) {
       await page.evaluate(() => document.fonts.ready);
       const sheet = page.getByRole("dialog", { name: M.addTitle });
       await expect(sheet).toBeFocused();
+      await expect(sheet).toHaveCSS("opacity", "1");
+      expect(await sheet.locator(":scope > div").evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
       await checkSummary(sheet, M.inWallet, M.ready);
       const coin = sheet.getByRole("combobox", { name: M.coin });
       await expect(coin).toBeDisabled();
