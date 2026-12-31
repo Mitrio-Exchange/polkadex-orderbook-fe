@@ -4,6 +4,8 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { AMOUNT_INPUT } from "@/copy/amountInput";
+import { TERMINAL } from "@/copy/terminal";
+import { HISTORY } from "@/copy/history";
 import { TERMS } from "@/copy/terms";
 import { ORDER_OPTIONS as O } from "@/copy/orderOptions";
 import { MARKET_SWITCH } from "@/copy/marketSwitch";
@@ -916,6 +918,73 @@ describe("Advanced order form essentials", () => {
     expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue("30");
     expect(screen.getByRole("slider", { name: O.share })).toHaveAttribute("aria-valuetext", "50%");
     expect(state.place).not.toHaveBeenCalled();
+  });
+
+  it("keeps a clipped price exact and separate from the base quantity and validation", async () => {
+    openQuick(); await toPro();
+    const price = screen.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "USDT") });
+    const amount = screen.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "PDEX") });
+    const exact = "0001234567890123.450000000000000001";
+    for (const field of [price, amount]) {
+      Object.defineProperties(field, { clientWidth: { value: 120 }, scrollWidth: { value: 320 } });
+      fireEvent.change(field, { target: { value: exact } });
+    }
+    expect(price).toHaveValue(exact);
+    expect(price).toHaveAccessibleDescription(O.fullPrice + " " + exact + " USDT");
+    expect(amount).toHaveAccessibleDescription(O.fullAmount + " " + exact + " PDEX");
+    expect(screen.getByText(O.fullPrice)).toBeVisible();
+    expect(screen.getByText(exact + " USDT").innerHTML.split("<wbr>")).toEqual([
+      "0", "001", "234", "567", "890", "123.", "450", "000", "000", "000", "000", "001 USDT",
+    ]);
+    for (const [value, message] of [[exact + "x", AMOUNT_INPUT.price.format], ["0", AMOUNT_INPUT.price.zero]]) {
+      fireEvent.change(price, { target: { value } });
+      expect(price).toHaveAccessibleDescription(message);
+      expect(screen.queryByText(O.fullPrice)).not.toBeInTheDocument();
+      expect(screen.getByText(exact + " PDEX")).toBeVisible();
+    }
+    const paste = "1." + "0".repeat(6000);
+    fireEvent.change(price, { target: { value: paste } });
+    expect(screen.getByText(paste + " USDT").querySelectorAll("wbr").length).toBeLessThan(100);
+    expect(price).toHaveValue(paste);
+    await userEvent.click(screen.getByRole("button", { name: O.market, exact: true }));
+    expect(screen.queryByText(O.fullPrice)).not.toBeInTheDocument();
+    expect(screen.getByText(exact + " PDEX")).toBeVisible();
+    expect(state.place).not.toHaveBeenCalled();
+  });
+
+  it("reveals the exact clipped book price without sending, even when review is off", async () => {
+    state.ask = "9007199254740993.02";
+    openQuick(); await toPro(); await enterPro();
+    const price = screen.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "USDT") });
+    Object.defineProperties(price, { clientWidth: { value: 120 }, scrollWidth: { value: 320 } });
+    const ask = screen.getByRole("button", { name: TERMINAL.useAsk(state.ask, "USDT") });
+    ask.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(price).toHaveValue(state.ask);
+    expect(screen.getByText(state.ask + " USDT", { exact: true })).toBeVisible();
+    expect(price).toHaveAccessibleDescription(O.fullPrice + " " + state.ask + " USDT");
+    expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue("12.3");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(state.place).not.toHaveBeenCalled();
+  });
+
+  it("preserves the clipped draft through review and sends only on explicit confirmation", async () => {
+    open(); await toPro();
+    const price = screen.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "USDT") });
+    Object.defineProperties(price, { clientWidth: { value: 120 }, scrollWidth: { value: 320 } });
+    const raw = "0000000000000000.8000";
+    fireEvent.change(price, { target: { value: raw } });
+    await userEvent.type(screen.getByRole("textbox", { name: /Amount/ }), "12.3");
+    expect.soft(price).toHaveAccessibleDescription(O.fullPrice + " " + raw + " USDT");
+    expect(screen.getByText(O.limitValue).parentElement).toHaveTextContent("9.84 USDT");
+    expect(state.place).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: S.buyButton("PDEX") }));
+    const review = within(screen.getByRole("dialog", { name: O.reviewTitle }));
+    expect(review.getByText(O.limitValue).nextElementSibling).toHaveTextContent("9.84 USDT");
+    expect(state.place).not.toHaveBeenCalled();
+    await userEvent.click(review.getByRole("button", { name: O.place }));
+    expect(state.place).toHaveBeenCalledTimes(1);
+    expect(state.place).toHaveBeenCalledWith(expect.objectContaining({ price: raw, amount: "12.3" }));
   });
 
   it("shows the complete unsent amount and unit when a keyboard share overflows the field", async () => {
