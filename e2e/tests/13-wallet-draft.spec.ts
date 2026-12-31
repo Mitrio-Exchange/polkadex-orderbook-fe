@@ -1771,7 +1771,24 @@ test.describe("Markets wallet action after guide dismissal", () => {
       const guide = main.getByRole("heading", { name: TOUR.connectTitle });
       const close = main.getByRole("button", { name: TOUR.close, exact: true });
       const later = main.getByRole("button", { name: TOUR.lookAround, exact: true });
+      const visibleFocus = async (target: typeof show) => {
+        await expect(target).toBeFocused();
+        const clear = await target.evaluate(async el => {
+          await new Promise(requestAnimationFrame);
+          const box = el.getBoundingClientRect();
+          const style = getComputedStyle(el);
+          const ring = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+          const banner = document.querySelector("header")!;
+          const top = getComputedStyle(banner).position === "sticky" ? banner.getBoundingClientRect().bottom : 0;
+          const nav = document.querySelector("nav.sticky")!.getBoundingClientRect();
+          return style.outlineStyle === "solid" && ring >= 4 && box.height >= 44 && box.width >= 44 &&
+            box.left >= ring && box.right + ring <= innerWidth && box.top >= top + ring &&
+            box.bottom + ring <= (nav.height ? nav.top : innerHeight);
+        });
+        expect.soft(clear, target.toString() + " focus outline").toBe(true);
+      };
       const check = async (size: number) => {
+        await visibleFocus(connect);
         await expect(connect).toBeFocused();
         await expect(connect).toHaveCSS("text-decoration-line", "underline");
         await expect(header).toHaveCSS("background-color", "rgb(230, 0, 122)");
@@ -1800,9 +1817,13 @@ test.describe("Markets wallet action after guide dismissal", () => {
           await check(size);
           await page.keyboard.press("Tab");
           await expect(show).toBeFocused();
+          await visibleFocus(show);
+          const words = await show.evaluate(renderedWords);
+          expect.soft(words.filter(part => part.parts !== 1 || !part.clear), "Show guide at " + size + "%").toEqual([]);
           await page.keyboard.press("Enter");
           await expect(guide).toBeVisible();
           await expect(connect).toBeFocused();
+          await visibleFocus(connect);
         }
       }
       await close.press("Enter");
