@@ -17,6 +17,8 @@ export type OrderbookServiceState = {
    *
    * A spinner is a promise that something is on its way. Nothing was.
    */
+  /** A retry can still be reading while isReady describes the last successful snapshot. */
+  isReading: boolean;
   isError: boolean;
   /**
    * Kept verbatim from the thrown error, never replaced with friendly text.
