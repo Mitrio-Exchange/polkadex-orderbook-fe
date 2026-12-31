@@ -3237,6 +3237,58 @@ function renderedWords(el: Element) {
 
 test.describe("Active market while reading notices", () => {
   test.use({ reducedMotion: "reduce", viewport: { width: 1280, height: 720 } });
+  for (const theme of ["light", "dark"]) {
+    test(`read a listed pair and exit Find a market at quadruple text in ${theme}`, async ({ page }) => {
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+      await page.goto("/trading/local:8-local:7?view=simple&marketNotice=1&pairs=hyphenated");
+      const main = page.getByRole("main");
+      const advanced = main.getByRole("button", { name: TERMS.advanced, exact: true });
+      await advanced.click();
+      const draft = main.getByRole("group", { name: TERMINAL.buyForm, exact: true })
+        .getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+      await draft.fill("0.80");
+      const market = main.getByRole("combobox", { name: MARKET_SWITCH.label });
+      const find = main.getByRole("button", { name: MARKET_SWITCH.find });
+      const panel = main.getByRole("group", { name: MARKET_SWITCH.find });
+      const search = panel.getByRole("searchbox");
+      await page.evaluate(async () => {
+        document.documentElement.style.setProperty("font-size", "400%", "important");
+        await document.fonts.ready;
+      });
+      for (const width of [768, 1024, 1280]) {
+        await page.setViewportSize({ width, height: 720 });
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await expect(page.getByText(CHART_COPY.unsupported, { exact: true }).first()).toBeVisible();
+        await expect(market.locator("option:checked")).toHaveText("Unit-A/VQ");
+        const fits = await market.evaluate(el => {
+          const ctx = document.createElement("canvas").getContext("2d")!;
+          ctx.font = getComputedStyle(el).font;
+          return ctx.measureText(el.querySelector("option:checked")!.textContent!).width + 16 <= el.clientWidth;
+        });
+        expect.soft(fits, "full pair before the selector arrow at " + width).toBe(true);
+        await market.focus();
+        await page.keyboard.press("Tab");
+        await expect(find).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expect(search).toBeFocused();
+        await expect(panel.getByRole("button", { name: "Unit-A/VQ", exact: true })).toBeVisible();
+        for (const item of [panel, search, ...await panel.getByRole("button").all()]) {
+          const rect = (await item.boundingBox())!;
+          expect.soft(rect.x).toBeGreaterThanOrEqual(0);
+          expect.soft(rect.x + rect.width, "finder fits at " + width).toBeLessThanOrEqual(width);
+        }
+        expect.soft(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        await page.keyboard.press("Escape");
+        await expect(panel).toBeHidden();
+        await expect(find).toBeFocused();
+        await expect(market).toHaveValue("local:8-local:7");
+        await expect(advanced).toHaveAttribute("aria-pressed", "true");
+        await expect(draft).toHaveValue("0.80");
+      }
+    });
+  }
   for (const [width, height] of [[1280, 720], [768, 720], [375, 720], [320, 640]]) for (const theme of ["light", "dark"]) {
     test(`the pair stays identifiable at the top of Advanced in ${theme} at ${width}px`, async ({ page }) => {
       await page.route("https://**/*", route => route.abort());
