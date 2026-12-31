@@ -109,7 +109,7 @@ for (const theme of ["light", "dark"]) {
 
 test("Funds balance groups also fit inside Advanced with pending transfers and a long symbol", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
-  await page.goto("/e2e/layout/index.html?advancedWaiting&connected&fundsTab&text=200");
+  await page.goto("/e2e/layout/index.html?advancedWaiting&connected&fundsTab&sizingBalance=long&text=200");
   const main = page.getByRole("main");
   await main.getByRole("button", { name: TERMS.advanced, exact: true }).tap();
   await main.getByRole("button", { name: TERMS.funds, exact: true }).tap();

@@ -33,10 +33,14 @@ export function useMarkets() {
   };
 }
 export const useOrderHistory = () => ({ orderHistory: [] });
+const fundsParams = new URLSearchParams(location.search);
+const fundsTab = fundsParams.has("fundsTab");
+const showFunds = fundsTab || fundsParams.has("funds");
+const balanceState = fundsParams.get("funds") || "ready";
 export const useProfile = () => ({
   selectedAddresses: {
     mainAddress: new URLSearchParams(location.search).has("addFunds") ? "5" + "A".repeat(47) : new URLSearchParams(location.search).has("connected") ? "fixture-wallet-address" : "",
-    tradeAddress: new URLSearchParams(location.search).has("funds") ? "fixture-trader" : "",
+    tradeAddress: showFunds ? "fixture-trader" : "",
   },
 });
 const groupedNotices = () => {
@@ -86,12 +90,15 @@ export function useDepthBook() {
   };
 }
 const transferCoin = new URLSearchParams(location.search).get("transferCoin");
-export const useFunds = () => transferCoin === "loading" ? { balances: [], loading: true } : (transferCoin ||
-  new URLSearchParams(location.search).has("funds") ||
+export const useFunds = () => transferCoin === "loading" ? { balances: [], loading: true } : (transferCoin || showFunds ||
   sizingBalance === "long" || sizingBalance === "zero") ? {
-  assetsState: "ready", walletBalanceState: "ready", tradingBalanceState: "ready",
+  assetsState: "ready", walletBalanceState: balanceState, tradingBalanceState: balanceState,
+  onTheWay: fundsTab ? {
+    toExchange: new Map([["local:7", "9007199254740993.00000000000000001"]]),
+    toWallet: new Map([["local:7", null]]),
+  } : undefined,
   balances: ["native", transferCoin ? "local:340282366920938463463374607431768211455" : "local:7"].map(id => ({
-    asset: { id, ticker: "UNIT", name: "Unit", decimal: 18 },
+    asset: { id, ticker: fundsTab && id !== "native" ? "LONGASSETIDENTIFIER" : "UNIT", name: "Unit", decimal: 18 },
     freeText: sizingBalance === "zero" ? "0" : "9007199254740993.000000000000000001",
     reservedText: "0.000000000000000009", onChainBalance: "3", walletTotalText: id === "native" ? "9007199254740993.000000000000000019" : "3" })),
 } : { balances: [], tradingBalanceState: "loading" };
