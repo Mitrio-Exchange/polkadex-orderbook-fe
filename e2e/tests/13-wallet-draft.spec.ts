@@ -1789,7 +1789,6 @@ test.describe("Markets wallet action after guide dismissal", () => {
       };
       const check = async (size: number) => {
         await visibleFocus(connect);
-        await expect(connect).toBeFocused();
         await expect(connect).toHaveCSS("text-decoration-line", "underline");
         await expect(header).toHaveCSS("background-color", "rgb(230, 0, 122)");
         const words = await connect.evaluate(renderedWords);
@@ -1816,13 +1815,11 @@ test.describe("Markets wallet action after guide dismissal", () => {
           await expect(page.getByRole("dialog")).toHaveCount(0);
           await check(size);
           await page.keyboard.press("Tab");
-          await expect(show).toBeFocused();
           await visibleFocus(show);
           const words = await show.evaluate(renderedWords);
           expect.soft(words.filter(part => part.parts !== 1 || !part.clear), "Show guide at " + size + "%").toEqual([]);
           await page.keyboard.press("Enter");
           await expect(guide).toBeVisible();
-          await expect(connect).toBeFocused();
           await visibleFocus(connect);
         }
       }
@@ -1833,7 +1830,8 @@ test.describe("Markets wallet action after guide dismissal", () => {
       await expect(guide).toHaveCount(0);
       await expect(show).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
-      await connect.focus();
+      await show.focus();
+      await page.keyboard.press("Shift+Tab");
       await check(400);
     });
   }

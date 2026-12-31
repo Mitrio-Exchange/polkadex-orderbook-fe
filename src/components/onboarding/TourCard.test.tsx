@@ -59,7 +59,7 @@ it("keeps the guide's phone gutters when the wallet prompt replaces it", async (
   const facts = { isConnected: false, hasTradingAccount: false, hasBalance: false, hasTraded: false };
   render(<MemoryRouter><TourCard facts={facts} withConnectPrompt /></MemoryRouter>);
   const guide = screen.getByText(TOUR.connectTitle).parentElement!;
-  expect(guide).toHaveClass("px-[16px]");
+  expect(guide).toHaveClass("p-[16px]");
   await userEvent.click(screen.getByRole("button", { name: TOUR.lookAround }));
   const prompt = screen.getByText(SHELL.connectPrompt).parentElement!;
   expect(prompt).toHaveClass("px-[16px]", "md:px-4");
