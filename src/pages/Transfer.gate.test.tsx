@@ -38,6 +38,7 @@ const withdrawMutate = vi.fn();
 const nativeFunds = { asset: { id: "native", ticker: "Unit", decimal: 12 }, free: "50", freeText: "50", onChainBalance: "100" };
 const localFunds = { ...nativeFunds, asset: { ...nativeFunds.asset, id: "local:7", ticker: "Other" } };
 let funds = [nativeFunds];
+let catalogueState: "ready" | "loading" | "failed" = "ready";
 let savedRequests: { nonce: number; asset: string; amount: string; decimals: number; ticker: string; state: string; seq: number | null; why?: string }[] = [];
 let savedFailed = false;
 let savedReading = false;
@@ -54,6 +55,7 @@ vi.mock("@orderbook/core/hooks", () => ({
   useDeposit: () => ({ mutateAsync: depositMutate, loading: false }),
   useWithdraw: () => ({ mutateAsync: withdrawMutate, loading: false, attempts: savedRequests, readFailed: savedFailed, reading: savedReading, retrySaved, resetSaved }),
   useFunds: () => ({
+    assetsState: catalogueState, loading: false,
     walletBalanceState: "ready", tradingBalanceState: "ready", balances: funds,
   }),
   // A SUCCEEDED quote, so these tests exercise the normal path. The states
@@ -114,6 +116,7 @@ beforeEach(() => {
   recoveryLoading = recoveryFailed = false;
   transferError.mockClear();
   funds = [nativeFunds];
+  catalogueState = "ready";
   savedRequests = []; savedFailed = false; savedReading = false; retrySaved.mockReset(); resetSaved.mockReset().mockResolvedValue(undefined);
   depositMutate.mockReset().mockResolvedValue(undefined);
   withdrawMutate.mockReset().mockResolvedValue(undefined);
@@ -240,6 +243,23 @@ describe("transfer", () => {
     expect(depositMutate).not.toHaveBeenCalled();
     expect(withdrawMutate).not.toHaveBeenCalled();
   });
+
+  it.each(["/wallet/send", "/wallet/transfer?direction=to-trading&asset=local:7"])(
+    "waits for the coin list before requesting a selection at %s", path => {
+      // The catalogue can still be pending before either balance query starts.
+      funds = [];
+      catalogueState = "loading";
+      render(path);
+      const picker = screen.getByRole("combobox", { name: M.coin });
+      expect.soft(picker).toHaveDisplayValue(ADD_FUNDS.loadingCoin);
+      expect.soft(picker).toBeDisabled();
+      expect.soft(screen.queryByText(M.chooseCoin)).toBeNull();
+      expect.soft(screen.queryByText(ADD_FUNDS.chooseCoin)).toBeNull();
+      expect(screen.getByRole("button", { name: M.confirm })).toBeDisabled();
+      expect(depositMutate).not.toHaveBeenCalled();
+      expect(withdrawMutate).not.toHaveBeenCalled();
+    }
+  );
 
   it("preserves keyboard focus on the newly chosen direction without moving funds", async () => {
     render("/wallet/transfer?direction=to-trading");
