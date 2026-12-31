@@ -88,7 +88,7 @@ createRoot(document.getElementById("root")!).render(
       <main className="flex-1 flex flex-col">
         {transferRoute ? <Transfer /> : inSheet ? (
           <Sheet open label={MOVE_FUNDS.addTitle}>
-            <div className="flex flex-col gap-3 max-h-[75dvh] overflow-y-auto overscroll-contain [overflow-wrap:anywhere]">
+            <div className="simple-funding flex flex-col gap-3 max-h-[75dvh] overflow-y-auto overscroll-contain [overflow-wrap:anywhere]">
               <h2 className="text-xl font-bold">{MOVE_FUNDS.addTitle}</h2>
               {transferForm}
             </div>

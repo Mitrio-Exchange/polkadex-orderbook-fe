@@ -109,10 +109,11 @@ async function openFunding() {
 }
 it("names both transfer endpoints above the locked coin without changing the Simple draft", async () => {
   mock.funds = assets.map(asset => ({ asset, free: 12.3, freeText: "12.3", onChainBalance: "100" }));
-  const { form } = await openFunding();
+  const { form, sheet } = await openFunding();
   const coin = await form.findByRole("combobox", { name: M.coin });
   expect(coin).toBeDisabled();
   expect(coin).toHaveValue("local:7");
+  expect(sheet.querySelector(":scope > .simple-funding")).toContainElement(coin);
   const amount = form.getByRole("textbox", { name: M.amount });
   expect(amount).toHaveValue("17.7");
   const from = form.getByText("From", { selector: "dt" });
