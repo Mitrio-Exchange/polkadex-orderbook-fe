@@ -106,7 +106,8 @@ export function useFunds() {
       window.removeEventListener("fixture-coins-ready", finish);
     };
   }, []);
-  if (transferCoin === "loading" || list === "loading") return { balances: [], assetsState: "loading", loading: false };
+  if (transferCoin === "loading") return { balances: [], loading: true };
+  if (list === "loading") return { balances: [], assetsState: "loading", loading: false };
   if (list === "empty" || list === "failed") return { balances: [], assetsState: list === "empty" ? "ready" : "failed" };
   return fixtureFunds();
 }

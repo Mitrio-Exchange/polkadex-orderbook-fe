@@ -54,6 +54,14 @@ describe("OrderbookServiceProvider", () => {
   });
 
 
+  it("does not claim a coin list read before the provider mounts", () => {
+    function Outside() {
+      expect(useContext(Context)).toMatchObject({ isReady: false, isReading: false });
+      return null;
+    }
+    render(<Outside />);
+  });
+
   it("marks the shared coin list pending through refresh, failure and recovery with cached rows", async () => {
     let state!: React.ContextType<typeof Context>;
     function Observe() {
