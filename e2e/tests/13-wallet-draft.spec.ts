@@ -2787,6 +2787,89 @@ for (const [side, theme] of [["buy", "light"], ["sell", "dark"]]) {
   });
 }
 
+test.describe("Recovered candles with gaps during market notices", () => {
+  test.use({ reducedMotion: "reduce" });
+  for (const width of [320, 768, 1280]) for (const size of [100, 200]) for (const theme of ["dark", "light"]) {
+    const stacked = (size === 200) === (theme === "light");
+    test(`${width}px in ${theme} at ${size}% with ${stacked ? "two messages" : "one message"}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: width === 320 ? 568 : width === 768 ? 720 : 800 });
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+      await page.clock.install();
+      let recovered = false;
+      await page.route("**/datafeed/gateway/history?**", route => recovered
+        ? route.fulfill({ json: {
+          s: "ok", t: [1758470400, 1758481200], o: [2, 3], h: [3, 4], l: [1, 2], c: [3, 4], v: [10, 20],
+        } })
+        : route.fulfill({ status: 503, body: "" }));
+      await page.goto("/trading/UnitVQ?view=simple&marketNotice=1&chartFeed=1");
+      await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+      await page.evaluate(() => document.fonts.ready);
+      const form = main.getByRole("group", { name: TERMINAL.buyForm, exact: true });
+      const amount = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+      await amount.fill("5");
+      const notices = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+      const close = notices.first().locator("[data-close-button]");
+      await close.hover();
+      if (stacked) {
+        for (let tick = 0; tick < 12 && await notices.count() === 1; tick++) await page.clock.runFor(1000);
+        await expect(notices.filter({ hasText: MARKET_SWITCH.failed })).toBeVisible();
+      }
+      const retry = main.getByRole("button", { name: CHART_COPY.retry });
+      await expect(retry).toHaveAccessibleDescription(CHART_COPY.failed);
+      recovered = true;
+      if (theme === "light") await retry.press("Enter");
+      else await retry.click();
+      const chart = main.getByRole("img", { name: /Unit\/VQ.*1h/ });
+      await expect(chart).toBeVisible();
+      const selected = main.getByRole("group", { name: CHART_COPY.interval }).getByRole("button", { pressed: true });
+      const context = main.locator("[data-chart-coverage]");
+      await expect(context.getByText(TRADE_VIEW.gaps)).toBeVisible();
+      await expect(context.locator("time")).toHaveText("2025-09-21 16:00:00");
+      await context.evaluate(el => {
+        const edge = innerWidth >= 768 ? document.querySelector("header")!.getBoundingClientRect().bottom : 0;
+        window.scrollBy(0, el.getBoundingClientRect().top - edge - 8);
+      });
+      await close.hover();
+      await expect(notices).toHaveCount(stacked ? 2 : 1);
+      if (stacked) await expect(notices.last()).toHaveAttribute("data-expanded", "true");
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      await expect(selected).toBeFocused();
+      for (const target of [context, chart]) {
+        const rect = (await target.boundingBox())!;
+        expect.soft(rect.y).toBeGreaterThanOrEqual(0);
+        const bottom = (await page.locator("nav.sticky").boundingBox())?.y ?? page.viewportSize()!.height;
+        expect.soft(rect.y + rect.height).toBeLessThanOrEqual(bottom);
+        for (const message of await notices.all()) {
+          const box = (await message.boundingBox())!;
+          const overlaps = rect.x < box.x + box.width && box.x < rect.x + rect.width &&
+            rect.y < box.y + box.height && box.y < rect.y + rect.height;
+          expect.soft(overlaps, target.toString() + " behind a market message").toBe(false);
+        }
+      }
+      for (const button of await notices.locator("[data-close-button]").all()) {
+        expect.soft(await button.evaluate(el => {
+          const rect = el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+        })).toBe(true);
+      }
+      await close.click();
+      if (stacked) await close.press("Enter");
+      await expect(notices).toHaveCount(0);
+      await expect(selected).toHaveText("1h");
+      await main.getByText(CHART_COPY.closes, { exact: true }).press("Enter");
+      const prices = main.getByRole("region", { name: /Unit\/VQ.*1h/ });
+      await expect(prices.locator("dd")).toHaveText(["4 VQ", "3 VQ"]);
+      await expect(prices.locator("time")).toHaveText(["2025-09-21 19:00:00", "2025-09-21 16:00:00"]);
+      await expect(main.getByRole("combobox", { name: MARKET_SWITCH.label })).toHaveValue("native-local:7");
+      await expect(amount).toHaveValue("5");
+    });
+  }
+});
+
 test.describe("Advanced chart status during market notices", () => {
   test.use({ reducedMotion: "reduce" });
   for (const [width, size, theme, stacked] of [
