@@ -1,9 +1,9 @@
 import { lazy, Suspense, useLayoutEffect, useState, type ReactNode } from "react";
-import { BrowserRouter, HashRouter, Link, Outlet, Route, Routes, useMatch } from "react-router-dom";
+import { BrowserRouter, HashRouter, Link, Outlet, Route, Routes, matchRoutes, useLocation } from "react-router-dom";
 import { isIpfsMode, isSharedGatewayPath } from "@/config/hosting";
 import { EXIT_RECOVERY } from "@/copy/exitRecovery";
 import { DEMO_PATH, EXIT_PATH, HELP_PATH } from "@/lib/routes/appPaths";
-import { LEGAL } from "@/lib/routes/legal";
+import { LEGAL, LEGAL_ROUTES } from "@/lib/routes/legal";
 import { LEGAL_COPY } from "@/copy/legal";
 import { LEGAL_DOCS } from "@/config/legal";
 import { legalRoutes } from "@/pages/legalRoutes";
@@ -30,13 +30,14 @@ function MainnetAccess({ answer, onAnswer }: { answer: Answer; onAnswer: (answer
   </main>;
 }
 
+const standalonePaths = [HELP_PATH, EXIT_PATH, DEMO_PATH].map(path => ({ path }));
+const withLegal = [...standalonePaths, ...LEGAL_ROUTES.map(path => ({ path }))];
+
 // These routes can load without SettingsPanel. Apply only the display preference
 // before painting, including the lazy loading and mainnet eligibility states.
-function StandaloneTheme() {
-  const help = useMatch(HELP_PATH);
-  const exit = useMatch(EXIT_PATH);
-  const demo = useMatch(DEMO_PATH);
-  const standalone = Boolean(help || exit || demo);
+function StandaloneTheme({ standaloneLegal }: { standaloneLegal: boolean }) {
+  const { pathname } = useLocation();
+  const standalone = matchRoutes(standaloneLegal ? withLegal : standalonePaths, { pathname }) !== null;
   useLayoutEffect(() => {
     if (!standalone) return;
     let theme = "dark";
@@ -46,7 +47,7 @@ function StandaloneTheme() {
       // Storage may be blocked even when the page itself is available.
     }
     document.documentElement.dataset.theme = theme;
-  }, [standalone]);
+  }, [standalone, pathname]);
   return null;
 }
 
@@ -54,13 +55,14 @@ export function AppRouter({ children, mode = import.meta.env.MODE }: { children:
   const [answer, setAnswer] = useState<Answer>("pending");
   const Router = isIpfsMode(mode) ? HashRouter : BrowserRouter;
   const mainnet = import.meta.env.VITE_NETWORK === "mainnet";
+  const standaloneLegal = mainnet || isIpfsMode(mode);
   const access = mainnet && answer !== "confirmed"
     ? <MainnetAccess answer={answer} onAnswer={setAnswer} />
     : <Outlet />;
-  return <Router><StandaloneTheme /><Suspense fallback={<p role="status">{LEGAL_COPY.loading}</p>}><Routes>
+  return <Router><StandaloneTheme standaloneLegal={standaloneLegal} /><Suspense fallback={<p role="status">{LEGAL_COPY.loading}</p>}><Routes>
     <Route path={HELP_PATH} element={<Help ipfs={isIpfsMode(mode)} />} />
     <Route path={DEMO_PATH} element={<Demo />} />
-    {(mainnet || isIpfsMode(mode)) && legalRoutes()}
+    {standaloneLegal && legalRoutes()}
     <Route element={access}>
       <Route path={EXIT_PATH} element={<Suspense fallback={<p role="status">{EXIT_RECOVERY.checking}</p>}><ExitRecovery /></Suspense>} />
       <Route path="*" element={children} />
