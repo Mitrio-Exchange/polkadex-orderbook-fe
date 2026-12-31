@@ -691,3 +691,20 @@ for (const height of [280, 360]) {
     await expect(wallet).toBeFocused();
   });
 }
+
+for (const size of [100, 200]) {
+  test(`Wallet disclosure keeps its phone spacing when all actions fit at 320x280 and ${size}%`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 280 });
+    await page.goto(`/e2e/layout/index.html?connected&text=${size}`);
+    const header = page.getByRole("banner");
+    await header.getByRole("button", { name: new RegExp("^" + SHELL.wallet("")) }).press("Enter");
+    const menu = header.getByRole("group");
+    await expect(menu).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const box = (await menu.boundingBox())!;
+    expect.soft(box.x + box.width).toBe(320 - (size === 100 ? 16 : 8));
+    expect.soft(await menu.getByRole("button").first().evaluate(el => getComputedStyle(el).paddingLeft)).toBe("16px");
+    expect(await menu.evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
+    await expect(menu.locator("[data-wallet-more]")).toHaveCount(0);
+  });
+}
