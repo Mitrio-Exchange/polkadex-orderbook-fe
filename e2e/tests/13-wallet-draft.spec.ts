@@ -5211,6 +5211,21 @@ for (const mobile of [false, true]) {
           for (const size of [100, 200, 400]) {
             await page.evaluate(n => document.documentElement.style.setProperty("font-size", n + "%", "important"), size);
             await dialog.getByRole("button", { name: SHELL.close, exact: true }).focus();
+            const steps = dialog.getByRole("listitem");
+            const split = await steps.evaluateAll(items => items.flatMap(item => {
+              const node = item.firstChild!;
+              const text = node.textContent!;
+              const range = document.createRange();
+              return [...text.matchAll(/\S+/g)].filter(match => {
+                range.setStart(node, match.index!);
+                range.setEnd(node, match.index! + match[0].length);
+                return new Set(Array.from(range.getClientRects(), r => Math.round(r.top))).size > 1;
+              }).map(match => match[0]);
+            }));
+            expect.soft(split, "setup words at " + size + "%").toEqual([]);
+            await expect(steps.first()).toHaveCSS("list-style-type", "decimal");
+            expect.soft(await steps.first().evaluate(el => parseFloat(getComputedStyle(el).fontSize)))
+              .toBeGreaterThanOrEqual(14 * size / 100);
             for (const key of downloads) {
               const name = WALLET_NAMES[key];
               await page.keyboard.press("Tab");
