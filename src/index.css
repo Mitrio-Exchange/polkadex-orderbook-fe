@@ -953,10 +953,14 @@ button.history-csv {
   }
 }
 
-/* Leave room below a full amount or a correction for the same stack
-   the shell measures beside the sizing controls. */
+/* Room between the quantity and sizing lets the user read the balance
+   without a message covering the number. Use the measured stack once,
+   even when both an expiry and an amount explanation are present. */
 @media (max-width: 1023px) {
-  [data-order-help="amount"] {
+  div:has(> [data-order-help="expiry"]) + div {
+    margin-bottom: var(--duration-notice-space, 0px);
+  }
+  div:has(> [data-order-help="amount"]) {
     margin-bottom: var(--sizing-notice-space, 0px);
   }
 }
