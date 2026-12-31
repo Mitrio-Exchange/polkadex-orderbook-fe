@@ -4029,6 +4029,33 @@ test.describe("Advanced chart retry at quadruple text", () => {
           line.left < Math.max(0, r.left) || line.right > Math.min(innerWidth, r.right)).length;
       });
       expect.soft(clipped, "the entire explanation and retry label fit the chart width").toBe(0);
+      // The user can also Tab straight from the selected interval without
+      // scrolling through the explanation first.
+      await daily.scrollIntoViewIfNeeded();
+      await daily.press("Tab");
+      await expect(retry).toBeFocused();
+      if (stacked) await close.hover();
+      const direct = await retry.evaluate(async el => {
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+        const box = el.getBoundingClientRect();
+        const bar = document.querySelector("nav.sticky")?.getBoundingClientRect();
+        const bottom = bar?.height ? bar.top : innerHeight;
+        const header = document.querySelector("header")!.getBoundingClientRect();
+        const cards = document.querySelectorAll('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+        return {
+          clear: box.top - 4 >= Math.max(0, header.bottom) && box.bottom + 4 <= bottom,
+          overlap: Array.from(cards).some(card => {
+            const r = card.getBoundingClientRect();
+            return r.left < box.right + 4 && r.right > box.left - 4 &&
+              r.top < box.bottom + 4 && r.bottom > box.top - 4;
+          }),
+        };
+      });
+      expect.soft(direct.clear, "the full outline clears both navigation bars").toBe(true);
+      expect.soft(direct.overlap, "the full outline clears the messages").toBe(false);
+      await page.keyboard.press("Shift+Tab");
+      await expect(daily).toBeFocused();
       // The enlarged explanation may span several screens. Read each line
       // by scrolling vertically between the header, messages and phone bar.
       const lines = await error.evaluate(el => {
