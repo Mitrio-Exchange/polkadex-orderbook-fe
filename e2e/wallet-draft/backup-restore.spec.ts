@@ -1,7 +1,7 @@
 import { checkPermissionLayout } from "../device-permission-layout";
 import { DEVICE_ACCESS as device } from "../../src/copy/deviceAccess";
 import { DEVICE_REMOVAL as copy } from "../../src/copy/deviceRemoval";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { ACTIVE_ACCOUNT_KEY } from "../../src/core/providers/user/profile/constants";
 
 const savedAccountKey = [ACTIVE_ACCOUNT_KEY, process.env.VENUE_GENESIS_HASH, process.env.VENUE_ID].join(":");
@@ -171,24 +171,29 @@ for (const theme of ["light", "dark"]) {
   }
 }
 
+async function openLinkedKey(page: Page, width: number, theme: string) {
+  await page.setViewportSize({ width, height: 800 });
+  await page.addInitScript(({ key, theme }) => {
+    localStorage.setItem("nova-theme", theme);
+    localStorage.setItem(key, JSON.stringify({
+      mainAddress: "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+      tradeAddress: "0x" + "22".repeat(32),
+    }));
+  }, { key: savedAccountKey, theme });
+  await page.routeWebSocket(/^wss?:/, () => {});
+  await page.route("https://**/*", route => route.abort());
+  await page.goto("/wallet/accounts?deviceFixture=ready");
+  const main = page.getByRole("main");
+  await expect(main.getByText(device.noCaps)).toBeVisible();
+  return main;
+}
+
 test.describe("Device permission labels on This device", () => {
   test.use({ hasTouch: true, reducedMotion: "reduce" });
   for (const theme of ["light", "dark"]) {
     for (const width of [320, 375, 768, 1280]) {
       test(`uncapped key in ${theme} at ${width}px`, async ({ page }) => {
-        await page.setViewportSize({ width, height: 800 });
-        await page.addInitScript(({ key, theme }) => {
-          localStorage.setItem("nova-theme", theme);
-          localStorage.setItem(key, JSON.stringify({
-            mainAddress: "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-            tradeAddress: "0x" + "22".repeat(32),
-          }));
-        }, { key: savedAccountKey, theme });
-        await page.routeWebSocket(/^wss?:/, () => {});
-        await page.route("https://**/*", route => route.abort());
-        await page.goto("/wallet/accounts?deviceFixture=ready");
-        const main = page.getByRole("main");
-        await expect(main.getByText(device.noCaps)).toBeVisible();
+        const main = await openLinkedKey(page, width, theme);
         const list = main.locator("dl").filter({ hasText: device.pairs });
         await expect(list.getByRole("term")).toHaveText([device.pairs, device.perOrder, device.rolling, device.expires]);
         await expect(list.getByRole("definition")).toHaveText([
@@ -205,6 +210,63 @@ test.describe("Device permission labels on This device", () => {
           await disclosure.press("Space");
           await expect(main.getByText(device.rawPerOrder)).toBeHidden();
           await expect(disclosure).toBeFocused();
+        }
+      });
+    }
+  }
+});
+
+test.describe("Backup form actions", () => {
+  test.use({ hasTouch: true, reducedMotion: "reduce" });
+  for (const theme of ["light", "dark"]) {
+    for (const width of [320, 375, 768, 1280]) {
+      test(`after an empty password in ${theme} at ${width}px`, async ({ page }) => {
+        const main = await openLinkedKey(page, width, theme);
+        const start = main.getByRole("button", { name: copy.backUp, exact: true });
+        const cancel = main.getByRole("button", { name: copy.fileCancel, exact: true });
+        const download = main.getByRole("button", { name: copy.downloadBackup, exact: true });
+        const password = main.getByLabel(copy.backupPassword, { exact: true });
+        const downloads: string[] = [];
+        page.on("download", file => downloads.push(file.suggestedFilename()));
+        await page.evaluate(() => document.fonts.ready);
+        for (const size of [100, 200, 400]) {
+          await page.evaluate(percent => document.documentElement.style.setProperty("font-size", percent + "%", "important"), size);
+          await start.press("Enter");
+          await download.tap();
+          await expect(password).toBeFocused();
+          await expect(password).toHaveAccessibleDescription(copy.backupPasswordHelp);
+          await expect(password).toHaveAttribute("aria-invalid", "true");
+          await page.keyboard.press("Tab");
+          await expect(main.getByLabel(copy.backupConfirm, { exact: true })).toBeFocused();
+          for (const control of [cancel, download]) {
+            await page.keyboard.press("Tab");
+            await expect(control).toBeFocused();
+            const layout = await control.evaluate(el => {
+              const r = el.getBoundingClientRect();
+              const hit = (y: number) => el.contains(document.elementFromPoint(r.left + r.width / 2, y));
+              return {
+                font: parseFloat(getComputedStyle(el).fontSize),
+                target: Math.min(r.width, r.height),
+                fits: r.left >= 0 && r.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1 &&
+                  el.scrollHeight <= el.clientHeight + 1,
+                visible: hit(r.top + 2) && hit(r.bottom - 2),
+              };
+            });
+            expect.soft(layout.font, `scale at ${size}%`).toBeGreaterThanOrEqual(13 * size / 100);
+            expect.soft(layout.target).toBeGreaterThanOrEqual(44);
+            expect.soft(layout.fits, `button fits at ${size}%`).toBe(true);
+            expect.soft(layout.visible, `keyboard focus clear of navigation at ${size}%`).toBe(true);
+          }
+          const first = (await cancel.boundingBox())!;
+          const last = (await download.boundingBox())!;
+          expect.soft(first.x + first.width <= last.x || first.y + first.height <= last.y).toBe(true);
+          expect.soft(await main.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+          await page.keyboard.press("Shift+Tab");
+          await expect(cancel).toBeFocused();
+          await page.keyboard.press("Enter");
+          await expect(start).toBeFocused();
+          await expect(download).toBeHidden();
+          expect(downloads).toEqual([]);
         }
       });
     }
