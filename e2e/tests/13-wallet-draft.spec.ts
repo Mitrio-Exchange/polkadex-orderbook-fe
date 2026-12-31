@@ -1976,9 +1976,13 @@ test.describe("Grouping guidance with a second failure during retry", () => {
   test.use({ hasTouch: true, reducedMotion: "reduce" });
 
   for (const theme of ["light", "dark"]) {
-    for (const [width, size] of [[320, 200], [320, 100], [1280, 100], [1280, 200]]) {
-      test(`retry keeps 1x readable in ${theme} at ${width}px and ${size}% text`, async ({ page }) => {
-        await page.setViewportSize({ width, height: 720 });
+    for (const [width, size, height] of [
+      [320, 200, 720], [320, 100, 720], [1280, 100, 720], [1280, 200, 720],
+      [320, 200, 640], [320, 100, 640], [320, 200, 568],
+    ]) {
+      const short = height < 720 ? ` at ${height}px high` : "";
+      test(`retry keeps 1x readable in ${theme} at ${width}px and ${size}% text${short}`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
         await page.route("https://**/*", route => route.abort());
         await page.routeWebSocket("wss://**/*", socket => socket.close());
         await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
@@ -2039,6 +2043,12 @@ test.describe("Grouping guidance with a second failure during retry", () => {
           });
           expect.soft(clear, item.toString() + " remains clear of both notices").toBe(true);
         };
+        const headings = async () => {
+          const captions = main.locator("[data-book-heading] + div");
+          await check(captions.getByText(HISTORY.tradePrice, { exact: true }));
+          await check(captions.getByText(TERMINAL.size, { exact: true }));
+        };
+        await headings();
         await check(loading);
         await check(hint);
         finish();
@@ -2048,6 +2058,7 @@ test.describe("Grouping guidance with a second failure during retry", () => {
         await expect(retry).toBeFocused();
         await close.hover();
         await expect(stack.last()).toHaveAttribute("data-expanded", "true");
+        await headings();
         for (const item of [error, hint, retry, group, ...await stack.locator("[data-close-button]").all()]) await check(item);
         if (width === 320) {
           const links = page.locator("nav.sticky").getByRole("link");
@@ -3457,13 +3468,16 @@ for (const theme of ["light", "dark"]) {
   }
 }
 
-for (const theme of ["light", "dark"]) {
-  test(`Advanced book captions during notices at 320 by 640 with double text in ${theme}`, async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 640 });
+for (const [width, height, theme] of [
+  [320, 640, "light"], [320, 640, "dark"], [320, 568, "dark"], [1280, 720, "light"], [1280, 720, "dark"],
+] as const) {
+  test(`Advanced book captions during notices at ${width} by ${height} with double text in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.route("https://**/*", route => route.abort());
     await page.routeWebSocket("wss://**/*", socket => socket.close());
     await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+    if (height !== 640) await page.clock.install();
     await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
     await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
     const main = page.getByRole("main");
@@ -3503,6 +3517,10 @@ for (const theme of ["light", "dark"]) {
     };
     await checkText("Keyboard arrival");
     await close.hover();
+    // Keep the real retry delay on the original short phone.
+    if (height !== 640) {
+      for (let tick = 0; tick < 12 && await stack.count() === 1; tick++) await page.clock.runFor(1000);
+    }
     await expect(stack.filter({ hasText: MARKET_SWITCH.failed })).toBeVisible({ timeout: 15000 });
     await expect(stack).toHaveCount(2);
     await page.mouse.move(1, 1);
