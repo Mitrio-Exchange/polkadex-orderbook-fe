@@ -3292,14 +3292,21 @@ test.describe("Market messages before scrolling", () => {
 test.describe("Unlisted price history beside a market list failure", () => {
   test.use({ reducedMotion: "reduce" });
   for (const [width, height] of [[320, 640], [1280, 720]]) for (const theme of ["light", "dark"]) {
-    test(`identify the list and history in ${theme} at ${width}px`, async ({ page }) => {
+    for (const hyphenated of [false, true])
+    test(`identify the list and history in ${theme} at ${width}px${hyphenated ? " with a hyphenated ticker" : ""}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await page.route("https://**/*", route => route.abort());
       await page.routeWebSocket("wss://**/*", socket => socket.close());
       await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
       await page.clock.install();
-      await page.route("**/datafeed/gateway/history?**", route => route.fulfill({ status: 404, json: { errmsg: "symbol not found" } }));
-      await page.goto("/trading/UnitVQ?view=simple&chartFeed=1");
+      let requests = 0;
+      await page.route("**/datafeed/gateway/history?**", route => {
+        requests++;
+        return route.fulfill({ status: 404, json: { errmsg: "symbol not found" } });
+      });
+      await page.goto(hyphenated
+        ? "/trading/local:8-local:7?view=simple&chartFeed=1&pairs=hyphenated"
+        : "/trading/UnitVQ?view=simple&chartFeed=1");
       const main = page.getByRole("main");
       await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
       const form = main.getByRole("group", { name: TERMINAL.buyForm, exact: true });
@@ -3312,6 +3319,8 @@ test.describe("Unlisted price history beside a market list failure", () => {
       const close = cards.first().getByRole("button", { name: "Close toast" });
       await expect(chart).toBeVisible();
       for (let tick = 0; tick < 12 && await cards.count() === 0; tick++) await page.clock.runFor(1000);
+      if (hyphenated) expect(requests).toBe(0);
+      else expect(requests).toBeGreaterThan(0);
       await expect(cards).toHaveCount(1);
       await expect(list).toContainText(MARKET_SWITCH.retryHint);
       for (const size of [100, 200, 400]) {

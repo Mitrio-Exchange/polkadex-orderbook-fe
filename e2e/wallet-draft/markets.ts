@@ -10,6 +10,11 @@ const list = [{
   orderTerms: { lot: "1000000000", tick: "1", minNotional: "1000000" },
 }];
 const params = new URLSearchParams(location.search);
+if (params.get("pairs") === "hyphenated") {
+  // A valid market whose ticker cannot be split into a feed symbol and quote.
+  list.push({ ...list[0], id: "local:8-local:7", name: "Unit-A/VQ",
+    baseAsset: { ...list[0].baseAsset, id: "local:8", ticker: "Unit-A" } });
+}
 if (params.get("pairs") === "2") {
   list.push({ ...list[0], id: "local:8-local:7", name: "Other/VQ",
     baseAsset: { ...list[0].baseAsset, id: "local:8", ticker: "Other" } });
