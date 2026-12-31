@@ -4029,6 +4029,28 @@ test.describe("Advanced chart retry at quadruple text", () => {
           line.left < Math.max(0, r.left) || line.right > Math.min(innerWidth, r.right)).length;
       });
       expect.soft(clipped, "the entire explanation and retry label fit the chart width").toBe(0);
+      // The enlarged explanation may span several screens. Read each line
+      // by scrolling vertically between the header, messages and phone bar.
+      const lines = await error.evaluate(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return Array.from(range.getClientRects()).map(line => ({
+          x: line.left, right: line.right, y: line.top + line.height / 2 + scrollY,
+        }));
+      });
+      expect(lines.length).toBeGreaterThan(0);
+      for (const line of lines) {
+        const visible = await error.evaluate(async (el, row) => {
+          const nav = document.querySelector("nav.sticky")?.getBoundingClientRect();
+          const bottom = nav?.height ? nav.top : innerHeight;
+          window.scrollBy(0, row.y - scrollY - bottom + 90);
+          await new Promise(requestAnimationFrame);
+          await new Promise(requestAnimationFrame);
+          return [row.x + 1, (row.x + row.right) / 2, row.right - 1].every(x =>
+            el.contains(document.elementFromPoint(x, row.y - scrollY)));
+        }, line);
+        expect.soft(visible, "can read each line of the failed history request").toBe(true);
+      }
       await intervals.getByRole("button").last().press("Tab");
       await expect(retry).toBeFocused();
       await close.hover();
@@ -4050,6 +4072,11 @@ test.describe("Advanced chart retry at quadruple text", () => {
             el.contains(document.elementFromPoint(r.left + r.width / 2, y))),
         };
       });
+      expect.soft(await retry.evaluate(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getClientRects().length;
+      }), "the short retry label fits on one line").toBe(1);
       expect.soft(target.font).toBeGreaterThanOrEqual(52);
       expect.soft(target.outline).toBeGreaterThanOrEqual(2);
       expect.soft(target.height).toBeGreaterThanOrEqual(44);
