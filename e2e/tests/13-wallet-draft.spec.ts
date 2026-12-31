@@ -1978,7 +1978,7 @@ test.describe("Grouping guidance with a second failure during retry", () => {
   for (const theme of ["light", "dark"]) {
     for (const [width, size, height] of [
       [320, 200, 720], [320, 100, 720], [1280, 100, 720], [1280, 200, 720],
-      [320, 200, 640], [320, 100, 640], [320, 200, 568],
+      [320, 200, 640], [320, 100, 640], [320, 200, 568], [320, 100, 568],
     ]) {
       const short = height < 720 ? ` at ${height}px high` : "";
       test(`retry keeps 1x readable in ${theme} at ${width}px and ${size}% text${short}`, async ({ page }) => {
@@ -2049,6 +2049,12 @@ test.describe("Grouping guidance with a second failure during retry", () => {
           await check(captions.getByText(TERMINAL.size, { exact: true }));
         };
         await headings();
+        if (size === 100) {
+          for (const content of await stack.locator("[data-content]").all()) {
+            expect.soft(await content.evaluate(el => el.scrollHeight <= el.clientHeight),
+              "both standard messages fit without scrolling").toBe(true);
+          }
+        }
         await check(loading);
         await check(hint);
         finish();
@@ -3530,6 +3536,34 @@ for (const [width, height, theme] of [
     await expect(stack.last()).toHaveAttribute("data-expanded", "true");
     await checkText("Expanded stack");
     await expect(stack.locator("[data-close-button]")).toHaveCount(2);
+    if (width === 1280) {
+      const title = main.getByText(ADVANCED_TERMS.book, { exact: true });
+      const banner = (await page.getByRole("banner").boundingBox())!;
+      expect.soft((await title.boundingBox())!.y, "the book title clears the sticky header")
+        .toBeGreaterThanOrEqual(banner.y + banner.height);
+    }
+    for (const item of await stack.all()) {
+      const content = item.locator("[data-content]");
+      const lines = await content.evaluate(el =>
+        el.clientHeight / parseFloat(getComputedStyle(el.querySelector("[data-title]")!).lineHeight));
+      expect.soft(lines, "leave complete lines beside Close").toBeGreaterThanOrEqual(height === 568 ? 1 : 2);
+      if (await content.evaluate(el => el.scrollHeight > el.clientHeight)) {
+        await item.locator("[data-close-button]").focus();
+        await page.keyboard.press("Tab");
+        await expect(content).toBeFocused();
+        await page.keyboard.press("End");
+        await expect.poll(() => content.evaluate(el => el.scrollTop + el.clientHeight >= el.scrollHeight - 1)).toBe(true);
+      }
+    }
+    await close.hover();
+    const held = await close.boundingBox();
+    await page.mouse.down();
+    await page.evaluate(() => window.dispatchEvent(new Event("resize")));
+    expect(await close.boundingBox()).toEqual(held);
+    await page.mouse.up();
+    await expect(stack).toHaveCount(1);
+    await close.press("Enter");
+    await expect(stack).toHaveCount(0);
     await expect(grouping).toHaveValue("100");
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
