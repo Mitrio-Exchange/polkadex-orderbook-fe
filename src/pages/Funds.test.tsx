@@ -165,6 +165,55 @@ describe("per-coin holdings on Funds", () => {
   const figure = (value: string) => (text: string) =>
     text.replace(/,/g, "").split(/\s+/)[0] === value;
 
+  it("wraps exact holdings in triplets on either side of the decimal without inserting characters", () => {
+    const walletTotalText = "1234567.000000000000000019";
+    state.balances = [{ ...unit, walletTotalText }, local];
+    page(WALLET.root, <Wallet />);
+    const [native, second] = screen.getAllByRole("listitem");
+    const check = (field: Element, parts: string[]) => {
+      expect(field.textContent).toBe(parts.join(""));
+      expect.soft(Array.from(field.childNodes).filter(node => node.nodeType === Node.TEXT_NODE)
+        .map(node => node.textContent)).toEqual(parts);
+      expect.soft(field.querySelectorAll("wbr")).toHaveLength(parts.length - 1);
+    };
+    const groups = ["9", "007", "199", "254", "740", "993", ".000", "000", "000", "000", "000"];
+    check(native.querySelector("strong")!, [...groups, "01 UNIT"]);
+    const [ready, held, wallet, unlocked] = native.querySelectorAll("dd");
+    check(ready, [...groups, "001"]);
+    check(held, ["0", ".000", "000", "000", "000", "000", "009"]);
+    check(wallet, ["1", "234", "567", ".000", "000", "000", "000", "000", "019"]);
+    check(unlocked, ["5", ".000", "000", "000", "000", "000", "003"]);
+    expect(second.querySelector("strong")!.textContent).toBe("1.43 UNIT");
+    expect(within(second).getByRole("link", { name: FUNDS.addCoin("UNIT (local:7)") }))
+      .toHaveAttribute("href", transferLink("to-trading", "local:7"));
+  });
+
+  it("groups incoming and outgoing amounts separately and leaves the unit and guidance intact", () => {
+    state.onTheWay = { toExchange: new Map([["1", "123456.789012"]]), toWallet: new Map([["1", "0.000001"]]) };
+    page(WALLET.root, <Wallet />);
+    const incoming = screen.getByText(FUNDS.toExchange("123456.789012", "USDT"));
+    const outgoing = screen.getByText(FUNDS.toWallet("0.000001", "USDT"));
+    expect.soft(incoming.querySelectorAll("wbr")).toHaveLength(3);
+    expect.soft(outgoing.querySelectorAll("wbr")).toHaveLength(2);
+    expect(screen.getByText("6 USDT")).toBeVisible();
+  });
+
+  it("restores grouping after a stale read without showing cached digits as current", () => {
+    state.balances = [{ ...unit, walletTotalText: "1000" }];
+    state.wallet = state.trading = "stale";
+    const view = page(WALLET.root, <Wallet />);
+    const row = screen.getByRole("listitem");
+    expect(row.querySelector("strong")!.textContent).toBe(UNKNOWN_FIGURE);
+    expect(row.querySelectorAll("wbr")).toHaveLength(0);
+    expect(row).not.toHaveTextContent(unit.freeText);
+    expect(row).toHaveTextContent(FUNDS.stale);
+    state.wallet = state.trading = "ready";
+    view.rerender(<MemoryRouter initialEntries={[WALLET.root]}><Wallet /></MemoryRouter>);
+    expect(row.querySelector("strong wbr")).toBeInTheDocument();
+    expect(row).not.toHaveTextContent(FUNDS.stale);
+    expect(row).toHaveTextContent(unit.freeText);
+  });
+
   it("shows the full exchange total and its exact ready and held parts", () => {
     state.balances = [unit, local];
     page(WALLET.root, <Wallet />);
