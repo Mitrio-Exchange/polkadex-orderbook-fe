@@ -1057,7 +1057,7 @@ function OrdersPanel({ market }: { market: any }) {
   const cancellable = rows.map(o => ({ orderId: o.orderId, market: marketId(o.market), status: o.status }));
   return (
     <Card className="flex flex-col min-h-[160px]">
-      <div className="px-[min(0.75rem,16px)] py-2 border-b border-border flex flex-wrap items-center justify-between gap-3">
+      <div className="advanced-history-head px-[min(0.75rem,16px)] py-2 border-b border-border flex flex-wrap items-center justify-between gap-3">
         <div role="group" aria-label={HISTORY.lists} className="min-w-0 max-w-full">
           <Tabs
             className="advanced-choices advanced-history"
