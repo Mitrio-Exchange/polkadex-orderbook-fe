@@ -5,9 +5,10 @@ import { displayHistoryDecimal, historyPrice, remainingAmount, tradeSide } from 
 import { SIMPLE_TRADE } from "@/copy/simpleTrade";
 import { SHELL } from "@/copy/shell";
 import { TERMINAL } from "@/copy/terminal";
+import { LastPrice } from "@/components/trading/LastPrice";
 import { AllMarketsCancel } from "@/components/trading/AllMarketsCancel";
 import { HISTORY } from "@/copy/history";
-import { Fragment, lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { Fragment, lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
 import { useMarkets, useBookLevels, useDepthBook, useRecentTrades, useOpenOrders } from "@orderbook/core/hooks";
 import { useCreateOrder } from "@orderbook/core/hooks";
@@ -472,8 +473,8 @@ function MarketBar({
           </button>
         )}
       </div>
-      <div className={day === "none" ? "flex min-w-0 items-center gap-x-3 sm:gap-x-6" : "contents"}>
-        <Stat label={DAY_FIGURES.last} value={tickerNumber(market?.last)} />
+      <div className={day === "none" ? "flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-[4px] sm:gap-x-6" : "contents"}>
+        <Stat label={DAY_FIGURES.last} value={<LastPrice price={tickerNumber(market?.last)} />} />
         {day === "shown" && <>
           <Stat
             label={DAY_FIGURES.change}
@@ -505,7 +506,7 @@ function MarketBar({
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: string; tone?: "up" | "down" }) {
+function Stat({ label, value, tone }: { label: string; value: ReactNode; tone?: "up" | "down" }) {
   return (
     <div className="flex flex-col min-w-0 max-w-full [overflow-wrap:anywhere]">
       <span className="text-xs text-muted">{label}</span>

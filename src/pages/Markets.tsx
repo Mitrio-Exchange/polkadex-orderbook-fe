@@ -5,7 +5,8 @@ import { TERMS } from "@/copy/terms";
 import { TERMINAL } from "@/copy/terminal";
 import { marketSearchTerms } from "@/lib/trading/marketOptions";
 import { SHELL } from "@/copy/shell";
-import { Fragment, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { LastPrice } from "@/components/trading/LastPrice";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DEMO } from "@/copy/demo";
 import { DEMO_PATH } from "@/lib/routes/appPaths";
 import { Link, useNavigate } from "react-router-dom";
@@ -35,17 +36,6 @@ function pairName(label: string) {
       <span className={symbol}>{label.slice(slash + 1)}</span>
     </>
   );
-}
-
-// The formatter already grouped the integer. Keep its separators with
-// the preceding digits and allow long fractions to wrap in threes.
-function lastPrice(price: string) {
-  const groups = price.match(/\d{1,3}[,.]?/g);
-  if (!groups || groups.join("") !== price) return price;
-  // Non-inline boundaries can introduce spaces into the computed name.
-  return groups.map((group, i) => (
-    <Fragment key={i}>{i > 0 && <wbr style={{ display: "inline" }} />}{group}</Fragment>
-  ));
 }
 
 export function Markets() {
@@ -216,7 +206,7 @@ export function Markets() {
                     </button>
                   </span>
                   <span role="cell" data-label={DAY_FIGURES.last} className="text-right font-semibold mono [overflow-wrap:anywhere]">
-                    <span>{lastPrice(tickerNumber(m.last))}</span>
+                    <span><LastPrice price={tickerNumber(m.last)} /></span>
                   </span>
                   {/*
                     `m.price_change_percent_num >= 0` was the old test, and
