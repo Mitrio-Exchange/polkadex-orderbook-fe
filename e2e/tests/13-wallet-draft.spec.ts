@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { AMOUNT_INPUT } from "../../src/copy/amountInput";
+import { FUNDS } from "../../src/copy/funds";
 import { LIST_STATE } from "../../src/copy/listState";
 import { WAITING_TRADES } from "../../src/copy/waitingTrades";
 import { DEFAULTNOTIFICATIONNAME } from "../../src/core/providers/public/settings/constants";
@@ -3808,3 +3809,97 @@ for (const [side, theme, width, size, count, height = 720] of [
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 }
+
+test.describe("Advanced history during notices", () => {
+  test.use({ reducedMotion: "reduce" });
+  for (const width of [320, 768, 1280]) for (const size of [100, 200]) for (const theme of ["light", "dark"]) {
+    test(`${width}px at ${size}% in ${theme}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: width === 1280 ? 800 : 720 });
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+      await page.clock.install();
+      await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+      await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+      await page.evaluate(() => document.fonts.ready);
+      const form = main.getByRole("group", { name: TERMINAL.buyForm, exact: true });
+      const price = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+      const amount = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+      await price.fill("0.80");
+      await amount.fill("8");
+      const group = main.getByRole("group", { name: HISTORY.lists });
+      const names = [TERMINAL.waitingTrades, TERMINAL.orderHistory, TERMINAL.tradeHistory, TERMS.funds];
+      const tabs = names.map(name => group.getByRole("button", { name, exact: true }));
+      const notices = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+      const close = notices.first().locator("[data-close-button]");
+      const review = async (selected: number, count: number) => {
+        const status = main.getByText(selected === 3 ? FUNDS.connect : LIST_STATE.disconnected, { exact: true });
+        await expect(status).toBeVisible();
+        await group.evaluate(el => {
+          const edge = Math.max(0, document.querySelector("header")!.getBoundingClientRect().bottom);
+          window.scrollBy(0, el.getBoundingClientRect().top - edge - 24);
+        });
+        if (count) await close.hover();
+        await expect(notices).toHaveCount(count);
+        if (count === 2) await expect(notices.last()).toHaveAttribute("data-expanded", "true");
+        await page.evaluate(async () => {
+          await new Promise(requestAnimationFrame);
+          await new Promise(requestAnimationFrame);
+        });
+        await expect(tabs[selected]).toHaveAttribute("aria-pressed", "true");
+        await expect(tabs[selected]).toHaveCSS("text-decoration-line", "underline");
+        for (const target of [...tabs, ...await notices.locator("[data-close-button]").all()]) {
+          const clear = await target.evaluate(el => {
+            const r = el.getBoundingClientRect();
+            return [r.top + 2, r.top + r.height / 2, r.bottom - 2].every(y =>
+              [r.left + 5, r.left + r.width / 2, r.right - 5].every(x => el.contains(document.elementFromPoint(x, y))));
+          });
+          expect.soft(clear, (await target.innerText()) + " reachable with " + names[selected] + " and " + count).toBe(true);
+        }
+        const covered = await status.evaluate(el => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return Array.from(range.getClientRects()).flatMap(r => {
+            const y = r.top + r.height / 2;
+            return [r.left + 1, r.left + r.width / 2, r.right - 1].filter(x =>
+              document.elementFromPoint(x, y)?.closest("[data-sonner-toast]"));
+          });
+        });
+        expect.soft(covered, names[selected] + " wallet guidance").toEqual([]);
+      };
+      await review(0, 1);
+      for (let tick = 0; tick < 12 && await notices.count() === 1; tick++) await page.clock.runFor(1000);
+      await expect(notices.filter({ hasText: MARKET_SWITCH.failed })).toBeVisible();
+      await review(0, 2);
+      await tabs[0].focus();
+      for (const index of [1, 2, 3]) {
+        await page.keyboard.press("Tab");
+        await expect(tabs[index]).toBeFocused();
+        await page.keyboard.press("Enter");
+        await review(index, 2);
+        await expect(tabs[index]).toBeFocused();
+        await expect(tabs[index]).toHaveCSS("outline-style", "solid");
+      }
+      await tabs[1].hover();
+      const before = (await tabs[1].boundingBox())!;
+      await page.mouse.down();
+      await page.evaluate(() => window.dispatchEvent(new Event("resize")));
+      expect(await tabs[1].boundingBox()).toEqual(before);
+      await page.mouse.up();
+      await review(1, 2);
+      await close.click();
+      await expect(notices).toHaveCount(1);
+      await expect(page.locator("[data-sonner-toast]")).toHaveCount(1);
+      await review(1, 1);
+      await close.click();
+      await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+      await review(1, 0);
+      await expect(page).toHaveURL(/\/trading\/UnitVQ/);
+      await expect(price).toHaveValue("0.80");
+      await expect(amount).toHaveValue("8");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    });
+  }
+});
