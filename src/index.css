@@ -975,14 +975,20 @@ body:has([data-notice-host][data-advanced]) [data-history-panel]:has(> .py-14) {
 }
 
 /* While the stack is live, keep the enlarged pair and its note together.
-   Allow 356px plus the edge offset and a 16px gap on short screens.
+   Allow 356px plus the edge offset and a gap on short screens.
    Phones need a vertical slot above the selector instead. */
 body:has([data-notice-host][data-advanced]) div.trade-actions:has(select) {
   @media (min-width: 1024px) {
-    padding-left: clamp(16px, 40rem - 200dvh, 388px);
+    --market-inset: clamp(16px, 40rem - 200dvh, 388px);
+    padding-left: var(--market-inset);
+    /* Find a market opens at the selector's left edge. */
+    > div:first-child fieldset {
+      max-width: min(90vw, 100vw - var(--market-inset) - 16px);
+    }
   }
   @media (768px <= width < 1024px) {
-    padding-right: clamp(16px, 40rem - 200dvh, 404px);
+    padding-left: 8px;
+    padding-right: clamp(16px, 40rem - 200dvh, 396px);
     > div:first-child > div { column-gap: 4px; }
     > div:first-child > [role="status"] { line-height: 1.25; }
   }
