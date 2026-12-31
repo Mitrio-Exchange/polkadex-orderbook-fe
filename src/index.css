@@ -970,6 +970,13 @@ body:has([data-notice-host][data-advanced]) [data-history-panel]:has(> .py-14) {
 /* In the wide terminal the chart is on the left. Keep the notice and its
    dismiss target away from both order forms, including price and amount. */
 @media (min-width: 1024px) {
+  /* Keep the unavailable explanation beside the intervals, leaving room
+     below for both messages without moving the interval buttons. */
+  body:has([data-notice-host][data-advanced]) [data-price-chart="unconfigured"] {
+    > div:first-child { padding-bottom: 4px; }
+    div:has(> p[role="status"]) { align-items: start; padding: 8px; }
+    p[role="status"] { line-height: 1.25; }
+  }
   [data-notice-host][data-warning][data-advanced] [data-sonner-toaster] {
     left: 16px;
     right: auto;
