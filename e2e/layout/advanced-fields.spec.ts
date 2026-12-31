@@ -10,6 +10,38 @@ import { contrast } from "./contrast";
 test.use({ reducedMotion: "reduce" });
 
 test.describe("Advanced Amount caption and coin unit", () => {
+  for (const buy of [true, false]) {
+    test(`keep ${buy ? "Buy" : "Sell"} Amount in view as the full price appears`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await page.goto("/e2e/layout/index.html?connected&sizingBalance=long&text=200");
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+      const form = main.getByRole("group", { name: buy ? TERMINAL.buyForm : TERMINAL.sellForm, exact: true });
+      const price = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ"), exact: true });
+      const amount = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit"), exact: true });
+      const full = form.getByText(ORDER_OPTIONS.fullPrice, { exact: true });
+      await page.evaluate(() => document.fonts.ready);
+      await amount.fill("0");
+      await price.fill("2.000");
+      await expect(full).toHaveCount(0);
+      // Move focus at the new size before ResizeObserver adds the full price.
+      await amount.evaluate(el => {
+        document.documentElement.style.setProperty("font-size", "400%", "important");
+        el.focus();
+      });
+      await expect(full).toBeVisible();
+      await expect(price).toHaveAccessibleDescription(ORDER_OPTIONS.fullPrice + " 2.000 VQ");
+      await expect(amount).toBeFocused();
+      await expect(amount).toHaveAccessibleDescription(AMOUNT_INPUT.amount.zero);
+      await expect(amount).toHaveValue("0");
+      await expect(price).toHaveValue("2.000");
+      const box = (await amount.boundingBox())!;
+      const header = (await page.getByRole("banner").boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(header.y + header.height + 4);
+      expect(box.y + box.height + 4).toBeLessThanOrEqual(720);
+    });
+  }
+
   for (const theme of ["light", "dark"]) for (const long of [false, true]) {
     test(`read both sides with ${long ? "long" : "typical"} units in ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 720 });
