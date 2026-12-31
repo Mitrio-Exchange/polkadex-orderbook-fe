@@ -2595,6 +2595,12 @@ test.describe("Advanced duration guidance under a market notice", () => {
         const label = form.getByText(TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit"), { exact: true });
         await expect(amount).toHaveValue("8");
         for (const field of [label, amount]) {
+          const clear = await field.evaluate(el => {
+            const r = el.getBoundingClientRect();
+            return [r.top + 1, r.top + r.height / 2, r.bottom - 1].every(y =>
+              el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+          });
+          expect.soft(clear, field.toString() + " readable above navigation beside " + option).toBe(true);
           const overlaps = await field.evaluate(el => {
             const rect = el.getBoundingClientRect();
             const cards = document.querySelectorAll('[data-sonner-toast][data-visible="true"][data-removed="false"]');
