@@ -565,6 +565,7 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
       <Button
         full
         size="lg"
+        className="min-h-[44px] max-sm:!px-[8px] scroll-mt-[5px] scroll-mb-[calc(40dvh+5px)] md:scroll-mb-[5px] md:scroll-mt-[min(40dvh,calc(6rem+5px))]"
         aria-busy={busy}
         aria-label={copy.action}
         aria-describedby={busy ? stageId : undefined}

@@ -57,7 +57,8 @@ function ReferenceCopy({ hash }: { hash: string }) {
   return <div className="flex flex-col items-start gap-2 text-xs">
     <p>{T.reference}</p>
     <code id={id} className="select-all break-all max-w-full">{hash}</code>
-    <Button type="button" variant="secondary" className="min-h-[44px] max-w-full"
+    <Button type="button" variant="secondary"
+      className="max-w-full trade-focus min-h-[44px] max-sm:!px-[8px] scroll-mt-[5px] scroll-mb-[calc(40dvh+5px)] md:scroll-mb-[5px] md:scroll-mt-[min(40dvh,calc(6rem+5px))]"
       aria-busy={busy} aria-disabled={busy} onClick={copyReference}
       aria-describedby={state === "failed" ? `${id} ${id}-error` : id}>
       {T.copy}
