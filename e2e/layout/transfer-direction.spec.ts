@@ -87,3 +87,27 @@ for (const theme of ["light", "dark"]) {
     });
   }
 }
+
+for (const theme of ["light", "dark"]) {
+  for (const [width, text] of [[320, 200], [320, 400], [1280, 100]]) {
+    test(`Transfer direction summary in the trade sheet in ${theme} at ${width}px and ${text}% text`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`/e2e/layout/index.html?connected&transferCoin=sheet&text=${text}`);
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      await page.evaluate(() => document.fonts.ready);
+      const sheet = page.getByRole("dialog", { name: M.addTitle });
+      await expect(sheet).toBeFocused();
+      await checkSummary(sheet, M.inWallet, M.ready);
+      const coin = sheet.getByRole("combobox", { name: M.coin });
+      await expect(coin).toBeDisabled();
+      await expect(coin).toHaveValue("local:340282366920938463463374607431768211455");
+      const amount = sheet.getByRole("textbox", { name: M.amount });
+      await page.keyboard.press("Tab");
+      await expect(amount).toBeFocused();
+      await expect(amount).toHaveValue("0.0123");
+      await amount.tap();
+      await expect(amount).toHaveValue("0.0123");
+      await expect(sheet.getByRole("button", { name: M.confirm })).toBeDisabled();
+    });
+  }
+}
