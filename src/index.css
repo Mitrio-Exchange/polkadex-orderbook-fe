@@ -827,7 +827,7 @@ button.history-csv {
    can span several screens. Make room above its first line for notices
    while the last interval button still has keyboard focus. */
 [data-chart-retry] {
-  margin-top: clamp(0px, 8rem - 100%, var(--chart-notice-space, 0px));
+  margin-top: clamp(0px, 2 * (8rem - 100%), var(--chart-notice-space, 0px));
 }
 [data-chart-retry] > button {
   font-size: 0.8125rem;
@@ -837,6 +837,9 @@ button.history-csv {
 }
 @media (max-width: 767px) {
   [data-chart-retry] > button {
+    /* Direct Tab from the intervals centres the target. Leave room for
+       the stack above it and the wrapped navigation below it. */
+    scroll-margin-top: min(2rem, 20dvh);
     scroll-margin-bottom: calc(40dvh + 5px);
   }
 }
