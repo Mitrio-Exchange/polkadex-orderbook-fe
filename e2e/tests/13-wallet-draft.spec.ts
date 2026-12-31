@@ -3456,3 +3456,63 @@ for (const theme of ["light", "dark"]) {
     });
   }
 }
+
+for (const theme of ["light", "dark"]) {
+  test(`Advanced book captions during notices at 320 by 640 with double text in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+    await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+    await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    await page.evaluate(() => document.fonts.ready);
+    const grouping = main.getByRole("combobox", { name: TERMINAL.grouping });
+    await grouping.selectOption("100");
+    await expect(main.getByText(TERMINAL.deepError)).toBeVisible();
+    await grouping.press("Tab");
+    const retry = main.getByRole("button", { name: SHELL.tryAgain, exact: true });
+    const captions = main.locator("[data-book-heading] + div");
+    const stack = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+    const close = stack.first().locator("[data-close-button]");
+    const checkText = async (stage: string) => {
+      await expect(retry).toBeFocused();
+      await expect(retry).toHaveAccessibleDescription(TERMINAL.deepHint);
+      await page.evaluate(async () => {
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+      });
+      for (const label of [HISTORY.tradePrice, TERMINAL.size, TERMINAL.deepError, TERMINAL.deepHint]) {
+        const scope = label === HISTORY.tradePrice || label === TERMINAL.size ? captions : main;
+        const covered = await scope.getByText(label, { exact: true }).evaluate(el => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return Array.from(range.getClientRects()).flatMap((line, i) => {
+            const y = line.top + line.height / 2;
+            for (const x of [line.left + 1, line.left + line.width / 2, line.right - 1]) {
+              const hit = document.elementFromPoint(x, y);
+              if (!el.contains(hit)) return [{ line: i + 1, y, by: hit?.closest("[data-sonner-toast]") ? "notice" : hit?.tagName }];
+            }
+            return [];
+          });
+        });
+        expect.soft(covered, stage + " covers " + label).toEqual([]);
+      }
+    };
+    await checkText("Keyboard arrival");
+    await close.hover();
+    await expect(stack.filter({ hasText: MARKET_SWITCH.failed })).toBeVisible({ timeout: 15000 });
+    await expect(stack).toHaveCount(2);
+    await page.mouse.move(1, 1);
+    await expect(stack.first()).toHaveAttribute("data-expanded", "false");
+    await checkText("Collapsed stack");
+    await close.hover();
+    await expect(stack.last()).toHaveAttribute("data-expanded", "true");
+    await checkText("Expanded stack");
+    await expect(stack.locator("[data-close-button]")).toHaveCount(2);
+    await expect(grouping).toHaveValue("100");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+}
