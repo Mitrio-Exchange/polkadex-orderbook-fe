@@ -953,6 +953,32 @@ button.history-csv {
   }
 }
 
+/* Leave room below a full amount or a correction for the same stack
+   the shell measures beside the sizing controls. */
+@media (max-width: 1023px) {
+  [data-order-help="amount"] {
+    margin-bottom: var(--sizing-notice-space, 0px);
+  }
+}
+
+/* At enlarged text keep Amount above phone navigation when checking Post
+   only. Preserve the text size and touch targets as the labels wrap. */
+@media (max-width: 600px) {
+  [data-order-help="post"] {
+    margin-bottom: max(0px, var(--duration-notice-space, 0px) - 0.25rem);
+  }
+  [data-order-help="post"] + label {
+    row-gap: 8px;
+  }
+  [data-order-help="post"] + label select {
+    padding-block: 6px;
+  }
+  div:has(+ [data-order-sizing]) > input.advanced-entry {
+    min-height: 46px;
+    padding-block: 8px;
+  }
+}
+
 /* Scrolling must be discoverable even on a system with overlay scrollbars. */
 [data-notice-host] [data-content]::-webkit-scrollbar {
   width: 6px;

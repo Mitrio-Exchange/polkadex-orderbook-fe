@@ -1018,7 +1018,7 @@ function LabeledInput({
         aria-invalid={problem ? true : undefined} aria-describedby={problem ? errorId : showFull ? fullId : undefined}
         inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} placeholder="0.00" autoFocus={autoFocus} />
       {showFull && unit && (
-        <p className="mt-2 text-xs [overflow-wrap:anywhere]">
+        <p data-order-help={amountSide ? "amount" : undefined} className="mt-2 text-xs [overflow-wrap:anywhere]">
           {/* A description built from the break elements can add spaces inside the number. */}
           <span id={fullId} className="sr-only">{fullLabel} {exact} {unit}</span>
           <span aria-hidden="true" className="block text-muted">{fullLabel}</span>
@@ -1026,7 +1026,7 @@ function LabeledInput({
         </p>
       )}
       {problem && (
-        <p id={errorId} role="alert" className="text-xs [overflow-wrap:anywhere] text-failure mt-1">
+        <p id={errorId} role="alert" data-order-help={amountSide ? "amount" : undefined} className="text-xs [overflow-wrap:anywhere] text-failure mt-1">
           {problem}
         </p>
       )}
