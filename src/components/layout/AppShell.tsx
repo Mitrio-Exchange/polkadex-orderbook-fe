@@ -133,7 +133,7 @@ function useWarningSpace() {
       const sizing = Array.from(main?.querySelectorAll("[data-order-sizing]") ?? []);
       const help = Array.from(main?.querySelectorAll<HTMLElement>("[data-order-help]") ?? []);
       const chart = main?.querySelector("[data-price-chart]");
-      const chartText = Array.from(chart?.querySelectorAll("[role=status], [role=alert], [data-chart-retry], [data-chart-coverage]") ?? []);
+      const chartText = Array.from(chart?.querySelectorAll("[role=status], [role=alert], [data-chart-retry]") ?? []);
       // The chart margin can push the book out of view. Keep it for the
       // lifetime of the notice instead of toggling it on every resize.
       const editing = !!chart || [heading, recovery, trades, waiting, history, panel, ...fields, ...help, ...sizing].some(node => {
@@ -198,6 +198,12 @@ function useWarningSpace() {
         ...Array.from(market?.querySelectorAll("select, button") ?? []),
       ];
       if (advanced && main) {
+        // Read from the switch down to the chart on short phones. Once
+        // the reminder scrolls past the top, prioritise the first price.
+        // Errors, status, focus and the intervals take priority throughout.
+        const reminder = main.querySelector(".trade-actions + .trade-actions");
+        const coverage = chart?.querySelector("[data-chart-coverage]");
+        const readingDraft = bottom < window.innerHeight && reminder && reminder.getBoundingClientRect().top >= 0;
         avoid.push(
           heading?.querySelector("select"),
           recovery?.querySelector("button"),
@@ -213,7 +219,7 @@ function useWarningSpace() {
           ...Array.from(trades?.querySelectorAll("h2, p, button") ?? []),
           main.querySelector(`[aria-label="${CHART_COPY.interval}"]`),
           ...chartText,
-          main.querySelector(".trade-actions + .trade-actions"),
+          ...(readingDraft ? [reminder, coverage] : [coverage, reminder]),
           chart,
           // When the open or closed price list extends below the viewport,
           // still protect the plot if it fits beside the notice stack.
