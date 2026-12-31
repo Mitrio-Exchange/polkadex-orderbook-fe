@@ -2024,6 +2024,8 @@ test.describe("Grouping guidance with a second failure during retry", () => {
         await expect(loading).toBeVisible();
         await expect.poll(() => requests).toBe(2);
         const before = await retry.boundingBox();
+        const heading = main.locator("[data-book-heading]");
+        const bookBefore = await heading.boundingBox();
         // Advance the browser's retry timers, leaving the pending request,
         // notices and assertions on their real application paths.
         for (let tick = 0; tick < 12 && await stack.count() === 1; tick++) {
@@ -2037,6 +2039,7 @@ test.describe("Grouping guidance with a second failure during retry", () => {
         await expect(stack.last()).toHaveAttribute("data-expanded", "true");
         await expect(retry).toBeFocused();
         expect.soft(await retry.boundingBox()).toEqual(before);
+        expect.soft(await heading.boundingBox(), "the grouping row stays in place during retry").toEqual(bookBefore);
         const check = async (item: typeof retry) => {
           const clear = await item.evaluate(el => {
             const r = el.getBoundingClientRect();
