@@ -191,6 +191,14 @@ describe("transfer", () => {
     expect(await screen.findByRole("alert")).toBeTruthy();
   });
 
+  it.each(["to-trading", "to-funding"])("reserves space for the full confirmation label in %s", direction => {
+    render("/wallet/transfer?direction=" + direction);
+    const confirm = screen.getByRole("button", { name: M.confirm });
+    expect(confirm).toHaveTextContent(M.confirm);
+    expect(confirm).toBeDisabled();
+    expect(confirm).toHaveClass("min-h-[44px]", "max-sm:!px-[8px]");
+  });
+
   it("keeps confirmation distinct from the selected direction", () => {
     render("/wallet/transfer?direction=to-trading");
     const selected = screen.getByRole("button", { name: M.toTrading, pressed: true });

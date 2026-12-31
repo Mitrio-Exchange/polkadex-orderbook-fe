@@ -32,3 +32,13 @@ it("keeps both routes out of an uncertain transfer identifiable without colour",
     expect.soft(screen.getByRole("link", { name })).toHaveClass("text-text", "underline", "trade-focus");
   }
 });
+
+it("reserves space for the copy label and keeps the reference available after an uncertain transfer", () => {
+  const hash = "0x" + "ab12".repeat(16);
+  show({ state: "unknown", hash });
+  const copy = screen.getByRole("button", { name: T.copy });
+  expect(copy).toHaveAccessibleDescription(hash);
+  expect(copy).toHaveClass("min-h-[44px]", "max-sm:!px-[8px]", "trade-focus");
+  expect(screen.getByText(hash)).toHaveClass("select-all", "break-all");
+  expect(screen.queryByRole("button", { name: T.again })).not.toBeInTheDocument();
+});

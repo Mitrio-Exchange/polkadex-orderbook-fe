@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
+import { TERMS } from "../../src/copy/terms";
 import { MOVE_FUNDS as M } from "../../src/copy/moveFunds";
 import { TRANSFER_PROGRESS as T } from "../../src/copy/transferProgress";
 
@@ -80,6 +81,8 @@ for (const theme of ["light", "dark"]) {
       if (await main.getByRole("button", { name: M.max }).evaluate(el => el === document.activeElement)) {
         await page.keyboard.press("Tab");
       }
+      await expect(main.getByRole("link", { name: TERMS.history, exact: true })).toBeFocused();
+      await page.keyboard.press("Tab");
       await keyboardFocus(confirm);
       await page.keyboard.press("Enter");
       await expect(confirm).toHaveAttribute("aria-busy", "true");
