@@ -3219,6 +3219,70 @@ test.describe("Advanced chart status during market notices", () => {
   }
 });
 
+test.describe("Market messages before scrolling", () => {
+  test.use({ reducedMotion: "reduce" });
+  for (const [width, height] of [[320, 640], [1280, 720]]) for (const theme of ["light", "dark"]) {
+    test(`identify the list and history in ${theme} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+      await page.clock.install();
+      await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+      const form = main.getByRole("group", { name: TERMINAL.buyForm, exact: true });
+      const price = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+      await price.fill("0.80");
+      await page.evaluate(() => document.fonts.ready);
+      const cards = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+      const chart = cards.filter({ hasText: CHART_COPY.unsupported });
+      const list = cards.filter({ hasText: MARKET_SWITCH.failed });
+      const close = cards.first().getByRole("button", { name: "Close toast" });
+      await expect(chart).toBeVisible();
+      for (const state of ["chart", "both", "list"]) {
+        if (state === "both") {
+          for (let tick = 0; tick < 12 && await cards.count() === 1; tick++) await page.clock.runFor(1000);
+          await expect(list).toContainText(MARKET_SWITCH.retryHint);
+        }
+        if (state === "list") {
+          await chart.getByRole("button").click();
+          await expect(chart).toHaveCount(0);
+        }
+        await expect(cards).toHaveCount(state === "both" ? 2 : 1);
+        for (const size of [100, 200, 400]) {
+          await page.evaluate(value => document.documentElement.style.setProperty("font-size", value + "%", "important"), size);
+          await close.hover();
+          if (state === "both") await expect(cards.last()).toHaveAttribute("data-expanded", "true");
+          await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+          for (const [card, topic] of [[chart, /\b(price|chart|history)\b/i], [list, /\b(markets?|list)\b/i]] as const) {
+            if ((card === chart && state === "list") || (card === list && state === "chart")) continue;
+            const words = await card.locator("[data-title]").evaluate(title => {
+              const content = title.closest("[data-content]")!;
+              if (content.scrollTop !== 0) throw new Error("Expected the beginning of the message");
+              const text = title.firstChild!;
+              const range = document.createRange();
+              return Array.from(text.textContent!.matchAll(/\w+/g)).filter(word => {
+                range.setStart(text, word.index!);
+                range.setEnd(text, word.index! + word[0].length);
+                return Array.from(range.getClientRects()).every(r =>
+                  [r.left + 1, r.right - 1].every(x => [r.top + 1, r.bottom - 1].every(y =>
+                    title.contains(document.elementFromPoint(x, y)))));
+              }).map(word => word[0]).join(" ");
+            });
+            expect.soft(words, state + " at " + size + "% before scrolling").toMatch(topic);
+          }
+        }
+      }
+      await close.press("Enter");
+      await expect(cards).toHaveCount(0);
+      await expect(price).toHaveValue("0.80");
+      await expect(page.getByRole("banner").getByRole("button", { name: TERMS.connectWallet })).toBeVisible();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    });
+  }
+});
+
 async function checkNoticeClose(button: ReturnType<Page["locator"]>, scale: number) {
   await expect(button).toHaveAccessibleName("Close toast");
   // Measure the drawn cross. Its SVG has empty space around the lines.
