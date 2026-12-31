@@ -1005,7 +1005,7 @@ function LabeledInput({
   }, [id, showFull, exact]);
 
   return (
-    <div>
+    <div data-order-amount={amountSide ? "" : undefined}>
       <div className="flex flex-wrap items-start gap-x-2 text-xs [overflow-wrap:anywhere] text-muted mb-1">
         <label htmlFor={id} className="min-w-0 flex-[1_1_6em]">{label}</label>
         {/* Repeat the group direction beside the field, keeping the visible

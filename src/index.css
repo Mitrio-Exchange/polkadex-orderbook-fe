@@ -957,10 +957,10 @@ button.history-csv {
    without a message covering the number. Use the measured stack once,
    even when both an expiry and an amount explanation are present. */
 @media (max-width: 1023px) {
-  div:has(> [data-order-help="expiry"]) + div {
+  fieldset:has([data-order-help="expiry"]) > [data-order-amount] {
     margin-bottom: var(--duration-notice-space, 0px);
   }
-  div:has(> [data-order-help="amount"]) {
+  [data-order-amount]:has([data-order-help="amount"]) {
     margin-bottom: var(--sizing-notice-space, 0px);
   }
 }
@@ -977,7 +977,7 @@ button.history-csv {
   [data-order-help="post"] + label select {
     padding-block: 6px;
   }
-  div:has(+ [data-order-sizing]) > input.advanced-entry {
+  [data-order-amount] input.advanced-entry {
     min-height: 46px;
     padding-block: 8px;
   }
