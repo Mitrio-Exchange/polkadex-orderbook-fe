@@ -9,7 +9,7 @@ import { TRANSFER_PROGRESS as P } from "@/copy/transferProgress";
 import { DEPOSIT_RECOVERY as R } from "@/copy/depositRecovery";
 import { DepositMinimumError, type TransferOutcome, type TransferPhase } from "@/lib/wallet/transferProgress";
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useOrderbookService } from "@orderbook/core/providers/public/orderbookServiceProvider/useOrderbookService";
 import { useFunds, useDeposit, useWithdraw, useTransactionFee } from "@orderbook/core/hooks";
 import { useNativeApi } from "@orderbook/core/providers/public/nativeApi";
@@ -89,6 +89,8 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
 }) {
   const inTrade = !!onFundingBusy;
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const linkedAssets = params.getAll("asset");
   const fixedDirection = sendToWallet ? "to-funding" : inTrade ? "to-trading" : null;
   const direction = fixedDirection ?? parseDirection(params.get("direction"));
   const copy = directionCopy(direction);
@@ -118,7 +120,7 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
   );
 
   const [{ value: assetId, exact: exactAsset }, setAssetChoice] = useState({
-    value: draft?.assetId ?? params.get("asset") ?? "", exact: !!draft,
+    value: draft?.assetId ?? (linkedAssets.length === 1 ? linkedAssets[0] : ""), exact: !!draft,
   });
   const [amount, setAmount] = useState(direction === "to-trading" ? draft?.amount ?? "" : "");
   const [suggested, setSuggested] = useState(direction === "to-trading" && !!draft?.amount);
@@ -137,10 +139,12 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
     return matches;
   }, [rows]);
   const tickerMatch = !exactAsset && !/^(native|local:[0-9]+)$/.test(assetId) ? byTicker.get(assetId) : undefined;
-  // Once a listed catalogue rejects a ticker, a later rename or delisting
-  // must not silently choose a different coin for that link.
-  const [rejectedTicker, setRejectedTicker] = useState(false);
-  const row = assetId ? rows.find(r => r.id === assetId) ?? (rejectedTicker ? undefined : tickerMatch ?? undefined) : rows[0];
+  // Keep an unresolved ticker unselected even if a refresh leaves one
+  // match. A direction switch remounts this form with the same link.
+  const [rejectedTicker, setRejectedTicker] = useState(location.state?.rejectedTicker === assetId);
+  const row = assetId
+    ? rows.find(r => r.id === assetId) ?? (rejectedTicker ? undefined : tickerMatch ?? undefined)
+    : linkedAssets.length ? undefined : rows[0];
   const coinLabel = (coin: (typeof rows)[number]) =>
     byTicker.get(coin.ticker) === null ? S.namedCoin(coin.ticker, coin.id) : coin.ticker;
   const listNotice = readingCoins ? T.loadingCoin : failedCoins ? FUNDS.failedCoins : !rows.length ? T.emptyCoins : null;
@@ -262,6 +266,10 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
       nativeDecimals: venueNative.decimals, fee: quotedFeeText(quote) }) : null;
   const savedSends = withdrawal ? withdraw.attempts : undefined;
   const savedId = useId();
+  function focusCoin() {
+    const picker = coinField.current?.querySelector("select");
+    (picker?.disabled ? coinField.current : picker)?.focus();
+  }
   const [retryFocused, setRetryFocused] = useState(false);
   const readFailed = withdraw.readFailed || failure === S.readFailed;
   const showRetry = withdrawal && (readFailed || (retryFocused && withdraw.reading));
@@ -269,7 +277,8 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
     if (!retryFocused || showRetry) return;
     setRetryFocused(false);
     if (withdrawal && document.activeElement === document.body) {
-      document.getElementById(savedId + (savedSends?.length ? "-records" : "-coin"))?.focus();
+      if (savedSends?.length) document.getElementById(savedId + "-records")?.focus();
+      else focusCoin();
     }
   }, [retryFocused, showRetry, withdrawal, savedId, savedSends]);
 
@@ -317,7 +326,7 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
     if (directionFocus && directions.current?.contains(document.activeElement)) {
       directionFocus.current = identity + ":" + d;
     }
-    setParams(next, { replace: true });
+    setParams(next, { replace: true, state: rejectedTicker && !exactAsset ? { rejectedTicker: assetId } : null });
     setAmount("");
     setSuggested(false);
   };
@@ -417,7 +426,7 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
               await withdraw.resetSaved();
               if (!mounted.current) return;
               setFailure(null); setReset("done");
-              document.getElementById(savedId + "-coin")?.focus();
+              focusCoin();
             } catch (error) {
               if (!mounted.current) return;
               // Another tab may have made the list readable. Read it again rather than blame storage.
@@ -475,14 +484,16 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
         </span>
       </Field>
       {canRetryCoins && (
-        <Button variant="secondary" className="min-h-[44px]" disabled={busy} onClick={event => {
+        <Button variant="secondary" className="min-h-[44px] !px-[12px]" disabled={busy} onClick={event => {
           // The retry disappears during the read. Tab from here to the recovered picker.
           if (event.detail === 0) coinField.current?.focus();
           void retryCoins();
         }}>{T.retryCoins}</Button>
       )}
-      {!listNotice && !inTrade && assetId && !row && (
-        <p role="alert" className="text-xs text-failure">{tickerMatch === null ? S.sharedName : T.chooseCoin}</p>
+      {!listNotice && !inTrade && !row && (
+        <p role="alert" className="text-xs text-failure">
+          {tickerMatch === null ? S.sharedName : !assetId || tickerMatch ? M.chooseCoin : T.chooseCoin}
+        </p>
       )}
 
       {/*
