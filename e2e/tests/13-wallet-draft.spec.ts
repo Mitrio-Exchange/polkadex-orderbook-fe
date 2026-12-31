@@ -3343,6 +3343,31 @@ test.describe("Connect wallet before focus during market notices", () => {
   }
 });
 
+for (const width of [320, 375, 480, 600]) {
+  test(`Enlarged wallet and navigation before and after a notice at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 640 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.clock.install();
+    await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+    await page.getByRole("main").getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    const close = page.locator('[data-sonner-toast][data-front="true"] [data-close-button]');
+    await close.hover();
+    await page.addStyleTag({ content: "html { font-size: 400% !important; }" });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await checkWalletBeforeFocus(page);
+    const nav = page.locator("nav.sticky");
+    await close.click();
+    await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+    // The four links regain their usual space after dismissal.
+    const room = await nav.evaluate(el => Math.min(el.scrollHeight, innerHeight * 0.4));
+    expect.soft((await nav.boundingBox())!.height).toBeGreaterThanOrEqual(room - 1);
+    await nav.getByRole("link").last().press("Enter");
+    await expect(page).toHaveURL(/\/wallet/);
+  });
+}
+
 test.describe("Advanced market messages scale for touch", () => {
   test.use({ hasTouch: true, reducedMotion: "reduce", viewport: { width: 320, height: 640 } });
 
