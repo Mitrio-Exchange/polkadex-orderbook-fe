@@ -225,7 +225,7 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
     const chart = createChart(el, {
       autoSize: true,
       ...theme,
-      rightPriceScale: { ...theme.rightPriceScale, scaleMargins: { top: 0.2, bottom: 0.25 } },
+      rightPriceScale: { ...theme.rightPriceScale, entireTextOnly: true, scaleMargins: { top: 0.2, bottom: 0.25 } },
       layout: { ...theme.layout, fontSize, fontFamily: '"IBM Plex Sans", sans-serif' },
       // Leave room after the latest candle for its time. Keep the chosen
       // window as the price axis grows without restricting horizontal panning.
