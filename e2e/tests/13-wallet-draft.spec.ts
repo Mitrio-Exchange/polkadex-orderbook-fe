@@ -3299,6 +3299,8 @@ for (const width of [320, 1280]) for (const theme of ["light", "dark"]) {
         expect.soft(area.y).toBeGreaterThanOrEqual(box.y);
         expect.soft(area.y + area.height).toBeLessThanOrEqual(box.y + box.height);
         expect.soft(await text.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+        // Keep both enlarged messages at their original reading width.
+        if (scale > 1) expect.soft(area.width).toBeGreaterThanOrEqual(width === 320 ? 181 : 249);
         const button = item.locator("[data-close-button]");
         await checkNoticeClose(button, scale);
         expect.soft(await button.evaluate(el => {
@@ -3334,6 +3336,10 @@ for (const width of [320, 1280]) for (const theme of ["light", "dark"]) {
     await checkNoticeClose(rear, 1);
     await expect(rear).toHaveCSS("outline-style", "solid");
     await expect(rear).toHaveCSS("outline-width", "2px");
+    const [ring, surface] = await rear.evaluate(el => [
+      getComputedStyle(el).outlineColor, getComputedStyle(el.closest("[data-sonner-toast]")!).backgroundColor,
+    ]);
+    expect.soft(contrast(ring, surface), "Close focus contrast").toBeGreaterThanOrEqual(3);
     expect.soft(await rear.evaluate(el => {
       const r = el.getBoundingClientRect();
       return getComputedStyle(el).opacity === "1" && el.contains(document.elementFromPoint(r.left + 22, r.top + 22));
@@ -3366,6 +3372,10 @@ for (const width of [320, 1280]) for (const theme of ["light", "dark"]) {
     await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
     await expect(price).toHaveValue("0.80");
     await expect(amount).toHaveValue("8");
+    if (width === 320) {
+      await expect(main.getByRole("button", { name: SIMPLE_TRADE.buy, exact: true })).toHaveAttribute("aria-pressed", "true");
+    } else await expect(form.getByText(TERMINAL.active)).toBeVisible();
+    await expect(page.getByRole("banner").getByRole("button", { name: TERMS.connectWallet })).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 }
