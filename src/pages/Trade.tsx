@@ -998,11 +998,14 @@ function LabeledInput({
 
   const showFull = !!(clipped && exact && unit);
   useLayoutEffect(() => {
-    // A new line above a focused preset or slider can push it below the screen.
+    // The full price can appear after focus has moved to Amount. Keep
+    // the following control in view without moving the cursor or the other draft.
     if (!showFull) return;
-    const control = document.getElementById(id)?.closest("fieldset")?.querySelector(".advanced-sizing-control:focus");
+    const form = document.getElementById(id)?.closest("fieldset");
+    const control = form?.querySelector(".advanced-sizing-control:focus") ??
+      (!amountSide ? form?.querySelector("[data-order-amount] input:focus") : null);
     control?.scrollIntoView?.({ block: "nearest" });
-  }, [id, showFull, exact]);
+  }, [id, showFull, exact, amountSide]);
 
   return (
     <div data-order-amount={amountSide ? "" : undefined}>
