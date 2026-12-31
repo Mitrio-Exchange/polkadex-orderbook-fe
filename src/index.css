@@ -566,6 +566,12 @@ button.history-csv {
   }
 }
 @container wallet-choices (max-width: 5rem) {
+  /* Reserve space for each step number on its first line only. */
+  .wallet-setup > ol {
+    list-style-position: inside;
+    padding-inline-start: 0;
+  }
+  .wallet-choices > .wallet-setup,
   button[data-extension] {
     margin-inline: -12px;
     padding-inline: 6px;

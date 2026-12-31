@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { contrast } from "../layout/contrast";
+import { WALLET_DOWNLOADS, WALLET_NAMES } from "../../src/config/walletDownloads";
 import { AMOUNT_INPUT } from "../../src/copy/amountInput";
 import { FUNDS } from "../../src/copy/funds";
 import { LIST_STATE } from "../../src/copy/listState";
@@ -5180,4 +5181,123 @@ for (const theme of ["light", "dark"]) {
       });
     }
   }
+}
+
+for (const mobile of [false, true]) {
+  test.describe(`Wallet setup download names on ${mobile ? "mobile" : "desktop"}`, () => {
+    if (mobile) test.use({ userAgent: "Mozilla/5.0 (iPhone)", isMobile: true, hasTouch: true });
+    for (const theme of ["light", "dark"]) {
+      for (const width of [320, 375, 1280]) {
+        test(`keeps product words readable in ${theme} at ${width}px`, async ({ page }) => {
+          await page.setViewportSize({ width, height: 720 });
+          await page.emulateMedia({ reducedMotion: "reduce" });
+          await page.route("https://**/*", route => route.abort());
+          await page.routeWebSocket("wss://**/*", socket => socket.close());
+          await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+          await page.goto("/markets");
+          const start = page.url();
+          const opener = page.getByRole("main").getByRole("button", { name: TERMS.connectWallet, exact: true });
+          await opener.press("Enter");
+          const dialog = page.getByRole("dialog", { name: CONNECT_WALLET.title });
+          await expect(dialog.getByRole("heading", { name: CONNECT_WALLET.getWallet })).toBeVisible();
+          await dialog.evaluate(async el => {
+            await document.fonts.ready;
+            await Promise.all(el.getAnimations().map(a => a.finished));
+          });
+          await expect(dialog.getByRole("listitem")).toHaveCount(3);
+          await expect(dialog.getByText(mobile ? CONNECT_WALLET.mobileStep : CONNECT_WALLET.returnStep)).toBeVisible();
+          const downloads = mobile ? ["nova", "subwallet"] as const : ["talisman", "subwallet", "polkadotJs"] as const;
+          await expect(dialog.getByRole("link")).toHaveCount(downloads.length);
+          for (const size of [100, 200, 400]) {
+            await page.evaluate(n => document.documentElement.style.setProperty("font-size", n + "%", "important"), size);
+            await dialog.getByRole("button", { name: SHELL.close, exact: true }).focus();
+            const steps = dialog.getByRole("listitem");
+            const split = await steps.evaluateAll(items => items.flatMap(item => {
+              const node = item.firstChild!;
+              const text = node.textContent!;
+              const range = document.createRange();
+              return [...text.matchAll(/\S+/g)].filter(match => {
+                range.setStart(node, match.index!);
+                range.setEnd(node, match.index! + match[0].length);
+                return new Set(Array.from(range.getClientRects(), r => Math.round(r.top))).size > 1;
+              }).map(match => match[0]);
+            }));
+            expect.soft(split, "setup words at " + size + "%").toEqual([]);
+            await expect(steps.first()).toHaveCSS("list-style-type", "decimal");
+            expect.soft(await steps.first().evaluate(el => parseFloat(getComputedStyle(el).fontSize)))
+              .toBeGreaterThanOrEqual(14 * size / 100);
+            for (const key of downloads) {
+              const name = WALLET_NAMES[key];
+              await page.keyboard.press("Tab");
+              const link = dialog.getByRole("link", { name, exact: true });
+              await expect(link).toBeFocused();
+              await expect(link).toHaveAttribute("href", WALLET_DOWNLOADS[key]);
+              await expect(link).toHaveAttribute("target", "_blank");
+              await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+              await expect(link).toHaveCSS("outline-width", "2px");
+              const view = await link.evaluate(el => {
+                const rows = new Map<number, string>();
+                const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+                const range = document.createRange();
+                for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                  const chars = node.textContent!;
+                  for (let i = 0; i < chars.length; i++) {
+                    range.setStart(node, i);
+                    range.setEnd(node, i + 1);
+                    const y = Math.round(range.getBoundingClientRect().top);
+                    rows.set(y, (rows.get(y) ?? "") + chars[i]);
+                  }
+                }
+                const box = el.getBoundingClientRect();
+                const panel = el.closest('[role="dialog"]')!;
+                const style = getComputedStyle(el);
+                return {
+                  lines: [...rows.values()].map(s => s.trim()).filter(Boolean),
+                  ring: box.left >= 4 && box.right <= innerWidth - 4 && box.top >= 4 && box.bottom <= innerHeight - 4,
+                  underline: style.textDecorationLine, size: parseFloat(style.fontSize),
+                  target: Math.min(box.width, box.height),
+                  fits: box.left >= 0 && box.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1 &&
+                    panel.scrollWidth <= panel.clientWidth + 1 && panel.parentElement!.scrollWidth <= panel.parentElement!.clientWidth + 1,
+                };
+              });
+              expect.soft(view.underline).toContain("underline");
+              expect.soft(view.ring, name + " focus at " + size + "%").toBe(true);
+              expect.soft(view.target).toBeGreaterThanOrEqual(44);
+              expect.soft(view.size).toBeGreaterThanOrEqual(14 * size / 100);
+              expect.soft(view.fits, name).toBe(true);
+              const parts = key === "polkadotJs" ? ["Polkadot", ".js"] : key === "subwallet" ? ["Sub", "Wallet"] : name.split(" ");
+              const narrow = size === 400 && width === 320;
+              expect.soft(view.lines, name + " at " + size + "%").toEqual(narrow && view.lines.length > 1 ? parts : [name]);
+            }
+          }
+          await page.keyboard.press("Tab");
+          const retry = dialog.getByRole("button", { name: CONNECT_WALLET.recheck });
+          await expect(retry).toBeFocused();
+          await retry.press("Enter");
+          await expect(dialog.getByText(CONNECT_WALLET.notFound)).toBeVisible();
+          await expect(dialog.getByRole("link")).toHaveCount(downloads.length);
+          await page.evaluate(() => {
+            const unexpected = async () => {
+              document.documentElement.dataset.unexpectedWalletRequest = "true";
+              throw new Error("Discovery must not request wallet access");
+            };
+            Object.assign(window, { injectedWeb3: {
+              "subwallet-js": { enable: unexpected, signer: { signPayload: unexpected, signRaw: unexpected } },
+            } });
+          });
+          await retry.press("Enter");
+          const detected = dialog.getByRole("button", { name: WALLET_NAMES.subwallet, exact: true });
+          await expect(detected).toBeFocused();
+          await expect(detected).toHaveAccessibleDescription(CONNECT_WALLET.detected);
+          await expect(dialog.getByRole("link")).toHaveCount(0);
+          await expect(page.locator("html")).not.toHaveAttribute("data-unexpected-wallet-request", "true");
+          expect(page.context().pages()).toHaveLength(1);
+          expect(page.url()).toBe(start);
+          await page.keyboard.press("Escape");
+          await expect(dialog).toHaveCount(0);
+          await expect(opener).toBeFocused();
+        });
+      }
+    }
+  });
 }

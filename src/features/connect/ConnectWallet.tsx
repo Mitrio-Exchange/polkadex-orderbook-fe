@@ -44,6 +44,15 @@ function extensionName(title: string) {
   return <>{title.slice(0, split)}<wbr style={{ display: "inline" }} />{title.slice(split)}</>;
 }
 
+function WalletDownload({ wallet }: { wallet: keyof typeof WALLET_DOWNLOADS }) {
+  return (
+    <a className="block content-center min-h-[44px] scroll-my-[8px] text-text underline trade-focus"
+      href={WALLET_DOWNLOADS[wallet]} target="_blank" rel="noopener noreferrer">
+      {extensionName(WALLET_NAMES[wallet])}
+    </a>
+  );
+}
+
 const injectedWallets = () => (window as Window & { injectedWeb3?: Record<string, unknown> }).injectedWeb3;
 
 /**
@@ -289,7 +298,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
           {T.connectIntro}
         </p>
         {!hasWallet && (
-          <section className="text-sm bg-surface-2 border border-border rounded-xl p-[16px] flex flex-col gap-3">
+          <section className="wallet-setup text-sm bg-surface-2 border border-border rounded-xl p-[16px] flex flex-col gap-3">
             <h3 className="font-semibold">{C.getWallet}</h3>
             <ol className="list-decimal pl-5 space-y-2">
               <li>{C.installStep}</li>
@@ -297,9 +306,9 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
               <li>{mobile ? C.mobileStep : C.returnStep}</li>
             </ol>
             <div className="flex flex-wrap gap-4">
-              <a className="inline-flex items-center min-h-[44px] text-text underline trade-focus" href={mobile ? WALLET_DOWNLOADS.nova : WALLET_DOWNLOADS.talisman} target="_blank" rel="noopener noreferrer">{mobile ? WALLET_NAMES.nova : WALLET_NAMES.talisman}</a>
-              <a className="inline-flex items-center min-h-[44px] text-text underline trade-focus" href={WALLET_DOWNLOADS.subwallet} target="_blank" rel="noopener noreferrer">{WALLET_NAMES.subwallet}</a>
-              {!mobile && <a className="inline-flex items-center min-h-[44px] text-text underline trade-focus" href={WALLET_DOWNLOADS.polkadotJs} target="_blank" rel="noopener noreferrer">{WALLET_NAMES.polkadotJs}</a>}
+              <WalletDownload wallet={mobile ? "nova" : "talisman"} />
+              <WalletDownload wallet="subwallet" />
+              {!mobile && <WalletDownload wallet="polkadotJs" />}
             </div>
             {mobile && <p>{C.mobileNote}</p>}
             {mobile && market && <WalletMarketLink key={market} market={market} />}
