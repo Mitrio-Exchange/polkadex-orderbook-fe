@@ -576,10 +576,12 @@ button.history-csv {
    Leave room at the right for the chevrons, even with a reserved scrollbar. */
 @media (width < 768px) and (height < 322px) {
   .wallet-actions {
-    --wallet-edge: 0px;
+    --wallet-edge: clamp(0px, 50% - 2.25rem - 16px, 8px);
   }
-  .wallet-actions > button {
-    padding-left: 7px;
+  @container (max-width: calc(4.5rem + 78px)) {
+    .wallet-actions > button {
+      padding-left: 7px;
+    }
   }
   @container (max-width: calc(4.5rem + 29px)) {
     .wallet-actions > button {
