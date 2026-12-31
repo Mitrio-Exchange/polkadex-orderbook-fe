@@ -124,13 +124,13 @@ export function Demo() {
         <Button onClick={() => persist(initialDemo(), [])}>{T.newDemo}</Button></Card>
       : <>
         <Balances state={session.state} />
-        <Card className="space-y-4 p-4 sm:p-6">
+        <Card className="practice-form space-y-4 p-[12px] sm:p-[24px]">
           <p className="text-sm text-muted">{T.price(COINS[0], `${PRACTICE_PRICE} ${COINS[1]}`)}</p>
           <form ref={form} hidden={!!review || session.state.pending} onSubmit={e => { e.preventDefault(); preview(); }}>
-            <div role="group" aria-label={T.actionGroup} className="mb-4 flex flex-wrap gap-2">
+            <div role="group" aria-label={T.actionGroup} className="mb-4 flex flex-wrap gap-[8px]">
               {(["add", "buy", "sell", "send"] as const).map(item =>
-                <Button type="button" size="sm" variant={action === item ? "secondary" : "ghost"} key={item}
-                  className={action === item ? "trade-focus underline" : "trade-focus"}
+                <Button type="button" variant={action === item ? "secondary" : "ghost"} key={item}
+                  className={`practice-task trade-focus min-h-[44px] ${action === item ? "underline" : ""}`}
                   aria-pressed={action === item} onClick={() => choose(item)}>{T.actions[item]}</Button>)}
             </div>
             {!isTrade(action) && <Field label={T.coin}><Select value={coin} onChange={e => {

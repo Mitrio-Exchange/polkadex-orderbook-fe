@@ -241,3 +241,175 @@ for (const theme of ["light", "dark"]) {
     });
   }
 }
+
+test.describe("Demo task choices", () => {
+  test.use({ hasTouch: true, reducedMotion: "reduce" });
+  for (const theme of ["light", "dark"]) {
+    for (const width of [320, 375, 768, 1280]) {
+      test(`keyboard and touch in ${theme} at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 800 });
+        await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+        await page.route("https://**/*", route => route.abort());
+        await page.routeWebSocket("wss://**/*", socket => socket.close());
+        await page.goto("/demo");
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        const group = page.getByRole("group", { name: "Choose an action" });
+        const names = ["Add funds", "Buy", "Sell", "Send to wallet"];
+        await expect(group.getByRole("button")).toHaveText(names);
+        await page.evaluate(() => document.fonts.ready);
+        const button = (name: string) => page.getByRole("button", { name, exact: true });
+        for (const size of [100, 200, 400]) {
+          await page.evaluate(percent => document.documentElement.style.setProperty("font-size", percent + "%", "important"), size);
+          await page.getByRole("link", { name: "Leave demo" }).focus();
+          for (const name of names) {
+            const task = button(name);
+            await page.keyboard.press("Tab");
+            await expect(task).toBeFocused();
+            await page.keyboard.press("Space");
+            await expect(group.getByRole("button", { pressed: true })).toHaveText(name);
+            const layout = await task.evaluate(el => {
+              const style = getComputedStyle(el);
+              const r = el.getBoundingClientRect();
+              const hit = (y: number) => el.contains(document.elementFromPoint(r.left + r.width / 2, y));
+              const range = document.createRange();
+              const words = Array.from(el.textContent!.matchAll(/\S+/g)).map(match => {
+                range.setStart(el.firstChild!, match.index!);
+                range.setEnd(el.firstChild!, match.index! + match[0].length);
+                return range.getClientRects().length;
+              });
+              return { font: parseFloat(style.fontSize), target: Math.min(r.width, r.height),
+                fits: r.left >= 0 && r.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1 &&
+                  el.scrollHeight <= el.clientHeight + 1,
+                focus: hit(r.top + 2) && hit(r.bottom - 2) && parseFloat(style.outlineWidth) >= 2,
+                underline: style.textDecorationLine, words };
+            });
+            expect.soft(layout.font, `${name} at ${size}%`).toBeGreaterThanOrEqual(13 * size / 100);
+            expect.soft(layout.target).toBeGreaterThanOrEqual(44);
+            expect.soft(layout.fits).toBe(true);
+            expect.soft(layout.focus, `visible ${name} focus at ${size}%`).toBe(true);
+            expect.soft(layout.underline).toBe("underline");
+            expect.soft(layout.words).toEqual(name.split(" ").map(() => 1));
+          }
+          await button("Add funds").tap();
+          await expect(button("Add funds")).toHaveAttribute("aria-pressed", "true");
+          const amount = page.getByRole("textbox", { name: "Amount in USDT" });
+          await amount.fill("20");
+          await button("Review").press("Enter");
+          await expect(page.getByRole("heading", { name: "Check the amounts" })).toBeFocused();
+          await button("Back").press("Enter");
+          await expect(amount).toBeFocused();
+          await expect(amount).toHaveValue("20");
+          await expect(button("Add funds")).toHaveAttribute("aria-pressed", "true");
+          expect(await page.evaluate(() => sessionStorage.getItem("orderbook.demo.v1"))).toBeNull();
+        }
+      });
+    }
+  }
+});
+
+for (const width of [320, 768, 1280]) {
+  test(`Demo task choices in reverse at ${width}px without touch emulation`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 568 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.goto("/demo");
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    const amount = page.getByRole("textbox", { name: "Amount in USDT" });
+    await expect(amount).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    for (const size of [100, 200, 400]) {
+      await page.evaluate(percent => document.documentElement.style.setProperty("font-size", percent + "%", "important"), size);
+      await amount.fill("12.34");
+      await button("Review").press("Enter");
+      await expect(page.getByRole("heading", { name: "Check the amounts" })).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(button("Use demo wallet")).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(button("Back")).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(amount).toBeFocused();
+      await expect(amount).toHaveValue("12.34");
+      await page.keyboard.press("Shift+Tab");
+      await expect(page.getByRole("combobox", { name: "Coin" })).toBeFocused();
+      for (const name of ["Send to wallet", "Sell", "Buy", "Add funds"]) {
+        await page.keyboard.press("Shift+Tab");
+        const task = button(name);
+        await expect(task).toBeFocused();
+        const geometry = await task.evaluate(el => {
+          const r = el.getBoundingClientRect();
+          const header = document.querySelector("header")!.getBoundingClientRect();
+          return { height: r.height, above: r.top - header.bottom, below: innerHeight - r.bottom };
+        });
+        expect.soft(geometry.height, name).toBeGreaterThanOrEqual(44);
+        expect.soft(geometry.above, `${name} clear of banner at ${size}%`).toBeGreaterThanOrEqual(4);
+        expect.soft(geometry.below, `${name} focus ring at ${size}%`).toBeGreaterThanOrEqual(4);
+      }
+      await page.keyboard.press("Enter");
+      await expect(amount).toHaveValue("12.34");
+      await expect(button("Add funds")).toHaveAttribute("aria-pressed", "true");
+    }
+  });
+}
+
+for (const theme of ["light", "dark"]) {
+  test(`Demo task choices keep review and cancellation readable on a short phone in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.goto("/demo");
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    const amount = page.getByRole("textbox", { name: "Amount in USDT" });
+    await expect(amount).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const check = async (control: Locator, name: string) => {
+      await expect(control).toBeFocused();
+      const layout = await control.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        const header = document.querySelector("header")!.getBoundingClientRect();
+        const range = document.createRange();
+        const split = [];
+        for (const m of el.textContent!.matchAll(/\S+/g)) {
+          range.setStart(el.firstChild!, m.index!);
+          range.setEnd(el.firstChild!, m.index! + m[0].length);
+          if (range.getClientRects().length > 1) split.push(m[0]);
+        }
+        return { split, fits: r.top >= header.bottom + 4 && r.bottom <= innerHeight - 4 &&
+          r.left >= 4 && r.right <= innerWidth - 4 && el.scrollWidth <= el.clientWidth + 1 };
+      });
+      expect.soft(layout.split, name).toEqual([]);
+      expect.soft(layout.fits, name).toBe(true);
+    };
+    for (const transfer of [true, false]) {
+      const task = transfer ? "Add funds" : "Buy";
+      const confirm = transfer ? "Use demo wallet" : "Place practice trade";
+      await button(task).press("Enter");
+      await amount.fill("12.34");
+      for (const size of [200, 400]) {
+        await page.evaluate(percent => document.documentElement.style.setProperty("font-size", percent + "%", "important"), size);
+        await amount.focus();
+        await page.keyboard.press("Tab");
+        await page.keyboard.press("Tab");
+        await check(button("Review"), "Review");
+        await page.keyboard.press("Enter");
+        await check(page.getByRole("heading", { name: "Check the amounts" }), "review heading");
+        await page.keyboard.press("Tab");
+        await check(button(confirm), confirm);
+        await page.keyboard.press("Tab");
+        await check(button("Back"), "Back");
+        await page.keyboard.press("Enter");
+        await check(amount, "amount after Back");
+        await expect(amount).toHaveValue("12.34");
+        await expect(button(task)).toHaveAttribute("aria-pressed", "true");
+      }
+      if (transfer) {
+        await button("Review").press("Enter");
+        await button(confirm).press("Enter");
+        await expect(page.getByRole("status")).toContainText("12.34 USDT");
+      }
+    }
+    await expect(page.getByRole("row", { name: /^USDT/ }).getByRole("cell")).toHaveText(["12.34", "0", "87.66", "100"]);
+  });
+}
