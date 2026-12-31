@@ -22,6 +22,9 @@ async function checkBalance(field: Locator, value: string) {
     const bounds = el.getBoundingClientRect();
     if (el.clientHeight && el.scrollHeight > el.clientHeight + 1) throw new Error("Clipped balance");
     const lines: string[] = [];
+    const gaps: number[] = [];
+    let previous: DOMRect | undefined;
+    const size = parseFloat(getComputedStyle(el).fontSize);
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     let baseline: number | undefined;
     while (walker.nextNode()) {
@@ -34,6 +37,8 @@ async function checkBalance(field: Locator, value: string) {
         if (box.top < bounds.top - 1 || box.bottom > bounds.bottom + 1 ||
             box.left < bounds.left - 1 || box.right > bounds.right + 1) throw new Error("Balance outside field");
         if (!box.width || box.left < -1 || box.right > innerWidth + 1) throw new Error("Missing balance character");
+        gaps.push(previous && Math.abs(previous.top - box.top) <= 1 ? (box.left - previous.right) / size : -1);
+        previous = box;
         if (baseline === undefined || Math.abs(box.top - baseline) > 1) {
           baseline = box.top;
           lines.push("");
@@ -41,7 +46,7 @@ async function checkBalance(field: Locator, value: string) {
         lines[lines.length - 1] += text[i];
       }
     }
-    return { lines, selected, text: el.textContent,
+    return { lines, gaps, selected, text: el.textContent,
       size: parseFloat(getComputedStyle(el).fontSize) / parseFloat(getComputedStyle(document.documentElement).fontSize) };
   });
   expect(rendered.size).toBeGreaterThanOrEqual(value.includes(" ") ? 1 : 0.875);
@@ -53,6 +58,13 @@ async function checkBalance(field: Locator, value: string) {
   const boundaries = new Set([whole.length, amount.length]);
   for (let at = whole.length - 3; at > 0; at -= 3) boundaries.add(at);
   for (let at = 3; at < (fraction?.length ?? 0); at += 3) boundaries.add(whole.length + 1 + at);
+  // A soft break alone still leaves a dense run of digits on wider lines.
+  // Separate triplets visually, without opening a gap beside the point.
+  const misplaced = rendered.gaps.slice(0, amount.length).some((gap, i) => {
+    if (gap < 0) return false;
+    return boundaries.has(i) && i !== whole.length ? gap < 0.07 : gap > 0.04;
+  });
+  expect.soft(misplaced, "visible triplet boundaries with a continuous decimal").toBe(false);
   let offset = 0;
   for (const line of rendered.lines.slice(0, -1)) {
     offset += line.length;
