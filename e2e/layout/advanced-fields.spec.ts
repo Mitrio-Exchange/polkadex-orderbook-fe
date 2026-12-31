@@ -35,9 +35,28 @@ test.describe("Advanced Amount caption and coin unit", () => {
           if (width === 320 && !buy) await side.click();
           for (const size of [100, 200, 400]) {
             await page.evaluate(value => document.documentElement.style.setProperty("font-size", value + "%", "important"), size);
-            await amount.focus();
-            await expect(amount).toBeFocused();
+            const state = word + " at " + width + "px and " + size + "% text";
+            for (const field of [price, amount]) {
+              await field.focus();
+              await page.keyboard.press("Tab");
+              await page.keyboard.press("Shift+Tab");
+              await expect(field).toBeFocused();
+              const visible = await field.evaluate(el => {
+                const r = el.getBoundingClientRect();
+                const style = getComputedStyle(el);
+                const ring = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+                const header = document.querySelector("header")!;
+                const top = getComputedStyle(header).position === "sticky" ? header.getBoundingClientRect().bottom : 0;
+                const nav = document.querySelector("nav.sticky")!.getBoundingClientRect();
+                return style.outlineStyle === "solid" && ring >= 4 &&
+                  r.left >= ring && r.right + ring <= innerWidth &&
+                  r.top >= top + ring && r.bottom + ring <= (nav.height ? nav.top : innerHeight);
+              });
+              expect.soft(visible, state + (field === price ? " Price" : " Amount") + " focus ring").toBe(true);
+            }
             await expect(amount).toHaveAccessibleDescription(AMOUNT_INPUT.amount.zero);
+            const error = form.getByText(AMOUNT_INPUT.amount.zero, { exact: true });
+            expect.soft(await error.evaluate(el => el.scrollWidth <= el.clientWidth), state + " correction").toBe(true);
             const caption = form.getByText(label, { exact: true });
             await caption.scrollIntoViewIfNeeded();
             const lines = await caption.evaluate((el, name) => {
@@ -52,7 +71,6 @@ test.describe("Advanced Amount caption and coin unit", () => {
                 fits: el.scrollWidth <= el.clientWidth && document.documentElement.scrollWidth <= innerWidth,
               };
             }, HISTORY.orderAmount);
-            const state = word + " at " + width + "px and " + size + "% text";
             expect.soft(lines.word, state).toBe(HISTORY.orderAmount);
             expect.soft(lines.lines, state).toBe(1);
             expect.soft(lines.size, state).toBeGreaterThanOrEqual(12 * size / 100);
