@@ -1534,7 +1534,12 @@ for (const [width, size] of [[320, 100], [320, 200], [320, 400], [767, 400], [76
     }
     await clearFocus(guide);
     await page.keyboard.press("Tab");
-    await clearFocus(main.getByRole("button", { name: TERMS.connectWallet, exact: true }));
+    const connect = main.getByRole("button", { name: TERMS.connectWallet, exact: true });
+    await clearFocus(connect);
+    await page.keyboard.press("Tab");
+    await clearFocus(main.getByRole("button", { name: TOUR.lookAround, exact: true }));
+    await page.keyboard.press("Shift+Tab");
+    await clearFocus(connect);
     await page.keyboard.press("Shift+Tab");
     await clearFocus(guide);
     await page.keyboard.press("Shift+Tab");
