@@ -1492,3 +1492,37 @@ describe("accessible wallet choices", () => {
     expect(provider.onSelectWallet).toHaveBeenCalledWith(wallet.accounts[1]);
   });
 });
+
+it.each(["before the first check", "after a missed check", "during a Space press"])(
+  "keeps the focused recheck safe when the provider detects a wallet %s", async timing => {
+    const user = userEvent.setup();
+    wallet.status = {};
+    Object.defineProperty(window, "injectedWeb3", { configurable: true, value: undefined });
+    const app = () => <MemoryRouter initialEntries={["/markets"]}><ConnectWallet /><Where /></MemoryRouter>;
+    const view = render(app());
+    const retry = screen.getByRole("button", { name: C.recheck });
+    act(() => retry.focus());
+    if (timing !== "before the first check") {
+      await user.keyboard("{Enter}");
+      expect(screen.getByText(C.notFound)).toBeVisible();
+      expect(retry).toHaveFocus();
+    }
+    const holding = timing === "during a Space press";
+    if (holding) await user.keyboard("[Space>]");
+    // The provider publishes its own detection result independently of this button.
+    const enable = vi.fn();
+    Object.defineProperty(window, "injectedWeb3", { configurable: true, value: { "subwallet-js": { enable } } });
+    wallet.status = { "subwallet-js": "installed" };
+    view.rerender(app());
+    expect.soft(retry).toHaveFocus();
+    expect.soft(screen.queryByText(C.notFound)).toBeNull();
+    await user.keyboard(holding ? "[/Space]" : "{Enter}");
+    const choice = screen.getByRole("button", { name: WALLET_NAMES.subwallet });
+    expect(choice).toHaveFocus();
+    expect(choice).toHaveAccessibleDescription(C.detected);
+    expect(screen.queryByRole("button", { name: C.recheck })).toBeNull();
+    expect(screen.getByTestId("where")).toHaveTextContent("/markets");
+    expect(enable).not.toHaveBeenCalled();
+    expect(wallet.connect).not.toHaveBeenCalled();
+  }
+);
