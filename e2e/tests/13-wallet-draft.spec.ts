@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { contrast } from "../layout/contrast";
 import { AMOUNT_INPUT } from "../../src/copy/amountInput";
 import { FUNDS } from "../../src/copy/funds";
 import { LIST_STATE } from "../../src/copy/listState";
@@ -3218,7 +3219,27 @@ test.describe("Advanced chart status during market notices", () => {
   }
 });
 
-for (const [width, theme] of [[320, "light"], [1280, "dark"]] as const) {
+async function checkNoticeClose(button: ReturnType<Page["locator"]>, scale: number) {
+  await expect(button).toHaveAccessibleName("Close toast");
+  // Measure the drawn cross. Its SVG has empty space around the lines.
+  const icon = await button.locator("svg").evaluate(el => {
+    const svg = el as SVGSVGElement;
+    const bounds = svg.getBBox();
+    const matrix = svg.getScreenCTM()!;
+    const line = getComputedStyle(svg.querySelector("line")!);
+    return {
+      span: Math.min(bounds.width * matrix.a, bounds.height * matrix.d),
+      weight: parseFloat(line.strokeWidth) * matrix.a,
+      ink: line.stroke,
+      fill: getComputedStyle(svg.closest("button")!).backgroundColor,
+    };
+  });
+  expect.soft(icon.span, "visible Close cross at " + scale + "x").toBeGreaterThanOrEqual(scale === 1 ? 12 : 16);
+  expect.soft(icon.weight, "Close stroke in CSS pixels").toBeGreaterThanOrEqual(2);
+  expect.soft(contrast(icon.ink, icon.fill), "Close contrast").toBeGreaterThanOrEqual(3);
+}
+
+for (const width of [320, 1280]) for (const theme of ["light", "dark"]) {
   test(`Advanced market messages scale the title and retry guidance in ${theme} at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 720 });
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -3244,7 +3265,9 @@ for (const [width, theme] of [[320, "light"], [1280, "dark"]] as const) {
     const font = (target: typeof title) => target.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
     const normal = await font(title);
     expect(normal).toBeGreaterThanOrEqual(12);
+    await checkNoticeClose(close, 1);
     await close.hover();
+    await checkNoticeClose(close, 1);
     for (let tick = 0; tick < 12 && await stack.count() === 1; tick++) await page.clock.runFor(1000);
     await expect(stack).toHaveCount(2);
     await close.hover();
@@ -3276,7 +3299,10 @@ for (const [width, theme] of [[320, "light"], [1280, "dark"]] as const) {
         expect.soft(area.y).toBeGreaterThanOrEqual(box.y);
         expect.soft(area.y + area.height).toBeLessThanOrEqual(box.y + box.height);
         expect.soft(await text.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+        // Keep both enlarged messages at their original reading width.
+        if (scale > 1) expect.soft(area.width).toBeGreaterThanOrEqual(width === 320 ? 181 : 249);
         const button = item.locator("[data-close-button]");
+        await checkNoticeClose(button, scale);
         expect.soft(await button.evaluate(el => {
           const r = el.getBoundingClientRect();
           return r.width >= 44 && r.height >= 44 && [r.top + 1, r.bottom - 1].every(y =>
@@ -3307,6 +3333,13 @@ for (const [width, theme] of [[320, "light"], [1280, "dark"]] as const) {
     await stack.last().focus();
     await page.keyboard.press("Tab");
     await expect(rear).toBeFocused();
+    await checkNoticeClose(rear, 1);
+    await expect(rear).toHaveCSS("outline-style", "solid");
+    await expect(rear).toHaveCSS("outline-width", "2px");
+    const [ring, surface] = await rear.evaluate(el => [
+      getComputedStyle(el).outlineColor, getComputedStyle(el.closest("[data-sonner-toast]")!).backgroundColor,
+    ]);
+    expect.soft(contrast(ring, surface), "Close focus contrast").toBeGreaterThanOrEqual(3);
     expect.soft(await rear.evaluate(el => {
       const r = el.getBoundingClientRect();
       return getComputedStyle(el).opacity === "1" && el.contains(document.elementFromPoint(r.left + 22, r.top + 22));
@@ -3339,6 +3372,10 @@ for (const [width, theme] of [[320, "light"], [1280, "dark"]] as const) {
     await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
     await expect(price).toHaveValue("0.80");
     await expect(amount).toHaveValue("8");
+    if (width === 320) {
+      await expect(main.getByRole("button", { name: SIMPLE_TRADE.buy, exact: true })).toHaveAttribute("aria-pressed", "true");
+    } else await expect(form.getByText(TERMINAL.active)).toBeVisible();
+    await expect(page.getByRole("banner").getByRole("button", { name: TERMS.connectWallet })).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 }
@@ -3637,15 +3674,24 @@ test.describe("Advanced market messages scale through dismissal and recovery", (
     await expect(page.getByRole("dialog")).toBeVisible();
   });
 
-  for (const width of [320, 1280]) test(`a second market failure cannot replace Close under a pressed pointer at ${width}px`, async ({ page }) => {
+  for (const width of [320, 1280]) for (const moves of [false, true])
+  test(`a second market failure cannot replace Close under a pressed pointer at ${width}px${moves ? " with movement" : ""}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 640 });
     await page.evaluate(() => new Promise(requestAnimationFrame));
     const messages = page.locator('[data-sonner-toast][data-removed="false"]');
     const chart = messages.filter({ hasText: CHART_COPY.unsupported });
     const close = chart.locator("[data-close-button]");
     await close.hover();
-    const before = await close.boundingBox();
+    const before = (await close.boundingBox())!;
     await page.mouse.down();
+    if (moves) {
+      // Sonner sets swipe direction on the first move, then translates the card.
+      for (const drift of [2, 5]) {
+        await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2 - drift);
+      }
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      expect.soft(await close.boundingBox(), "Close stays still during a press").toEqual(before);
+    }
     for (let tick = 0; tick < 12 && await messages.count() === 1; tick++) await page.clock.runFor(1000);
     await expect(messages).toHaveCount(2);
     expect.soft(await close.boundingBox()).toEqual(before);

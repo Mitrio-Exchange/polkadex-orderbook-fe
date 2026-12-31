@@ -1026,6 +1026,15 @@ body:has([data-notice-host][data-advanced]) [data-history-panel]:has(> .py-14) {
   background: var(--surface-2);
   border-color: var(--border);
 }
+/* Sonner draws the cross across half its viewBox. Enlarge the mark
+   inside the fixed target without taking space from the message. */
+[data-notice-host] [data-close-button] svg {
+  width: clamp(24px, 1.5rem, 32px);
+  height: clamp(24px, 1.5rem, 32px);
+  stroke-width: 2;
+  /* Sonner excludes button presses from swipes by checking the event target. */
+  pointer-events: none;
+}
 [data-notice-host] [data-close-button]:focus-visible {
   outline: 2px solid var(--text);
   outline-offset: 2px;
