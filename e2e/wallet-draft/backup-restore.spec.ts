@@ -389,6 +389,9 @@ for (const theme of ["light", "dark"]) {
 for (const theme of ["light", "dark"]) {
   for (const width of [320, 375, 1280]) {
     test(`Backup file selection stays readable in ${theme} at ${width}px on This device`, async ({ page }) => {
+      // Keep file chooser interception active across text sizes, including between key presses.
+      let chooserCount = 0;
+      page.on("filechooser", () => { chooserCount++; });
       await page.addInitScript(({ key, theme }) => {
         localStorage.setItem("nova-theme", theme);
         localStorage.setItem(key, JSON.stringify({
@@ -440,10 +443,13 @@ for (const theme of ["light", "dark"]) {
           expect.soft(view.whole && view.fits).toBe(true);
           expect.soft(view.size).toBeGreaterThanOrEqual(12 * size / 100);
         }
+        await expect(input).toBeFocused();
+        const before = chooserCount;
         const choosing = page.waitForEvent("filechooser");
         await page.keyboard.press("Enter");
         const chooser = await choosing;
         expect(chooser.isMultiple()).toBe(false);
+        expect(chooserCount).toBe(before + 1);
         // Synthetic files only. Compare the rendered name inside the page.
         const valid = { mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ address: "fixture", encoded: "fixture" })) };
         await chooser.setFiles({ ...valid, name: "first.json" });
