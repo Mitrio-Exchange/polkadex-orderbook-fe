@@ -45,7 +45,7 @@ async function keyboardFocus(button: Locator) {
 }
 
 for (const theme of ["light", "dark"]) {
-  for (const [width, text] of [[320, 200], [320, 100], [1280, 100], [1280, 200]]) {
+  for (const [width, text] of [[320, 400], [320, 200], [320, 100], [1280, 100], [1280, 200]]) {
     test(`Transfer action labels in ${theme} at ${width}px with ${text}% text`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await page.addInitScript(() => {
@@ -64,6 +64,7 @@ for (const theme of ["light", "dark"]) {
       await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
       await page.evaluate(() => document.fonts.ready);
       const main = page.getByRole("main");
+      await expect(main.getByRole("heading", { name: M.sendTitle })).toBeVisible({ timeout: 800 });
       // The isolated fixture has the real header. Reserve the maximum AppShell phone bar.
       await main.evaluate(el => {
         const bar = document.createElement("nav");
@@ -116,6 +117,7 @@ for (const theme of ["light", "dark"]) {
       await expect(main.getByRole("alert")).toHaveCount(0);
       await expect(main.getByRole("status", { name: T.copy })).toHaveText(T.copied);
       await expect(confirm).toHaveCount(0);
+      await expect(main.getByRole("button", { name: T.again })).toHaveCount(0);
       await expect(page.locator("html")).toHaveAttribute("data-fixture-sends", "1");
     });
   }

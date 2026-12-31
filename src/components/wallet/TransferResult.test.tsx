@@ -35,7 +35,10 @@ it("keeps both routes out of an uncertain transfer identifiable without colour",
 
 it("reserves space for the copy label and keeps the reference available after an uncertain transfer", () => {
   const hash = "0x" + "ab12".repeat(16);
-  show({ state: "unknown", hash });
+  render(<MemoryRouter>
+    <TransferResult result={{ outcome: { state: "unknown", hash }, amount: "2", ticker: "Unit", context: null }}
+      back={vi.fn()} />
+  </MemoryRouter>);
   const copy = screen.getByRole("button", { name: T.copy });
   expect(copy).toHaveAccessibleDescription(hash);
   expect(copy).toHaveClass("min-h-[44px]", "max-sm:!px-[8px]", "trade-focus");
