@@ -19,15 +19,15 @@ export const OrderbookServiceProvider: FC<
   const enable = useCallback(() => {
     if (pending.current) return pending.current;
     const read = async () => {
-      setState(prev => ({ ...prev, isError: false, errorMessage: undefined }));
+      setState(prev => ({ ...prev, isReading: true, isError: false, errorMessage: undefined }));
       try {
         const { markets, assets } = await venueService().markets();
-        setState({ markets, assets, isError: false });
+        setState({ markets, assets, isReading: false, isError: false });
         setIsReady(true);
       } catch (e) {
         const message = e instanceof Error ? e.message : String(e);
         console.error("Orderbook service failed to initialise:", e);
-        setState(prev => ({ ...prev, isError: true, errorMessage: message }));
+        setState(prev => ({ ...prev, isReading: false, isError: true, errorMessage: message }));
       }
     };
     pending.current = read().finally(() => { pending.current = null; });

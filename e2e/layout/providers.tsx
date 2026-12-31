@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 // Only the Markets list fixture supplies daily figures.
 const marketsList = new URLSearchParams(location.search).has("marketsList");
@@ -92,7 +92,26 @@ export function useDepthBook() {
   };
 }
 const transferCoin = new URLSearchParams(location.search).get("transferCoin");
-export const useFunds = () => transferCoin === "loading" ? { balances: [], loading: true } : (transferCoin || showFunds ||
+// Control the shared list read separately from the two balance reads.
+export function useFunds() {
+  const [list, setList] = useState(fundsParams.get("coinList"));
+  useEffect(() => {
+    if (!fundsParams.has("coinList")) return;
+    const start = () => setList("loading");
+    const finish = () => setList("ready");
+    window.addEventListener("fixture-read-coins", start);
+    window.addEventListener("fixture-coins-ready", finish);
+    return () => {
+      window.removeEventListener("fixture-read-coins", start);
+      window.removeEventListener("fixture-coins-ready", finish);
+    };
+  }, []);
+  if (transferCoin === "loading") return { balances: [], loading: true };
+  if (list === "loading") return { balances: [], assetsState: "loading", loading: false };
+  if (list === "empty" || list === "failed") return { balances: [], assetsState: list === "empty" ? "ready" : "failed" };
+  return fixtureFunds();
+}
+const fixtureFunds = () => (transferCoin || showFunds ||
   sizingBalance === "long" || sizingBalance === "zero") ? {
   assetsState: "ready", walletBalanceState: balanceState, tradingBalanceState: balanceState,
   onTheWay: fundsTab ? {
@@ -134,7 +153,10 @@ export const useCancelAllOrders = useCreateOrder;
 export const useSimpleOrder = () => ({ mutateAsync: refused });
 export const useProxyAccounts = () => [];
 
-export const useOrderbookService = () => ({ assets: [] });
+export const useOrderbookService = () => ({
+  assets: [],
+  enable: async () => { window.dispatchEvent(new Event("fixture-read-coins")); },
+});
 
 export const useDeposit = () => ({ mutateAsync: refused });
 // No wallet or network access. Only the transfer action fixture can release

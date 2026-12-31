@@ -54,6 +54,37 @@ describe("OrderbookServiceProvider", () => {
   });
 
 
+  it("does not claim a coin list read before the provider mounts", () => {
+    function Outside() {
+      expect(useContext(Context)).toMatchObject({ isReady: false, isReading: false });
+      return null;
+    }
+    render(<Outside />);
+  });
+
+  it("marks the shared coin list pending through refresh, failure and recovery with cached rows", async () => {
+    let state!: React.ContextType<typeof Context>;
+    function Observe() {
+      state = useContext(Context);
+      return null;
+    }
+    markets.mockResolvedValueOnce({ markets: [], assets: [{ id: "native" }] });
+    render(<OrderbookServiceProvider><Observe /></OrderbookServiceProvider>);
+    await waitFor(() => expect(state.isReady).toBe(true));
+    let reject!: (error: Error) => void;
+    markets.mockReturnValueOnce(new Promise((_, fail) => { reject = fail; }));
+    let pending!: Promise<void>;
+    act(() => { pending = state.enable(); });
+    expect.soft(state).toMatchObject({ isReading: true, isReady: true, assets: [{ id: "native" }] });
+    await act(async () => { reject(Error("offline")); await pending; });
+    expect.soft(state).toMatchObject({ isReading: false, isError: true });
+    markets.mockResolvedValueOnce({ markets: [], assets: [{ id: "local:7" }] });
+    act(() => { pending = state.enable(); });
+    expect.soft(state).toMatchObject({ isReading: true, isError: false });
+    await act(async () => { await pending; });
+    expect(state).toMatchObject({ isReading: false, isError: false, assets: [{ id: "local:7" }] });
+  });
+
   it("shares a retry, reports another failed read and permits a later recovery", async () => {
     let state!: React.ContextType<typeof Context>;
     function Observe() {

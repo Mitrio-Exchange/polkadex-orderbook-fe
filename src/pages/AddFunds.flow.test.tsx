@@ -129,6 +129,31 @@ it("names both transfer endpoints above the locked coin without changing the Sim
   expect(mock.order).not.toHaveBeenCalled();
 });
 
+it("keeps the locked coin and amount through an unavailable transfer coin list", async () => {
+  const { form, view } = await openFunding();
+  const picker = await form.findByRole("combobox", { name: M.coin });
+  const amount = form.getByRole("textbox", { name: M.amount });
+  const original = mock.funds;
+  expect(amount).toHaveValue("30");
+  mock.funds = [original[0]];
+  view.redraw();
+  expect(picker).toBeDisabled();
+  expect(picker).toHaveValue("");
+  expect.soft(picker).toHaveDisplayValue("Trade coin not listed");
+  expect.soft(form.queryByText(T.chooseCoin)).toBeNull();
+  expect.soft(form.queryByText(M.chooseCoin)).toBeNull();
+  expect.soft(form.getByRole("button", { name: M.confirm })).toBeDisabled();
+  expect.soft(amount).toBeDisabled();
+  expect(amount).toHaveValue("30");
+  mock.funds = original;
+  view.redraw();
+  expect(picker).toHaveValue("local:7");
+  expect(picker).toBeDisabled();
+  expect(amount).toHaveValue("30");
+  expect(mock.deposit).not.toHaveBeenCalled();
+  expect(mock.order).not.toHaveBeenCalled();
+});
+
 it("keeps the fixed Add funds coin ID readable beside a matching ticker", async () => {
   mock.funds.push({ asset: { ...assets[1], id: "local:18" }, freeText: "0", onChainBalance: "1" });
   const { form } = await openFunding();

@@ -9,7 +9,8 @@ import { TRANSFER_PROGRESS as P } from "@/copy/transferProgress";
 import { DEPOSIT_RECOVERY as R } from "@/copy/depositRecovery";
 import { DepositMinimumError, type TransferOutcome, type TransferPhase } from "@/lib/wallet/transferProgress";
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { useOrderbookService } from "@orderbook/core/providers/public/orderbookServiceProvider/useOrderbookService";
 import { useFunds, useDeposit, useWithdraw, useTransactionFee } from "@orderbook/core/hooks";
 import { useNativeApi } from "@orderbook/core/providers/public/nativeApi";
 import { existentialDepositText } from "@orderbook/core/utils/orderbookService/venue/chain";
@@ -88,11 +89,17 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
 }) {
   const inTrade = !!onFundingBusy;
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const linkedAssets = params.getAll("asset");
   const fixedDirection = sendToWallet ? "to-funding" : inTrade ? "to-trading" : null;
   const direction = fixedDirection ?? parseDirection(params.get("direction"));
   const copy = directionCopy(direction);
 
-  const { balances, loading, walletBalanceState, tradingBalanceState } = useFunds();
+  const { balances, assetsState, loading, walletBalanceState, tradingBalanceState } = useFunds();
+  const { enable: retryCoins, isReading } = useOrderbookService();
+  const coinField = useRef<HTMLSpanElement>(null);
+  const readingCoins = isReading || assetsState === "loading" || (!assetsState && loading && !balances?.length);
+  const failedCoins = assetsState === "failed";
   const { localTradingAccounts, selectedWallet } = useConnectWalletProvider() as {
     localTradingAccounts?: unknown[];
     selectedWallet?: unknown;
@@ -104,16 +111,16 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
 
   const rows = useMemo(
     () =>
-      ((balances ?? []) as { asset?: { id: string; ticker: string; decimal?: number }; onChainBalance?: string; freeText?: string }[])
+      ((readingCoins || failedCoins ? [] : balances ?? []) as { asset?: { id: string; ticker: string; decimal?: number }; onChainBalance?: string; freeText?: string }[])
         .filter((b) => b?.asset)
         .map((b) => ({ id: b.asset!.id, ticker: b.asset!.ticker, decimals: b.asset!.decimal,
           funding: walletBalanceState === "ready" ? balanceText(b.onChainBalance) : null,
           trading: tradingBalanceState === "ready" ? balanceText(b.freeText) : null })),
-    [balances, walletBalanceState, tradingBalanceState]
+    [balances, readingCoins, failedCoins, walletBalanceState, tradingBalanceState]
   );
 
   const [{ value: assetId, exact: exactAsset }, setAssetChoice] = useState({
-    value: draft?.assetId ?? params.get("asset") ?? "", exact: !!draft,
+    value: draft?.assetId ?? (linkedAssets.length === 1 ? linkedAssets[0] : ""), exact: !!draft,
   });
   const [amount, setAmount] = useState(direction === "to-trading" ? draft?.amount ?? "" : "");
   const [suggested, setSuggested] = useState(direction === "to-trading" && !!draft?.amount);
@@ -132,16 +139,25 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
     return matches;
   }, [rows]);
   const tickerMatch = !exactAsset && !/^(native|local:[0-9]+)$/.test(assetId) ? byTicker.get(assetId) : undefined;
-  const row = assetId ? rows.find(r => r.id === assetId) ?? tickerMatch ?? undefined : rows[0];
+  // Keep an unresolved ticker unselected even if a refresh leaves one
+  // match. A direction switch remounts this form with the same link.
+  const [rejectedTicker, setRejectedTicker] = useState(location.state?.rejectedTicker === assetId);
+  const row = assetId
+    ? rows.find(r => r.id === assetId) ?? (rejectedTicker ? undefined : tickerMatch ?? undefined)
+    // An amount entered offline needs an explicit first choice.
+    : linkedAssets.length || amount ? undefined : rows[0];
   const coinLabel = (coin: (typeof rows)[number]) =>
     byTicker.get(coin.ticker) === null ? S.namedCoin(coin.ticker, coin.id) : coin.ticker;
-  const placeholder = loading ? T.loadingCoin : T.pickCoin;
+  const listNotice = readingCoins ? T.loadingCoin : failedCoins ? FUNDS.failedCoins : !rows.length ? T.emptyCoins : null;
+  const placeholder = listNotice ?? (inTrade ? T.missingTradeCoin : T.pickCoin);
+  const canRetryCoins = !readingCoins && (!rows.length || (inTrade && !row));
   const selectedId = row?.id;
   const balanceLabel = !withdrawal && selectedId === "native" ? FUNDS.unlocked : copy.from;
   // Bind a bookmark or default to the ID before a balance refresh can repoint the entered amount.
   useEffect(() => {
     if (selectedId && !exactAsset) setAssetChoice({ value: selectedId, exact: true });
-  }, [selectedId, exactAsset]);
+    else if (!selectedId && !exactAsset && !listNotice && assetId) setRejectedTicker(true);
+  }, [selectedId, exactAsset, listNotice, assetId]);
   const metadata = (balances as { asset?: { id?: string; decimal?: number } }[] | undefined)?.find((b) => b.asset?.id === row?.id)?.asset;
   const { api } = useNativeApi();
   const senderAddress = (selectedWallet as { address?: string } | undefined)?.address ?? "";
@@ -251,6 +267,10 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
       nativeDecimals: venueNative.decimals, fee: quotedFeeText(quote) }) : null;
   const savedSends = withdrawal ? withdraw.attempts : undefined;
   const savedId = useId();
+  function focusCoin() {
+    const picker = coinField.current?.querySelector("select");
+    (picker?.disabled ? coinField.current : picker)?.focus();
+  }
   const [retryFocused, setRetryFocused] = useState(false);
   const readFailed = withdraw.readFailed || failure === S.readFailed;
   const showRetry = withdrawal && (readFailed || (retryFocused && withdraw.reading));
@@ -258,7 +278,8 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
     if (!retryFocused || showRetry) return;
     setRetryFocused(false);
     if (withdrawal && document.activeElement === document.body) {
-      document.getElementById(savedId + (savedSends?.length ? "-records" : "-coin"))?.focus();
+      if (savedSends?.length) document.getElementById(savedId + "-records")?.focus();
+      else focusCoin();
     }
   }, [retryFocused, showRetry, withdrawal, savedId, savedSends]);
 
@@ -302,11 +323,11 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
     // works, per the routes decision.
     const next = new URLSearchParams(params);
     next.set("direction", d);
-    if (row) next.set("asset", row.id);
+    if (selectedId || assetId) next.set("asset", selectedId ?? assetId);
     if (directionFocus && directions.current?.contains(document.activeElement)) {
       directionFocus.current = identity + ":" + d;
     }
-    setParams(next, { replace: true });
+    setParams(next, { replace: true, state: rejectedTicker && !exactAsset ? { rejectedTicker: assetId } : null });
     setAmount("");
     setSuggested(false);
   };
@@ -406,7 +427,7 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
               await withdraw.resetSaved();
               if (!mounted.current) return;
               setFailure(null); setReset("done");
-              document.getElementById(savedId + "-coin")?.focus();
+              focusCoin();
             } catch (error) {
               if (!mounted.current) return;
               // Another tab may have made the list readable. Read it again rather than blame storage.
@@ -447,22 +468,36 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
 
       <Field label={M.coin}>
         {/* Size the native picker to its full, wrapping value, including the ID for a shared ticker. */}
-        <span className="relative flex min-h-[46px] items-center justify-between gap-[8px] rounded-xl border border-muted bg-surface-2 px-[12px] py-3 text-sm font-semibold text-text focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-current focus-within:shadow-[0_0_0_4px_var(--focus)]">
+        <span ref={coinField} tabIndex={-1} aria-live="polite" aria-atomic="true"
+          className="relative flex min-h-[46px] items-center justify-between gap-[8px] rounded-xl border border-muted bg-surface-2 px-[12px] py-3 text-sm font-semibold text-text focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-current focus-within:shadow-[0_0_0_4px_var(--focus)]">
           <span aria-hidden="true" className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">
             {row ? coinLabel(row) : placeholder}
           </span>
-          {!busy && !inTrade && <span aria-hidden="true" className="mb-1 h-2 w-2 shrink-0 rotate-45 border-b-2 border-r-2 border-current" />}
-          <select id={savedId + "-coin"} disabled={busy || inTrade} value={selectedId ?? ""}
+          {!busy && !inTrade && !listNotice && <span aria-hidden="true" className="mb-1 h-2 w-2 shrink-0 rotate-45 border-b-2 border-r-2 border-current" />}
+          <select id={savedId + "-coin"} disabled={busy || inTrade || !!listNotice} value={selectedId ?? ""}
             className="absolute inset-0 h-full w-full min-w-0 cursor-pointer opacity-0 disabled:cursor-default [color-scheme:dark] [[data-theme=light]_&]:[color-scheme:light]"
             onChange={(e) => {
-              setAssetChoice({ value: e.target.value, exact: true }); setAmount(""); setSuggested(false);
+              setAssetChoice({ value: e.target.value, exact: true });
+              if (assetId) setAmount("");
+              setSuggested(false);
             }}>
             {!row && <option value="">{placeholder}</option>}
             {rows.map(r => <option key={r.id} value={r.id}>{coinLabel(r)}</option>)}
           </select>
         </span>
       </Field>
-      {assetId && !row && !loading && <p role="alert" className="text-xs text-failure">{tickerMatch === null ? S.sharedName : T.chooseCoin}</p>}
+      {canRetryCoins && (
+        <Button variant="secondary" className="min-h-[44px] !px-[12px]" disabled={busy} onClick={event => {
+          // The retry disappears during the read. Tab from here to the recovered picker.
+          if (event.detail === 0) coinField.current?.focus();
+          void retryCoins();
+        }}>{T.retryCoins}</Button>
+      )}
+      {!listNotice && !inTrade && !row && (
+        <p role="alert" className="text-xs text-failure">
+          {tickerMatch === null ? S.sharedName : !assetId || tickerMatch ? M.chooseCoin : T.chooseCoin}
+        </p>
+      )}
 
       {/*
         Said at the input, not at the confirmation. 5.11's second rule: the form
@@ -494,7 +529,7 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
             id={amountId}
             aria-invalid={amountErrors.length > 0 || undefined}
             aria-describedby={amountDescription || undefined}
-            disabled={busy}
+            disabled={busy || (!row && (!!assetId || linkedAssets.length > 0))}
             inputMode="decimal"
             value={amount}
             onChange={(e) => { setAmount(e.target.value); setSuggested(false); }}
@@ -546,7 +581,7 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
       )}
       {direction === "to-trading" && row?.id === venueNative?.id && existential === null &&
         <p role="status" className="text-xs text-muted">{T.reserveUnknown}</p>}
-      {direction === "to-trading" && shownQuote.canRetry && !limitReason &&
+      {direction === "to-trading" && row && shownQuote.canRetry && !limitReason &&
         <Button variant="secondary" className="min-h-[44px]" aria-describedby={amountId + "-fee"}
           disabled={busy} onClick={event => {
             focusAmountOnRetry(event);
@@ -559,7 +594,7 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
 
       {/* A precondition the amount field cannot express, named before the
           button rather than after the signature. */}
-      {!readiness.ok && readiness.reason && (
+      {row && !readiness.ok && readiness.reason && (
         <p id={amountId + "-limit"} role="alert" className="text-xs text-muted">{readiness.reason}</p>
       )}
       {/* Where the setup actually is (review 2026-11-18, 3.1 C6), shown with

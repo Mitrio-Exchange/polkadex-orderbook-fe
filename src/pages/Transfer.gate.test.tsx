@@ -38,6 +38,13 @@ const withdrawMutate = vi.fn();
 const nativeFunds = { asset: { id: "native", ticker: "Unit", decimal: 12 }, free: "50", freeText: "50", onChainBalance: "100" };
 const localFunds = { ...nativeFunds, asset: { ...nativeFunds.asset, id: "local:7", ticker: "Other" } };
 let funds = [nativeFunds];
+const readCoins = vi.fn();
+let readingCoins = false;
+let balanceLoading = false;
+vi.mock("@orderbook/core/providers/public/orderbookServiceProvider/useOrderbookService", () => ({
+  useOrderbookService: () => ({ enable: readCoins, isReading: readingCoins }),
+}));
+let catalogueState: "ready" | "loading" | "failed" = "ready";
 let savedRequests: { nonce: number; asset: string; amount: string; decimals: number; ticker: string; state: string; seq: number | null; why?: string }[] = [];
 let savedFailed = false;
 let savedReading = false;
@@ -54,6 +61,7 @@ vi.mock("@orderbook/core/hooks", () => ({
   useDeposit: () => ({ mutateAsync: depositMutate, loading: false }),
   useWithdraw: () => ({ mutateAsync: withdrawMutate, loading: false, attempts: savedRequests, readFailed: savedFailed, reading: savedReading, retrySaved, resetSaved }),
   useFunds: () => ({
+    assetsState: catalogueState, loading: balanceLoading,
     walletBalanceState: "ready", tradingBalanceState: "ready", balances: funds,
   }),
   // A SUCCEEDED quote, so these tests exercise the normal path. The states
@@ -114,6 +122,9 @@ beforeEach(() => {
   recoveryLoading = recoveryFailed = false;
   transferError.mockClear();
   funds = [nativeFunds];
+  catalogueState = "ready";
+  readingCoins = balanceLoading = false;
+  readCoins.mockReset().mockResolvedValue(undefined);
   savedRequests = []; savedFailed = false; savedReading = false; retrySaved.mockReset(); resetSaved.mockReset().mockResolvedValue(undefined);
   depositMutate.mockReset().mockResolvedValue(undefined);
   withdrawMutate.mockReset().mockResolvedValue(undefined);
@@ -125,6 +136,204 @@ beforeEach(() => {
 
 const typeAmount = async (v: string) =>
   userEvent.type(screen.getByPlaceholderText("0.00"), v);
+
+describe("transfer coin list", () => {
+  const picker = () => screen.getByRole("combobox", { name: M.coin });
+  const confirm = () => screen.getByRole("button", { name: M.confirm });
+  const retry = () => screen.getByRole("button", { name: "Read coins again" });
+  const amount = () => screen.getByRole("textbox", { name: M.amount });
+  const redraw = (view: ReturnType<typeof render>, path: string) =>
+    view.rerender(<MemoryRouter initialEntries={[path]}><Transfer /></MemoryRouter>);
+
+  it.each(["/wallet/send", "/wallet/transfer?direction=to-trading"])(
+    "keeps the exact ID and amount across pending and failed reads, then retries at %s", async path => {
+      const view = render(path);
+      await typeAmount("2.123");
+      expect(confirm()).toBeEnabled();
+      // A shared retry can retain old rows and clear the last error before it resolves.
+      readingCoins = true;
+      redraw(view, path);
+      expect.soft(picker()).toHaveDisplayValue(ADD_FUNDS.loadingCoin);
+      expect.soft(picker()).toBeDisabled();
+      expect.soft(amount()).toBeDisabled();
+      expect.soft(confirm()).toBeDisabled();
+      expect(screen.queryByRole("button", { name: M.max })).toBeNull();
+      readingCoins = false;
+      catalogueState = "failed";
+      redraw(view, path);
+      expect(picker()).toHaveDisplayValue("Could not read the coin list.");
+      expect(picker()).toBeDisabled();
+      expect(amount()).toHaveValue("2.123");
+      expect(confirm()).toBeDisabled();
+      expect(screen.queryByText(M.chooseCoin)).toBeNull();
+      expect(screen.queryByText(ADD_FUNDS.chooseCoin)).toBeNull();
+      retry().focus();
+      await userEvent.keyboard("{Enter}");
+      expect(readCoins).toHaveBeenCalledTimes(1);
+      catalogueState = "ready";
+      readingCoins = true;
+      redraw(view, path);
+      expect(picker()).toHaveDisplayValue(ADD_FUNDS.loadingCoin);
+      expect(confirm()).toBeDisabled();
+      expect(screen.queryByRole("button", { name: "Read coins again" })).toBeNull();
+      funds = [localFunds, nativeFunds];
+      readingCoins = false;
+      redraw(view, path);
+      expect(picker()).toHaveValue("native");
+      expect(amount()).toHaveValue("2.123");
+      expect(confirm()).toBeEnabled();
+      expect(withdrawMutate).not.toHaveBeenCalled();
+      expect(depositMutate).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(["/wallet/send", "/wallet/transfer?direction=to-trading"])(
+    "lets people correct an amount while offline without binding it to the first coin at %s", async path => {
+      funds = [];
+      catalogueState = "failed";
+      const view = render(path);
+      expect(amount()).toBeEnabled();
+      await typeAmount("0");
+      expect(amount()).toHaveAccessibleDescription(/greater than zero/i);
+      await userEvent.clear(amount());
+      await typeAmount("1.25");
+      expect(amount()).toHaveFocus();
+      expect(amount()).not.toHaveAttribute("aria-invalid", "true");
+      expect(confirm()).toBeDisabled();
+      catalogueState = "ready";
+      funds = [localFunds, nativeFunds];
+      redraw(view, path);
+      expect(picker()).toHaveValue("");
+      expect(amount()).toHaveValue("1.25");
+      expect(confirm()).toBeDisabled();
+      await userEvent.selectOptions(picker(), "native");
+      expect(picker()).toHaveValue("native");
+      expect(amount()).toHaveValue("1.25");
+      expect(confirm()).toBeEnabled();
+      await userEvent.selectOptions(picker(), "local:7");
+      expect(amount()).toHaveValue("");
+      expect(confirm()).toBeDisabled();
+      expect(depositMutate).not.toHaveBeenCalled();
+      expect(withdrawMutate).not.toHaveBeenCalled();
+    }
+  );
+
+  it("offers a retry for an empty list and resolves the exact linked ID only after recovery", async () => {
+    funds = [];
+    const path = "/wallet/send?asset=local:7";
+    const view = render(path);
+    expect(picker()).toHaveDisplayValue("No coins are listed.");
+    expect(picker()).toBeDisabled();
+    expect(screen.queryByText(M.chooseCoin)).toBeNull();
+    expect(screen.queryByText(ADD_FUNDS.chooseCoin)).toBeNull();
+    await userEvent.click(retry());
+    expect(readCoins).toHaveBeenCalledOnce();
+    funds = [nativeFunds];
+    balanceLoading = true;
+    redraw(view, path);
+    expect(picker()).toBeEnabled();
+    expect(picker()).toHaveValue("");
+    expect(screen.getByText(ADD_FUNDS.chooseCoin)).toBeVisible();
+    expect(screen.queryByText(M.chooseCoin)).toBeNull();
+    expect(confirm()).toBeDisabled();
+    funds = [nativeFunds, localFunds];
+    redraw(view, path);
+    expect(picker()).toHaveValue("local:7");
+    expect(amount()).toHaveValue("");
+    expect(withdrawMutate).not.toHaveBeenCalled();
+  });
+
+  it.each(["Unit", "Lost"])("does not silently bind an unresolved ticker %s after the list changes", async ticker => {
+    const path = "/wallet/send?asset=" + ticker;
+    funds = [nativeFunds, { ...localFunds, asset: { ...localFunds.asset, ticker: "Unit" } }];
+    const view = render(path);
+    expect(picker()).toHaveValue("");
+    expect.soft(screen.queryByText(M.chooseCoin)).toBeNull();
+    expect.soft(amount()).toBeDisabled();
+    funds = [{ ...localFunds, asset: { ...localFunds.asset, ticker } }];
+    redraw(view, path);
+    expect.soft(picker()).toHaveValue("");
+    expect(confirm()).toBeDisabled();
+    await userEvent.selectOptions(picker(), "local:7");
+    expect(picker()).toHaveValue("local:7");
+    expect(amount()).toBeEnabled();
+    expect(withdrawMutate).not.toHaveBeenCalled();
+  });
+
+  it.each(["Unit", "Lost"])("keeps a rejected %s ticker unselected through direction changes", async ticker => {
+    const path = "/wallet/transfer?direction=to-trading&asset=" + ticker;
+    funds = [nativeFunds, { ...localFunds, asset: { ...localFunds.asset, ticker: "Unit" } }];
+    const view = render(path);
+    expect(picker()).toHaveValue("");
+    funds = [{ ...localFunds, asset: { ...localFunds.asset, ticker } }];
+    readingCoins = ticker === "Lost";
+    redraw(view, path);
+    await userEvent.click(screen.getByRole("button", { name: M.toWallet }));
+    readingCoins = false;
+    redraw(view, path);
+    expect.soft(picker()).toHaveValue("");
+    expect.soft(amount()).toBeDisabled();
+    expect(confirm()).toBeDisabled();
+    await userEvent.selectOptions(picker(), "local:7");
+    await userEvent.click(screen.getByRole("button", { name: M.toTrading }));
+    expect(picker()).toHaveValue("local:7");
+    expect(depositMutate).not.toHaveBeenCalled();
+    expect(withdrawMutate).not.toHaveBeenCalled();
+  });
+
+  it.each(["asset=", "asset=native&asset=local:7"])("requires a choice for an invalid asset query %s", async query => {
+    funds = [nativeFunds, localFunds];
+    render("/wallet/send?" + query);
+    expect(picker()).toHaveValue("");
+    expect(picker()).toBeEnabled();
+    expect(amount()).toBeDisabled();
+    expect(confirm()).toBeDisabled();
+    await userEvent.selectOptions(picker(), "local:7");
+    expect(picker()).toHaveValue("local:7");
+  });
+
+  it.each(["reread", "reset"])("keeps focus at Coin after saved send %s while the list is unavailable", async action => {
+    const path = "/wallet/send";
+    savedFailed = true;
+    catalogueState = "failed";
+    const view = render(path);
+    if (action === "reread") {
+      screen.getByRole("button", { name: SEND_TO_WALLET.retryRead }).focus();
+      await userEvent.keyboard("{Enter}");
+      savedFailed = false;
+      redraw(view, path);
+    } else {
+      resetSaved.mockImplementationOnce(async () => { savedFailed = false; });
+      await userEvent.click(screen.getByText(SEND_TO_WALLET.resetTitle));
+      await userEvent.click(screen.getByRole("checkbox", { name: SEND_TO_WALLET.resetChecked }));
+      await userEvent.click(screen.getByRole("button", { name: SEND_TO_WALLET.reset }));
+      await screen.findByText(SEND_TO_WALLET.resetDone);
+    }
+    expect(picker()).toBeDisabled();
+    expect(picker().parentElement).toHaveFocus();
+    await userEvent.tab();
+    expect(retry()).toHaveFocus();
+    expect(withdrawMutate).not.toHaveBeenCalled();
+  });
+
+  it("preserves a chosen ID across a direction switch during a refresh", async () => {
+    funds = [nativeFunds, localFunds];
+    const path = "/wallet/transfer?direction=to-trading";
+    const view = render(path);
+    await userEvent.selectOptions(picker(), "local:7");
+    await typeAmount("2");
+    funds = [];
+    catalogueState = "loading";
+    redraw(view, path);
+    await userEvent.click(screen.getByRole("button", { name: M.toWallet }));
+    catalogueState = "ready";
+    funds = [nativeFunds, localFunds];
+    redraw(view, path);
+    expect(picker()).toHaveValue("local:7");
+    expect(amount()).toHaveValue("");
+    expect(confirm()).toBeDisabled();
+  });
+});
 
 describe("transfer", () => {
   it("the form is usable before anything else assumes it is", async () => {
@@ -240,6 +449,23 @@ describe("transfer", () => {
     expect(depositMutate).not.toHaveBeenCalled();
     expect(withdrawMutate).not.toHaveBeenCalled();
   });
+
+  it.each(["/wallet/send", "/wallet/transfer?direction=to-trading&asset=local:7"])(
+    "waits for the coin list before requesting a selection at %s", path => {
+      // The catalogue can still be pending before either balance query starts.
+      funds = [];
+      catalogueState = "loading";
+      render(path);
+      const picker = screen.getByRole("combobox", { name: M.coin });
+      expect.soft(picker).toHaveDisplayValue(ADD_FUNDS.loadingCoin);
+      expect.soft(picker).toBeDisabled();
+      expect.soft(screen.queryByText(M.chooseCoin)).toBeNull();
+      expect.soft(screen.queryByText(ADD_FUNDS.chooseCoin)).toBeNull();
+      expect(screen.getByRole("button", { name: M.confirm })).toBeDisabled();
+      expect(depositMutate).not.toHaveBeenCalled();
+      expect(withdrawMutate).not.toHaveBeenCalled();
+    }
+  );
 
   it("preserves keyboard focus on the newly chosen direction without moving funds", async () => {
     render("/wallet/transfer?direction=to-trading");

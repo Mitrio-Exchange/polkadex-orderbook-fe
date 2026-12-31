@@ -9,6 +9,7 @@ import {
 export const initialState: OrderbookServiceState = {
   markets: [],
   assets: [],
+  isReading: false,
   isError: false,
 };
 export const Context = createContext<OrderbookServiceContextProps>({
