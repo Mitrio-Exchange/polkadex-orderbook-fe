@@ -191,6 +191,7 @@ describe("polling", () => {
     const view = render(<PriceChart marketName="UNIT/VQ" />);
     await flush();
     expect(screen.getByText(CHART_COPY.unsupported)).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent("Price history cannot be shown for this market.");
     // Nothing is wrong with the connection, and trying again cannot help.
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByRole("button", { name: CHART_COPY.retry })).toBeNull();

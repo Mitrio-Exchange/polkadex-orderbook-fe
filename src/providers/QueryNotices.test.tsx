@@ -76,7 +76,7 @@ it("explains a failed market list read without exposing request details", async 
   }
   render(<MemoryRouter><Providers><CatalogueQuery /></Providers></MemoryRouter>);
   await waitFor(() => expect(toast.error).toHaveBeenCalledWith(
-    "We could not load the list of markets.",
+    "Market list did not load.",
     { description: "Check your connection and retry the list." },
   ));
   expect(toast.error).toHaveBeenCalledTimes(1);

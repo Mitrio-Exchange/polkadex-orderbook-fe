@@ -269,10 +269,10 @@ test("market list notices give a plain recovery step on Advanced", async ({ page
   await expect(notices.first()).toBeVisible();
   // The fixture supplies an earlier chart notice. Wait for the catalogue query's
   // own result after the automatic read retries, including a raw failure.
-  await expect(notices.filter({ hasText: /GET \/v1\/markets|We could not load the list of markets/i }).first())
+  await expect(notices.filter({ hasText: /GET \/v1\/markets|Market list did not load/i }).first())
     .toBeVisible({ timeout: 15000 });
   await expect(notices.filter({ hasText: /GET \/v1\/markets|Failed to fetch/i })).toHaveCount(0, { timeout: 500 });
-  await expect(notices.filter({ hasText: "We could not load the list of markets." }).first())
+  await expect(notices.filter({ hasText: "Market list did not load." }).first())
     .toContainText("Check your connection and retry the list.");
 });
 
