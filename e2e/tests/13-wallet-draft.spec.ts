@@ -2627,6 +2627,14 @@ test.describe("Advanced duration guidance under a market notice", () => {
       await expiry.focus();
       await read(expiry, ORDER_OPTIONS.expiresHelp);
       await checkAmount(ORDER_OPTIONS.expires);
+      const sizing = form.locator("[data-order-sizing]");
+      const controls = (await sizing.boundingBox())!;
+      for (const notice of await notices.all()) {
+        const box = (await notice.boundingBox())!;
+        expect.soft(box.x >= controls.x + controls.width || box.x + box.width <= controls.x ||
+          box.y + box.height <= controls.y || box.y >= controls.y + controls.height,
+        "the notices clear the balance and sizing controls beside Expires").toBe(true);
+      }
       const target = (await close.boundingBox())!;
       const nav = await page.locator("nav.sticky").boundingBox();
       const last = (await notices.last().boundingBox())!;
@@ -3705,6 +3713,28 @@ for (const [side, theme, width, size, count] of [
     await expect(price).toHaveValue("0.80");
     await expect(main.getByRole("combobox", { name: MARKET_SWITCH.label })).toHaveValue("native-local:7");
     await expect(form.getByRole("slider", { name: ORDER_OPTIONS.share })).toBeDisabled();
+    // Dismiss the stack with the full value or its correction still present.
+    const final = buy ? exact : "8x";
+    await amount.fill(final);
+    await amount.press("Shift+Tab");
+    const description = buy ? ORDER_OPTIONS.fullAmount + " " + exact + " Unit" : AMOUNT_INPUT.amount.format;
+    await expect(amount).toHaveAccessibleDescription(description);
+    await close.hover();
+    const pressed = await close.boundingBox();
+    await page.mouse.down();
+    await page.evaluate(() => window.dispatchEvent(new Event("resize")));
+    expect(await close.boundingBox()).toEqual(pressed);
+    await page.mouse.up();
+    await expect(stack).toHaveCount(count - 1);
+    if (count === 2) await close.press("Enter");
+    await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+    await expect(amount).toHaveValue(final);
+    await expect(amount).toHaveAccessibleDescription(description);
+    const text = form.getByText(buy ? exact + " Unit" : AMOUNT_INPUT.amount.format, { exact: true });
+    await expect.poll(() => text.evaluate(el => {
+      const end = el.closest("p")!.getBoundingClientRect().bottom;
+      return el.closest("fieldset")!.querySelector("[data-order-sizing]")!.getBoundingClientRect().top - end;
+    })).toBeLessThanOrEqual(12 * size / 100 + 1);
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 }
