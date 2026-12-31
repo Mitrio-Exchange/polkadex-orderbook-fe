@@ -1424,6 +1424,23 @@ it("does not offer discovery while a wallet access request is pending", async ()
 });
 
 describe("accessible wallet choices", () => {
+  it("offers breaks at wallet name boundaries while keeping the full accessible label", () => {
+    wallet.status = { talisman: "installed", "subwallet-js": "installed", "polkadot-js": "installed" };
+    render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+    for (const parts of [["Talisman"], ["Sub", "Wallet"], ["Polkadot", ".js"]]) {
+      const name = parts.join("");
+      const button = screen.getByRole("button", { name });
+      const label = within(button).getByText(name, { exact: true });
+      expect(label.textContent).toBe(name);
+      expect.soft(Array.from(label.childNodes, node => node.textContent)).toEqual(
+        parts.length === 1 ? parts : [parts[0], "", parts[1]],
+      );
+      expect.soft(label.querySelectorAll("wbr")).toHaveLength(parts.length - 1);
+    }
+    expect(wallet.connect).not.toHaveBeenCalled();
+    expect(provider.onSelectExtension).not.toHaveBeenCalled();
+  });
+
   it("keeps the wallet name separate from readiness and the next step", () => {
     wallet.status = { talisman: "installed", "subwallet-js": "installed" };
     render(<MemoryRouter><ConnectWallet /></MemoryRouter>);

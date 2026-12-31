@@ -4267,7 +4267,7 @@ for (const theme of ["light", "dark"]) {
 }
 
 for (const theme of ["light", "dark"]) {
-  for (const [width, text] of [[320, 100], [320, 200], [320, 400], [375, 400], [768, 400], [1280, 100], [1280, 200], [1280, 400]]) {
+  for (const [width, text] of [[320, 100], [320, 200], [320, 400], [375, 100], [375, 200], [375, 400], [768, 400], [1280, 100], [1280, 200], [1280, 400]]) {
     test(`Markets wallet chooser keeps guidance and discovered wallets reachable in ${theme} at ${width}px and ${text}%`, async ({ page }) => {
       await page.setViewportSize({ width, height: 720 });
       await page.emulateMedia({ reducedMotion: "reduce" });
@@ -4339,6 +4339,26 @@ for (const theme of ["light", "dark"]) {
       await expect(found).toBeEnabled();
       await expect(found).toBeFocused();
       await expect(found).toHaveAccessibleDescription(CONNECT_WALLET.detected);
+      await expect(found).toHaveAccessibleName("Talisman");
+      const title = found.getByText("Talisman", { exact: true });
+      await expect(title).toBeVisible();
+      const name = await title.evaluate(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const lines = Array.from(range.getClientRects()).filter(r => r.width);
+        const button = el.closest("button")!.getBoundingClientRect();
+        const panel = el.closest('[role="dialog"]')!;
+        return {
+          rows: new Set(lines.map(r => Math.round(r.top))).size,
+          font: parseFloat(getComputedStyle(el).fontSize),
+          fits: lines.every(r => r.left >= button.left && r.right <= button.right &&
+            r.top >= button.top && r.bottom <= button.bottom) &&
+            el.scrollWidth <= el.clientWidth + 1 && panel.scrollWidth <= panel.clientWidth + 1,
+        };
+      });
+      expect.soft(name.rows, "the detected wallet name stays whole").toBe(1);
+      expect.soft(name.font).toBeGreaterThanOrEqual(14 * text / 100);
+      expect.soft(name.fits).toBe(true);
       await inspect();
       await expect(page.locator("html")).not.toHaveAttribute("data-unexpected-wallet-request", "true");
       await page.keyboard.press("Escape");
@@ -5032,3 +5052,132 @@ test.describe("Advanced chart retry at quadruple text", () => {
     });
   }
 });
+
+for (const theme of ["light", "dark"]) {
+  for (const width of [320, 375, 1280]) {
+    for (const text of [100, 200, 400]) {
+      test(`Markets wallet discovery with several extensions in ${theme} at ${width}px and ${text}%`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 720 });
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await page.route("https://**/*", route => route.abort());
+        await page.routeWebSocket("wss://**/*", socket => socket.close());
+        await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+        await page.goto("/markets");
+        await page.addStyleTag({ content: `html { font-size: ${text}% !important; }` });
+        const opener = page.getByRole("main").getByRole("button", { name: TERMS.connectWallet, exact: true });
+        await opener.press("Enter");
+        const dialog = page.getByRole("dialog", { name: CONNECT_WALLET.title });
+        const retry = dialog.getByRole("button", { name: CONNECT_WALLET.recheck });
+        await expect(retry).toBeVisible();
+        await dialog.evaluate(async el => {
+          await document.fonts.ready;
+          await Promise.all(el.getAnimations().map(a => a.finished));
+          if (document.documentElement.dataset.theme === "dark") el.parentElement!.style.scrollbarGutter = "stable";
+        });
+        const inject = async (available: boolean) => page.evaluate(ready => {
+          const unexpected = async () => {
+            document.documentElement.dataset.unexpectedWalletRequest = "true";
+            throw new Error("Wallet discovery must not request access");
+          };
+          const wallet = { enable: unexpected, signer: { signPayload: unexpected, signRaw: unexpected } };
+          Object.assign(window, { injectedWeb3: {
+            talisman: ready ? wallet : {}, "subwallet-js": wallet, "polkadot-js": wallet,
+          } });
+        }, available);
+        await inject(true);
+        await retry.press("Enter");
+        const first = dialog.getByRole("button", { name: "Talisman", exact: true });
+        await expect(first).toBeFocused();
+        await expect(first).toHaveCSS("outline-width", "2px");
+        const checkFocus = async () => {
+          const box = (await first.boundingBox())!;
+          expect.soft(box.y, "top of the focus ring").toBeGreaterThanOrEqual(4);
+          expect.soft(box.y + box.height, "bottom of the focus ring").toBeLessThanOrEqual(716);
+        };
+        await checkFocus();
+        const inspect = async (name: string, ready: boolean) => {
+          const choice = dialog.getByRole("button", { name, exact: true });
+          await expect(choice).toBeEnabled({ enabled: ready });
+          await expect(choice).toHaveAccessibleDescription(ready ? CONNECT_WALLET.detected : CONNECT_WALLET.unavailable);
+          const label = choice.getByText(name, { exact: true });
+          await expect(label).toBeVisible();
+          const layout = await label.evaluate(el => {
+            const button = el.closest("button")!;
+            button.scrollIntoView({ block: "center", behavior: "instant" });
+            const box = button.getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const lines = Array.from(range.getClientRects()).filter(r => r.width);
+            const words = new Map<number, string>();
+            const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+              const chars = node.textContent!;
+              for (let i = 0; i < chars.length; i++) {
+                range.setStart(node, i);
+                range.setEnd(node, i + 1);
+                const y = Math.round(range.getBoundingClientRect().top);
+                words.set(y, (words.get(y) ?? "") + chars[i]);
+              }
+            }
+            return {
+              words: [...words.values()],
+              rows: new Set(lines.map(r => Math.round(r.top))).size,
+              size: parseFloat(getComputedStyle(el).fontSize),
+              target: Math.min(box.width, box.height),
+              fits: box.left >= 0 && box.right <= innerWidth && button.scrollWidth <= button.clientWidth + 1 &&
+                lines.every(r => r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom),
+            };
+          });
+          expect.soft(layout.target).toBeGreaterThanOrEqual(44);
+          expect.soft(layout.size).toBeGreaterThanOrEqual(14 * text / 100);
+          expect.soft(layout.fits, name).toBe(true);
+          if (name === "Talisman" || text === 100 || width === 1280) expect.soft(layout.rows, name).toBe(1);
+          if (text === 400 && width === 320 && name !== "Talisman") {
+            const parts = name === "SubWallet" ? ["Sub", "Wallet"] : ["Polkadot", ".js"];
+            expect.soft(layout.words).toEqual(layout.rows === 1 ? [name] : parts);
+          }
+          if (width === 375 && text === 400 && theme === "light") expect.soft(layout.rows, name).toBe(1);
+          if (text === 100) {
+            await expect(choice.locator("svg")).toBeVisible();
+            if (ready) await expect(choice.getByText("›")).toBeVisible();
+          }
+        };
+        await inspect("Talisman", true);
+        await inspect("SubWallet", true);
+        await inspect("Polkadot.js", true);
+        // The first extension disappears after discovery, before the user returns to it.
+        await inject(false);
+        await first.press("Enter");
+        const check = dialog.getByRole("button", { name: CONNECT_WALLET.checkWallets });
+        await expect(check).toBeFocused();
+        await inspect("Talisman", false);
+        const guidance = first.getByText(CONNECT_WALLET.unavailable, { exact: true });
+        await expect(guidance).toBeVisible();
+        const colours = await guidance.evaluate(el => {
+          const button = getComputedStyle(el.closest("button")!);
+          const panel = getComputedStyle(el.closest('[role="dialog"]')!);
+          return {
+            ink: getComputedStyle(el).color, opacity: button.opacity,
+            fill: button.backgroundColor === "rgba(0, 0, 0, 0)" ? panel.backgroundColor : button.backgroundColor,
+          };
+        });
+        expect.soft(colours.opacity, "keep the recovery instruction at full contrast").toBe("1");
+        expect.soft(contrast(colours.ink, colours.fill)).toBeGreaterThanOrEqual(4.5);
+        await check.press("Enter");
+        await expect(dialog.getByText(CONNECT_WALLET.someMissing)).toBeVisible();
+        await page.keyboard.press("Tab");
+        await expect(dialog.getByRole("button", { name: "SubWallet", exact: true })).toBeFocused();
+        await inject(true);
+        await check.press("Enter");
+        await expect(first).toBeFocused();
+        await expect(check).toHaveCount(0);
+        await checkFocus();
+        await inspect("Talisman", true);
+        await page.keyboard.press("Escape");
+        await expect(dialog).toHaveCount(0);
+        await expect(opener).toBeFocused();
+        await expect(page.locator("html")).not.toHaveAttribute("data-unexpected-wallet-request", "true");
+      });
+    }
+  }
+}
