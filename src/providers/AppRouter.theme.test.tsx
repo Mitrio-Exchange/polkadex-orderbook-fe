@@ -197,3 +197,34 @@ it("leaves ordinary testnet legal visits under the app's theme and providers", (
   expect(reads).not.toHaveBeenCalledWith(theme);
   expect(document.documentElement.dataset.theme).toBe("light");
 });
+
+it("matches encoded Legal links like the router and checks the current preference for the next document", async () => {
+  vi.stubEnv("VITE_NETWORK", "mainnet");
+  history.replaceState(null, "", "/%74ERMS/?source=help");
+  document.documentElement.dataset.theme = "dark";
+  localStorage.setItem(theme, "light");
+  const Live = vi.fn(() => null);
+  render(<AppRouter mode="production"><Live /></AppRouter>);
+  expect(await screen.findByRole("heading", { name: LEGAL_DOCS.terms.title, level: 1 })).toBeVisible();
+  expect(document.documentElement.dataset.theme).toBe("light");
+  // A reader can change their preference in another tab while this one stays open.
+  localStorage.setItem(theme, "dark");
+  fireEvent.click(screen.getByRole("link", { name: LEGAL_DOCS.privacy.title }));
+  expect(await screen.findByRole("heading", { name: LEGAL_DOCS.privacy.title, level: 1 })).toBeVisible();
+  expect(document.documentElement.dataset.theme).toBe("dark");
+  expect(Live).not.toHaveBeenCalled();
+});
+
+it("does not treat a child of a legal path as a standalone document", () => {
+  vi.stubEnv("VITE_NETWORK", "mainnet");
+  history.replaceState(null, "", "/nested/#/terms/extra");
+  document.documentElement.dataset.theme = "dark";
+  localStorage.setItem(theme, "light");
+  const reads = vi.spyOn(Storage.prototype, "getItem");
+  const Live = vi.fn(() => null);
+  render(<AppRouter mode="ipfs"><Live /></AppRouter>);
+  expect(screen.getByRole("heading", { name: LEGAL_COPY.accessTitle })).toBeVisible();
+  expect(reads).not.toHaveBeenCalledWith(theme);
+  expect(document.documentElement.dataset.theme).toBe("dark");
+  expect(Live).not.toHaveBeenCalled();
+});
