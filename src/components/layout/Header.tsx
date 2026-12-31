@@ -36,6 +36,7 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
   };
   const connected = useIsConnected();
   const actions = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState({ up: false, down: false });
 
   // A wrapped sticky header can leave less than one row below the wallet.
   // Move the same disclosure above the opener when that side has more room.
@@ -43,6 +44,12 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
     const opener = walletButton.current;
     const panel = actions.current;
     if (!menu || !opener || !panel) return;
+    const updateCues = () => {
+      // scrollTop can be fractional while both heights are rounded.
+      const up = panel.scrollTop > 1;
+      const down = panel.scrollHeight - panel.clientHeight - panel.scrollTop > 1;
+      setMore(prev => prev.up === up && prev.down === down ? prev : { up, down });
+    };
     const place = () => {
       const box = opener.getBoundingClientRect();
       const below = window.innerHeight - box.bottom - 8;
@@ -59,13 +66,16 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
         if (row.bottom > bounds.bottom) panel.scrollTop += Math.ceil(row.bottom - bounds.bottom);
         else if (row.top < bounds.top) panel.scrollTop -= Math.ceil(bounds.top - row.top);
       }
+      updateCues();
     };
     place();
+    panel.addEventListener("scroll", updateCues);
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
     observer?.observe(opener.closest("header")!);
     observer?.observe(panel);
     window.addEventListener("resize", place);
     return () => {
+      panel.removeEventListener("scroll", updateCues);
       observer?.disconnect();
       window.removeEventListener("resize", place);
     };
@@ -161,6 +171,7 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
                     to Funds, which the bar already links. Help and Status do
                     not exist yet; Legal is in the mobile drawer and Settings.
                   */}
+                  {more.up && <WalletScrollCue direction="up" />}
                   <MenuItem icon={<RiShieldKeyholeLine />} label={SHELL.thisDevice} onClick={() => { setMenu(false); navigate(WALLET.accounts); }} />
                   <MenuItem icon={<RiSettings3Line />} label={SHELL.settings} onClick={() => { setMenu(false); onOpenSettings(); }} />
                   <div className="border-t border-border" />
@@ -169,6 +180,7 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
                     label={SHELL.disconnect}
                     onClick={() => { setMenu(false); onLogout?.(); navigate("/"); }}
                   />
+                  {more.down && <WalletScrollCue direction="down" />}
                 </div>
               </>
             )}
@@ -183,6 +195,18 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
         </button>
       </div>
     </header>
+  );
+}
+
+// Keep the indicator out of the row height and intercept presses over the underlying action.
+function WalletScrollCue({ direction }: { direction: "up" | "down" }) {
+  const up = direction === "up";
+  return (
+    <div aria-hidden="true" className={cn("sticky z-10 h-0", up ? "top-0" : "bottom-0")}
+      onMouseDown={event => event.preventDefault()}>
+      <RiArrowDownSLine data-wallet-more={direction}
+        className={cn("absolute right-[12px] size-[24px] text-text", up ? "top-[6px] rotate-180" : "bottom-[6px]")} />
+    </div>
   );
 }
 
