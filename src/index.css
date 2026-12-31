@@ -871,8 +871,10 @@ body:has([data-notice-host][data-advanced]) [data-history-panel]:has(> .py-14) {
   body:has([data-notice-host][data-advanced]) .advanced-history > button {
     padding-block: 2px;
   }
-  .waiting-status {
-    margin-bottom: max(2rem, var(--chart-notice-space, 0px));
+  /* Leave room for two 75px cards, the 6px gap and 8px clearance
+     from the first notice. Growing this gap during retry moves the book. */
+  body:has([data-notice-host][data-advanced]) .waiting-status {
+    margin-bottom: max(2rem, 164px, var(--chart-notice-space, 0px));
   }
 }
 
