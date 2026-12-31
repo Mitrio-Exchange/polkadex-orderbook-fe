@@ -2591,6 +2591,24 @@ test.describe("Advanced duration guidance under a market notice", () => {
       await expect(post).toBeFocused();
       await page.keyboard.press("Space");
       await read(post, ORDER_OPTIONS.postOnlyHelp);
+      const checkAmount = async (option: string) => {
+        const label = form.getByText(TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit"), { exact: true });
+        await expect(amount).toHaveValue("8");
+        for (const field of [label, amount]) {
+          const overlaps = await field.evaluate(el => {
+            const rect = el.getBoundingClientRect();
+            const cards = document.querySelectorAll('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+            return Array.from(cards).flatMap(card => {
+              const box = card.getBoundingClientRect();
+              const top = Math.max(rect.top, box.top);
+              const bottom = Math.min(rect.bottom, box.bottom);
+              return top < bottom && rect.left < box.right && rect.right > box.left ? [[top, bottom]] : [];
+            });
+          });
+          expect.soft(overlaps, field.toString() + " stays clear while reading " + option).toEqual([]);
+        }
+      };
+      await checkAmount(ORDER_OPTIONS.postOnly);
       const instruction = (await form.getByText(ORDER_OPTIONS.postOnlyHelp, { exact: true }).boundingBox())!;
       for (const item of await notices.all()) {
         const box = (await item.boundingBox())!;
@@ -2601,6 +2619,7 @@ test.describe("Advanced duration guidance under a market notice", () => {
       await expiry.selectOption("1h");
       await expiry.focus();
       await read(expiry, ORDER_OPTIONS.expiresHelp);
+      await checkAmount(ORDER_OPTIONS.expires);
       const target = (await close.boundingBox())!;
       const nav = await page.locator("nav.sticky").boundingBox();
       const last = (await notices.last().boundingBox())!;
