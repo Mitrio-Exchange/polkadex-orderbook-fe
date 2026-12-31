@@ -960,7 +960,9 @@ button.history-csv {
   fieldset:has([data-order-help="expiry"]) > [data-order-amount] {
     margin-bottom: var(--duration-notice-space, 0px);
   }
-  [data-order-amount]:has([data-order-help="amount"]) {
+  /* An amount explanation also needs the gap at standard text, where
+     the duration can fit on two lines and reserve no space. */
+  fieldset > [data-order-amount]:has([data-order-help="amount"]) {
     margin-bottom: var(--sizing-notice-space, 0px);
   }
 }
