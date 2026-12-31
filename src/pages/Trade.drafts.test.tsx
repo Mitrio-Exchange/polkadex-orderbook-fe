@@ -984,7 +984,8 @@ describe("Advanced order form essentials", () => {
     expect(state.place).not.toHaveBeenCalled();
     await userEvent.click(review.getByRole("button", { name: O.place }));
     expect(state.place).toHaveBeenCalledTimes(1);
-    expect(state.place).toHaveBeenCalledWith(expect.objectContaining({ price: raw, amount: "12.3" }));
+    // Review already canonicalises leading zeros. The readout above keeps the unsent input intact.
+    expect(state.place).toHaveBeenCalledWith(expect.objectContaining({ price: "0.8000", amount: "12.3" }));
   });
 
   it("shows the complete unsent amount and unit when a keyboard share overflows the field", async () => {
