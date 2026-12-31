@@ -19,6 +19,8 @@ export const MOVE_FUNDS = {
   toWallet: TERMS.sendToWallet,
   /** The button. Both directions open the wallet (docs/UX.md 3.2, 3.3). */
   confirm: TERMS.confirmInWallet,
+  from: "From",
+  to: "To",
   inWallet: TERMS.inWallet,
   ready: TERMS.readyToTrade,
   coin: "Coin",

@@ -14,7 +14,7 @@ import { useFunds, useDeposit, useWithdraw, useTransactionFee } from "@orderbook
 import { useNativeApi } from "@orderbook/core/providers/public/nativeApi";
 import { existentialDepositText } from "@orderbook/core/utils/orderbookService/venue/chain";
 import { useConnectWalletProvider } from "@orderbook/core/providers/user/connectWalletProvider";
-import { RiArrowLeftRightLine, RiInformationLine } from "@remixicon/react";
+import { RiInformationLine } from "@remixicon/react";
 import { toast } from "sonner";
 
 import { Card, Button, Input, Field, Segmented, Spinner } from "@/ui";
@@ -434,11 +434,16 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
       {sendToWallet ? <div className="text-sm">
         <span>{S.destination}</span>
         <span className="block break-all font-mono">{mainAddress}</span>
-      </div> : <div className="flex items-center justify-center gap-3 text-sm">
-        <span className="font-semibold">{copy.from}</span>
-        <RiArrowLeftRightLine className="w-4 h-4 text-muted" />
-        <span className="font-semibold">{copy.to}</span>
-      </div>}
+      </div> : <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <dt className="text-muted">{M.from}</dt>
+          <dd className="font-semibold">{copy.from}</dd>
+        </div>
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <dt className="text-muted">{M.to}</dt>
+          <dd className="font-semibold">{copy.to}</dd>
+        </div>
+      </dl>}
 
       <Field label={M.coin}>
         {/* Size the native picker to its full, wrapping value, including the ID for a shared ticker. */}
