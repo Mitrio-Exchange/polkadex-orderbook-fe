@@ -3368,3 +3368,119 @@ for (const theme of ["light", "dark"]) {
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 }
+
+for (const theme of ["light", "dark"]) {
+  for (const [width, size] of [[320, 100], [320, 200], [767, 200], [768, 100], [769, 200], [1280, 100], [1280, 200]]) {
+    test(`Advanced Waiting trades prompt when scrolling in ${theme} at ${width}px and ${size}%`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+      await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+      await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+      const prompt = main.getByText(LIST_STATE.disconnected, { exact: true });
+      const notice = page.locator('[data-sonner-toast][data-front="true"][data-removed="false"]').first();
+      const close = notice.locator("[data-close-button]");
+      await expect(close).toBeVisible();
+      await expect(prompt).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      // Read the prompt just below the header, where notices normally appear.
+      const hidden = await prompt.evaluate(async el => {
+        const header = document.querySelector("header")!;
+        const top = getComputedStyle(header).position === "sticky" ? header.getBoundingClientRect().bottom : 0;
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        window.scrollBy(0, range.getBoundingClientRect().top - top - 24);
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+        return Array.from(range.getClientRects()).filter(r =>
+          [r.left + 1, r.left + r.width / 2, r.right - 1].some(x =>
+            !el.contains(document.elementFromPoint(x, r.top + r.height / 2)))).length;
+      });
+      await expect(close).toBeVisible();
+      expect.soft(hidden, "all lines of the wallet prompt are readable").toBe(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await close.click();
+      await expect(notice).toHaveCount(0);
+      await expect(prompt).toBeVisible();
+      await expect(main.getByText(HISTORY.noWaiting)).toHaveCount(0);
+      await expect(main.getByRole("button", { name: TERMINAL.waitingTrades })).toHaveAttribute("aria-pressed", "true");
+    });
+  }
+}
+
+{
+  const theme = "light";
+  test(`Advanced Waiting trades prompt beside two notices at 768px in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 720 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+    await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+    await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    const notice = page.locator('[data-sonner-toast][data-front="true"][data-removed="false"]').first();
+    const close = notice.locator("[data-close-button]");
+    await expect(close).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const prompt = main.getByText(LIST_STATE.disconnected, { exact: true });
+    await expect(prompt).toBeVisible();
+    await main.getByRole("button", { name: SIMPLE_TRADE.sell, exact: true }).press("Enter");
+    const form = main.getByRole("group", { name: TERMINAL.sellForm, exact: true });
+    const price = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+    const amount = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+    await price.fill("3.00");
+    await amount.fill("8");
+    const grouping = main.getByRole("combobox", { name: TERMINAL.grouping });
+    await grouping.selectOption("100");
+    await expect(main.getByText(TERMINAL.deepError)).toBeVisible();
+    await grouping.press("Tab");
+    const retry = main.getByRole("button", { name: SHELL.tryAgain, exact: true });
+    await expect(retry).toBeFocused();
+
+    const covered = () => prompt.evaluate(async el => {
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return Array.from(range.getClientRects()).flatMap(rect => {
+        const y = rect.top + rect.height / 2;
+        return [rect.left + 1, rect.left + rect.width / 2, rect.right - 1].flatMap(x => {
+          const hit = document.elementFromPoint(x, y);
+          return el.contains(hit) ? [] : [[x, y, hit?.closest("[data-sonner-toast]") ? "notice" : hit?.tagName]];
+        });
+      });
+    });
+    await close.hover();
+    const stack = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+    await expect(stack.filter({ hasText: MARKET_SWITCH.failed })).toBeVisible({ timeout: 15000 });
+    await expect(stack).toHaveCount(2);
+    await close.hover();
+    await expect(stack.first()).toHaveAttribute("data-expanded", "true");
+    expect.soft(await covered(), "read the prompt beside two messages").toEqual([]);
+    const before = (await close.boundingBox())!;
+    await page.mouse.down();
+    await page.evaluate(() => window.dispatchEvent(new Event("resize")));
+    const held = (await close.boundingBox())!;
+    expect(held.x).toBeCloseTo(before.x, 0);
+    expect(held.y).toBeCloseTo(before.y, 0);
+    await page.mouse.up();
+    await expect(stack).toHaveCount(1);
+    expect.soft(await covered(), "read the prompt after one dismissal").toEqual([]);
+    await close.click();
+    await expect(notice).toHaveCount(0);
+    expect.soft(await covered(), "read the full wallet prompt after dismissal").toEqual([]);
+    await grouping.selectOption("1");
+    await expect(main.getByText(TERMINAL.deepError)).toHaveCount(0);
+    await expect(prompt).toBeVisible();
+    await expect(main.getByText(HISTORY.noWaiting)).toHaveCount(0);
+    await expect(price).toHaveValue("3.00");
+    await expect(amount).toHaveValue("8");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+}
