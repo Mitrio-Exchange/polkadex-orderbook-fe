@@ -113,7 +113,7 @@ for (const theme of ["light", "dark"]) {
       await expect(input).toHaveAccessibleDescription(new RegExp(M.inWallet + ": - UNIT"));
       await expect(main.getByRole("button", { name: M.max })).toBeDisabled();
       await coin.focus();
-      await page.keyboard.press("ArrowUp");
+      await page.keyboard.press("l");
       await expect(coin).toHaveValue("native");
       await checkAvailable(input, FUNDS.unlocked, "LONGASSETIDENTIFIER");
       await expect(main.getByRole("button", { name: M.confirm })).toBeDisabled();
