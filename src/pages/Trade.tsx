@@ -21,6 +21,7 @@ import { useProfile } from "@orderbook/core/providers/user/profile";
 import { Card, Segmented, Button, Input, Tabs, Spinner, cn } from "@/ui";
 import { numberText } from "@orderbook/core/utils/orderbookService/venue/units";
 import { ListState } from "@/components/common/ListState";
+import { resolveListState } from "@/lib/lists/listState";
 import { CancelOrderButton } from "@/components/trading/CancelOrderButton";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { marketReadiness, marketUnavailableMessage } from "@/lib/trading/marketState";
@@ -1048,6 +1049,7 @@ function OrdersPanel({ market }: { market: any }) {
   // and useOpenOrders reports itself as loading forever in that case.
   const connected = useIsConnected();
   const { openOrders, isLoading, isError } = useOpenOrders(undefined, true);
+  const read = { isConnected: connected, isLoading, isError, count: openOrders?.length ?? 0 };
   const rows = connected && !isError && !isLoading ? openOrders ?? [] : [];
   // Bulk cancel uses the venue's account index. Individual eligibility does not determine its scope.
   const count = connected && !isLoading && !isError && rows.every(row => !!row.status)
@@ -1074,7 +1076,7 @@ function OrdersPanel({ market }: { market: any }) {
           <AllMarketsCancel count={count} />
         </>}
       </div>
-      <div className="flex-1 overflow-auto">
+      <div data-waiting-state={tab === "open" ? resolveListState(read) : undefined} className="flex-1 overflow-auto">
         {tab === "open" && (
           <>
             {/*
@@ -1087,12 +1089,9 @@ function OrdersPanel({ market }: { market: any }) {
               // Without this the panel spins forever for a signed-out visitor:
               // useOpenOrders returns `isLoading: !shouldFetchOpenOrders || ...`,
               // so no account means permanently loading.
-              isConnected={connected}
-              isLoading={isLoading}
-              isError={isError}
-              count={(openOrders || []).length}
+              {...read}
               emptyText={HISTORY.noWaiting}
-              className="text-center text-sm py-8"
+              className="waiting-status text-center text-sm my-8 [overflow-wrap:anywhere]"
             />
             <div role="table" aria-label={TERMINAL.waitingTrades} className="waiting-table">
               <div role="row" className="waiting-head grid gap-2 px-3 py-2 text-xs text-muted">
