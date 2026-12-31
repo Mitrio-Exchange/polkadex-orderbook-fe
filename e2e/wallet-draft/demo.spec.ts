@@ -351,3 +351,65 @@ for (const width of [320, 768, 1280]) {
     }
   });
 }
+
+for (const theme of ["light", "dark"]) {
+  test(`Demo task choices keep review and cancellation readable on a short phone in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.goto("/demo");
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    const amount = page.getByRole("textbox", { name: "Amount in USDT" });
+    await expect(amount).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const check = async (control: Locator, name: string) => {
+      await expect(control).toBeFocused();
+      const layout = await control.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        const header = document.querySelector("header")!.getBoundingClientRect();
+        const range = document.createRange();
+        const split = [];
+        for (const m of el.textContent!.matchAll(/\S+/g)) {
+          range.setStart(el.firstChild!, m.index!);
+          range.setEnd(el.firstChild!, m.index! + m[0].length);
+          if (range.getClientRects().length > 1) split.push(m[0]);
+        }
+        return { split, fits: r.top >= header.bottom + 4 && r.bottom <= innerHeight - 4 &&
+          r.left >= 4 && r.right <= innerWidth - 4 && el.scrollWidth <= el.clientWidth + 1 };
+      });
+      expect.soft(layout.split, name).toEqual([]);
+      expect.soft(layout.fits, name).toBe(true);
+    };
+    for (const transfer of [true, false]) {
+      const task = transfer ? "Add funds" : "Buy";
+      const confirm = transfer ? "Use demo wallet" : "Place practice trade";
+      await button(task).press("Enter");
+      await amount.fill("12.34");
+      for (const size of [200, 400]) {
+        await page.evaluate(percent => document.documentElement.style.setProperty("font-size", percent + "%", "important"), size);
+        await amount.focus();
+        await page.keyboard.press("Tab");
+        await page.keyboard.press("Tab");
+        await check(button("Review"), "Review");
+        await page.keyboard.press("Enter");
+        await check(page.getByRole("heading", { name: "Check the amounts" }), "review heading");
+        await page.keyboard.press("Tab");
+        await check(button(confirm), confirm);
+        await page.keyboard.press("Tab");
+        await check(button("Back"), "Back");
+        await page.keyboard.press("Enter");
+        await check(amount, "amount after Back");
+        await expect(amount).toHaveValue("12.34");
+        await expect(button(task)).toHaveAttribute("aria-pressed", "true");
+      }
+      if (transfer) {
+        await button("Review").press("Enter");
+        await button(confirm).press("Enter");
+        await expect(page.getByRole("status")).toContainText("12.34 USDT");
+      }
+    }
+    await expect(page.getByRole("row", { name: /^USDT/ }).getByRole("cell")).toHaveText(["12.34", "0", "87.66", "100"]);
+  });
+}
