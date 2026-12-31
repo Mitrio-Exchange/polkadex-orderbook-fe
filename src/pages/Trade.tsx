@@ -1057,7 +1057,7 @@ function OrdersPanel({ market }: { market: any }) {
   const cancellable = rows.map(o => ({ orderId: o.orderId, market: marketId(o.market), status: o.status }));
   return (
     <Card className="flex flex-col min-h-[160px]">
-      <div className="px-[min(0.75rem,16px)] py-2 border-b border-border flex flex-wrap items-center justify-between gap-3">
+      <div className="advanced-history-head px-[min(0.75rem,16px)] py-2 border-b border-border flex flex-wrap items-center justify-between gap-3">
         <div role="group" aria-label={HISTORY.lists} className="min-w-0 max-w-full">
           <Tabs
             className="advanced-choices advanced-history"
@@ -1076,7 +1076,11 @@ function OrdersPanel({ market }: { market: any }) {
           <AllMarketsCancel count={count} />
         </>}
       </div>
-      <div data-waiting-state={tab === "open" ? resolveListState(read) : undefined} className="flex-1 overflow-auto">
+      <div
+        data-waiting-state={tab === "open" ? resolveListState(read) : undefined}
+        data-history-panel={tab === "open" ? undefined : tab}
+        className="flex-1 overflow-auto"
+      >
         {tab === "open" && (
           <>
             {/*
@@ -1133,7 +1137,7 @@ function OrdersPanel({ market }: { market: any }) {
           <p className="px-3 py-2 text-xs text-muted">{TERMINAL.coverage}</p>
           {tab === "orders" ? <OrderHistory /> : <TradeHistory />}
         </>}
-        {tab === "balances" && (connected ? <WalletOverview /> : <p>{FUNDS.connect}</p>)}
+        {tab === "balances" && (connected ? <WalletOverview /> : <p className="px-[8px] py-1 [overflow-wrap:anywhere]">{FUNDS.connect}</p>)}
         </Suspense>
       </div>
     </Card>

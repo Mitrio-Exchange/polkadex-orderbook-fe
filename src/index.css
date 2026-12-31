@@ -823,6 +823,61 @@ button.history-csv {
   }
 }
 
+/* Keep recent-history guidance and the read result together while the
+   notices are visible. Use the list's spare padding for the messages. */
+body:has([data-notice-host][data-advanced]) [data-history-panel]:has(> .py-14) {
+  > .py-14 {
+    padding-block: 4px;
+  }
+  > p:first-child {
+    padding: 4px 6px;
+  }
+}
+@media (max-width: 600px) and (height < 710px) {
+  body:has([data-notice-host][data-advanced]) {
+    /* Keep the four rows at their touch minimum. The remaining height
+       fits three lines of coverage, two lines of status and both cards. */
+    .advanced-history-head {
+      padding-bottom: 4px;
+    }
+    .advanced-history {
+      row-gap: 4px;
+    }
+    .advanced-history > button {
+      line-height: 1.2;
+    }
+    .waiting-status {
+      margin-top: 1rem;
+    }
+    [data-history-panel] > p:only-child {
+      line-height: 1.25;
+    }
+    [data-history-panel]:has(> .py-14) > :is(p:first-child, .py-14) {
+      padding: 2px 4px;
+      line-height: 1.2;
+    }
+  }
+}
+/* On narrow screens leave a strip before the book so the expanded stack
+   fits below the selected panel, including the Funds prompt. */
+@media (max-width: 1023px) {
+  [data-history-panel] {
+    margin-bottom: var(--chart-notice-space, 0px);
+  }
+}
+@media (max-width: 600px) {
+  /* At double text the four wrapped rows still need to leave room for
+     both messages and the panel status. Keep the 44px minimum. */
+  body:has([data-notice-host][data-advanced]) .advanced-history > button {
+    padding-block: 2px;
+  }
+  /* Leave room for two 75px cards, the 6px gap and 8px clearance
+     from the first notice. Growing this gap during retry moves the book. */
+  body:has([data-notice-host][data-advanced]) :is(.waiting-status, [data-history-panel]) {
+    margin-bottom: max(2rem, 164px, var(--chart-notice-space, 0px));
+  }
+}
+
 /* Between the phone toaster and the wide terminal, the order book sits
    below Waiting trades and the notice stays on the right. */
 @media (600px < width < 1024px) {
