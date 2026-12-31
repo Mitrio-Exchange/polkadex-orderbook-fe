@@ -3,7 +3,7 @@ export const CHART_COPY = {
   closes: "Candle closes",
   start: "Start (UTC)",
   unconfigured: "We cannot show price history here.",
-  unsupported: "We cannot show price history for this market.",
+  unsupported: "Price history cannot be shown for this market.",
   loading: "Loading price history...",
   empty: "No prices were reported for this period. Try a longer interval.",
   emptyDaily: "No prices were reported for this period. Try another market.",

@@ -18,7 +18,7 @@ export const MARKET_SWITCH = {
   removeFavourite: (pair: string) => `Remove ${pair} from favourites`,
   noMatch: "No markets match.",
   loading: "Finding more markets...",
-  failed: `We could not load the list of ${inSentence(TERMS.markets)}.`,
+  failed: "Market list did not load.",
   retry: "Retry market list",
   retryHint: "Check your connection and retry the list.",
   browse: `Browse ${inSentence(TERMS.markets)}`,
