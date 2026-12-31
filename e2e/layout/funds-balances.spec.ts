@@ -1,4 +1,6 @@
 import { expect, test, type Locator } from "@playwright/test";
+import { TERMS } from "../../src/copy/terms";
+import { UNKNOWN_FIGURE } from "../../src/lib/trading/tickerDisplay";
 import { FUNDS } from "../../src/copy/funds";
 
 test.use({ hasTouch: true });
@@ -104,3 +106,44 @@ for (const theme of ["light", "dark"]) {
     });
   }
 }
+
+test("Funds balance groups also fit inside Advanced with pending transfers and a long symbol", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/e2e/layout/index.html?advancedWaiting&connected&fundsTab&text=200");
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: TERMS.advanced, exact: true }).tap();
+  await main.getByRole("button", { name: TERMS.funds, exact: true }).tap();
+  const rows = main.getByRole("list", { name: FUNDS.coins }).getByRole("listitem");
+  await expect(rows).toHaveCount(2, { timeout: 1800 });
+  await page.evaluate(() => document.fonts.ready);
+  const amount = "9007199254740993.00000000000000001";
+  await checkBalance(rows.first().locator("strong"), amount + " UNIT");
+  const ticker = "LONGASSETIDENTIFIER";
+  const other = rows.last();
+  await expect(other.locator("strong")).toHaveText(amount + " " + ticker);
+  await expect(other.getByText(FUNDS.toExchange(amount, ticker))).toBeVisible();
+  await expect(other.getByText(FUNDS.toWalletUnknown)).toBeVisible();
+  for (const row of await rows.all()) {
+    expect.soft(await row.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "no sideways row scrolling").toBe(true);
+    expect.soft(await row.evaluate(el => Array.from(el.querySelectorAll("strong, dd, p")).every(field => {
+      const range = document.createRange();
+      range.selectNodeContents(field);
+      const box = el.getBoundingClientRect();
+      return Array.from(range.getClientRects()).every(line => line.left >= box.left - 1 && line.right <= box.right + 1);
+    })), "all figures inside row").toBe(true);
+  }
+});
+
+test("Funds balance groups recover from old or missing values without exposing cached digits", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  const rows = page.getByRole("list", { name: FUNDS.coins }).getByRole("listitem");
+  for (const [state, message] of [["loading", FUNDS.checking], ["failed", FUNDS.notRefreshed], ["stale", FUNDS.stale]]) {
+    await page.goto("/e2e/layout/index.html?connected&funds=" + state + "&text=200");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first()).toContainText(message, { timeout: 1000 });
+    await expect(rows.first()).not.toContainText("900719");
+    await expect(rows.first().locator("strong")).toHaveText(UNKNOWN_FIGURE);
+  }
+  await page.goto("/e2e/layout/index.html?connected&funds&text=200");
+  await checkBalance(rows.first().locator("strong"), "9007199254740993.00000000000000001 UNIT");
+});
