@@ -3813,9 +3813,10 @@ for (const [side, theme, width, size, count, height = 720] of [
 
 test.describe("Advanced history during notices", () => {
   test.use({ reducedMotion: "reduce" });
-  for (const width of [320, 768, 1280]) for (const size of [100, 200]) for (const theme of ["light", "dark"]) {
-    test(`${width}px at ${size}% in ${theme}`, async ({ page }) => {
-      await page.setViewportSize({ width, height: width === 1280 ? 800 : 720 });
+  for (const width of [320, 768, 1280]) for (const size of [100, 200]) for (const theme of ["light", "dark"])
+  for (const height of width === 1280 ? [800] : width === 320 && size === 200 ? [720, 640] : [720]) {
+    test(`${width}px at ${size}% in ${theme} at ${height}px high`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
       await page.route("https://**/*", route => route.abort());
       await page.routeWebSocket("wss://**/*", socket => socket.close());
       await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
@@ -3851,9 +3852,18 @@ test.describe("Advanced history during notices", () => {
         });
         await expect(tabs[selected]).toHaveAttribute("aria-pressed", "true");
         await expect(tabs[selected]).toHaveCSS("text-decoration-line", "underline");
+        if (selected === 3) {
+          const inset = await status.evaluate(el => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return range.getBoundingClientRect().left - el.getBoundingClientRect().left;
+          });
+          expect.soft(inset, "space between Funds guidance and the card border").toBeGreaterThanOrEqual(8);
+        }
         for (const target of [...tabs, ...await notices.locator("[data-close-button]").all()]) {
           const clear = await target.evaluate(el => {
             const r = el.getBoundingClientRect();
+            if (r.height < 44 || r.width < 44) return false;
             // Sample the perimeter inside the rounded tabs and circular Close.
             const middle = r.top + r.height / 2;
             const radius = Math.min(r.height / 2, r.width / 2, parseFloat(getComputedStyle(el).borderTopLeftRadius));
