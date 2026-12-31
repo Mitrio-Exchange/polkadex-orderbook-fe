@@ -555,7 +555,7 @@ for (const [width, height] of [[320, 360], [375, 540]]) {
 
 for (const theme of ["light", "dark"]) {
   for (const [width, height, size] of [
-    [320, 360, 400], [375, 540, 400], [768, 492, 400],
+    [320, 240, 400], [320, 280, 400], [320, 360, 400], [375, 280, 400], [375, 540, 400], [768, 492, 400],
     [1280, 320, 400], [1280, 720, 100], [1280, 720, 200], [1280, 720, 400],
   ]) {
     test(`Wallet disclosure indicates hidden actions in ${theme} at ${width}x${height}px and ${size}%`, async ({ page }) => {
@@ -581,6 +581,13 @@ for (const theme of ["light", "dark"]) {
             const cue = el.querySelector<HTMLElement>(`[data-wallet-more="${direction}"]`);
             if (!cue || !cue.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
             const r = cue.getBoundingClientRect();
+            for (const button of buttons) {
+              const range = document.createRange();
+              range.selectNodeContents(button);
+              for (const label of range.getClientRects()) {
+                if (r.left < label.right && r.right > label.left && r.top < label.bottom && r.bottom > label.top) return false;
+              }
+            }
             return r.width >= 12 && r.height >= 12 && r.left >= box.left && r.right <= box.right &&
               r.top >= box.top && r.bottom <= box.bottom;
           };
