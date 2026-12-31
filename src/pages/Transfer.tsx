@@ -39,7 +39,7 @@ export function Transfer() {
   const [params] = useSearchParams();
   const adding = !sendToWallet && parseDirection(params.get("direction")) === "to-trading";
   return (
-    <Page className="max-w-lg">
+    <Page className="max-w-lg max-sm:!px-[12px]">
       <PageTitle title={adding ? M.addTitle : M.sendTitle} subtitle={adding ? M.addSubtitle : M.sendSubtitle} />
       <ConnectGate label={sendToWallet ? SEND_TO_WALLET.connect : M.connect}>
         <ErrorBoundary label={P.title} key={`${location.key}:${JSON.stringify(context)}:${mainAddress}`}>

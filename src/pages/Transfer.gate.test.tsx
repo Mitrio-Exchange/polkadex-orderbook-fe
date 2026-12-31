@@ -191,6 +191,20 @@ describe("transfer", () => {
     expect(await screen.findByRole("alert")).toBeTruthy();
   });
 
+  it("caps the Send to wallet gutters to leave space for the actions at high zoom", () => {
+    render("/wallet/send");
+    const transfer = screen.getByRole("heading", { name: M.sendTitle }).closest(".max-w-lg");
+    expect(transfer).toHaveClass("max-sm:!px-[12px]");
+  });
+
+  it.each(["to-trading", "to-funding"])("reserves space for the full confirmation label in %s", direction => {
+    render("/wallet/transfer?direction=" + direction);
+    const confirm = screen.getByRole("button", { name: M.confirm });
+    expect(confirm).toHaveTextContent(M.confirm);
+    expect(confirm).toBeDisabled();
+    expect(confirm).toHaveClass("min-h-[44px]", "max-sm:!px-[8px]");
+  });
+
   it("keeps confirmation distinct from the selected direction", () => {
     render("/wallet/transfer?direction=to-trading");
     const selected = screen.getByRole("button", { name: M.toTrading, pressed: true });

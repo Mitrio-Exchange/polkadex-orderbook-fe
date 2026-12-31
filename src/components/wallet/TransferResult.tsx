@@ -57,7 +57,8 @@ function ReferenceCopy({ hash }: { hash: string }) {
   return <div className="flex flex-col items-start gap-2 text-xs">
     <p>{T.reference}</p>
     <code id={id} className="select-all break-all max-w-full">{hash}</code>
-    <Button type="button" variant="secondary" className="min-h-[44px] max-w-full"
+    <Button type="button" variant="secondary"
+      className="max-w-full trade-focus min-h-[44px] max-sm:!px-[8px] scroll-mt-[5px] scroll-mb-[calc(40dvh+5px)] md:scroll-mb-[5px] md:scroll-mt-[min(40dvh,calc(6rem+5px))]"
       aria-busy={busy} aria-disabled={busy} onClick={copyReference}
       aria-describedby={state === "failed" ? `${id} ${id}-error` : id}>
       {T.copy}
@@ -77,7 +78,7 @@ export function TransferResult({ result, outcomeRef, back, scope, title = T.titl
   const hash = "hash" in outcome ? outcome.hash : undefined;
   const message = outcome.state === "finalized" ? T.finalized : outcome.state === "requested" ? T.requested
     : outcome.state === "failed" ? outcome.why ? T.why[outcome.why] : T.failed : outcome.state === "refused" ? outcome.closed ? T.sendsClosed : T.refused : T.unknown;
-  return <Card className="p-5 flex flex-col gap-4 [overflow-wrap:anywhere]" aria-label={title}>
+  return <Card className="p-5 max-sm:!px-[12px] flex flex-col gap-4 [overflow-wrap:anywhere]" aria-label={title}>
     <h2 className="text-lg font-bold">{title}</h2>
     <p>{T.summary(amountText(result.amount, 38), result.ticker)}</p>
     <p ref={outcomeRef} tabIndex={-1} role="status">{message}</p>
