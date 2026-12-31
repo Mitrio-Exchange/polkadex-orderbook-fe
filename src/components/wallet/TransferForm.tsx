@@ -357,7 +357,7 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
     tab={direction === "to-funding" ? HISTORY_TAB.withdrawals : HISTORY_TAB.deposits} />;
 
   return (
-    <Card className="p-5 flex flex-col gap-4 [overflow-wrap:anywhere]">
+    <Card className="p-5 max-sm:!px-[12px] flex flex-col gap-4 [overflow-wrap:anywhere]">
       {direction === "to-trading" && <DepositRecoveryFile recovery={recovery} disabled={busy} onReviewChange={setFileReview} />}
       {withdrawal && reset === "done" && !readFailed && <p role="status" className="text-sm">{S.resetDone}</p>}
       {showRetry && <div>
