@@ -3288,6 +3288,46 @@ test.describe("Active market while reading notices", () => {
           const words = await note.evaluate(renderedWords);
           expect.soft(words.filter(word => !word.clear), "market guidance covered at " + phase).toEqual([]);
           await expect(advanced).toHaveAttribute("aria-pressed", "true");
+          // On shorter screens the pair and note may need a page scroll.
+          // Keep notices open and check both the initial view and keyboard access.
+          for (const [width, height] of [[320, 640], [375, 720], [768, 720]]) {
+            await page.setViewportSize({ width, height });
+            await page.evaluate(() => window.scrollTo(0, 0));
+            await close.hover();
+            await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+            const context = width + "px at " + phase;
+            const covered = await market.evaluate(el => {
+              const row = el.parentElement!.parentElement!;
+              const box = row.getBoundingClientRect();
+              return Array.from(document.querySelectorAll('[data-sonner-toast][data-visible="true"][data-removed="false"]'))
+                .some(card => {
+                  const r = card.getBoundingClientRect();
+                  return box.top < r.bottom && box.bottom > r.top && box.left < r.right && box.right > r.left;
+                });
+            });
+            expect.soft(covered, "market under messages at " + context).toBe(false);
+            await market.focus();
+            await page.keyboard.press("Tab");
+            await expect(main.getByRole("button", { name: MARKET_SWITCH.find })).toBeFocused();
+            await page.keyboard.press("Shift+Tab");
+            await expect(market).toBeFocused();
+            await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+            expect.soft(await market.evaluate(el => {
+              const r = el.getBoundingClientRect();
+              return [r.left + 2, r.right - 2].every(x => [r.top + 2, r.bottom - 2].every(y =>
+                el.contains(document.elementFromPoint(x, y))));
+            }), "selector focus hidden at " + context).toBe(true);
+            if (width < 768) await note.evaluate(el => el.scrollIntoView({ block: "start" }));
+            await close.hover();
+            await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+            const guidance = await note.evaluate(renderedWords);
+            expect.soft(guidance.filter(word => !word.clear), "guidance hidden at " + context).toEqual([]);
+            await expect(market.locator("option")).toHaveCount(1);
+            await expect(market).toHaveValue("native-local:7");
+            await expect(advanced).toHaveAttribute("aria-pressed", "true");
+            expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+          }
+          await page.setViewportSize({ width: 1280, height: 720 });
         }
       }
       await close.click();
