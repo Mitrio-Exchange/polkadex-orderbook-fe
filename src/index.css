@@ -279,6 +279,12 @@ body {
   }
 }
 
+/* Keep the usual 20px side padding at 320px without letting enlarged
+   text squeeze the transfer direction into narrow columns. */
+[role="dialog"]:has(> .simple-funding) {
+  padding-inline: min(1.25rem, 6.25vw);
+}
+
 /* Give the result text the viewport as it grows. The sheet normally
    uses rem padding, which can consume half of a narrow screen. */
 [role="dialog"]:has(> .simple-result) {

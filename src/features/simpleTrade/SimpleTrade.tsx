@@ -458,7 +458,7 @@ export function SimpleTrade({ market, onAdvanced, onSetPrice, draft, setDraft, o
       </Card>
 
       {(funding || tracker.restored) && <Sheet open label={T.addFunds} onClose={fundingBusy ? undefined : closeFunding}>
-        <div className="flex flex-col gap-3 max-h-[75dvh] overflow-y-auto overscroll-contain [overflow-wrap:anywhere]">
+        <div className="simple-funding flex flex-col gap-3 max-h-[75dvh] overflow-y-auto overscroll-contain [overflow-wrap:anywhere]">
           <h2 className="text-xl font-bold">{T.addFunds}</h2>
           <ErrorBoundary label={T.addFunds}>
             <Suspense fallback={<Spinner className="w-5 h-5" />}>
