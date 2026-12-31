@@ -328,7 +328,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
             onClick={() => {
               if (ext.usable && !busy) void chooseExtension(ext);
             }}
-            className="flex items-center min-h-[44px] min-w-0 gap-[10px] p-[12px] border border-border rounded-xl enabled:hover:border-accent enabled:hover:bg-surface-2 transition text-left trade-focus disabled:opacity-50"
+            className="flex items-center min-h-[44px] min-w-0 gap-[10px] p-[12px] border border-border rounded-xl enabled:hover:border-accent enabled:hover:bg-surface-2 transition text-left trade-focus scroll-my-[8px] disabled:bg-surface-2 disabled:text-muted disabled:border-dashed"
           >
             <div aria-hidden="true" className="grid place-items-center w-[36px] h-[36px] shrink-0 rounded-lg bg-surface-2">
               <RiWallet3Line className="w-[20px] h-[20px] text-muted" />
