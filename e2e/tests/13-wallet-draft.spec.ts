@@ -3853,8 +3853,13 @@ test.describe("Advanced history during notices", () => {
         for (const target of [...tabs, ...await notices.locator("[data-close-button]").all()]) {
           const clear = await target.evaluate(el => {
             const r = el.getBoundingClientRect();
-            return [r.top + 2, r.top + r.height / 2, r.bottom - 2].every(y =>
-              [r.left + 5, r.left + r.width / 2, r.right - 5].every(x => el.contains(document.elementFromPoint(x, y))));
+            // Sample the perimeter inside the rounded tabs and circular Close.
+            const middle = r.top + r.height / 2;
+            const radius = Math.min(r.height / 2, r.width / 2, parseFloat(getComputedStyle(el).borderTopLeftRadius));
+            return [r.top + 2, middle, r.bottom - 2].every(y => {
+              const inset = y === middle ? 2 : Math.max(5, radius);
+              return [r.left + inset, r.left + r.width / 2, r.right - inset].every(x => el.contains(document.elementFromPoint(x, y)));
+            });
           });
           expect.soft(clear, (await target.innerText()) + " reachable with " + names[selected] + " and " + count).toBe(true);
         }
