@@ -2647,6 +2647,30 @@ test.describe("Advanced duration guidance under a market notice", () => {
           box.y + box.height <= instruction.y || box.y >= instruction.y + instruction.height,
         "all lines of Post only stay clear").toBe(true);
       }
+      // Scroll to the history choices under the sticky header while the
+      // draft is still unsent and the notice stack remains available.
+      if (width === 1280) {
+        const lists = main.getByRole("group", { name: HISTORY.lists });
+        await lists.evaluate(el => {
+          const edge = document.querySelector("header")!.getBoundingClientRect().bottom;
+          window.scrollBy(0, el.getBoundingClientRect().top - edge - 24);
+        });
+        await close.hover();
+        await expect(notices).toHaveCount(stacked ? 2 : 1);
+        if (stacked) await expect(notices.last()).toHaveAttribute("data-expanded", "true");
+        await page.evaluate(async () => {
+          await new Promise(requestAnimationFrame);
+          await new Promise(requestAnimationFrame);
+        });
+        await checkHistory();
+        for (const tab of await lists.getByRole("button").all()) {
+          expect.soft(await tab.evaluate(el => {
+            const r = el.getBoundingClientRect();
+            return [r.top + 1, r.top + r.height / 2, r.bottom - 1].every(y =>
+              el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+          }), (await tab.innerText()) + " reachable below the header").toBe(true);
+        }
+      }
       await expiry.selectOption("1h");
       await expiry.focus();
       await read(expiry, ORDER_OPTIONS.expiresHelp);
