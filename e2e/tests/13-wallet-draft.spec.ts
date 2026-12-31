@@ -3256,6 +3256,175 @@ for (const [width, theme] of [[320, "light"], [1280, "dark"]] as const) {
   });
 }
 
+async function checkWalletBeforeFocus(page: Page) {
+  const connect = page.getByRole("banner").getByRole("button", { name: TERMS.connectWallet });
+  await expect(connect).not.toBeFocused();
+  await page.evaluate(() => document.fonts.ready);
+  await expect.soft.poll(() => connect.evaluate(el => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const lines = Array.from(range.getClientRects()).filter(r => r.width && r.height);
+    return lines.length > 0 && lines.every(line =>
+      [line.left + 1, line.left + line.width / 2, line.right - 1].every(x =>
+        el.contains(document.elementFromPoint(x, line.top + line.height / 2))));
+  }), { message: "the entire Connect wallet label is readable before focus", timeout: 800 }).toBe(true);
+}
+
+test.describe("Connect wallet before focus during market notices", () => {
+  test.use({ hasTouch: true, reducedMotion: "reduce" });
+  for (const size of [100, 200, 400]) for (const theme of ["light", "dark"]) for (const stacked of [false, true]) {
+    test(`${theme} at ${size}% with ${stacked ? "two notices" : "one notice"}`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 640 });
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.addInitScript(value => {
+        localStorage.setItem("nova-theme", value);
+        Object.assign(window, { injectedWeb3: { talisman: { enable: async () => {
+          document.documentElement.dataset.unexpectedWalletRequest = "true";
+          throw new Error("Opening the chooser must not request accounts");
+        } } } });
+      }, theme);
+      await page.clock.install();
+      await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).tap();
+      const form = main.getByRole("group", { name: TERMINAL.buyForm, exact: true });
+      const amount = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+      await amount.fill("8");
+      const messages = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+      const dismiss = messages.first().locator("[data-close-button]");
+      await dismiss.hover();
+      if (stacked) {
+        for (let tick = 0; tick < 12 && await messages.count() === 1; tick++) await page.clock.runFor(1000);
+        await expect(messages.filter({ hasText: MARKET_SWITCH.failed })).toBeVisible();
+      }
+      await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+      const header = page.getByRole("banner");
+      const connect = header.getByRole("button", { name: TERMS.connectWallet });
+      const warning = page.getByRole("alert").filter({ hasText: SHELL.connectionLabels.unavailable });
+      const nav = page.locator("nav.sticky");
+      for (const height of [568, 640]) {
+        await page.setViewportSize({ width: 320, height });
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await dismiss.hover();
+        await expect(messages).toHaveCount(stacked ? 2 : 1);
+        if (stacked) await expect(messages.last()).toHaveAttribute("data-expanded", "true");
+        await checkWalletBeforeFocus(page);
+        await expect(warning).toBeInViewport();
+        expect.soft(await connect.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(13 * size / 100);
+        for (const target of [connect, header.getByRole("button", { name: SHELL.openMenu }), ...await messages.locator("[data-close-button]").all()]) {
+          const clear = await target.evaluate(el => {
+            const r = el.getBoundingClientRect();
+            return r.width >= 44 && r.height >= 44 && el.scrollWidth <= el.clientWidth + 1 &&
+              [r.top + 2, r.top + r.height / 2, r.bottom - 2].every(y =>
+                el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+          });
+          expect.soft(clear, target.toString() + " clear at " + height).toBe(true);
+        }
+        const end = (await messages.last().boundingBox())!;
+        expect.soft(end.y + end.height).toBeLessThanOrEqual((await nav.boundingBox())!.y);
+      }
+      if (theme === "light") await connect.tap();
+      else await connect.press("Enter");
+      const dialog = page.getByRole("dialog", { name: CONNECT_WALLET.title, exact: true });
+      await expect(dialog.locator('[data-extension="talisman"]')).toBeEnabled({ timeout: 1500 });
+      if (theme === "light") await dialog.getByRole("button", { name: SHELL.close, exact: true }).tap();
+      else await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await expect(page.locator("html")).not.toHaveAttribute("data-unexpected-wallet-request", "true");
+      await expect(connect).toBeFocused();
+      await expect(connect).toBeInViewport({ ratio: 1 });
+      await expect(amount).toHaveValue("8");
+      for (const link of await nav.getByRole("link").all()) {
+        await link.focus();
+        await expect(link).toBeInViewport({ ratio: 1 });
+      }
+    });
+  }
+});
+
+for (const width of [320, 375, 480, 600]) {
+  test(`Enlarged wallet and navigation before and after a notice at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 640 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.clock.install();
+    await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+    await page.getByRole("main").getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    const close = page.locator('[data-sonner-toast][data-front="true"] [data-close-button]');
+    await close.hover();
+    await page.addStyleTag({ content: "html { font-size: 400% !important; }" });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await checkWalletBeforeFocus(page);
+    const nav = page.locator("nav.sticky");
+    await close.click();
+    await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+    // The four links regain their usual space after dismissal.
+    const room = await nav.evaluate(el => Math.min(el.scrollHeight, innerHeight * 0.4));
+    expect.soft((await nav.boundingBox())!.height).toBeGreaterThanOrEqual(room - 1);
+    await nav.getByRole("link").last().press("Enter");
+    await expect(page).toHaveURL(/\/wallet/);
+  });
+}
+
+for (const change of ["arrival", "expiry"]) {
+  test(`Enlarged navigation holds a pressed link through notice ${change}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.clock.install();
+    const expiry = change === "expiry";
+    await page.goto("/trading/UnitVQ?view=simple&marketNotice=" + (expiry ? "1" : "0"));
+    await page.getByRole("main").getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    await page.addStyleTag({ content: "html { font-size: 400% !important; }" });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const notices = page.locator("[data-sonner-toast]");
+    await expect(notices).toHaveCount(expiry ? 1 : 0);
+    const home = page.locator("nav.sticky").getByRole("link").first();
+    await home.hover();
+    const before = (await home.boundingBox())!;
+    await page.mouse.down();
+    for (let tick = 0; tick < 20 && !!await notices.count() === expiry; tick++) await page.clock.runFor(500);
+    await expect(notices).toHaveCount(expiry ? 0 : 1);
+    await page.clock.runFor(100);
+    expect.soft(await home.boundingBox(), "keep Home under the pointer").toEqual(before);
+    expect.soft(await home.evaluate((el, r) =>
+      el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)), before)).toBe(true);
+    await page.mouse.up();
+    await expect(page).toHaveURL(/\/$/, { timeout: 1200 });
+  });
+}
+
+test("Connect wallet stays under the pointer when the last notice expires", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("https://**/*", route => route.abort());
+  await page.routeWebSocket("wss://**/*", socket => socket.close());
+  await page.clock.install();
+  await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+  await page.getByRole("main").getByRole("button", { name: TERMS.advanced, exact: true }).click();
+  await page.addStyleTag({ content: "html { font-size: 400% !important; }" });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await checkWalletBeforeFocus(page);
+  const connect = page.getByRole("banner").getByRole("button", { name: TERMS.connectWallet });
+  const notices = page.locator("[data-sonner-toast]");
+  await expect(notices).toHaveCount(1);
+  await connect.hover();
+  const position = await connect.boundingBox();
+  await page.mouse.down();
+  for (let tick = 0; tick < 20 && await notices.count(); tick++) await page.clock.runFor(500);
+  await expect(notices).toHaveCount(0);
+  await page.clock.runFor(100);
+  expect.soft(await connect.boundingBox()).toEqual(position);
+  await page.mouse.up();
+  await expect(page.getByRole("dialog", { name: CONNECT_WALLET.title, exact: true })).toBeVisible({ timeout: 1200 });
+  await page.keyboard.press("Escape");
+  await expect(connect).toBeFocused();
+  await expect(connect).toBeInViewport({ ratio: 1 });
+});
+
 test.describe("Advanced market messages scale for touch", () => {
   test.use({ hasTouch: true, reducedMotion: "reduce", viewport: { width: 320, height: 640 } });
 
@@ -3290,6 +3459,7 @@ test.describe("Advanced market messages scale for touch", () => {
       return first.top >= bounds.top && first.bottom <= bounds.bottom && el.scrollWidth <= el.clientWidth;
     });
     expect.soft(line, "the connection warning starts with a readable line").toBe(true);
+    await checkWalletBeforeFocus(page);
     await warning.focus();
     await page.keyboard.press("End");
     await expect.poll(() => warning.evaluate(el => el.scrollTop + el.clientHeight >= el.scrollHeight - 1)).toBe(true);
@@ -3362,6 +3532,7 @@ test.describe("Advanced market messages scale through dismissal and recovery", (
     await page.evaluate(() => window.scrollTo(0, 0));
     await close.hover();
     await expect(stack.last()).toHaveAttribute("data-expanded", "true");
+    await checkWalletBeforeFocus(page);
     const connect = page.getByRole("banner").getByRole("button", { name: TERMS.connectWallet });
     await connect.focus();
     await close.hover();
