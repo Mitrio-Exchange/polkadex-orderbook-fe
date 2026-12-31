@@ -2844,32 +2844,43 @@ test.describe("Recovered candles with gaps during market notices", () => {
       await expect(context.locator("time")).toHaveText("2025-09-21 16:00:00");
       await expect(chart.locator("canvas[data-price-tick]").first()).toBeVisible();
       await expect.soft(chart.locator("canvas[data-cut-price]"), "price ticks fit within the plot").toHaveCount(0, { timeout: 800 });
-      await context.evaluate(el => {
-        const edge = innerWidth >= 768 ? document.querySelector("header")!.getBoundingClientRect().bottom : 0;
-        window.scrollBy(0, el.getBoundingClientRect().top - edge - 8);
-      });
-      await close.hover();
-      await expect(notices).toHaveCount(stacked ? 2 : 1);
-      if (stacked) await expect(notices.last()).toHaveAttribute("data-expanded", "true");
-      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-      await expect(selected).toBeFocused();
-      for (const target of [context, chart]) {
-        const rect = (await target.boundingBox())!;
-        expect.soft(rect.y).toBeGreaterThanOrEqual(0);
-        const bottom = (await page.locator("nav.sticky").boundingBox())?.y ?? page.viewportSize()!.height;
-        expect.soft(rect.y + rect.height).toBeLessThanOrEqual(bottom);
-        for (const message of await notices.all()) {
-          const box = (await message.boundingBox())!;
-          const overlaps = rect.x < box.x + box.width && box.x < rect.x + rect.width &&
-            rect.y < box.y + box.height && box.y < rect.y + rect.height;
-          expect.soft(overlaps, target.toString() + " behind a market message").toBe(false);
+      const readChart = async (inset: number) => {
+        await context.evaluate((el, offset) => {
+          const edge = innerWidth >= 768 ? document.querySelector("header")!.getBoundingClientRect().bottom : 0;
+          window.scrollBy(0, el.getBoundingClientRect().top - edge - offset);
+        }, inset);
+        await close.hover();
+        await expect(notices).toHaveCount(stacked ? 2 : 1);
+        if (stacked) await expect(notices.last()).toHaveAttribute("data-expanded", "true");
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        await expect(selected).toBeFocused();
+        for (const target of [context, chart]) {
+          const rect = (await target.boundingBox())!;
+          expect.soft(rect.y).toBeGreaterThanOrEqual(0);
+          const bottom = (await page.locator("nav.sticky").boundingBox())?.y ?? page.viewportSize()!.height;
+          expect.soft(rect.y + rect.height).toBeLessThanOrEqual(bottom);
+          for (const message of await notices.all()) {
+            const box = (await message.boundingBox())!;
+            const overlaps = rect.x < box.x + box.width && box.x < rect.x + rect.width &&
+              rect.y < box.y + box.height && box.y < rect.y + rect.height;
+            expect.soft(overlaps, target.toString() + " behind a market message at " + page.viewportSize()!.height + "px high").toBe(false);
+          }
         }
-      }
-      for (const button of await notices.locator("[data-close-button]").all()) {
-        expect.soft(await button.evaluate(el => {
-          const rect = el.getBoundingClientRect();
-          return el.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
-        })).toBe(true);
+        for (const button of await notices.locator("[data-close-button]").all()) {
+          expect.soft(await button.evaluate(el => {
+            const rect = el.getBoundingClientRect();
+            return el.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+          })).toBe(true);
+        }
+      };
+      await readChart(8);
+      if (width === 320) {
+        // The two notices grow back to two lines as the viewport gets taller.
+        // Leave room for a natural scroll position on both sides of the change.
+        for (const height of [568, 600, 640]) {
+          await page.setViewportSize({ width, height });
+          await readChart(24);
+        }
       }
       await close.click();
       if (stacked) await close.press("Enter");
