@@ -3186,6 +3186,9 @@ test.describe("Advanced chart status during market notices", () => {
         await page.setViewportSize({ width, height: 568 });
         await context.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 8));
         await read([context, chart, page.locator("nav.sticky")]);
+        // Resizing the notices above the chart must not scroll the first
+        // price out of view after the reader has lined it up.
+        expect.soft((await context.boundingBox())!.y, "first price stays below the top edge").toBeGreaterThanOrEqual(0);
         await separate(context);
         await separate(chart);
         await expect(selected).toBeFocused();
