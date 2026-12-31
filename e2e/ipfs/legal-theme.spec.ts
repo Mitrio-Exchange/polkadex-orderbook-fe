@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { LEGAL_COPY } from "../../src/copy/legal";
+import { LEGAL_DOCS } from "../../src/config/legal";
 
 for (const width of [320, 1280]) {
   for (const theme of ["light", "dark"]) {
@@ -45,13 +47,14 @@ for (const width of [320, 1280]) {
         expect(unexpected).toEqual([]);
       };
       await page.goto("./#/legal");
-      await check("Legal");
+      await check(LEGAL_COPY.title);
       await page.keyboard.press("Tab");
-      await expect(page.getByRole("link", { name: /^Terms of use/ })).toBeFocused();
+      await expect(page.getByRole("link", { name: LEGAL_DOCS.terms.title })).toBeFocused();
       await page.keyboard.press("Enter");
-      await check("Terms of use");
-      for (const title of ["Terms of use", "Trading risks", "Privacy"]) {
-        if (title !== "Terms of use") {
+      await check(LEGAL_DOCS.terms.title);
+      for (const key of ["terms", "risks", "privacy"] as const) {
+        const title = LEGAL_DOCS[key].title;
+        if (key !== "terms") {
           await page.getByRole("link", { name: title, exact: true }).press("Enter");
           await check(title);
         }
