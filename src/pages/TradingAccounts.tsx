@@ -375,7 +375,7 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
               </div>
             )}
             {exporting === e.address && !closed && (
-              <div className="flex flex-col gap-2 border-t border-border pt-3">
+              <div className="device-backup-form flex flex-col gap-2 border-t border-border pt-3">
                 <p className="text-xs text-muted">
                   {R.backupHelp} {R.backupRisk}
                 </p>
@@ -412,10 +412,11 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
                   </p>
                 )}
                 <div className="flex flex-wrap justify-end gap-2">
-                  <Button className="min-h-[44px]" variant="ghost" size="sm" onClick={closeExport}>
+                  <Button className="device-backup-action min-h-[44px]" variant="ghost" onClick={closeExport}>
                     {R.fileCancel}
                   </Button>
-                  <Button className="min-h-[44px]" size="sm" onClick={() => doExport(e.address)}>
+                  {/* Give Download up to 4rem before using the usual side padding. */}
+                  <Button className="device-backup-action min-h-[44px] !px-[clamp(4px,50%_-_2rem,12px)]" onClick={() => doExport(e.address)}>
                     {R.downloadBackup}
                   </Button>
                 </div>
