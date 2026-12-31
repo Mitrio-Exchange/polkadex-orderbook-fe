@@ -794,6 +794,7 @@ function PlaceOrder({
   useEffect(() => { report.current(busy); return () => report.current(false); }, [busy]);
   const connected = useIsConnected();
   const coin = market?.baseAsset?.ticker?.trim();
+  const quote = market?.quoteAsset?.ticker?.trim();
   const action = side === "Bid"
     ? (coin ? SIMPLE_TRADE.buyButton(coin) : TERMINAL.buyForm)
     : (coin ? SIMPLE_TRADE.sellButton(coin) : TERMINAL.sellForm);
@@ -873,10 +874,12 @@ function PlaceOrder({
         />
       </div>
       {type === "LIMIT" && (
-        <LabeledInput label={TERMINAL.tradeColumn(HISTORY.tradePrice, market?.quoteAsset?.ticker)} value={price} onChange={(price) => patch({ price })} problem={priceProblem} />
+        <LabeledInput fullLabel={ORDER_OPTIONS.fullPrice} unit={quote}
+          label={TERMINAL.tradeColumn(HISTORY.tradePrice, quote)} value={price} onChange={(price) => patch({ price })} problem={priceProblem} />
       )}
       {type === "LIMIT" && <OrderOptions value={draft} onChange={patch} />}
-      <LabeledInput amountSide={side} amountUnit={coin} label={TERMINAL.tradeColumn(HISTORY.orderAmount, coin)} value={amount} onChange={(amount) => patch({ amount })} problem={amountProblem} autoFocus={focusAmount} />
+      <LabeledInput amountSide={side} fullLabel={ORDER_OPTIONS.fullAmount} unit={coin}
+        label={TERMINAL.tradeColumn(HISTORY.orderAmount, coin)} value={amount} onChange={(amount) => patch({ amount })} problem={amountProblem} autoFocus={focusAmount} />
       <OrderSizingControls market={market} draft={draft} book={type === "MARKET" ? book?.readCurrent() ?? null : book} connected={connected} onAmount={amount => patch({ amount })} />
       </fieldset>
       {type === "MARKET" && canSubmitAmount(amount) && !current && <p role="status" className="text-xs text-muted">{ORDER_OPTIONS.noQuote}</p>}
@@ -943,7 +946,7 @@ function draftQuantity(value: string, unit: string) {
 }
 
 /**
- * An amount field and its complaint.
+ * A price or amount field and its complaint.
  *
  * `problem` lives on the component rather than at each call site because the
  * Pro form computed both messages and rendered neither - the same "validated
@@ -953,7 +956,8 @@ function draftQuantity(value: string, unit: string) {
  */
 function LabeledInput({
   amountSide,
-  amountUnit,
+  fullLabel,
+  unit,
   label,
   value,
   onChange,
@@ -961,7 +965,8 @@ function LabeledInput({
   autoFocus,
 }: {
   amountSide?: Side;
-  amountUnit?: string;
+  fullLabel: string;
+  unit?: string;
   label: string;
   value: string;
   onChange: (v: string) => void;
@@ -972,10 +977,10 @@ function LabeledInput({
   const errorId = id + "-error";
   const fullId = id + "-full";
   const [clipped, setClipped] = useState(false);
-  const quantity = amountUnit && !problem && canSubmitAmount(value) ? value : "";
+  const exact = unit && !problem && canSubmitAmount(value) ? value : "";
   useLayoutEffect(() => {
     const field = document.getElementById(id);
-    if (!field || !quantity) {
+    if (!field || !exact) {
       setClipped(false);
       return;
     }
@@ -988,15 +993,15 @@ function LabeledInput({
       observer?.disconnect();
       document.fonts?.removeEventListener("loadingdone", measure);
     };
-  }, [id, quantity]);
+  }, [id, exact]);
 
-  const showFull = !!(clipped && quantity && amountUnit);
+  const showFull = !!(clipped && exact && unit);
   useLayoutEffect(() => {
     // A new line above a focused preset or slider can push it below the screen.
     if (!showFull) return;
     const control = document.getElementById(id)?.closest("fieldset")?.querySelector(".advanced-sizing-control:focus");
     control?.scrollIntoView?.({ block: "nearest" });
-  }, [id, showFull, quantity]);
+  }, [id, showFull, exact]);
 
   return (
     <div>
@@ -1011,12 +1016,12 @@ function LabeledInput({
       <Input id={id} className={cn("advanced-entry", showFull && "text-ellipsis focus:text-clip")}
         aria-invalid={problem ? true : undefined} aria-describedby={problem ? errorId : showFull ? fullId : undefined}
         inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} placeholder="0.00" autoFocus={autoFocus} />
-      {showFull && amountUnit && (
+      {showFull && unit && (
         <p className="mt-2 text-xs [overflow-wrap:anywhere]">
           {/* A description built from the break elements can add spaces inside the number. */}
-          <span id={fullId} className="sr-only">{ORDER_OPTIONS.fullAmount} {quantity} {amountUnit}</span>
-          <span aria-hidden="true" className="block text-muted">{ORDER_OPTIONS.fullAmount}</span>
-          <span aria-hidden="true" className="block mono">{draftQuantity(quantity, amountUnit)}</span>
+          <span id={fullId} className="sr-only">{fullLabel} {exact} {unit}</span>
+          <span aria-hidden="true" className="block text-muted">{fullLabel}</span>
+          <span aria-hidden="true" className="block mono">{draftQuantity(exact, unit)}</span>
         </p>
       )}
       {problem && (

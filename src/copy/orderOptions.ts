@@ -30,6 +30,7 @@ export const ORDER_OPTIONS = {
   available: TERMS.readyToTrade,
   unknown: "Unknown",
   fullAmount: "Full amount",
+  fullPrice: "Full price",
   share: "Share of funds",
   maker: "Maker rate",
   taker: "Taker rate",
