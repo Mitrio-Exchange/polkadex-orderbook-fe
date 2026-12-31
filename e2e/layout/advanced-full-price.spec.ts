@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { AMOUNT_INPUT } from "../../src/copy/amountInput";
 import { HISTORY } from "../../src/copy/history";
 import { ORDER_OPTIONS as O } from "../../src/copy/orderOptions";
@@ -9,9 +9,23 @@ import { TERMS } from "../../src/copy/terms";
 
 test.use({ reducedMotion: "reduce" });
 
+async function expectComplete(readout: Locator) {
+  const fits = await readout.evaluate(el => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const box = el.getBoundingClientRect();
+    const parts = Array.from(range.getClientRects());
+    return parts.length > 0 && parts.every(part =>
+      part.left >= 0 && part.right <= innerWidth &&
+      part.left >= box.left - 1 && part.right <= box.right + 1 &&
+      part.top >= box.top - 1 && part.bottom <= box.bottom + 1);
+  });
+  expect(fits, "Every digit and the quote unit fit the full price").toBe(true);
+}
+
 for (const theme of ["light", "dark"]) {
   for (const width of [320, 1280]) {
-    for (const text of [100, 200]) {
+    for (const text of [100, 200, 400]) {
       test(`Advanced full price after moving to Amount at ${width}px in ${theme} at ${text}%`, async ({ page }) => {
         await page.setViewportSize({ width, height: 720 });
         await page.goto(`/e2e/layout/index.html?connected&sizingBalance=long&longBook&text=${text}`);
@@ -38,6 +52,7 @@ for (const theme of ["light", "dark"]) {
           expect(box.content).toBeGreaterThan(box.field);
           expect.soft(box.overflow, `${box.content}px in ${box.field}px`).toBe("ellipsis");
           await expect.soft(full).toBeVisible({ timeout: 500 });
+          await expectComplete(full);
           await expect.soft(price).toHaveAccessibleDescription(new RegExp(raw.replace(".", "\\.") + " VQ$"), { timeout: 500 });
           expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
           await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -87,7 +102,9 @@ for (const [width, theme] of [[320, "light"], [1280, "dark"]] as const) {
     await expect(price).toHaveValue(raw);
     await expect(amount).toHaveValue("2");
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(price.locator("..").getByText(raw + " VQ", { exact: true })).toBeVisible({ timeout: 1200 });
+    const full = price.locator("..").getByText(raw + " VQ", { exact: true });
+    await expect(full).toBeVisible({ timeout: 1200 });
+    await expectComplete(full);
     await expect(price).toHaveAccessibleDescription(O.fullPrice + " " + raw + " VQ");
     await main.getByRole("combobox", { name: TERMINAL.grouping }).selectOption("1");
     await main.getByRole("button", { name: TERMINAL.useAsk("201", "VQ"), exact: true }).click();
@@ -117,6 +134,32 @@ test("Advanced full price tracks resizing without moving the cursor or changing 
     await expect(price).toHaveValue(raw);
     await expect(price).toBeFocused();
     await expect(price).toHaveJSProperty("selectionStart", raw.length - 1);
+    if (width === 320) await expectComplete(full);
+    else await expect(price).not.toHaveAttribute("aria-describedby", /.+/);
     await expect(amount).toHaveValue("3.10");
   }
+});
+
+test("Advanced full price keeps each draft separate on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("/e2e/layout/index.html?connected&sizingBalance=long&text=200");
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+  const price = main.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+  const amount = main.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+  const raw = "000000000000000001.20";
+  await price.fill(raw);
+  await amount.fill("3.10");
+  const full = main.getByText(raw + " VQ", { exact: true });
+  await expect(full).toBeVisible();
+  await main.getByRole("button", { name: SIMPLE_TRADE.sell, exact: true }).click();
+  await expect(price).toHaveValue(raw);
+  await expect(full).toBeVisible();
+  await price.fill("2");
+  await expect(full).toHaveCount(0);
+  await main.getByRole("button", { name: SIMPLE_TRADE.buy, exact: true }).click();
+  await expect(price).toHaveValue(raw);
+  await expect(full).toBeVisible();
+  await expect(amount).toHaveValue("3.10");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
