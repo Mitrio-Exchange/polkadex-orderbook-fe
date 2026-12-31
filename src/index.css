@@ -836,6 +836,20 @@ button.history-csv {
   scroll-margin-bottom: 5px;
 }
 @media (max-width: 767px) {
+  /* On a narrow phone at double text, keep the four intervals in
+     one row so the draft reminder and first price fit beside the
+     messages. Keep the 44px minimum targets and allow wrapping. */
+  [data-price-chart] > div:first-child {
+    padding-bottom: 4px;
+  }
+  [data-price-chart] [role="group"] > button {
+    padding: 4px 8px;
+  }
+  [data-chart-coverage] {
+    padding-block: 0;
+    line-height: max(1.2em, 16px);
+    row-gap: 2px;
+  }
   [data-chart-retry] > button {
     /* Direct Tab from the intervals centres the target. Leave room for
        the stack above it and the wrapped navigation below it. */
