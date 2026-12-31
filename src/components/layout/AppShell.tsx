@@ -99,6 +99,7 @@ function useWarningSpace() {
     };
     const first = () => host.querySelector('[data-sonner-toast][data-front="true"]');
     let items: HTMLElement[] = [];
+    let panel: Element | null = null;
     const place = () => {
       const front = first();
       if (tradePointer !== null || closePointer !== null || front?.getAttribute("data-removed") === "true") return;
@@ -106,6 +107,14 @@ function useWarningSpace() {
       for (const item of items) if (!visible.includes(item)) sizes?.unobserve(item);
       for (const item of visible) if (!items.includes(item)) sizes?.observe(item);
       items = visible;
+      // A lazy history panel can replace its spinner without changing the
+      // height of the grid. Follow just that panel while notices are live.
+      const selected = front && main ? main.querySelector("[data-history-panel]") : null;
+      if (panel !== selected) {
+        if (panel) sizes?.unobserve(panel);
+        if (selected) sizes?.observe(selected);
+        panel = selected;
+      }
       if (!front) {
         host.style.removeProperty("--notice-face");
         return clear();
@@ -117,7 +126,6 @@ function useWarningSpace() {
       const trades = main?.querySelector("[data-recent-trades]");
       const waiting = main?.querySelector(".waiting-status");
       const history = main?.querySelector(".advanced-history");
-      const panel = main?.querySelector("[data-history-panel]");
       // Price and Amount have separate labels. Time in force and Expires
       // wrap their controls. Measure both kinds so a label can still be
       // tapped while a different field has focus.

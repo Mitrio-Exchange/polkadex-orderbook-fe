@@ -823,6 +823,34 @@ button.history-csv {
   }
 }
 
+/* Keep recent-history guidance and the read result together while the
+   notices are visible. Use the list's spare padding for the messages. */
+body:has([data-notice-host][data-advanced]) [data-history-panel]:has(> .py-14) {
+  > .py-14 {
+    padding-block: 4px;
+  }
+  > p:first-child {
+    padding: 4px 6px;
+  }
+}
+/* On narrow screens leave a strip before the book so the expanded stack
+   fits below the selected panel, including the Funds prompt. */
+@media (max-width: 1023px) {
+  [data-history-panel] {
+    margin-bottom: var(--chart-notice-space, 0px);
+  }
+}
+@media (max-width: 600px) {
+  /* At double text the four wrapped rows still need to leave room for
+     both messages and the panel status. Keep the 44px minimum. */
+  body:has([data-notice-host][data-advanced]) .advanced-history > button {
+    padding-block: 2px;
+  }
+  .waiting-status {
+    margin-bottom: max(2rem, var(--chart-notice-space, 0px));
+  }
+}
+
 /* Between the phone toaster and the wide terminal, the order book sits
    below Waiting trades and the notice stays on the right. */
 @media (600px < width < 1024px) {
