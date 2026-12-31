@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { AMOUNT_INPUT } from "../../src/copy/amountInput";
 import { LIST_STATE } from "../../src/copy/listState";
 import { WAITING_TRADES } from "../../src/copy/waitingTrades";
 import { DEFAULTNOTIFICATIONNAME } from "../../src/core/providers/public/settings/constants";
@@ -3605,6 +3606,92 @@ for (const [width, height, theme] of [
     await close.press("Enter");
     await expect(stack).toHaveCount(0);
     await expect(grouping).toHaveValue("100");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+}
+
+for (const [side, theme, width, size, count] of [
+  ["buy", "dark", 320, 200, 2], ["sell", "light", 320, 200, 2],
+  ["sell", "dark", 320, 100, 2], ["buy", "light", 320, 200, 1],
+  ["sell", "light", 1280, 100, 1], ["buy", "dark", 1280, 200, 2],
+] as const) {
+  test(`Advanced amount beside expiry for ${side} in ${theme} at ${width}px and ${size}% with ${count} messages`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+    await page.clock.install();
+    await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+    await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    await page.evaluate(() => document.fonts.ready);
+    const buy = side === "buy";
+    if (!buy && width === 320) await main.getByRole("button", { name: SIMPLE_TRADE.sell, exact: true }).click();
+    const form = main.getByRole("group", { name: buy ? TERMINAL.buyForm : TERMINAL.sellForm, exact: true });
+    const label = TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit");
+    const caption = form.getByText(label, { exact: true });
+    const amount = form.getByRole("textbox", { name: label });
+    const price = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+    const expiry = form.getByRole("combobox", { name: ORDER_OPTIONS.expires });
+    const post = form.getByRole("checkbox", { name: ORDER_OPTIONS.postOnly });
+    const stack = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+    const close = stack.first().locator("[data-close-button]");
+    await price.fill("0.80");
+    await post.check();
+    await expiry.selectOption("1h");
+    await close.hover();
+    if (count === 2) {
+      for (let tick = 0; tick < 12 && await stack.count() === 1; tick++) await page.clock.runFor(1000);
+    }
+    const exact = "0001234567890123456.123456789012345600";
+    for (const raw of [exact, "8x", "8.00"]) {
+      await amount.fill(raw);
+      await amount.press("Shift+Tab");
+      await expect(expiry).toBeFocused();
+      await expect(expiry).toHaveAccessibleDescription(ORDER_OPTIONS.expiresHelp);
+      await expect(amount).toHaveValue(raw);
+      // Read down from Expires to the amount, leaving keyboard focus unchanged.
+      await caption.evaluate(el => {
+        const top = Math.max(72, document.querySelector("header")!.getBoundingClientRect().bottom + 12);
+        window.scrollBy(0, el.getBoundingClientRect().top - top);
+      });
+      await close.hover();
+      await expect(stack).toHaveCount(count);
+      if (count === 2) await expect(stack.last()).toHaveAttribute("data-expanded", "true");
+      await page.evaluate(async () => {
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+      });
+      const detail = raw === exact ? form.getByText(exact + " Unit", { exact: true }) :
+        raw === "8x" ? form.getByText(AMOUNT_INPUT.amount.format, { exact: true }) : null;
+      if (detail) {
+        await expect(amount).toHaveAccessibleDescription(raw === exact ?
+          ORDER_OPTIONS.fullAmount + " " + exact + " Unit" : AMOUNT_INPUT.amount.format);
+        await expect(detail).toBeVisible();
+        const hidden = await detail.evaluate(el => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return Array.from(range.getClientRects()).filter(r => r.width > 0 &&
+            ![r.left + 1, r.right - 1].every(x => el.contains(document.elementFromPoint(x, r.top + r.height / 2)))).length;
+        });
+        expect.soft(hidden, "every line of the full amount or correction stays readable").toBe(0);
+      }
+      if (raw !== exact) await expect(form.getByText(ORDER_OPTIONS.fullAmount, { exact: true })).toHaveCount(0);
+      for (const target of [amount, caption, ...await stack.locator("[data-close-button]").all()]) {
+        expect.soft(await target.evaluate(el => {
+          const r = el.getBoundingClientRect();
+          return [r.top + 1, r.bottom - 1].every(y => el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+        }), target.toString() + " remains uncovered").toBe(true);
+      }
+      await expect(expiry).toBeFocused();
+      await expect(expiry).toHaveValue("1h");
+      await expect(post).toBeChecked();
+    }
+    await expect(price).toHaveValue("0.80");
+    await expect(main.getByRole("combobox", { name: MARKET_SWITCH.label })).toHaveValue("native-local:7");
+    await expect(form.getByRole("slider", { name: ORDER_OPTIONS.share })).toBeDisabled();
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 }
