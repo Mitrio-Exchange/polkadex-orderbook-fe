@@ -552,3 +552,61 @@ for (const [width, height] of [[320, 360], [375, 540]]) {
     expect.soft(await menu.evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
   });
 }
+
+for (const theme of ["light", "dark"]) {
+  for (const [width, height, size] of [
+    [320, 360, 400], [375, 540, 400], [768, 492, 400],
+    [1280, 320, 400], [1280, 720, 100], [1280, 720, 200], [1280, 720, 400],
+  ]) {
+    test(`Wallet disclosure indicates hidden actions in ${theme} at ${width}x${height}px and ${size}%`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto(`/e2e/layout/index.html?connected&text=${size}`);
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      await page.addStyleTag({ content: "header * { scrollbar-width: none !important; }" });
+      const header = page.getByRole("banner");
+      const wallet = header.getByRole("button", { name: new RegExp("^" + SHELL.wallet("")) });
+      const menu = header.getByRole("group");
+      await wallet.press("Enter");
+      await expect(menu).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const check = async () => {
+        const view = await menu.evaluate(async el => {
+          await new Promise(requestAnimationFrame);
+          await new Promise(requestAnimationFrame);
+          const box = el.getBoundingClientRect();
+          const buttons = el.querySelectorAll("button");
+          const first = buttons[0].getBoundingClientRect();
+          const last = buttons[buttons.length - 1].getBoundingClientRect();
+          const visible = (direction: string) => {
+            const cue = el.querySelector<HTMLElement>(`[data-wallet-more="${direction}"]`);
+            if (!cue || !cue.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+            const r = cue.getBoundingClientRect();
+            return r.width >= 12 && r.height >= 12 && r.left >= box.left && r.right <= box.right &&
+              r.top >= box.top && r.bottom <= box.bottom;
+          };
+          return {
+            shown: { up: visible("up"), down: visible("down") },
+            clipped: { up: first.top < box.top - 1, down: last.bottom > box.bottom + 1 },
+          };
+        });
+        expect.soft(view.shown, "only point toward hidden wallet actions").toEqual(view.clipped);
+      };
+      await check();
+      for (const label of [SHELL.thisDevice, SHELL.settings, SHELL.disconnect]) {
+        await page.keyboard.press("Tab");
+        await expect(menu.getByRole("button", { name: label, exact: true })).toBeFocused();
+        await check();
+      }
+      await page.keyboard.press("Shift+Tab");
+      await expect(menu.getByRole("button", { name: SHELL.settings, exact: true })).toBeFocused();
+      await check();
+      for (const end of [true, false]) {
+        await menu.evaluate((el, bottom) => el.scrollTop = bottom ? el.scrollHeight : 0, end);
+        await check();
+      }
+      await page.keyboard.press("Escape");
+      await expect(wallet).toBeFocused();
+      await expect(wallet).toHaveAttribute("aria-expanded", "false");
+    });
+  }
+}
