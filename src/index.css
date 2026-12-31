@@ -554,6 +554,24 @@ button.history-csv {
   }
 }
 
+.wallet-choices {
+  container: wallet-choices / inline-size;
+}
+/* Let the wallet name and status use the space of the decorative icon
+   and arrow when text grows. On the narrowest rows use some of the
+   dialog's 20px inset, leaving 8px for the keyboard focus ring. */
+@container wallet-choices (max-width: 6rem) {
+  button[data-extension] > [aria-hidden="true"] {
+    display: none;
+  }
+}
+@container wallet-choices (max-width: 5rem) {
+  button[data-extension] {
+    margin-inline: -12px;
+    padding-inline: 6px;
+  }
+}
+
 /* Keep the 14rem wallet disclosure inside the phone. Give the longest
    label (4.5rem), padding and borders priority over the outer gutters.
    Deriving width from the presence of a scroll cue can cause a resize loop. */

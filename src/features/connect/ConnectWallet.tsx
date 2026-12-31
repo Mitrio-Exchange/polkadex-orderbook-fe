@@ -36,6 +36,14 @@ import { Modal, Button, Spinner, cn } from "@/ui";
 
 type Step = "extensions" | "accounts" | "deciding" | "trading" | "setup" | "done" | "advanced";
 
+// Keep the name intact for selection and assistive technology. If it
+// cannot fit on one line, prefer the start of a word or suffix.
+function extensionName(title: string) {
+  const split = title.search(/[a-z][A-Z.]/) + 1;
+  if (!split) return title;
+  return <>{title.slice(0, split)}<wbr style={{ display: "inline" }} />{title.slice(split)}</>;
+}
+
 const injectedWallets = () => (window as Window & { injectedWeb3?: Record<string, unknown> }).injectedWeb3;
 
 /**
@@ -276,7 +284,7 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
   /* ---------- render ---------- */
   if (step === "extensions")
     return (
-      <div ref={choices} className="flex flex-col gap-3">
+      <div ref={choices} className="wallet-choices flex flex-col gap-3">
         <p className="text-sm text-muted -mt-1 mb-1">
           {T.connectIntro}
         </p>
@@ -322,13 +330,13 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
             }}
             className="flex items-center min-h-[44px] min-w-0 gap-[10px] p-[12px] border border-border rounded-xl enabled:hover:border-accent enabled:hover:bg-surface-2 transition text-left trade-focus disabled:opacity-50"
           >
-            <div className="grid place-items-center w-[36px] h-[36px] shrink-0 rounded-lg bg-surface-2">
+            <div aria-hidden="true" className="grid place-items-center w-[36px] h-[36px] shrink-0 rounded-lg bg-surface-2">
               <RiWallet3Line className="w-[20px] h-[20px] text-muted" />
             </div>
             <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
               {/* The wallet's name, not its slug. Nobody installed
                   "metamask-polkadot-snap". */}
-              <div id={`${choiceId}-wallet-${index}`} className="font-semibold text-sm">{ext.title}</div>
+              <div id={`${choiceId}-wallet-${index}`} className="font-semibold text-sm">{extensionName(ext.title)}</div>
               <div id={`${choiceId}-wallet-detail-${index}`} className="text-xs text-muted">
                 {ext.usable ? C.detected : ext.reason}
               </div>
