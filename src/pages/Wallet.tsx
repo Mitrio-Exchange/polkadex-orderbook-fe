@@ -63,7 +63,11 @@ function groupedBalance(text: string) {
   }
   groups[groups.length - 1] += text.slice(amount.length);
   return groups.map((group, i) => (
-    <Fragment key={i}>{i > 0 && <wbr style={{ display: "inline" }} />}{group}</Fragment>
+    <Fragment key={i}>
+      {i > 0 && !group.startsWith(".") && <span aria-hidden="true" className="mr-[0.125em]" />}
+      {i > 0 && <wbr style={{ display: "inline" }} />}
+      {group}
+    </Fragment>
   ));
 }
 
