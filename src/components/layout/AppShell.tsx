@@ -153,7 +153,12 @@ function useWarningSpace() {
       // Keep the warning reservation independent of scroll and hover. Otherwise
       // the book entering the viewport can resize the banner and shift the book.
       const inset = 16;
-      const available = bottom - Math.max(face.height, stack) - (header?.getBoundingClientRect().height ?? 0) - 2 * inset;
+      const market = main?.querySelector(".trade-actions");
+      // Beside a right-hand notice the pair and its wrapped guidance
+      // can be taller than the message. Reserve the taller of the two.
+      const pair = advanced && market?.firstElementChild?.getBoundingClientRect();
+      const beside = pair && pair.right <= face.left ? pair.height + inset : 0;
+      const available = bottom - Math.max(face.height, stack, beside) - (header?.getBoundingClientRect().height ?? 0) - 2 * inset;
       // Always expose at least the first line, its padding and border.
       region.style.maxHeight = `max(1rem + 17px, ${Math.max(48, Math.floor(available))}px)`;
       for (const panel of region.children) {
@@ -190,7 +195,6 @@ function useWarningSpace() {
         main?.style.setProperty("--waiting-notice-space", Math.max(0, Math.ceil(overlap + gap)) + "px");
       } else main?.style.removeProperty("--waiting-notice-space");
       const limit = bottom - notice.height - gap;
-      const market = main?.querySelector(".trade-actions");
       const focus = document.activeElement;
       const avoid = [
         focus && focus !== document.body && !host.contains(focus) ? focus : null,
@@ -205,6 +209,7 @@ function useWarningSpace() {
         const coverage = chart?.querySelector("[data-chart-coverage]");
         const readingDraft = bottom < window.innerHeight && reminder && reminder.getBoundingClientRect().top >= 0;
         avoid.push(
+          market?.querySelector('[role="status"]'),
           heading?.querySelector("select"),
           recovery?.querySelector("button"),
           heading,

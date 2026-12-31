@@ -974,6 +974,24 @@ body:has([data-notice-host][data-advanced]) [data-history-panel]:has(> .py-14) {
   margin-top: clamp(0px, 2 * (8rem - 100%), var(--chart-notice-space, 0px));
 }
 
+/* While the stack is live, keep the enlarged pair and its note together.
+   Allow 356px plus the edge offset and a 16px gap on short screens.
+   Phones need a vertical slot above the selector instead. */
+body:has([data-notice-host][data-advanced]) div.trade-actions:has(select) {
+  @media (min-width: 1024px) {
+    padding-left: clamp(16px, 40rem - 200dvh, 388px);
+  }
+  @media (768px <= width < 1024px) {
+    padding-right: clamp(16px, 40rem - 200dvh, 404px);
+    > div:first-child > div { column-gap: 4px; }
+    > div:first-child > [role="status"] { line-height: 1.25; }
+  }
+  @media (width < 768px) {
+    padding-top: calc(0.5rem + clamp(0px, 32rem - 100dvh, var(--chart-notice-space, 0px)));
+    select { scroll-margin-bottom: calc(40dvh + 5px); }
+  }
+}
+
 /* In the wide terminal the chart is on the left. Keep the notice and its
    dismiss target away from both order forms, including price and amount. */
 @media (min-width: 1024px) {
