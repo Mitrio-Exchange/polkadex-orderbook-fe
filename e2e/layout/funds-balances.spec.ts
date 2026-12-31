@@ -5,7 +5,9 @@ test.use({ hasTouch: true });
 
 async function checkBalance(field: Locator, value: string) {
   await expect(field).toBeVisible();
+  expect.soft(await field.ariaSnapshot()).toContain(value);
   const rendered = await field.evaluate(el => {
+    if (!el.checkVisibility({ checkOpacity: true })) throw new Error("Hidden balance");
     const range = document.createRange();
     range.selectNodeContents(el);
     const selection = window.getSelection()!;
@@ -33,8 +35,10 @@ async function checkBalance(field: Locator, value: string) {
         lines[lines.length - 1] += text[i];
       }
     }
-    return { lines, selected, text: el.textContent };
+    return { lines, selected, text: el.textContent,
+      size: parseFloat(getComputedStyle(el).fontSize) / parseFloat(getComputedStyle(document.documentElement).fontSize) };
   });
+  expect(rendered.size).toBeGreaterThanOrEqual(value.includes(" ") ? 1 : 0.875);
   expect(rendered.text).toBe(value);
   expect(rendered.selected).toBe(value);
   const [amount, unit] = value.split(" ");
@@ -52,12 +56,19 @@ async function checkBalance(field: Locator, value: string) {
 }
 
 for (const theme of ["light", "dark"]) {
-  for (const [width, text] of [[320, 100], [320, 200], [1280, 100], [1280, 200]]) {
+  for (const [width, text] of [[320, 100], [320, 200], [320, 400], [1280, 100], [1280, 200]]) {
     test(`Funds balance groups in ${theme} at ${width}px with ${text}% text`, async ({ page }) => {
       await page.setViewportSize({ width, height: 850 });
       await page.goto(`/e2e/layout/index.html?connected&funds&text=${text}`);
       await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
       await page.evaluate(() => document.fonts.ready);
+      // The layout fixture includes the header. Reserve the maximum AppShell phone bar.
+      await page.getByRole("main").evaluate(el => {
+        const bar = document.createElement("nav");
+        bar.className = "md:hidden";
+        bar.style.cssText = "position:sticky;bottom:0;z-index:20;height:40dvh;flex-shrink:0;background:var(--bg)";
+        el.after(bar);
+      });
       const rows = page.getByRole("list", { name: FUNDS.coins }).getByRole("listitem");
       await expect(rows).toHaveCount(2);
       for (const [index, id] of ["native", "local:7"].entries()) {
@@ -73,7 +84,23 @@ for (const theme of ["light", "dark"]) {
         await add.focus();
         await expect(add).toBeFocused();
       }
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      const hide = page.getByRole("checkbox", { name: FUNDS.hideZero });
+      await hide.tap();
+      await expect(hide).not.toBeChecked();
+      await page.keyboard.press("Space");
+      await expect(hide).toBeChecked();
+      for (const row of await rows.all()) {
+        await page.keyboard.press("Tab");
+        const add = row.getByRole("link");
+        await expect(add).toBeFocused();
+        await expect(add).toHaveCSS("outline-style", "solid");
+        expect.soft(await add.evaluate(el => {
+          const box = el.getBoundingClientRect();
+          return box.height >= 44 && box.width >= 44 && [box.top - 4, box.bottom + 4].every(y =>
+            y >= 0 && y < innerHeight && !document.elementFromPoint(box.left + box.width / 2, y)?.closest("nav, header"));
+        }), "Add target and focus clear of navigation").toBe(true);
+      }
     });
   }
 }
