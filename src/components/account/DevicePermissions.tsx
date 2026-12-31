@@ -4,7 +4,7 @@ import type { Asset } from "@orderbook/core/utils/orderbookService/types";
 import type { DeviceScope } from "@orderbook/core/utils/orderbookService/venue/deviceAccess";
 
 // Pair each term with its value even when the card only fits a single column.
-const permissionRow = "grid grid-cols-[repeat(auto-fit,minmax(min(100%,10em),1fr))] gap-x-3";
+const permissionRow = "grid max-w-[40em] grid-cols-[repeat(auto-fit,minmax(min(100%,10em),1fr))] gap-x-3";
 
 export function DevicePermissions({ scope, block, dailyWindow, assets, keyLabel }: {
   keyLabel?: string;
@@ -51,8 +51,14 @@ export function DevicePermissions({ scope, block, dailyWindow, assets, keyLabel 
       <summary className="cursor-pointer" aria-label={keyLabel ? T.details + " " + keyLabel : undefined}>{T.details}</summary>
       <p className="mt-2">{T.window(number(dailyWindow))}</p>
       <ul className="break-all mt-2">{markets.map((m) => <li key={m}>{m}</li>)}</ul>
-      <dl className="mt-2 [overflow-wrap:anywhere]"><dt>{T.rawPerOrder}</dt><dd>{perOrder ?? T.noLimit}</dd>
-        <dt>{T.rawRolling}</dt><dd>{rolling ?? T.noLimit}</dd></dl>
+      <dl className="mt-2 flex flex-col gap-2 [overflow-wrap:anywhere]">
+        <div className={permissionRow}>
+          <dt>{T.rawPerOrder}</dt><dd>{perOrder ?? T.noLimit}</dd>
+        </div>
+        <div className={permissionRow}>
+          <dt>{T.rawRolling}</dt><dd>{rolling ?? T.noLimit}</dd>
+        </div>
+      </dl>
     </details>
   </section>;
 }
