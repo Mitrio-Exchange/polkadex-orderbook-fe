@@ -212,6 +212,35 @@ describe("transfer", () => {
     expect(screen.getByRole("button", { name: M.confirm })).toHaveClass("bg-accent");
   });
 
+  it.each([
+    ["to-trading", M.inWallet, M.ready],
+    ["to-funding", M.ready, M.inWallet],
+  ])("names both transfer endpoints in reading order for %s", async (direction, source, destination) => {
+    render("/wallet/transfer?direction=" + direction);
+    const coin = screen.getByRole("combobox", { name: M.coin });
+    const from = screen.getByText("From", { selector: "dt" });
+    const to = screen.getByText("To", { selector: "dt" });
+    expect(from).toBeVisible();
+    expect(to).toBeVisible();
+    expect(from.nextElementSibling).toBe(screen.getByText(source, { selector: "dd" }));
+    expect(to.nextElementSibling).toBe(screen.getByText(destination, { selector: "dd" }));
+    expect(from.compareDocumentPosition(to) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(to.compareDocumentPosition(coin) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await typeAmount("1..2");
+    const amount = screen.getByRole("textbox", { name: M.amount });
+    expect(amount).toHaveFocus();
+    expect(amount).toHaveAttribute("aria-invalid", "true");
+    await userEvent.clear(amount);
+    await typeAmount("0.123");
+    expect(amount).toHaveFocus();
+    expect(amount).toHaveValue("0.123");
+    expect(coin).toHaveValue("native");
+    expect(from.nextElementSibling).toHaveTextContent(source);
+    expect(to.nextElementSibling).toHaveTextContent(destination);
+    expect(depositMutate).not.toHaveBeenCalled();
+    expect(withdrawMutate).not.toHaveBeenCalled();
+  });
+
   it("preserves keyboard focus on the newly chosen direction without moving funds", async () => {
     render("/wallet/transfer?direction=to-trading");
     const user = userEvent.setup();

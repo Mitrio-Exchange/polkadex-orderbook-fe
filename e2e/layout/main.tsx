@@ -3,6 +3,7 @@ import { DevicePermissions } from "../../src/components/account/DevicePermission
 import { OrderRecovery } from "../../src/components/trading/OrderRecovery";
 import { Transfer } from "../../src/pages/Transfer";
 import { transferLink, WALLET } from "../../src/lib/routes/wallet";
+import { MOVE_FUNDS } from "../../src/copy/moveFunds";
 import { TransferForm } from "../../src/components/wallet/TransferForm";
 import { Deposit } from "../../src/pages/Deposit";
 import { RpcUnavailable } from "../../src/components/common/RpcUnavailable";
@@ -66,6 +67,16 @@ function historySource(kind: "trades" | "orders", date: Date) {
   return { url: kind === "orders" ? "/layout-order-index" : "/layout-trade-index" };
 }
 
+const inSheet = params.get("transferCoin") === "sheet";
+const fixedCoin = inSheet || params.get("transferCoin") === "fixed";
+const transferForm = (
+  <TransferForm mainAddress="fixture-wallet-address" sendToWallet={!fixedCoin}
+    onFundingBusy={fixedCoin ? () => {} : undefined}
+    draft={fixedCoin ? {
+      version: 1, mainAddress: "fixture-wallet-address", genesisHash: "fixture", venueId: 0,
+      pallet: "VenueSettlement", assetId: "local:340282366920938463463374607431768211455", amount: inSheet ? "0.0123" : null,
+    } : null} />
+);
 const transferRoute = params.get("transferCoin") === "unconfirmed" ? WALLET.withdraw
   : params.get("transferCoin") === "available" ? transferLink("to-trading", "native") : null;
 createRoot(document.getElementById("root")!).render(
@@ -75,15 +86,15 @@ createRoot(document.getElementById("root")!).render(
     : <div className="flex flex-col min-h-screen">
       <Header onOpenSettings={() => {}} onOpenMobileNav={() => {}} />
       <main className="flex-1 flex flex-col">
-        {transferRoute ? <Transfer /> : params.has("transferCoin") ? (
-          <div className="w-full max-w-lg mx-auto px-4 py-6">
-            <TransferForm mainAddress="fixture-wallet-address" sendToWallet={params.get("transferCoin") !== "fixed"}
-              onFundingBusy={params.get("transferCoin") === "fixed" ? () => {} : undefined}
-              draft={params.get("transferCoin") === "fixed" ? {
-                version: 1, mainAddress: "fixture-wallet-address", genesisHash: "fixture", venueId: 0,
-                pallet: "VenueSettlement", assetId: "local:340282366920938463463374607431768211455", amount: null,
-              } : null} />
-          </div>
+        {transferRoute ? <Transfer /> : inSheet ? (
+          <Sheet open label={MOVE_FUNDS.addTitle}>
+            <div className="simple-funding flex flex-col gap-3 max-h-[75dvh] overflow-y-auto overscroll-contain [overflow-wrap:anywhere]">
+              <h2 className="text-xl font-bold">{MOVE_FUNDS.addTitle}</h2>
+              {transferForm}
+            </div>
+          </Sheet>
+        ) : params.has("transferCoin") ? (
+          <div className="w-full max-w-lg mx-auto px-4 py-6">{transferForm}</div>
         ) : params.has("keyLock") ? <KeyLockFixture /> : params.has("testCoins") ? <Faucet /> : params.has("priceChart") ? <div className="p-3"><PriceChart marketName="PDEX/USDT" /></div> : params.has("marketsList") ? <Markets /> : params.has("singleCancel") ? (
           <div className="px-3">
             {["61", "62"].map(orderId => (
