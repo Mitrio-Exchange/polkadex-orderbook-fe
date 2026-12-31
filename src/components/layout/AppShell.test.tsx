@@ -937,3 +937,62 @@ it("places a notice below the recovered plot when the disclosure makes the card 
     host.remove();
   }
 });
+
+it("keeps Waiting trades feedback clear as the read changes and freezes placement during a press", async () => {
+  const host = document.createElement("div");
+  host.dataset.noticeHost = "";
+  const notice = document.createElement("li");
+  notice.dataset.sonnerToast = "";
+  notice.dataset.front = "true";
+  host.append(notice);
+  document.body.append(host);
+  try {
+    render(<MemoryRouter><AppShell /></MemoryRouter>);
+    const main = screen.getByRole("main");
+    const chart = document.createElement("div");
+    chart.dataset.priceChart = "ready";
+    const side = document.createElement("fieldset");
+    side.dataset.side = "Ask";
+    const list = document.createElement("div");
+    list.dataset.waitingState = "loading";
+    const status = document.createElement("div");
+    status.className = "waiting-status";
+    list.append(status);
+    main.append(chart, list, side);
+    vi.spyOn(list, "getBoundingClientRect").mockReturnValue(new DOMRect(16, 0, 736, 168));
+    const face = vi.spyOn(notice, "getBoundingClientRect").mockReturnValue(new DOMRect(380, 16, 356, 78));
+    const message = vi.spyOn(status, "getBoundingClientRect").mockReturnValue(new DOMRect(16, 42, 736, 40));
+    const top = () => parseFloat(host.style.getPropertyValue("--notice-top"));
+    const room = () => main.style.getPropertyValue("--waiting-notice-space");
+    window.dispatchEvent(new Event("scroll"));
+    expect.soft(top()).toBe(90);
+    expect.soft(room()).toBe("380px");
+    message.mockReturnValue(new DOMRect(16, 42, 736, 80));
+    list.dataset.waitingState = "failed";
+    await Promise.resolve();
+    expect.soft(top()).toBe(130);
+    fireEvent.pointerDown(side);
+    face.mockReturnValue(new DOMRect(400, 16, 336, 78));
+    message.mockReturnValue(new DOMRect(16, 42, 376, 40));
+    list.dataset.waitingState = "empty";
+    await Promise.resolve();
+    expect.soft(top()).toBe(130);
+    expect.soft(room()).toBe("380px");
+    fireEvent.pointerCancel(window);
+    expect.soft(top()).toBe(16);
+    expect.soft(room()).toBe("360px");
+    status.remove();
+    list.dataset.waitingState = "ready";
+    await Promise.resolve();
+    expect(room()).toBe("");
+    list.append(status);
+    list.dataset.waitingState = "disconnected";
+    await Promise.resolve();
+    expect.soft(room()).toBe("360px");
+    notice.remove();
+    await Promise.resolve();
+    expect(room()).toBe("");
+  } finally {
+    host.remove();
+  }
+});

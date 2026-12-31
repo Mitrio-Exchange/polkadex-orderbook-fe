@@ -781,6 +781,27 @@ button.history-csv {
   }
 }
 
+/* Between the phone toaster and the wide terminal, the order book sits
+   below Waiting trades and the notice stays on the right. */
+@media (600px < width < 1024px) {
+  [data-waiting-state]:not([data-waiting-state="ready"]) {
+    container-type: inline-size;
+  }
+  /* Leave at least five rem for text beside the notice and its gap.
+     Otherwise use the full width and position the notice vertically. */
+  @container (width < calc(380px + 5rem)) {
+    .waiting-status {
+      margin-bottom: max(2rem, var(--chart-notice-space, 0px));
+    }
+  }
+  @container (min-width: calc(380px + 5rem)) {
+    .waiting-status {
+      padding-inline: 8px;
+      margin-right: var(--waiting-notice-space, 0px);
+    }
+  }
+}
+
 /* In the wide terminal the chart is on the left. Keep the notice and its
    dismiss target away from both order forms, including price and amount. */
 @media (min-width: 1024px) {

@@ -1008,12 +1008,17 @@ it("keeps the four history choices and the unsent draft through waiting list cha
   };
   check();
   expect(list.getByRole("status", { name: SHELL.loading })).toBeVisible();
+  const panel = table.parentElement!;
+  expect.soft(panel).toHaveAttribute("data-waiting-state", "loading");
+  expect.soft(list.getByRole("status", { name: SHELL.loading }).closest(".waiting-status")).not.toBeNull();
   expect(list.queryByRole("button", { name: TERMINAL.cancel })).toBeNull();
   data.ordersLoading = false;
   data.readFailed = true;
   view.rerender(page());
   check();
   expect(list.getByRole("alert")).toHaveTextContent(LIST_STATE.failed);
+  expect.soft(panel).toHaveAttribute("data-waiting-state", "failed");
+  expect.soft(list.getByRole("alert")).toHaveClass("waiting-status");
   expect(list.queryByText(HISTORY.noWaiting)).toBeNull();
   expect(list.queryByRole("button", { name: TERMINAL.cancel })).toBeNull();
   data.readFailed = false;
@@ -1021,11 +1026,15 @@ it("keeps the four history choices and the unsent draft through waiting list cha
   view.rerender(page());
   check();
   expect(list.getByText(HISTORY.noWaiting)).toBeVisible();
+  expect.soft(panel).toHaveAttribute("data-waiting-state", "empty");
+  expect.soft(list.getByText(HISTORY.noWaiting)).toHaveClass("waiting-status");
   expect(list.queryByRole("alert")).toBeNull();
   data.orders = [ORDER];
   view.rerender(page());
   check();
   expect(list.getByRole("button", { name: TERMINAL.cancel })).toBeEnabled();
+  expect(panel).toHaveAttribute("data-waiting-state", "ready");
+  expect(panel.querySelector(".waiting-status")).toBeNull();
   expect(list.queryByText(HISTORY.noWaiting)).toBeNull();
 });
 

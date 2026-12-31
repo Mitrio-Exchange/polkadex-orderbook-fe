@@ -90,6 +90,7 @@ function useWarningSpace() {
       main?.style.removeProperty("--sizing-notice-space");
       main?.style.removeProperty("--duration-notice-space");
       main?.style.removeProperty("--chart-notice-space");
+      main?.style.removeProperty("--waiting-notice-space");
       host.style.removeProperty("--notice-top");
       host.removeAttribute("data-warning");
       host.removeAttribute("data-advanced");
@@ -114,6 +115,7 @@ function useWarningSpace() {
       const heading = main?.querySelector("[data-book-heading]");
       const recovery = main?.querySelector("[data-book-recovery]");
       const trades = main?.querySelector("[data-recent-trades]");
+      const waiting = main?.querySelector(".waiting-status");
       // Price and Amount have separate labels. Time in force and Expires
       // wrap their controls. Measure both kinds so a label can still be
       // tapped while a different field has focus.
@@ -124,7 +126,7 @@ function useWarningSpace() {
       const chartText = Array.from(chart?.querySelectorAll("[role=status], [role=alert], [data-chart-retry], [data-chart-coverage]") ?? []);
       // The chart margin can push the book out of view. Keep it for the
       // lifetime of the notice instead of toggling it on every resize.
-      const editing = !!chart || [heading, recovery, trades, ...fields, ...help, ...sizing].some(node => {
+      const editing = !!chart || [heading, recovery, trades, waiting, ...fields, ...help, ...sizing].some(node => {
         const rect = node?.getBoundingClientRect();
         return rect && rect.bottom > 0 && rect.top < window.innerHeight;
       });
@@ -171,6 +173,12 @@ function useWarningSpace() {
       // Prefer this to covering recovered candles when the plot fits.
       if (chart && advanced) main?.style.setProperty("--chart-notice-space", Math.ceil(notice.height + 8) + "px");
       else main?.style.removeProperty("--chart-notice-space");
+      // On tablets there may be no vertical gap between the header and
+      // book recovery. Reserve the right edge for the whole notice stack.
+      if (advanced && waiting?.parentElement) {
+        const overlap = waiting.parentElement.getBoundingClientRect().right - notice.left;
+        main?.style.setProperty("--waiting-notice-space", Math.max(0, Math.ceil(overlap + gap)) + "px");
+      } else main?.style.removeProperty("--waiting-notice-space");
       const limit = bottom - notice.height - gap;
       const market = main?.querySelector(".trade-actions");
       const focus = document.activeElement;
@@ -189,6 +197,7 @@ function useWarningSpace() {
           ...fields,
           ...help,
           ...sizing,
+          waiting,
           ...Array.from(trades?.querySelectorAll("h2, p, button") ?? []),
           main.querySelector(`[aria-label="${CHART_COPY.interval}"]`),
           ...chartText,
@@ -213,9 +222,9 @@ function useWarningSpace() {
     };
     const messages = new MutationObserver(update);
     messages.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-front", "data-mounted", "data-visible", "data-removed"] });
-    // The chart can replace a single loading line with a taller retry
-    // panel without resizing the grid. Ignore redraws of the candles.
-    if (main) messages.observe(main, { subtree: true, attributeFilter: ["data-price-chart"] });
+    // The chart and Waiting trades can change state without resizing
+    // the grid. Ignore redraws of candles and order rows.
+    if (main) messages.observe(main, { subtree: true, attributeFilter: ["data-price-chart", "data-waiting-state"] });
     const onFocus = () => {
       const focus = document.activeElement;
       if (host.contains(focus)) return;
