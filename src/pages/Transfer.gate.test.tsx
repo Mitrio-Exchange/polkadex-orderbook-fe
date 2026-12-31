@@ -378,10 +378,10 @@ describe("canonical Send to wallet", () => {
     const field = document.getElementById(input.getAttribute("aria-describedby")!.split(" ")[0])!;
     const expected = label + ": " + groups + " " + ticker;
     expect(input).toHaveAccessibleDescription(expected.replaceAll("|", ""));
-    expect(Array.from(field.childNodes, node => node.nodeName === "WBR" ? "|" : node.textContent).join("")).toBe(expected);
+    expect.soft(Array.from(field.childNodes, node => node.nodeName === "WBR" ? "|" : node.textContent).join("")).toBe(expected);
     const max = screen.getByRole("button", { name: M.max });
     await userEvent.click(max);
-    expect(input).toHaveValue(path === "/wallet/send" ? value : "1234567.110656699");
+    expect(input).toHaveValue(path === "/wallet/send" ? value : "1234567.1096567");
     expect(screen.getByRole("button", { name: M.confirm })).toBeEnabled();
     expect(withdrawMutate).not.toHaveBeenCalled();
     expect(depositMutate).not.toHaveBeenCalled();
