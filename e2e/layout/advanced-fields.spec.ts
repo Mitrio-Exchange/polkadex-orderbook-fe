@@ -47,10 +47,10 @@ test.describe("Advanced Amount caption and coin unit", () => {
                 const ring = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
                 const header = document.querySelector("header")!;
                 const top = getComputedStyle(header).position === "sticky" ? header.getBoundingClientRect().bottom : 0;
-                const nav = document.querySelector("nav.sticky")!.getBoundingClientRect();
+                const nav = document.querySelector("nav.sticky")?.getBoundingClientRect();
                 return style.outlineStyle === "solid" && ring >= 4 &&
                   r.left >= ring && r.right + ring <= innerWidth &&
-                  r.top >= top + ring && r.bottom + ring <= (nav.height ? nav.top : innerHeight);
+                  r.top >= top + ring && r.bottom + ring <= (nav?.height ? nav.top : innerHeight);
               });
               expect.soft(visible, state + (field === price ? " Price" : " Amount") + " focus ring").toBe(true);
             }
