@@ -163,10 +163,15 @@ async function checkPracticeFunds(funds: Locator, size: number) {
         if (!visible(column) || head.left > amount.left + 1 || head.right < amount.right - 1) problems.push("heading " + i);
       }
     }
-    return { problems, caption: visible(caption), overflow: table.parentElement!.scrollWidth - table.parentElement!.clientWidth,
+    const banner = document.querySelector("header")!;
+    const leave = banner.querySelector("a")!;
+    const pageFits = document.documentElement.scrollWidth <= innerWidth + 1;
+    return { pageFits, exit: visible(leave), problems, caption: visible(caption), overflow: table.parentElement!.scrollWidth - table.parentElement!.clientWidth,
       amountSize: parseFloat(getComputedStyle(cells[0]).fontSize) };
   });
   expect.soft(result.problems, `readable pairs at ${size}%`).toEqual([]);
+  expect.soft(result.pageFits, `no horizontal page scroll at ${size}%`).toBe(true);
+  expect.soft(result.exit, `exit visible at ${size}%`).toBe(true);
   expect.soft(result.caption).toBe(true);
   expect.soft(result.overflow).toBeLessThanOrEqual(1);
   expect.soft(result.amountSize).toBeGreaterThanOrEqual(14 * size / 100);
