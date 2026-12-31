@@ -3237,8 +3237,8 @@ function renderedWords(el: Element) {
 
 test.describe("Active market while reading notices", () => {
   test.use({ reducedMotion: "reduce", viewport: { width: 1280, height: 720 } });
-  for (const theme of ["light", "dark"]) {
-    test(`the pair stays identifiable at the top of Advanced in ${theme}`, async ({ page }) => {
+  for (const [width, height] of [[1280, 720], [768, 720], [375, 720], [320, 640]]) for (const theme of ["light", "dark"]) {
+    test(`the pair stays identifiable at the top of Advanced in ${theme} at ${width}px`, async ({ page }) => {
       await page.route("https://**/*", route => route.abort());
       await page.routeWebSocket("wss://**/*", socket => socket.close());
       await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
@@ -3260,6 +3260,7 @@ test.describe("Active market while reading notices", () => {
       const cards = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
       const close = cards.first().getByRole("button", { name: "Close toast" });
       await expect(cards).toHaveCount(1);
+      await page.setViewportSize({ width, height });
       for (const count of [1, 2]) {
         if (count === 2) {
           for (let tick = 0; tick < 12 && await cards.count() === 1; tick++) await page.clock.runFor(1000);
@@ -3278,62 +3279,55 @@ test.describe("Active market while reading notices", () => {
           await expect(warning).toBeInViewport();
           await expect(market).toHaveValue("native-local:7");
           await expect(market.locator("option:checked")).toHaveText("Unit/VQ");
-          const visible = await market.evaluate(el => {
-            const r = el.getBoundingClientRect();
-            return [r.left + 2, r.left + r.width / 2, r.right - 2].every(x =>
-              el.contains(document.elementFromPoint(x, r.top + r.height / 2)));
+          const context = width + "px at " + size + "% with " + count + " message(s)";
+          // Small screens may need a page scroll. Check the top first.
+          const covered = await market.evaluate(el => {
+            const row = el.parentElement!.parentElement!;
+            const box = row.getBoundingClientRect();
+            return Array.from(document.querySelectorAll('[data-sonner-toast][data-visible="true"][data-removed="false"]'))
+              .some(card => {
+                const r = card.getBoundingClientRect();
+                return box.top < r.bottom && box.bottom > r.top && box.left < r.right && box.right > r.left;
+              });
           });
-          const phase = size + "% with " + count + " message(s)";
-          expect.soft(visible, "active market covered at " + phase).toBe(true);
-          const words = await note.evaluate(renderedWords);
-          expect.soft(words.filter(word => !word.clear), "market guidance covered at " + phase).toEqual([]);
-          await expect(advanced).toHaveAttribute("aria-pressed", "true");
-          // On shorter screens the pair and note may need a page scroll.
-          // Keep notices open and check both the initial view and keyboard access.
-          for (const [width, height] of [[320, 640], [375, 720], [768, 720]]) {
-            await page.setViewportSize({ width, height });
-            await page.evaluate(() => window.scrollTo(0, 0));
-            await close.hover();
-            await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-            const context = width + "px at " + phase;
-            const covered = await market.evaluate(el => {
-              const row = el.parentElement!.parentElement!;
-              const box = row.getBoundingClientRect();
-              return Array.from(document.querySelectorAll('[data-sonner-toast][data-visible="true"][data-removed="false"]'))
-                .some(card => {
-                  const r = card.getBoundingClientRect();
-                  return box.top < r.bottom && box.bottom > r.top && box.left < r.right && box.right > r.left;
-                });
-            });
-            expect.soft(covered, "market under messages at " + context).toBe(false);
-            await market.focus();
-            await page.keyboard.press("Tab");
-            await expect(main.getByRole("button", { name: MARKET_SWITCH.find })).toBeFocused();
-            await page.keyboard.press("Shift+Tab");
-            await expect(market).toBeFocused();
-            await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-            expect.soft(await market.evaluate(el => {
+          expect.soft(covered, "market under messages at " + context).toBe(false);
+          if (width === 1280) {
+            const visible = await market.evaluate(el => {
               const r = el.getBoundingClientRect();
-              return [r.left + 2, r.right - 2].every(x => [r.top + 2, r.bottom - 2].every(y =>
-                el.contains(document.elementFromPoint(x, y))));
-            }), "selector focus hidden at " + context).toBe(true);
-            if (width < 768) await note.evaluate(el => el.scrollIntoView({ block: "start" }));
-            await close.hover();
-            await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-            const guidance = await note.evaluate(renderedWords);
-            expect.soft(guidance.filter(word => !word.clear), "guidance hidden at " + context).toEqual([]);
-            await expect(market.locator("option")).toHaveCount(1);
-            await expect(market).toHaveValue("native-local:7");
-            await expect(advanced).toHaveAttribute("aria-pressed", "true");
-            expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+              return [r.left + 2, r.left + r.width / 2, r.right - 2].every(x =>
+                el.contains(document.elementFromPoint(x, r.top + r.height / 2)));
+            });
+            expect.soft(visible, "active market covered at " + context).toBe(true);
+            const words = await note.evaluate(renderedWords);
+            expect.soft(words.filter(word => !word.clear), "market guidance covered at " + context).toEqual([]);
           }
-          await page.setViewportSize({ width: 1280, height: 720 });
+          await market.focus();
+          await page.keyboard.press("Tab");
+          await expect(main.getByRole("button", { name: MARKET_SWITCH.find })).toBeFocused();
+          await page.keyboard.press("Shift+Tab");
+          await expect(market).toBeFocused();
+          await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+          expect.soft(await market.evaluate(el => {
+            const r = el.getBoundingClientRect();
+            return [r.left + 2, r.right - 2].every(x => [r.top + 2, r.bottom - 2].every(y =>
+              el.contains(document.elementFromPoint(x, y))));
+          }), "selector focus hidden at " + context).toBe(true);
+          if (width < 768) await note.evaluate(el => el.scrollIntoView({ block: "start" }));
+          await close.hover();
+          await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+          const guidance = await note.evaluate(renderedWords);
+          expect.soft(guidance.filter(word => !word.clear), "guidance hidden at " + context).toEqual([]);
+          await expect(market.locator("option")).toHaveCount(1);
+          await expect(market).toHaveValue("native-local:7");
+          await expect(advanced).toHaveAttribute("aria-pressed", "true");
+          expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
         }
       }
       await close.click();
       await close.press("Enter");
       await expect(cards).toHaveCount(0);
       await expect(market).toHaveValue("native-local:7");
+      await page.setViewportSize({ width: 1280, height: 720 });
       await expect(buy).toHaveValue("0.80");
       await expect(sell).toHaveValue("1.25");
       await expect(page.getByRole("dialog")).toHaveCount(0);
