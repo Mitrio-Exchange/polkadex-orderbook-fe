@@ -3352,6 +3352,12 @@ async function waitingPromptAtRetry(page: Page, theme: string, expand: boolean) 
       });
     });
   });
+  const inset = await prompt.evaluate(el => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return range.getBoundingClientRect().left - el.getBoundingClientRect().left;
+  });
+  expect.soft(inset, "leave space between the wallet prompt and its card border").toBeGreaterThanOrEqual(8);
   if (expand) {
     await close.hover();
     const stack = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
