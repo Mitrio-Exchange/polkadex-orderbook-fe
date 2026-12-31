@@ -186,16 +186,20 @@ it("balances the Markets heading and the guide count without changing their name
 
 it("keeps the balanced wallet instruction between its heading and the actions after reopening", async () => {
   render(page());
+  const fullInstruction = (_: string, el: Element | null) =>
+    el?.tagName === "P" && el.textContent === TOUR.beforeSetup;
   const checkInstruction = () => {
     const title = screen.getByRole("heading", { name: TOUR.connectTitle });
-    const instruction = screen.getByText(TOUR.beforeSetup, { exact: true });
+    const instruction = screen.getByText(fullInstruction);
+    expect(instruction).toBeVisible();
+    expect(instruction.textContent).toBe(TOUR.beforeSetup);
     expect.soft(instruction).toHaveClass("max-w-prose", "[text-wrap:balance]");
     expect(title.compareDocumentPosition(instruction) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(instruction.compareDocumentPosition(connect()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   };
   checkInstruction();
   await userEvent.click(button(TOUR.lookAround));
-  expect(screen.queryByText(TOUR.beforeSetup)).toBeNull();
+  expect(screen.queryByText(fullInstruction)).toBeNull();
   await userEvent.click(button(TOUR.show));
   checkInstruction();
   expect(connect()).toHaveFocus();
