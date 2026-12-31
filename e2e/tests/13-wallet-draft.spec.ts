@@ -269,10 +269,10 @@ test("market list notices give a plain recovery step on Advanced", async ({ page
   await expect(notices.first()).toBeVisible();
   // The fixture supplies an earlier chart notice. Wait for the catalogue query's
   // own result after the automatic read retries, including a raw failure.
-  await expect(notices.filter({ hasText: /GET \/v1\/markets|We could not load the list of markets/i }).first())
+  await expect(notices.filter({ hasText: /GET \/v1\/markets|Market list did not load/i }).first())
     .toBeVisible({ timeout: 15000 });
   await expect(notices.filter({ hasText: /GET \/v1\/markets|Failed to fetch/i })).toHaveCount(0, { timeout: 500 });
-  await expect(notices.filter({ hasText: "We could not load the list of markets." }).first())
+  await expect(notices.filter({ hasText: "Market list did not load." }).first())
     .toContainText("Check your connection and retry the list.");
 });
 
@@ -3214,6 +3214,151 @@ test.describe("Advanced chart status during market notices", () => {
       await expect(amount).toHaveValue("8");
       if (width === 320) await expect(sell).toHaveAttribute("aria-pressed", "true");
       else await expect(form.getByText(TERMINAL.active)).toBeVisible();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    });
+  }
+});
+
+function renderedWords(el: Element) {
+  const text = el.firstChild!;
+  const range = document.createRange();
+  return Array.from(text.textContent!.matchAll(/\w+/g)).map(word => {
+    range.setStart(text, word.index!);
+    range.setEnd(text, word.index! + word[0].length);
+    const rects = Array.from(range.getClientRects());
+    return {
+      word: word[0], parts: rects.length,
+      clear: rects.length > 0 && rects.every(r =>
+        [r.left + 1, r.right - 1].every(x => [r.top + 1, r.bottom - 1].every(y =>
+          el.contains(document.elementFromPoint(x, y))))),
+    };
+  });
+}
+
+test.describe("Market messages before scrolling", () => {
+  test.use({ reducedMotion: "reduce" });
+  for (const [width, height] of [[320, 640], [1280, 720]]) for (const theme of ["light", "dark"]) {
+    test(`identify the list and history in ${theme} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+      await page.clock.install();
+      await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+      const form = main.getByRole("group", { name: TERMINAL.buyForm, exact: true });
+      const price = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+      await price.fill("0.80");
+      await page.evaluate(() => document.fonts.ready);
+      const cards = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+      const chart = cards.filter({ hasText: CHART_COPY.unsupported });
+      const list = cards.filter({ hasText: MARKET_SWITCH.failed });
+      const close = cards.first().getByRole("button", { name: "Close toast" });
+      await expect(chart).toBeVisible();
+      for (const state of ["chart", "both", "list"]) {
+        if (state === "both") {
+          for (let tick = 0; tick < 12 && await cards.count() === 1; tick++) await page.clock.runFor(1000);
+          await expect(list).toContainText(MARKET_SWITCH.retryHint);
+        }
+        if (state === "list") {
+          await chart.getByRole("button").click();
+          await expect(chart).toHaveCount(0);
+        }
+        await expect(cards).toHaveCount(state === "both" ? 2 : 1);
+        for (const size of [100, 200, 400]) {
+          await page.evaluate(value => document.documentElement.style.setProperty("font-size", value + "%", "important"), size);
+          await close.hover();
+          if (state === "both") await expect(cards.last()).toHaveAttribute("data-expanded", "true");
+          await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+          for (const [card, topic] of [[chart, /\b(price|chart|history)\b/i], [list, /\b(markets?|list)\b/i]] as const) {
+            if ((card === chart && state === "list") || (card === list && state === "chart")) continue;
+            expect(await card.locator("[data-content]").evaluate(el => el.scrollTop)).toBe(0);
+            const rendered = await card.locator("[data-title]").evaluate(renderedWords);
+            const words = rendered.filter(part => part.clear).map(part => part.word).join(" ");
+            expect.soft(words, state + " at " + size + "% before scrolling").toMatch(topic);
+          }
+        }
+      }
+      await close.press("Enter");
+      await expect(cards).toHaveCount(0);
+      await expect(price).toHaveValue("0.80");
+      await expect(page.getByRole("banner").getByRole("button", { name: TERMS.connectWallet })).toBeVisible();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    });
+  }
+});
+
+test.describe("Unlisted price history beside a market list failure", () => {
+  test.use({ reducedMotion: "reduce" });
+  for (const [width, height] of [[320, 640], [1280, 720]]) for (const theme of ["light", "dark"]) {
+    for (const hyphenated of [false, true])
+    test(`identify the list and history in ${theme} at ${width}px${hyphenated ? " with a hyphenated ticker" : ""}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+      await page.clock.install();
+      let requests = 0;
+      await page.route("**/datafeed/gateway/history?**", route => {
+        requests++;
+        return route.fulfill({ status: 404, json: { errmsg: "symbol not found" } });
+      });
+      await page.goto(hyphenated
+        ? "/trading/local:8-local:7?view=simple&chartFeed=1&pairs=hyphenated"
+        : "/trading/UnitVQ?view=simple&chartFeed=1");
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+      const form = main.getByRole("group", { name: TERMINAL.buyForm, exact: true });
+      const price = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+      await price.fill("0.80");
+      await page.evaluate(() => document.fonts.ready);
+      const cards = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+      const chart = main.getByRole("status").filter({ hasText: CHART_COPY.unsupported });
+      const list = cards.filter({ hasText: MARKET_SWITCH.failed });
+      const close = cards.first().getByRole("button", { name: "Close toast" });
+      await expect(chart).toBeVisible();
+      for (let tick = 0; tick < 12 && await cards.count() === 0; tick++) await page.clock.runFor(1000);
+      if (hyphenated) expect(requests).toBe(0);
+      else expect(requests).toBeGreaterThan(0);
+      await expect(cards).toHaveCount(1);
+      await expect(list).toContainText(MARKET_SWITCH.retryHint);
+      for (const size of [100, 200, 400]) {
+        await page.evaluate(value => document.documentElement.style.setProperty("font-size", value + "%", "important"), size);
+        await page.evaluate(() => window.scrollTo(0, 0));
+        if (width === 320 || size === 400) {
+          // On one column, scroll to the chart. Leave room for the notice above the first line.
+          await chart.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - (innerWidth === 320 ? 168 : 420)));
+        }
+        await close.hover();
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const lines = await chart.evaluate(renderedWords);
+        expect(lines.length).toBeGreaterThan(1);
+        expect.soft(lines.filter(line => line.parts !== 1), "keep words together at " + size + "%").toEqual([]);
+        const first = size === 400 ? lines.slice(0, 2) : lines;
+        expect.soft(first.filter(line => !line.clear), "chart behind the list failure at " + size + "%").toEqual([]);
+        await expect(close).toBeInViewport({ ratio: 1 });
+        const content = list.locator("[data-content]");
+        if (width === 1280 && size === 400) {
+          // Do not show the top half of a third line at the end of the title.
+          const count = await content.evaluate(el =>
+            el.clientHeight / parseFloat(getComputedStyle(el.querySelector("[data-title]")!).lineHeight));
+          expect.soft(count).toBeGreaterThanOrEqual(1.99);
+          expect.soft(count).toBeCloseTo(Math.round(count), 1);
+        }
+        if (await content.evaluate(el => el.scrollHeight > el.clientHeight)) {
+          await close.focus();
+          await page.keyboard.press("Tab");
+          await expect(content).toBeFocused();
+          await page.keyboard.press("End");
+          await expect.poll(() => content.evaluate(el => el.scrollTop + el.clientHeight >= el.scrollHeight - 1)).toBe(true);
+          await page.keyboard.press("Home");
+          await expect.poll(() => content.evaluate(el => el.scrollTop)).toBe(0);
+        }
+      }
+      await close.press("Enter");
+      await expect(cards).toHaveCount(0);
+      await expect(price).toHaveValue("0.80");
       await expect(page.getByRole("dialog")).toHaveCount(0);
     });
   }
