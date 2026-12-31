@@ -4339,6 +4339,26 @@ for (const theme of ["light", "dark"]) {
       await expect(found).toBeEnabled();
       await expect(found).toBeFocused();
       await expect(found).toHaveAccessibleDescription(CONNECT_WALLET.detected);
+      await expect(found).toHaveAccessibleName("Talisman");
+      const title = found.getByText("Talisman", { exact: true });
+      await expect(title).toBeVisible();
+      const name = await title.evaluate(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const lines = Array.from(range.getClientRects()).filter(r => r.width);
+        const button = el.closest("button")!.getBoundingClientRect();
+        const panel = el.closest('[role="dialog"]')!;
+        return {
+          rows: new Set(lines.map(r => Math.round(r.top))).size,
+          font: parseFloat(getComputedStyle(el).fontSize),
+          fits: lines.every(r => r.left >= button.left && r.right <= button.right &&
+            r.top >= button.top && r.bottom <= button.bottom) &&
+            el.scrollWidth <= el.clientWidth + 1 && panel.scrollWidth <= panel.clientWidth + 1,
+        };
+      });
+      expect.soft(name.rows, "the detected wallet name stays whole").toBe(1);
+      expect.soft(name.font).toBeGreaterThanOrEqual(14 * text / 100);
+      expect.soft(name.fits).toBe(true);
       await inspect();
       await expect(page.locator("html")).not.toHaveAttribute("data-unexpected-wallet-request", "true");
       await page.keyboard.press("Escape");
