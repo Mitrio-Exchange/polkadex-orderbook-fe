@@ -2964,6 +2964,13 @@ test.describe("Advanced chart status during market notices", () => {
           await separate(section);
           await expect(selected).toBeFocused();
         }
+        for (const [height, inset] of [[568, 24], [568, 48], [640, 96]]) {
+          await page.setViewportSize({ width, height });
+          await reminder.evaluate((el, y) => window.scrollBy(0, el.getBoundingClientRect().top - y), inset);
+          await read([reminder, intervals, nav]);
+          await separate(reminder);
+          await expect(selected).toBeFocused();
+        }
         await page.setViewportSize({ width, height: 720 });
       }
       // Bring the recovered bars into view. Where the plot and stack fit

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { desktopNav } from "@/lib/routes/nav";
+import { CHART_COPY } from "@/copy/chart";
 import { SHELL } from "@/copy/shell";
 import { TERMS } from "@/copy/terms";
 import { HOME } from "@/copy/home";
@@ -728,6 +729,53 @@ it("repositions on chart status changes without a page resize and holds a presse
     expect.soft(top()).toBe(16);
     unmount();
     expect(host.style.getPropertyValue("--notice-top")).toBe("");
+  } finally {
+    host.remove();
+  }
+});
+
+it("keeps the complete draft reminder clear before price coverage but yields to failures", () => {
+  const host = document.createElement("div");
+  host.dataset.noticeHost = "";
+  const notice = document.createElement("li");
+  notice.dataset.sonnerToast = "";
+  notice.dataset.front = "true";
+  host.append(notice);
+  document.body.append(host);
+  try {
+    render(<MemoryRouter><AppShell /></MemoryRouter>);
+    const main = screen.getByRole("main");
+    const market = document.createElement("div");
+    const reminder = document.createElement("div");
+    market.className = reminder.className = "trade-actions";
+    const chart = document.createElement("div");
+    chart.dataset.priceChart = "ready";
+    const interval = document.createElement("button");
+    interval.setAttribute("aria-label", CHART_COPY.interval);
+    const info = document.createElement("div");
+    info.dataset.chartCoverage = "";
+    const side = document.createElement("fieldset");
+    side.dataset.side = "Ask";
+    chart.append(interval, info);
+    main.append(market, reminder, chart, side);
+    const box = (top: number, height: number) => new DOMRect(16, top, 288, height);
+    const nav = screen.getByRole("navigation", { name: "Main pages" });
+    vi.spyOn(nav, "getBoundingClientRect").mockReturnValue(box(467, window.innerHeight - 467));
+    vi.spyOn(notice, "getBoundingClientRect").mockReturnValue(box(16, 156));
+    vi.spyOn(reminder, "getBoundingClientRect").mockReturnValue(box(32, 160));
+    vi.spyOn(interval, "getBoundingClientRect").mockReturnValue(box(225, 44));
+    vi.spyOn(info, "getBoundingClientRect").mockReturnValue(box(274, 60));
+    const top = () => parseFloat(host.style.getPropertyValue("--notice-top"));
+    interval.focus();
+    expect.soft(top()).toBe(277);
+    fireEvent.pointerDown(interval);
+    chart.dataset.priceChart = "failed";
+    delete info.dataset.chartCoverage;
+    info.setAttribute("role", "alert");
+    window.dispatchEvent(new Event("resize"));
+    expect.soft(top()).toBe(277);
+    fireEvent.pointerCancel(window);
+    expect(top()).toBe(16);
   } finally {
     host.remove();
   }
