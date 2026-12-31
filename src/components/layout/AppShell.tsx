@@ -72,7 +72,7 @@ function useWarningSpace() {
     const host = document.querySelector<HTMLElement>("[data-notice-host]");
     if (!region || !host) return;
     const header = region.parentElement?.querySelector(":scope > header");
-    const bar = region.parentElement?.querySelector(":scope > nav");
+    const bar = region.parentElement?.querySelector<HTMLElement>(":scope > nav");
     const main = region.parentElement?.querySelector<HTMLElement>(":scope > main");
     let tradePointer: number | null = null;
     let closePointer: number | null = null;
@@ -296,6 +296,8 @@ function useWarningSpace() {
       else place();
     };
     main?.addEventListener("pointerdown", holdTrade, true);
+    // A notice arriving or expiring can also resize the phone navigation.
+    bar?.addEventListener("pointerdown", holdTrade, true);
     host.addEventListener("pointerdown", hold, true);
     window.addEventListener("pointerup", release, true);
     window.addEventListener("pointercancel", release, true);
@@ -309,6 +311,7 @@ function useWarningSpace() {
       sizes?.disconnect();
       messages.disconnect();
       main?.removeEventListener("pointerdown", holdTrade, true);
+      bar?.removeEventListener("pointerdown", holdTrade, true);
       host.removeEventListener("pointerdown", hold, true);
       window.removeEventListener("pointerup", release, true);
       window.removeEventListener("pointercancel", release, true);
