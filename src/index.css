@@ -566,6 +566,7 @@ button.history-csv {
   }
 }
 @container wallet-choices (max-width: 5rem) {
+  .wallet-choices > .wallet-setup,
   button[data-extension] {
     margin-inline: -12px;
     padding-inline: 6px;
