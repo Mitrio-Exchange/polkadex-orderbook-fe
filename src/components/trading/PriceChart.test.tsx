@@ -513,7 +513,10 @@ describe("price feed recovery guidance", () => {
     fetchHistory.mockResolvedValue({ kind: "error", message: "offline", status: null });
     render(<PriceChart marketName="WETH/USDT" />);
     await flush();
-    expect(screen.getByRole("button", { name: CHART_COPY.retry })).toHaveAccessibleDescription(CHART_COPY.failed);
+    const retry = screen.getByRole("button", { name: CHART_COPY.retry });
+    expect(retry).toHaveAccessibleDescription(CHART_COPY.failed);
+    expect(retry).toHaveClass("trade-focus");
+    expect(retry).toBeEnabled();
   });
 });
 
