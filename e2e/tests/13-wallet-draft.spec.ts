@@ -5355,3 +5355,31 @@ for (const width of [320, 375, 768, 1280]) {
     }
   });
 }
+
+test("Wallet recheck requires a fresh Enter before selecting the detected wallet", async ({ page }) => {
+  await page.route("https://**/*", route => route.abort());
+  await page.routeWebSocket("wss://**/*", socket => socket.close());
+  await page.goto("/markets");
+  const opener = page.getByRole("main").getByRole("button", { name: TERMS.connectWallet, exact: true });
+  await opener.press("Enter");
+  const dialog = page.getByRole("dialog", { name: CONNECT_WALLET.title });
+  const retry = dialog.getByRole("button", { name: CONNECT_WALLET.recheck });
+  await retry.focus();
+  await page.evaluate(() => {
+    Object.assign(window, { injectedWeb3: { talisman: { enable: async () => {
+      document.documentElement.dataset.walletRequests = String(Number(document.documentElement.dataset.walletRequests ?? 0) + 1);
+      throw new Error("Fixture declined");
+    } } } });
+  });
+  await page.keyboard.down("Enter");
+  const choice = dialog.getByRole("button", { name: WALLET_NAMES.talisman, exact: true });
+  await expect(choice).toBeFocused();
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expect(page.locator("html")).not.toHaveAttribute("data-wallet-requests", /.+/, { timeout: 800 });
+  await expect(choice).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("html")).toHaveAttribute("data-wallet-requests", "1");
+  await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
+});

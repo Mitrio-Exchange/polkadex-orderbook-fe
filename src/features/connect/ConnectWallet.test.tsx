@@ -1605,3 +1605,19 @@ it("releases the check when the user moves to Close before automatic discovery",
   expect(close).toHaveFocus();
   expect(wallet.connect).not.toHaveBeenCalled();
 });
+
+it.each([true, false])("handles discovery after an unfocused pointer press, cancelled %s", cancelled => {
+  wallet.status = {};
+  const app = () => <MemoryRouter><ConnectWallet /></MemoryRouter>;
+  const view = render(app());
+  const retry = screen.getByRole("button", { name: C.recheck });
+  act(() => { retry.dispatchEvent(new Event("pointerdown", { bubbles: true })); });
+  if (cancelled) act(() => { retry.dispatchEvent(new Event("pointercancel", { bubbles: true })); });
+  wallet.status = { talisman: "installed" };
+  view.rerender(app());
+  expect(retry.isConnected).toBe(!cancelled);
+  if (!cancelled) act(() => retry.click());
+  const choice = screen.getByRole("button", { name: WALLET_NAMES.talisman });
+  expect(document.activeElement === choice).toBe(!cancelled);
+  expect(wallet.connect).not.toHaveBeenCalled();
+});
