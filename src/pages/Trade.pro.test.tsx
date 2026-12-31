@@ -1042,6 +1042,8 @@ it("exposes the selected Advanced order list as the keyboard moves between lists
   await renderPro();
   const waiting = screen.getByRole("button", { name: "Waiting trades" });
   const history = screen.getByRole("button", { name: HISTORY.orderList });
+  const panel = screen.getByRole("table", { name: TERMINAL.waitingTrades }).parentElement!;
+  expect(panel).not.toHaveAttribute("data-history-panel");
   expect.soft(waiting).toHaveAttribute("aria-pressed", "true");
   expect.soft(history).toHaveAttribute("aria-pressed", "false");
   waiting.focus();
@@ -1049,11 +1051,13 @@ it("exposes the selected Advanced order list as the keyboard moves between lists
   expect(history).toHaveFocus();
   await userEvent.keyboard("{Enter}");
   expect.soft(history).toHaveAttribute("aria-pressed", "true");
+  expect.soft(panel).toHaveAttribute("data-history-panel", "orders");
   expect.soft(waiting).toHaveAttribute("aria-pressed", "false");
   expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
   await userEvent.tab({ shift: true });
   await userEvent.keyboard("{Enter}");
   expect(waiting).toHaveFocus();
+  expect(panel).not.toHaveAttribute("data-history-panel");
   expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
 });
 
