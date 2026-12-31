@@ -552,3 +552,159 @@ for (const [width, height] of [[320, 360], [375, 540]]) {
     expect.soft(await menu.evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
   });
 }
+
+for (const theme of ["light", "dark"]) {
+  for (const [width, height, size] of [
+    [320, 240, 400], [320, 280, 400], [320, 360, 400], [375, 280, 400], [375, 540, 400], [768, 492, 400],
+    [1280, 320, 100], [1280, 320, 200],
+    [1280, 320, 400], [1280, 720, 100], [1280, 720, 200], [1280, 720, 400],
+  ]) {
+    test(`Wallet disclosure indicates hidden actions in ${theme} at ${width}x${height}px and ${size}%`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto(`/e2e/layout/index.html?connected&text=${size}`);
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      await page.addStyleTag({ content: "header * { scrollbar-width: none !important; }" });
+      const header = page.getByRole("banner");
+      const wallet = header.getByRole("button", { name: new RegExp("^" + SHELL.wallet("")) });
+      const menu = header.getByRole("group");
+      await wallet.press("Enter");
+      await expect(menu).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const check = async () => {
+        const view = await menu.evaluate(async el => {
+          await new Promise(requestAnimationFrame);
+          await new Promise(requestAnimationFrame);
+          const box = el.getBoundingClientRect();
+          const buttons = el.querySelectorAll("button");
+          const first = buttons[0].getBoundingClientRect();
+          const last = buttons[buttons.length - 1].getBoundingClientRect();
+          const visible = (direction: string) => {
+            const cue = el.querySelector<HTMLElement>(`[data-wallet-more="${direction}"]`);
+            if (!cue || !cue.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+            const r = cue.getBoundingClientRect();
+            for (const button of buttons) {
+              const range = document.createRange();
+              range.selectNodeContents(button);
+              for (const label of range.getClientRects()) {
+                if (r.left < label.right && r.right > label.left && r.top < label.bottom && r.bottom > label.top) return false;
+              }
+            }
+            return r.width >= 12 && r.height >= 12 && r.left >= box.left && r.right <= box.right &&
+              r.top >= box.top && r.bottom <= box.bottom;
+          };
+          return {
+            shown: { up: visible("up"), down: visible("down") },
+            clipped: {
+              up: first.top < box.top + el.clientTop - 1,
+              down: last.bottom > box.top + el.clientTop + el.clientHeight + 1,
+            },
+          };
+        });
+        expect.soft(view.shown, "only point toward hidden wallet actions").toEqual(view.clipped);
+      };
+      await check();
+      for (const label of [SHELL.thisDevice, SHELL.settings, SHELL.disconnect]) {
+        await page.keyboard.press("Tab");
+        await expect(menu.getByRole("button", { name: label, exact: true })).toBeFocused();
+        await check();
+      }
+      await page.keyboard.press("Shift+Tab");
+      await expect(menu.getByRole("button", { name: SHELL.settings, exact: true })).toBeFocused();
+      await check();
+      for (const end of [true, false]) {
+        await menu.evaluate((el, bottom) => el.scrollTop = bottom ? el.scrollHeight : 0, end);
+        await check();
+      }
+      await page.keyboard.press("Escape");
+      await expect(wallet).toBeFocused();
+      await expect(wallet).toHaveAttribute("aria-expanded", "false");
+    });
+  }
+}
+
+test("Wallet disclosure indicates hidden actions after resize without activating Disconnect", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/e2e/layout/index.html?connected&text=400");
+  const header = page.getByRole("banner");
+  const wallet = header.getByRole("button", { name: new RegExp("^" + SHELL.wallet("")) });
+  await wallet.press("Enter");
+  const menu = header.getByRole("group");
+  const more = menu.locator("[data-wallet-more]");
+  await page.evaluate(() => document.fonts.ready);
+  await expect(menu).toBeVisible();
+  await expect(more).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 320 });
+  const down = menu.locator('[data-wallet-more="down"]');
+  await expect(down).toBeVisible({ timeout: 1000 });
+  // Put Disconnect directly behind the lower cue. A click there must not reach the action.
+  await menu.evaluate(el => el.scrollTop = el.scrollHeight - el.clientHeight - 24);
+  await expect(menu.locator('[data-wallet-more="up"]')).toBeVisible();
+  await down.click();
+  await expect(wallet).toHaveAttribute("aria-expanded", "true");
+  await expect(wallet).toBeFocused();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(more).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(wallet).toBeFocused();
+  await expect(menu).toHaveCount(0);
+});
+
+for (const height of [280, 360]) {
+  test(`Wallet disclosure indicates hidden actions without oscillating beside a scrollbar at 320x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height });
+    await page.goto("/e2e/layout/index.html?connected&text=400");
+    await page.addStyleTag({ content: "header { width: calc(100vw - 15px); }" });
+    const header = page.getByRole("banner");
+    const wallet = header.getByRole("button", { name: new RegExp("^" + SHELL.wallet("")) });
+    await wallet.press("Enter");
+    const menu = header.getByRole("group");
+    await expect(menu).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    for (const end of [false, true]) {
+      const frames = await menu.evaluate(async (el, bottom) => {
+        el.scrollTop = bottom ? el.scrollHeight : 0;
+        const views = new Set<string>();
+        for (let i = 0; i < 10; i++) {
+          await new Promise(requestAnimationFrame);
+          if (i < 2) continue;
+          const box = el.getBoundingClientRect();
+          const cue = el.querySelector("[data-wallet-more]");
+          const range = document.createRange();
+          const buttons = el.querySelectorAll("button");
+          range.selectNodeContents(buttons[bottom ? 0 : buttons.length - 1]);
+          const label = range.getBoundingClientRect();
+          views.add(JSON.stringify({
+            width: box.width, height: box.height,
+            fits: box.left >= 0 && box.right <= 305 && el.scrollWidth === el.clientWidth,
+            direction: cue?.getAttribute("data-wallet-more") ?? "none",
+            clear: !cue || cue.getBoundingClientRect().left >= label.right,
+          }));
+        }
+        return [...views].map(view => JSON.parse(view));
+      }, end);
+      expect.soft(frames).toHaveLength(1);
+      expect.soft(frames[0]).toMatchObject({
+        fits: true, clear: true, direction: height === 360 ? "none" : end ? "up" : "down",
+      });
+    }
+    await page.keyboard.press("Escape");
+    await expect(wallet).toBeFocused();
+  });
+}
+
+for (const size of [100, 200]) {
+  test(`Wallet disclosure keeps its phone spacing when all actions fit at 320x280 and ${size}%`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 280 });
+    await page.goto(`/e2e/layout/index.html?connected&text=${size}`);
+    const header = page.getByRole("banner");
+    await header.getByRole("button", { name: new RegExp("^" + SHELL.wallet("")) }).press("Enter");
+    const menu = header.getByRole("group");
+    await expect(menu).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const box = (await menu.boundingBox())!;
+    expect.soft(box.x + box.width).toBe(320 - (size === 100 ? 16 : 8));
+    expect.soft(await menu.getByRole("button").first().evaluate(el => getComputedStyle(el).paddingLeft)).toBe("16px");
+    expect(await menu.evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
+    await expect(menu.locator("[data-wallet-more]")).toHaveCount(0);
+  });
+}
