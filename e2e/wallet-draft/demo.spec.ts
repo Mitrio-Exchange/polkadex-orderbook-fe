@@ -306,3 +306,48 @@ test.describe("Demo task choices", () => {
     }
   }
 });
+
+for (const width of [320, 768, 1280]) {
+  test(`Demo task choices in reverse at ${width}px without touch emulation`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 568 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.goto("/demo");
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    const amount = page.getByRole("textbox", { name: "Amount in USDT" });
+    await expect(amount).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    for (const size of [100, 200, 400]) {
+      await page.evaluate(percent => document.documentElement.style.setProperty("font-size", percent + "%", "important"), size);
+      await amount.fill("12.34");
+      await button("Review").press("Enter");
+      await expect(page.getByRole("heading", { name: "Check the amounts" })).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(button("Use demo wallet")).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(button("Back")).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(amount).toBeFocused();
+      await expect(amount).toHaveValue("12.34");
+      await page.keyboard.press("Shift+Tab");
+      await expect(page.getByRole("combobox", { name: "Coin" })).toBeFocused();
+      for (const name of ["Send to wallet", "Sell", "Buy", "Add funds"]) {
+        await page.keyboard.press("Shift+Tab");
+        const task = button(name);
+        await expect(task).toBeFocused();
+        const geometry = await task.evaluate(el => {
+          const r = el.getBoundingClientRect();
+          const header = document.querySelector("header")!.getBoundingClientRect();
+          return { height: r.height, above: r.top - header.bottom, below: innerHeight - r.bottom };
+        });
+        expect.soft(geometry.height, name).toBeGreaterThanOrEqual(44);
+        expect.soft(geometry.above, `${name} clear of banner at ${size}%`).toBeGreaterThanOrEqual(4);
+        expect.soft(geometry.below, `${name} focus ring at ${size}%`).toBeGreaterThanOrEqual(4);
+      }
+      await page.keyboard.press("Enter");
+      await expect(amount).toHaveValue("12.34");
+      await expect(button("Add funds")).toHaveAttribute("aria-pressed", "true");
+    }
+  });
+}

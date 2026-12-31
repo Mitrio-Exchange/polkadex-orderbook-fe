@@ -205,3 +205,28 @@ it("pairs the same four headings with every practice coin without changing acces
   }
   expect(sessionStorage.getItem(key)).toBeNull();
 });
+
+it("keeps all practice choices scalable and keyboard reachable when returning from review", async () => {
+  open();
+  await review("Add funds", "12.34");
+  await click("Back");
+  const amount = screen.getByRole("textbox", { name: "Amount in USDT" });
+  expect(amount).toHaveFocus();
+  expect(amount).toHaveValue("12.34");
+  const group = within(screen.getByRole("group", { name: "Choose an action" }));
+  const choices = group.getAllByRole("button");
+  expect(choices.map(task => task.textContent)).toEqual(["Add funds", "Buy", "Sell", "Send to wallet"]);
+  expect(group.getByRole("button", { pressed: true })).toHaveTextContent("Add funds");
+  await userEvent.tab({ shift: true });
+  expect(screen.getByRole("combobox", { name: "Coin" })).toHaveFocus();
+  for (const task of choices.reverse()) {
+    await userEvent.tab({ shift: true });
+    expect(task).toHaveFocus();
+    expect.soft(task).not.toHaveClass("text-[13px]");
+    expect.soft(task).toHaveClass("min-h-[44px]");
+    expect(task).toHaveAttribute("type", "button");
+  }
+  await userEvent.keyboard("{Enter}");
+  expect(amount).toHaveValue("12.34");
+  expect(sessionStorage.getItem(key)).toBeNull();
+});
