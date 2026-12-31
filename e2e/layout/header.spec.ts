@@ -610,3 +610,30 @@ for (const theme of ["light", "dark"]) {
     });
   }
 }
+
+test("Wallet disclosure indicates hidden actions after resize without activating Disconnect", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/e2e/layout/index.html?connected&text=400");
+  const header = page.getByRole("banner");
+  const wallet = header.getByRole("button", { name: new RegExp("^" + SHELL.wallet("")) });
+  await wallet.press("Enter");
+  const menu = header.getByRole("group");
+  const more = menu.locator("[data-wallet-more]");
+  await page.evaluate(() => document.fonts.ready);
+  await expect(menu).toBeVisible();
+  await expect(more).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 320 });
+  const down = menu.locator('[data-wallet-more="down"]');
+  await expect(down).toBeVisible({ timeout: 1000 });
+  // Put Disconnect directly behind the lower cue. A click there must not reach the action.
+  await menu.evaluate(el => el.scrollTop = el.scrollHeight - el.clientHeight - 24);
+  await expect(menu.locator('[data-wallet-more="up"]')).toBeVisible();
+  await down.click();
+  await expect(wallet).toHaveAttribute("aria-expanded", "true");
+  await expect(wallet).toBeFocused();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(more).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(wallet).toBeFocused();
+  await expect(menu).toHaveCount(0);
+});

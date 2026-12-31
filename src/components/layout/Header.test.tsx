@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { WALLET } from "@/lib/routes/wallet";
@@ -238,5 +238,40 @@ it("keeps a full-size header action before and after connecting without triggeri
   expect(screen.getByRole("button", { name: SHELL.thisDevice })).toHaveFocus();
   await userEvent.keyboard("{Escape}");
   expect(wallet).toHaveFocus();
+  expect(state.logout).not.toHaveBeenCalled();
+});
+
+it("updates the wallet scroll directions without focusing or activating an action", async () => {
+  const user = userEvent.setup();
+  open();
+  const wallet = screen.getByRole("button", { name: SHELL.wallet(state.address) });
+  await user.click(wallet);
+  const panel = screen.getByRole("group", { name: SHELL.wallet(state.address) });
+  const directions = () => Array.from(panel.querySelectorAll<HTMLElement>("[data-wallet-more]"), cue => {
+    expect(cue.closest('[aria-hidden="true"]')).not.toBeNull();
+    expect(cue.closest("button, a, [tabindex]")).toBeNull();
+    return cue.dataset.walletMore;
+  });
+  let height = 100;
+  Object.defineProperties(panel, {
+    clientHeight: { get: () => height },
+    scrollHeight: { value: 300 },
+  });
+  fireEvent.resize(window);
+  expect.soft(directions()).toEqual(["down"]);
+  panel.scrollTop = 80;
+  fireEvent.scroll(panel);
+  expect.soft(directions()).toEqual(["up", "down"]);
+  panel.scrollTop = 199.75;
+  fireEvent.scroll(panel);
+  expect.soft(directions()).toEqual(["up"]);
+  height = 300;
+  panel.scrollTop = 0;
+  fireEvent.resize(window);
+  expect(directions()).toEqual([]);
+  expect(wallet).toHaveFocus();
+  await user.keyboard("{Escape}");
+  await user.click(wallet);
+  expect(screen.getByRole("group", { name: SHELL.wallet(state.address) }).querySelector("[data-wallet-more]")).toBeNull();
   expect(state.logout).not.toHaveBeenCalled();
 });
