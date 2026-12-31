@@ -56,7 +56,8 @@ for (const theme of ["light", "dark"]) {
         const details = page.locator("main details");
         await expect(details.getByRole("term")).toHaveText([T.rawPerOrder, T.rawRolling]);
         await expect(details.getByRole("definition")).toHaveText([cap, T.noLimit]);
-        await checkPermissionText(details.locator("dt, dd, summary"), width, text);
+        await checkPermissionLayout(details.locator("dl"), width, text, 2);
+        await checkPermissionText(summary, width, text);
         await expect(page.getByText(market, { exact: true })).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
         await summary.focus();

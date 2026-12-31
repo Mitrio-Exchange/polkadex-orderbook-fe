@@ -30,9 +30,9 @@ export async function checkPermissionText(items: Locator, width: number, text: n
   return cells;
 }
 
-export async function checkPermissionLayout(list: Locator, width: number, text: number) {
+export async function checkPermissionLayout(list: Locator, width: number, text: number, rows = 4) {
   const cells = await checkPermissionText(list.locator("dt, dd"), width, text);
-  expect(cells.map(c => c.tag).join(" ")).toBe("dt dd dt dd dt dd dt dd");
+  expect(cells.map(c => c.tag).join(" ")).toBe(Array(rows).fill("dt dd").join(" "));
   let previousBottom = -Infinity;
   for (let i = 0; i < cells.length; i += 2) {
     const label = cells[i];
@@ -41,6 +41,8 @@ export async function checkPermissionLayout(list: Locator, width: number, text: 
     expect(between).toBeGreaterThan(0);
     if (Math.abs(label.top - value.top) < 1) {
       expect(value.left).toBeGreaterThan(label.right);
+      // Avoid a long scan across the card on a wide screen.
+      expect(value.left - label.left).toBeLessThanOrEqual(21 * label.size);
     } else {
       expect(value.left).toBeCloseTo(label.left, 0);
       expect(value.top).toBeGreaterThanOrEqual(label.bottom);
