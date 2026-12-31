@@ -291,3 +291,42 @@ test.describe("Backup form actions", () => {
     }
   }
 });
+
+for (const width of [320, 768]) {
+  test(`Backup form actions and validation stay clear of navigation at ${width}px on a short screen`, async ({ page }) => {
+    const main = await openLinkedKey(page, width, "light");
+    await page.setViewportSize({ width, height: 568 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.evaluate(() => document.documentElement.style.setProperty("font-size", "400%", "important"));
+    await page.evaluate(() => document.fonts.ready);
+    const trigger = main.getByRole("button", { name: copy.backUp, exact: true });
+    const cancel = main.getByRole("button", { name: copy.fileCancel, exact: true });
+    const download = main.getByRole("button", { name: copy.downloadBackup, exact: true });
+    const repeat = main.getByLabel(copy.backupConfirm, { exact: true });
+    const password = main.getByLabel(copy.backupPassword, { exact: true });
+    const checkFocus = async (control: typeof trigger, step: string) => {
+      await expect(control).toBeFocused();
+      const edges = await control.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return [r.top + 2, r.bottom - 2].map(y => el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+      });
+      expect.soft(edges, step).toEqual([true, true]);
+    };
+    await trigger.press("Enter");
+    await checkFocus(main.getByLabel(copy.unlockPassword, { exact: true }), "open");
+    await download.press("Enter");
+    await checkFocus(password, "weak password");
+    await password.fill("sample backup phrase");
+    await download.press("Enter");
+    await checkFocus(repeat, "mismatch");
+    await repeat.fill("sample backup phrase");
+    await page.keyboard.press("Tab");
+    await checkFocus(cancel, "cancel");
+    await page.keyboard.press("Tab");
+    await checkFocus(download, "download");
+    await page.keyboard.press("Shift+Tab");
+    await checkFocus(cancel, "back to cancel");
+    await page.keyboard.press("Enter");
+    await checkFocus(trigger, "return");
+  });
+}
