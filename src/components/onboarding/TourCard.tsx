@@ -59,6 +59,9 @@ export function TourCard({
 
   const step = visibility.visible ? visibility.step : "connect";
   const copy = tourCopy(step, null);
+  // When the paragraph has too many lines to balance, keep the last two words together if they fit.
+  const lastSpace = copy.body.lastIndexOf(" ");
+  const pairStart = copy.body.lastIndexOf(" ", lastSpace - 1) + 1;
   const route = step === "fund" ? WALLET.deposit : step === "trade" ? "/markets" : null;
   const actions = (
     <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
@@ -104,7 +107,10 @@ export function TourCard({
         </button>
       </div>
       <h3 className="font-semibold text-text">{copy.title}</h3>
-      <p className="mt-1 mb-2 text-sm text-muted max-w-prose">{copy.body}</p>
+      <p className="mt-1 mb-2 text-sm text-muted max-w-prose [text-wrap:balance]">
+        {copy.body.slice(0, pairStart)}
+        <span className="inline-block w-max max-w-full align-top">{copy.body.slice(pairStart)}</span>
+      </p>
       {actions}
     </Card>
   );
