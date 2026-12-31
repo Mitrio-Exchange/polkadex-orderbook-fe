@@ -549,7 +549,7 @@ button.history-csv {
   }
   /* Leave space for a warning line, the header and both messages.
      Navigation already scrolls when its links wrap onto more rows. */
-  header:has(> div > button.header-action) ~ nav.sticky {
+  body:has([data-notice-host][data-advanced]) header:has(> div > button.header-action) ~ nav.sticky {
     max-height: min(40dvh, max(101px, 100dvh - 6rem - 72px));
   }
 }
