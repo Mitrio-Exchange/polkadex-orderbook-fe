@@ -2896,6 +2896,54 @@ test.describe("Recovered candles with gaps during market notices", () => {
   }
 });
 
+test.describe("Initial Advanced price history explanation", () => {
+  test.use({ reducedMotion: "reduce", viewport: { width: 1280, height: 720 } });
+  for (const theme of ["light", "dark"]) for (const size of [100, 200]) {
+    test(`unavailable history at the top in ${theme} at ${size}%`, async ({ page }) => {
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+      await page.clock.install();
+      await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+      await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+      await page.evaluate(() => document.fonts.ready);
+      const buy = main.getByRole("group", { name: TERMINAL.buyForm, exact: true });
+      const amount = buy.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+      await amount.fill("8");
+      const notices = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+      const close = notices.first().locator("[data-close-button]");
+      const status = main.getByRole("status").filter({ hasText: CHART_COPY.unconfigured });
+      await expect(status).toBeVisible();
+      for (const count of [1, 2]) {
+        if (count === 2) {
+          for (let tick = 0; tick < 12 && await notices.count() === 1; tick++) await page.clock.runFor(1000);
+          await expect(notices.filter({ hasText: MARKET_SWITCH.failed })).toBeVisible();
+        }
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await close.hover();
+        await expect(notices).toHaveCount(count);
+        if (count === 2) await expect(notices.last()).toHaveAttribute("data-expanded", "true");
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        expect(await page.evaluate(() => scrollY)).toBe(0);
+        const hidden = await status.evaluate(el => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return Array.from(range.getClientRects()).flatMap((line, i) => {
+            const y = line.top + line.height / 2;
+            return [line.left + 1, line.left + line.width / 2, line.right - 1].every(x =>
+              el.contains(document.elementFromPoint(x, y))) ? [] : [i + 1];
+          });
+        });
+        expect.soft(hidden, "covered price history lines with " + count + " notices").toEqual([]);
+        await expect(main.getByRole("img", { name: /Unit\/VQ/ })).toHaveCount(0);
+        await expect(amount).toHaveValue("8");
+      }
+    });
+  }
+});
+
 test.describe("Advanced chart status during market notices", () => {
   test.use({ reducedMotion: "reduce" });
   for (const [width, size, theme, stacked] of [
