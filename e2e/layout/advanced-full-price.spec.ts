@@ -63,7 +63,14 @@ for (const theme of ["light", "dark"]) {
           for (const value of ["2.10", ""]) {
             await price.fill(value);
             await expect(price).toHaveValue(value);
-            await expect(price).not.toHaveAttribute("aria-describedby", /.+/);
+            if (text === 400 && value) {
+              // Even four characters overflow at this size. Check the corrected value, including its final zero.
+              expect(await price.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
+              await expect(price).toHaveAccessibleDescription(O.fullPrice + " " + value + " VQ");
+              await expectComplete(price.locator("..").getByText(value + " VQ", { exact: true }));
+            } else {
+              await expect(price).not.toHaveAttribute("aria-describedby", /.+/);
+            }
             await expect(full).toHaveCount(0);
           }
           await price.fill(raw);
