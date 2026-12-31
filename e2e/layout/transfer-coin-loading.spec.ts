@@ -24,3 +24,51 @@ for (const theme of ["light", "dark"]) {
     });
   }
 }
+
+for (const [mode, failure] of [["available", "empty"], ["unconfirmed", "failed"]]) {
+  for (const [width, text, theme] of [[320, 200, "dark"], [375, 100, "light"], [1280, 200, "light"], [1280, 100, "dark"]] as const) {
+    test(`Transfer coin list recovery for ${mode} at ${width}px with ${text}% text in ${theme}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`/e2e/layout/index.html?connected&transferCoin=${mode}&coinList=${failure}&text=${text}`);
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      await page.evaluate(() => document.fonts.ready);
+      const main = page.getByRole("main");
+      const picker = main.getByRole("combobox", { name: M.coin });
+      const input = main.getByRole("textbox", { name: M.amount });
+      const confirm = main.getByRole("button", { name: M.confirm });
+      const retry = main.getByRole("button", { name: "Read coins again" });
+      const notice = failure === "empty" ? "No coins are listed." : "Could not read the coin list.";
+      await expect(picker.locator("option:checked")).toHaveText(notice);
+      await expect(picker).toBeDisabled();
+      await expect(input).toBeDisabled();
+      await expect(confirm).toBeDisabled();
+      await expect(main.getByText(M.chooseCoin)).toHaveCount(0);
+      await expect(main.getByText(T.chooseCoin)).toHaveCount(0);
+      await expect(retry).toBeVisible();
+      expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      if (width === 320 || text === 100) await retry.tap();
+      else {
+        await retry.focus();
+        await page.keyboard.press("Enter");
+      }
+      await expect(picker.locator("option:checked")).toHaveText(T.loadingCoin);
+      await expect(picker).toBeDisabled();
+      await expect(confirm).toBeDisabled();
+      await expect(retry).toHaveCount(0);
+      await page.evaluate(() => window.dispatchEvent(new Event("fixture-coins-ready")));
+      await expect(picker).toBeEnabled();
+      await expect(picker).toHaveValue("native");
+      await expect(input).toHaveValue("");
+      await expect(confirm).toBeDisabled();
+      if (width === 1280 && text === 200) {
+        await page.keyboard.press("Tab");
+        await expect(picker).toBeFocused();
+      }
+      await input.tap();
+      await input.fill("0.12");
+      await expect(input).toHaveValue("0.12");
+      await expect(page.locator("html")).not.toHaveAttribute("data-fixture-sends", /.+/);
+    });
+  }
+}
