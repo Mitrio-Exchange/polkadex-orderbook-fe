@@ -187,6 +187,37 @@ describe("transfer coin list", () => {
     }
   );
 
+  it.each(["/wallet/send", "/wallet/transfer?direction=to-trading"])(
+    "lets people correct an amount while offline without binding it to the first coin at %s", async path => {
+      funds = [];
+      catalogueState = "failed";
+      const view = render(path);
+      expect(amount()).toBeEnabled();
+      await typeAmount("0");
+      expect(amount()).toHaveAccessibleDescription(/greater than zero/i);
+      await userEvent.clear(amount());
+      await typeAmount("1.25");
+      expect(amount()).toHaveFocus();
+      expect(amount()).not.toHaveAttribute("aria-invalid", "true");
+      expect(confirm()).toBeDisabled();
+      catalogueState = "ready";
+      funds = [localFunds, nativeFunds];
+      redraw(view, path);
+      expect(picker()).toHaveValue("");
+      expect(amount()).toHaveValue("1.25");
+      expect(confirm()).toBeDisabled();
+      await userEvent.selectOptions(picker(), "native");
+      expect(picker()).toHaveValue("native");
+      expect(amount()).toHaveValue("1.25");
+      expect(confirm()).toBeEnabled();
+      await userEvent.selectOptions(picker(), "local:7");
+      expect(amount()).toHaveValue("");
+      expect(confirm()).toBeDisabled();
+      expect(depositMutate).not.toHaveBeenCalled();
+      expect(withdrawMutate).not.toHaveBeenCalled();
+    }
+  );
+
   it("offers a retry for an empty list and resolves the exact linked ID only after recovery", async () => {
     funds = [];
     const path = "/wallet/send?asset=local:7";

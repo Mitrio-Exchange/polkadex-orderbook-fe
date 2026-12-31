@@ -40,7 +40,15 @@ for (const [mode, failure] of [["available", "empty"], ["unconfirmed", "failed"]
       const notice = failure === "empty" ? "No coins are listed." : "Could not read the coin list.";
       await expect(picker.locator("option:checked")).toHaveText(notice);
       await expect(picker).toBeDisabled();
-      await expect(input).toBeDisabled();
+      // A linked coin is locked until resolved. An unlinked draft can
+      // still be edited offline, with confirmation blocked.
+      if (mode === "available") await expect(input).toBeDisabled();
+      else {
+        await expect(input).toBeEnabled();
+        await input.fill("0");
+        await expect(input).toHaveAccessibleDescription(/greater than zero/i);
+        await input.clear();
+      }
       await expect(confirm).toBeDisabled();
       await expect(main.getByText(M.chooseCoin)).toHaveCount(0);
       await expect(main.getByText(T.chooseCoin)).toHaveCount(0);

@@ -139,7 +139,7 @@ it("keeps the locked coin and amount through an unavailable transfer coin list",
   view.redraw();
   expect(picker).toBeDisabled();
   expect(picker).toHaveValue("");
-  expect.soft(picker).toHaveDisplayValue("Trade coin unavailable");
+  expect.soft(picker).toHaveDisplayValue("Trade coin not listed");
   expect.soft(form.queryByText(T.chooseCoin)).toBeNull();
   expect.soft(form.queryByText(M.chooseCoin)).toBeNull();
   expect.soft(form.getByRole("button", { name: M.confirm })).toBeDisabled();
