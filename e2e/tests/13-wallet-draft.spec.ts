@@ -2885,6 +2885,23 @@ test.describe("Advanced chart status during market notices", () => {
       const retry = main.getByRole("button", { name: CHART_COPY.retry, exact: true });
       await expect(error).toBeVisible();
       await expect(retry).toHaveAccessibleDescription(CHART_COPY.failed);
+      const recovery = await retry.evaluate(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const box = el.getBoundingClientRect();
+        return {
+          font: parseFloat(getComputedStyle(el).fontSize),
+          height: box.height,
+          width: box.width,
+          fits: el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight &&
+            Array.from(range.getClientRects()).every(line =>
+              line.left >= box.left && line.right <= box.right && line.top >= box.top && line.bottom <= box.bottom),
+        };
+      });
+      expect.soft(recovery.font, "Try again follows the reader's text size").toBeGreaterThanOrEqual(13 * size / 100);
+      expect.soft(recovery.height).toBeGreaterThanOrEqual(44);
+      expect.soft(recovery.width).toBeGreaterThanOrEqual(44);
+      expect.soft(recovery.fits, "all lines of Try again fit inside the button").toBe(true);
       await expect(loading).toHaveCount(0);
       await expect(chart).toHaveCount(0);
       await read([error, retry]);
@@ -3955,6 +3972,152 @@ test.describe("Advanced history during notices", () => {
       await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
       await review(1, 0);
       await expect(page).toHaveURL(/\/trading\/UnitVQ/);
+      await expect(price).toHaveValue("0.80");
+      await expect(amount).toHaveValue("8");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    });
+  }
+});
+
+test.describe("Advanced chart retry at quadruple text", () => {
+  test.use({ reducedMotion: "reduce" });
+  for (const width of [320, 1280]) for (const theme of ["dark", "light"]) {
+    test(`${width}px in ${theme}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: width === 320 ? 720 : 800 });
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+      await page.clock.install();
+      let recovered = false;
+      await page.route("**/datafeed/gateway/history?**", route => recovered
+        ? route.fulfill({ json: {
+          s: "ok", t: [1758470400, 1758556800], o: [2, 3], h: [3, 4], l: [1, 2], c: [3, 4], v: [10, 20],
+        } })
+        : route.fulfill({ status: 503, body: "" }));
+      await page.goto("/trading/UnitVQ?view=simple&marketNotice=1&chartFeed=1");
+      await page.addStyleTag({ content: "html { font-size: 400% !important; }" });
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+      await page.evaluate(() => document.fonts.ready);
+      const form = main.getByRole("group", { name: TERMINAL.buyForm, exact: true });
+      const price = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+      const amount = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+      await price.fill("0.80");
+      await amount.fill("8");
+      const notices = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+      const close = notices.first().locator("[data-close-button]");
+      await close.hover();
+      const stacked = theme === "dark";
+      if (stacked) {
+        for (let tick = 0; tick < 12 && await notices.count() === 1; tick++) await page.clock.runFor(1000);
+        await expect(notices.filter({ hasText: MARKET_SWITCH.failed })).toBeVisible();
+      }
+      const intervals = main.getByRole("group", { name: CHART_COPY.interval });
+      const daily = intervals.getByRole("button", { name: "1D", exact: true });
+      await daily.press("Enter");
+      await expect(daily).toHaveAttribute("aria-pressed", "true");
+      const error = main.getByRole("alert").filter({ hasText: CHART_COPY.failed });
+      const retry = main.getByRole("button", { name: CHART_COPY.retry, exact: true });
+      await expect(error).toHaveText(CHART_COPY.failed);
+      await expect(retry).toHaveAccessibleDescription(CHART_COPY.failed);
+      const chart = main.locator("[data-price-chart]");
+      const clipped = await chart.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(el.querySelector("[data-chart-retry]")!);
+        return Array.from(range.getClientRects()).filter(line =>
+          line.left < Math.max(0, r.left) || line.right > Math.min(innerWidth, r.right)).length;
+      });
+      expect.soft(clipped, "the entire explanation and retry label fit the chart width").toBe(0);
+      // The user can also Tab straight from the selected interval without
+      // scrolling through the explanation first.
+      await daily.scrollIntoViewIfNeeded();
+      await daily.press("Tab");
+      await expect(retry).toBeFocused();
+      if (stacked) await close.hover();
+      const direct = await retry.evaluate(async el => {
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+        const box = el.getBoundingClientRect();
+        const bar = document.querySelector("nav.sticky")?.getBoundingClientRect();
+        const bottom = bar?.height ? bar.top : innerHeight;
+        const header = document.querySelector("header")!.getBoundingClientRect();
+        const cards = document.querySelectorAll('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+        return {
+          clear: box.top - 4 >= Math.max(0, header.bottom) && box.bottom + 4 <= bottom,
+          overlap: Array.from(cards).some(card => {
+            const r = card.getBoundingClientRect();
+            return r.left < box.right + 4 && r.right > box.left - 4 &&
+              r.top < box.bottom + 4 && r.bottom > box.top - 4;
+          }),
+        };
+      });
+      expect.soft(direct.clear, "the full outline clears both navigation bars").toBe(true);
+      expect.soft(direct.overlap, "the full outline clears the messages").toBe(false);
+      await page.keyboard.press("Shift+Tab");
+      await expect(daily).toBeFocused();
+      // The enlarged explanation may span several screens. Read each line
+      // by scrolling vertically between the header, messages and phone bar.
+      const lines = await error.evaluate(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return Array.from(range.getClientRects()).map(line => ({
+          x: line.left, right: line.right, y: line.top + line.height / 2 + scrollY,
+        }));
+      });
+      expect(lines.length).toBeGreaterThan(0);
+      for (const line of lines) {
+        const visible = await error.evaluate(async (el, row) => {
+          const nav = document.querySelector("nav.sticky")?.getBoundingClientRect();
+          const bottom = nav?.height ? nav.top : innerHeight;
+          window.scrollBy(0, row.y - scrollY - bottom + 90);
+          await new Promise(requestAnimationFrame);
+          await new Promise(requestAnimationFrame);
+          return [row.x + 1, (row.x + row.right) / 2, row.right - 1].every(x =>
+            el.contains(document.elementFromPoint(x, row.y - scrollY)));
+        }, line);
+        expect.soft(visible, "can read each line of the failed history request").toBe(true);
+      }
+      await intervals.getByRole("button").last().press("Tab");
+      await expect(retry).toBeFocused();
+      await close.hover();
+      await expect(notices).toHaveCount(stacked ? 2 : 1);
+      if (stacked) await expect(notices.last()).toHaveAttribute("data-expanded", "true");
+      await page.evaluate(async () => {
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+      });
+      const target = await retry.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        return {
+          font: parseFloat(style.fontSize),
+          outline: parseFloat(style.outlineWidth),
+          width: r.width,
+          height: r.height,
+          clear: [r.top + 2, r.top + r.height / 2, r.bottom - 2].every(y =>
+            el.contains(document.elementFromPoint(r.left + r.width / 2, y))),
+        };
+      });
+      expect.soft(await retry.evaluate(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getClientRects().length;
+      }), "the short retry label fits on one line").toBe(1);
+      expect.soft(target.font).toBeGreaterThanOrEqual(52);
+      expect.soft(target.outline).toBeGreaterThanOrEqual(2);
+      expect.soft(target.height).toBeGreaterThanOrEqual(44);
+      expect.soft(target.width).toBeGreaterThanOrEqual(44);
+      expect.soft(target.clear, "Tab reaches Try again clear of notices and navigation").toBe(true);
+      recovered = true;
+      if (stacked) await page.keyboard.press("Enter");
+      else await retry.click();
+      await expect(main.getByRole("img", { name: /Unit\/VQ/ })).toBeVisible({ timeout: 1500 });
+      await expect(daily).toBeFocused();
+      await expect(daily).toHaveAttribute("aria-pressed", "true");
+      await expect(retry).toHaveCount(0);
+      await expect(error).toHaveCount(0);
+      await expect(main.getByRole("combobox", { name: MARKET_SWITCH.label })).toHaveValue("native-local:7");
       await expect(price).toHaveValue("0.80");
       await expect(amount).toHaveValue("8");
       await expect(page.getByRole("dialog")).toHaveCount(0);

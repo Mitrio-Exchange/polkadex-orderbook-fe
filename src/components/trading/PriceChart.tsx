@@ -349,7 +349,7 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
           className={cn("absolute inset-0", view.state !== "ready" && "invisible")}
         />
         {view.state !== "ready" && (
-          <div className="grid place-items-center p-4 text-center">
+          <div className={cn("grid place-items-center py-4 text-center", error === "failed" ? "px-[8px]" : "px-4")}>
             {view.state === "loading" ? (
               <div role="status" className="flex items-center gap-2 text-sm text-muted">
                 <div aria-hidden="true"><Spinner className="w-4 h-4" /></div>
@@ -360,7 +360,7 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
             ) : view.state === "failed" ? (
               <div key="retry" data-chart-retry ref={trackRetry} className="flex flex-col items-center gap-2">
                 <p id={errorId} role="alert" className="text-sm text-muted">{CHART_COPY.failed}</p>
-                <Button aria-describedby={errorId} className="min-h-[44px] min-w-[44px]" variant="secondary" size="sm" onClick={() => {
+                <Button aria-describedby={errorId} className="trade-focus min-h-[44px] min-w-[44px] max-w-full" variant="secondary" size="sm" onClick={() => {
                   selectedInterval.current?.focus();
                   setReloadKey((k) => k + 1);
                 }}>
