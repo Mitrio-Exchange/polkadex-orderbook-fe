@@ -161,3 +161,44 @@ for (const theme of ["dark", "light"]) {
     await expect(loading).toHaveCSS("border-left-color", theme === "light" ? "rgb(13, 13, 16)" : "rgb(31, 34, 41)", { timeout: 500 });
   });
 }
+
+for (const theme of ["light", "dark"]) {
+  for (const width of [320, 375, 768, 1280]) {
+    test(`Trade summary keeps the short last price and caption whole in ${theme} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      await page.goto("/e2e/layout/index.html?connected");
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      const main = page.getByRole("main");
+      const caption = main.getByText(DAY_FIGURES.last, { exact: true });
+      const price = caption.locator("..").getByText("0.5", { exact: true });
+      const notice = main.getByText(DAY_FIGURES.notYet, { exact: true });
+      for (const size of [100, 200, 400]) {
+        await page.evaluate(value => document.documentElement.style.setProperty("font-size", value + "%", "important"), size);
+        for (const mode of [TERMS.simple, TERMS.advanced]) {
+          await main.getByRole("button", { name: mode, exact: true }).click();
+          await expect(notice).toBeVisible();
+          await expect(price).toBeVisible();
+          await page.evaluate(() => document.fonts.ready);
+          await price.scrollIntoViewIfNeeded();
+          for (const [target, min] of [[caption, 12], [price, 14]] as const) {
+            const view = await target.evaluate(el => {
+              const range = document.createRange();
+              range.selectNodeContents(el);
+              const box = el.getBoundingClientRect();
+              return {
+                lines: new Set(Array.from(range.getClientRects(), r => Math.round(r.top))).size,
+                fits: box.left >= 0 && box.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1,
+                font: parseFloat(getComputedStyle(el).fontSize),
+              };
+            });
+            expect.soft(view.lines, mode + " " + size + "% " + await target.innerText()).toBe(1);
+            expect.soft(view.fits).toBe(true);
+            expect.soft(view.font).toBeGreaterThanOrEqual(min * size / 100);
+          }
+          expect.soft(await notice.evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
+            document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        }
+      }
+    });
+  }
+}
