@@ -375,7 +375,7 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
               </div>
             )}
             {exporting === e.address && !closed && (
-              <div className="flex flex-col gap-2 border-t border-border pt-3">
+              <div className="device-backup-form flex flex-col gap-2 border-t border-border pt-3">
                 <p className="text-xs text-muted">
                   {R.backupHelp} {R.backupRisk}
                 </p>
