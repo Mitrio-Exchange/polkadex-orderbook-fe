@@ -57,7 +57,7 @@ async function checkAvailable(input: Locator, label: string, unit: string) {
   const amount = groups.join("");
   for (let i = amount.indexOf("."); i < amount.length; i++) {
     const gap = result.gaps[i];
-    if (gap < 0) continue;
+    if (gap === -1) continue;
     if (i > amount.indexOf(".") && boundaries.includes(i)) expect.soft(gap).toBeGreaterThan(0.07);
     else expect.soft(gap).toBeLessThan(0.04);
   }
@@ -110,7 +110,7 @@ for (const theme of ["light", "dark"]) {
       await expect(input).toHaveAttribute("aria-invalid", "true");
       await coin.selectOption({ index: 1 });
       await expect(input).toHaveValue("");
-      await expect(input).toHaveAccessibleDescription(/In wallet: - UNIT/);
+      await expect(input).toHaveAccessibleDescription(new RegExp(M.inWallet + ": - UNIT"));
       await expect(main.getByRole("button", { name: M.max })).toBeDisabled();
       await coin.focus();
       await page.keyboard.press("Home");
@@ -125,7 +125,7 @@ for (const state of ["loading", "failed"]) {
   test("Transfer available balance remains unknown while " + state, async ({ page }) => {
     await page.goto("/e2e/layout/index.html?connected&transferCoin=unconfirmed&funds=" + state);
     const main = page.getByRole("main");
-    await expect(main.getByRole("textbox", { name: M.amount })).toHaveAccessibleDescription(/Ready to trade: - UNIT/);
+    await expect(main.getByRole("textbox", { name: M.amount })).toHaveAccessibleDescription(new RegExp(M.ready + ": - UNIT"));
     await expect(main.getByRole("button", { name: M.max })).toBeDisabled();
     await expect(main.getByRole("button", { name: M.confirm })).toBeDisabled();
   });
