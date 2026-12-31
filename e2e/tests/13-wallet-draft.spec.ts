@@ -3397,6 +3397,34 @@ for (const change of ["arrival", "expiry"]) {
   });
 }
 
+test("Connect wallet stays under the pointer when the last notice expires", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("https://**/*", route => route.abort());
+  await page.routeWebSocket("wss://**/*", socket => socket.close());
+  await page.clock.install();
+  await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+  await page.getByRole("main").getByRole("button", { name: TERMS.advanced, exact: true }).click();
+  await page.addStyleTag({ content: "html { font-size: 400% !important; }" });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await checkWalletBeforeFocus(page);
+  const connect = page.getByRole("banner").getByRole("button", { name: TERMS.connectWallet });
+  const notices = page.locator("[data-sonner-toast]");
+  await expect(notices).toHaveCount(1);
+  await connect.hover();
+  const position = await connect.boundingBox();
+  await page.mouse.down();
+  for (let tick = 0; tick < 20 && await notices.count(); tick++) await page.clock.runFor(500);
+  await expect(notices).toHaveCount(0);
+  await page.clock.runFor(100);
+  expect.soft(await connect.boundingBox()).toEqual(position);
+  await page.mouse.up();
+  await expect(page.getByRole("dialog", { name: CONNECT_WALLET.title, exact: true })).toBeVisible({ timeout: 1200 });
+  await page.keyboard.press("Escape");
+  await expect(connect).toBeFocused();
+  await expect(connect).toBeInViewport({ ratio: 1 });
+});
+
 test.describe("Advanced market messages scale for touch", () => {
   test.use({ hasTouch: true, reducedMotion: "reduce", viewport: { width: 320, height: 640 } });
 
