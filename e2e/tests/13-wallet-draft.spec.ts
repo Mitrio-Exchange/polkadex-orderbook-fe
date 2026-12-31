@@ -4177,6 +4177,10 @@ for (const theme of ["light", "dark"]) {
           if (width === 1280) {
             const lastPhrase = TOUR.beforeSetup.split(" ").slice(-3).join("");
             expect.soft(instruction.at(-1), "the final phrase stays together on desktop").toContain(lastPhrase);
+          } else if (width > 320 || size < 400) {
+            // At 320px with quadruple text the last two words exceed the available width.
+            const lastPair = TOUR.beforeSetup.split(" ").slice(-2).join("");
+            expect.soft(instruction.at(-1), "avoid a lone last word where the pair fits").toContain(lastPair);
           }
           expect.soft(await guidance.evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
             el.scrollHeight <= el.clientHeight + 1 && el.getBoundingClientRect().left >= 0 &&
