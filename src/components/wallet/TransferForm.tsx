@@ -8,7 +8,7 @@ import { textUnits, unitsText } from "@orderbook/core/utils/orderbookService/ven
 import { TRANSFER_PROGRESS as P } from "@/copy/transferProgress";
 import { DEPOSIT_RECOVERY as R } from "@/copy/depositRecovery";
 import { DepositMinimumError, type TransferOutcome, type TransferPhase } from "@/lib/wallet/transferProgress";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useFunds, useDeposit, useWithdraw, useTransactionFee } from "@orderbook/core/hooks";
 import { useNativeApi } from "@orderbook/core/providers/public/nativeApi";
@@ -56,6 +56,30 @@ function beforeTransferError(error: unknown, withdrawal: boolean): string {
       L.accountFrozen, L.assetFrozen, L.inactive, L.changed, L.failed];
   const message = error instanceof Error ? error.message : null;
   return remedies.find(text => text === message) ?? P.notSent;
+}
+
+// Only add wrap opportunities and visual spacing. Preserve the formatted
+// string for selection and the amount input's accessible description.
+function availableBalance(value: string, unit: string) {
+  const [whole, fraction] = value.split(".");
+  const parts = whole.split(",").map((part, i, all) => i < all.length - 1 ? part + "," : part);
+  const integerGroups = parts.length;
+  if (fraction) {
+    // Keep the point with the first digits and avoid a lone final digit.
+    for (let i = 0; i < fraction.length;) {
+      const end = fraction.length - i === 4 ? i + 4 : i + 3;
+      parts.push((i === 0 ? "." : "") + fraction.slice(i, end));
+      i = end;
+    }
+  }
+  parts[parts.length - 1] += " " + unit;
+  return parts.map((part, i) => (
+    <Fragment key={i}>
+      {i > integerGroups && <span aria-hidden="true" style={{ display: "inline", marginRight: "0.125em" }} />}
+      {i > 0 && <wbr style={{ display: "inline" }} />}
+      {part}
+    </Fragment>
+  ));
 }
 
 export function TransferForm({ draft, mainAddress, ignored, directionFocus, sendToWallet = false, onFundingBusy, onBroadcast, afterApplied }: {
@@ -493,7 +517,7 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
           )}
         </div>
         {row && <span id={amountId + "-balance"} className="block text-xs text-muted mt-1.5">
-          {`${balanceLabel}: ${available === null ? UNKNOWN_FIGURE : amountText(available, 38, "down")} ${row.ticker}`}
+          {balanceLabel}: {availableBalance(available === null ? UNKNOWN_FIGURE : amountText(available, 38, "down"), row.ticker)}
         </span>}
       </div>
       {amountProblem && (
