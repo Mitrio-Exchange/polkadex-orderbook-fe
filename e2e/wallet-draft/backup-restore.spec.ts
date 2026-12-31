@@ -330,3 +330,58 @@ for (const width of [320, 768]) {
     await checkFocus(trigger, "return");
   });
 }
+
+for (const theme of ["light", "dark"]) {
+  for (const width of [320, 375, 1280]) {
+    test(`Backup file label stays readable in ${theme} at ${width}px on This device`, async ({ page }) => {
+      await page.addInitScript(({ key, theme }) => {
+        localStorage.setItem("nova-theme", theme);
+        localStorage.setItem(key, JSON.stringify({
+          mainAddress: "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY", tradeAddress: "",
+        }));
+      }, { key: savedAccountKey, theme });
+      await page.routeWebSocket(/^wss?:/, () => {});
+      await page.route("https://**/*", route => route.abort());
+      await page.setViewportSize({ width, height: 720 });
+      await page.goto("/wallet/accounts");
+      const main = page.getByRole("main");
+      const open = main.getByRole("button", { name: copy.restore, exact: true });
+      await expect(open).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      for (const size of [100, 200, 400]) {
+        await page.evaluate(n => document.documentElement.style.setProperty("font-size", n + "%", "important"), size);
+        await open.press("Enter");
+        const input = main.getByLabel(copy.restoreFile, { exact: true });
+        await expect(input).toBeFocused();
+        await expect(input).toHaveAccessibleDescription(copy.restoreHelp);
+        const label = main.getByText(copy.restoreFile, { exact: true });
+        await expect(label).toBeVisible();
+        const view = await label.evaluate(el => {
+          const range = document.createRange();
+          const node = el.firstChild!;
+          const words = [...node.textContent!.matchAll(/\S+/g)];
+          const split = words.filter(word => {
+            range.setStart(node, word.index!);
+            range.setEnd(node, word.index! + word[0].length);
+            return new Set(Array.from(range.getClientRects(), r => Math.round(r.top))).size > 1;
+          });
+          const box = el.getBoundingClientRect();
+          return {
+            whole: words.length === 2 && split.length === 0,
+            size: parseFloat(getComputedStyle(el).fontSize),
+            fits: box.left >= 0 && box.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1 &&
+              document.documentElement.scrollWidth <= innerWidth,
+          };
+        });
+        expect.soft(view.whole, "words in the picker label at " + size + "%").toBe(true);
+        expect.soft(view.size).toBeGreaterThanOrEqual(12 * size / 100);
+        expect.soft(view.fits).toBe(true);
+        const box = (await input.boundingBox())!;
+        expect.soft(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+        await expect(main.getByRole("button", { name: copy.restoreKey, exact: true })).toBeDisabled();
+        await main.getByRole("button", { name: copy.fileCancel, exact: true }).press("Enter");
+        await expect(open).toBeFocused();
+      }
+    });
+  }
+}
