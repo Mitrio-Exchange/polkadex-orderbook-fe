@@ -392,6 +392,7 @@ for (const theme of ["light", "dark"]) {
       // Keep file chooser interception active across text sizes, including between key presses.
       let chooserCount = 0;
       page.on("filechooser", () => { chooserCount++; });
+      let activations = 0;
       await page.addInitScript(({ key, theme }) => {
         localStorage.setItem("nova-theme", theme);
         localStorage.setItem(key, JSON.stringify({
@@ -445,6 +446,7 @@ for (const theme of ["light", "dark"]) {
         }
         await expect(input).toBeFocused();
         const before = chooserCount;
+        activations++;
         const choosing = page.waitForEvent("filechooser");
         await page.keyboard.press("Enter");
         const chooser = await choosing;
@@ -484,6 +486,7 @@ for (const theme of ["light", "dark"]) {
         }
         await main.getByRole("button", { name: copy.fileCancel, exact: true }).press("Enter");
         await expect(open).toBeFocused();
+        expect(chooserCount, "one chooser per activation through cancellation").toBe(activations);
       }
     });
   }
