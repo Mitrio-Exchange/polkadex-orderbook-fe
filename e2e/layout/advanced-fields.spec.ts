@@ -20,6 +20,18 @@ test.describe("Advanced Amount caption and coin unit", () => {
       await page.evaluate(() => document.fonts.ready);
       const unit = long ? "WWWWWWWWWWWW" : "Unit";
       const label = TERMINAL.tradeColumn(HISTORY.orderAmount, unit);
+      // The caption and the correction can each take several lines. Read
+      // each in turn without relying on text hidden behind the sticky header.
+      const readable = (el: Element) => {
+        const header = document.querySelector("header")!;
+        const top = getComputedStyle(header).position === "sticky" ? header.getBoundingClientRect().bottom : 0;
+        window.scrollBy(0, el.getBoundingClientRect().top - top - 8);
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const lines = Array.from(range.getClientRects());
+        return lines.length > 0 && lines.every(r => [r.left + 1, r.right - 1].every(x =>
+          el.contains(document.elementFromPoint(x, r.top + r.height / 2))));
+      };
       for (const buy of [true, false]) {
         const word = buy ? SIMPLE_TRADE.buy : SIMPLE_TRADE.sell;
         const form = main.getByRole("group", { name: buy ? TERMINAL.buyForm : TERMINAL.sellForm, exact: true });
@@ -58,7 +70,11 @@ test.describe("Advanced Amount caption and coin unit", () => {
             const error = form.getByText(AMOUNT_INPUT.amount.zero, { exact: true });
             expect.soft(await error.evaluate(el => el.scrollWidth <= el.clientWidth), state + " correction").toBe(true);
             const caption = form.getByText(label, { exact: true });
-            await caption.scrollIntoViewIfNeeded();
+            const marker = caption.locator("..").getByText(word, { exact: true });
+            const priceLabel = form.getByText(TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ"), { exact: true });
+            for (const part of [priceLabel, caption, marker, error]) {
+              expect.soft(await part.evaluate(readable), state + " " + part.toString()).toBe(true);
+            }
             const lines = await caption.evaluate((el, name) => {
               const range = document.createRange();
               const text = el.firstChild!;
@@ -81,6 +97,15 @@ test.describe("Advanced Amount caption and coin unit", () => {
             if (width === 320) await expect(side).toHaveAttribute("aria-pressed", "true");
           }
         }
+        const corrected = buy ? "1.200" : "2.30";
+        await amount.fill(corrected);
+        await expect(amount).not.toHaveAttribute("aria-invalid", "true");
+        await expect(form.getByText(AMOUNT_INPUT.amount.zero, { exact: true })).toHaveCount(0);
+        await page.setViewportSize({ width: 320, height: 720 });
+        await expect(amount).toHaveValue(corrected);
+        await expect(price).toHaveValue(rate);
+        await expect(main.getByRole("button", { name: word, exact: true })).toHaveAttribute("aria-pressed", "true");
+        await expect(page.getByRole("dialog")).toHaveCount(0);
       }
     });
   }
