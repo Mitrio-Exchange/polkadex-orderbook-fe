@@ -2925,6 +2925,23 @@ test.describe("Advanced chart status during market notices", () => {
       await expect(retry).toHaveCount(0);
       await intervals.evaluate(el => el.scrollIntoView({ block: "center" }));
       await read([intervals, selected]);
+      const reminder = main.getByText(TRADE_VIEW.drafts, { exact: true });
+      await expect(reminder).toBeVisible();
+      const covered = await reminder.evaluate(el => {
+        const lines = document.createRange();
+        lines.selectNodeContents(el);
+        const cards = document.querySelectorAll('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+        return Array.from(lines.getClientRects()).flatMap((line, index) => {
+          const y = line.top + line.height / 2;
+          if (y < 0 || y >= innerHeight) return [];
+          return Array.from(cards).some(card => {
+            const box = card.getBoundingClientRect();
+            return box.top <= y && y < box.bottom && box.left < line.right && box.right > line.left;
+          }) ? [index + 1] : [];
+        });
+      });
+      expect.soft(covered, "market notices leave the draft reminder readable after chart recovery").toEqual([]);
+      await expect(selected).toBeFocused();
       // Bring the recovered bars into view. Where the plot and stack fit
       // together, neither should cover the other or the first history tab.
       await intervals.evaluate(el => {
