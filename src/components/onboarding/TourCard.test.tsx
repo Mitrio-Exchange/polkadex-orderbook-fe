@@ -54,3 +54,15 @@ it("offers the prompt only on Markets and hands focus back to the guide without 
   expect(screen.getByText(SHELL.connectPrompt)).toBeVisible();
   expect(connect()).toHaveFocus();
 });
+
+it("keeps the guide's phone gutters when the wallet prompt replaces it", async () => {
+  const facts = { isConnected: false, hasTradingAccount: false, hasBalance: false, hasTraded: false };
+  render(<MemoryRouter><TourCard facts={facts} withConnectPrompt /></MemoryRouter>);
+  const guide = screen.getByText(TOUR.connectTitle).parentElement!;
+  expect(guide).toHaveClass("p-[16px]");
+  await userEvent.click(screen.getByRole("button", { name: TOUR.lookAround }));
+  const prompt = screen.getByText(SHELL.connectPrompt).parentElement!;
+  expect(prompt).toHaveClass("px-[16px]", "md:px-4");
+  expect(prompt).toContainElement(screen.getByRole("button", { name: TERMS.connectWallet }));
+  expect(prompt).toContainElement(screen.getByRole("button", { name: TOUR.show }));
+});

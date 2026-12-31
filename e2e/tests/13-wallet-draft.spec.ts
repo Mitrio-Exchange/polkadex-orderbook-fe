@@ -1754,6 +1754,92 @@ for (const [width, size] of [[320, 100], [320, 200], [1280, 100], [1280, 200]] a
   }
 }
 
+test.describe("Markets wallet action after guide dismissal", () => {
+  test.use({ reducedMotion: "reduce" });
+  for (const width of [320, 375, 1280]) for (const theme of ["light", "dark"]) {
+    test(`read the focused prompt and return from the chooser in ${theme} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+      await page.goto("/markets");
+      const main = page.getByRole("main");
+      const action = { name: TERMS.connectWallet, exact: true };
+      const header = page.getByRole("banner").getByRole("button", action);
+      const connect = main.getByRole("button", action);
+      const show = main.getByRole("button", { name: TOUR.show, exact: true });
+      const guide = main.getByRole("heading", { name: TOUR.connectTitle });
+      const close = main.getByRole("button", { name: TOUR.close, exact: true });
+      const later = main.getByRole("button", { name: TOUR.lookAround, exact: true });
+      const visibleFocus = async (target: typeof show) => {
+        await expect(target).toBeFocused();
+        const clear = await target.evaluate(async el => {
+          await new Promise(requestAnimationFrame);
+          const box = el.getBoundingClientRect();
+          const style = getComputedStyle(el);
+          const ring = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+          const banner = document.querySelector("header")!;
+          const top = getComputedStyle(banner).position === "sticky" ? banner.getBoundingClientRect().bottom : 0;
+          const nav = document.querySelector("nav.sticky")!.getBoundingClientRect();
+          return style.outlineStyle === "solid" && ring >= 4 && box.height >= 44 && box.width >= 44 &&
+            box.left >= ring && box.right + ring <= innerWidth && box.top >= top + ring &&
+            box.bottom + ring <= (nav.height ? nav.top : innerHeight);
+        });
+        expect.soft(clear, target.toString() + " focus outline").toBe(true);
+      };
+      const check = async (size: number) => {
+        await visibleFocus(connect);
+        await expect(connect).toHaveCSS("text-decoration-line", "underline");
+        await expect(header).toHaveCSS("background-color", "rgb(230, 0, 122)");
+        const words = await connect.evaluate(renderedWords);
+        expect.soft(words.map(part => part.word).join(" ")).toBe(TERMS.connectWallet);
+        expect.soft(words.filter(part => part.parts !== 1 || !part.clear), "wallet action at " + size + "%").toEqual([]);
+        const rect = (await connect.boundingBox())!;
+        expect.soft(Math.min(rect.width, rect.height)).toBeGreaterThanOrEqual(44);
+        expect.soft(await connect.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(14 * size / 100);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      };
+      for (const size of [100, 200, 400]) {
+        await page.evaluate(value => document.documentElement.style.setProperty("font-size", value + "%", "important"), size);
+        await expect(guide).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        for (const dismiss of [close, later]) {
+          await dismiss.press("Enter");
+          await expect(guide).toHaveCount(0);
+          await expect(main.getByText(SHELL.connectPrompt, { exact: true })).toBeVisible();
+          await check(size);
+          await page.keyboard.press("Enter");
+          await expect(page.getByRole("dialog")).toHaveCount(1);
+          await expect(page.getByRole("dialog", { name: CONNECT_WALLET.title })).toBeVisible();
+          await page.keyboard.press("Escape");
+          await expect(page.getByRole("dialog")).toHaveCount(0);
+          await check(size);
+          await page.keyboard.press("Tab");
+          await visibleFocus(show);
+          const words = await show.evaluate(renderedWords);
+          expect.soft(words.filter(part => part.parts !== 1 || !part.clear), "Show guide at " + size + "%").toEqual([]);
+          await page.keyboard.press("Enter");
+          await expect(guide).toBeVisible();
+          await visibleFocus(connect);
+        }
+      }
+      await close.press("Enter");
+      await expect(show).toBeVisible();
+      for (const size of [100, 200, 400]) {
+        await page.reload();
+        await page.evaluate(value => document.documentElement.style.setProperty("font-size", value + "%", "important"), size);
+        await expect(guide).toHaveCount(0);
+        await expect(show).toBeVisible();
+        await expect(main.getByText(SHELL.connectPrompt, { exact: true })).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        await show.focus();
+        await page.keyboard.press("Shift+Tab");
+        await check(size);
+      }
+    });
+  }
+});
+
 // Exercise the real provider and persistence. The layout fixture only observes callbacks.
 test.describe("grouped notices in storage", () => {
   test.use({ hasTouch: true, reducedMotion: "reduce" });

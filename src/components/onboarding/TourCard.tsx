@@ -12,7 +12,7 @@ import { Card, Button } from "@/ui";
 import { ConnectPrompt } from "./ConnectPrompt";
 
 const guideFocus = "md:scroll-mt-[min(50dvh,calc(7rem+5px))]";
-const guideAction = `${guideFocus} max-md:scroll-mb-[calc(40dvh+5px)] min-h-[44px] max-w-full text-left text-sm text-text underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current`;
+const guideAction = `${guideFocus} max-md:scroll-mt-[5px] max-md:scroll-mb-[calc(40dvh+5px)] md:scroll-mb-[5px] min-h-[44px] max-w-full text-left text-sm text-text underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current`;
 
 /** The guide and its replacement on Markets share the same preference, even if saving fails. */
 export function TourCard({
