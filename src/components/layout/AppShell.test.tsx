@@ -181,7 +181,13 @@ it("leaves the market guidance readable as a tall row scrolls past the notices",
     market.className = "trade-actions";
     const guidance = document.createElement("span");
     guidance.setAttribute("role", "status");
-    market.append(guidance);
+    const choices = document.createElement("div");
+    const finder = document.createElement("fieldset");
+    const emptySearch = document.createElement("p");
+    emptySearch.setAttribute("role", "status");
+    finder.append(emptySearch);
+    choices.append(finder, guidance);
+    market.append(choices);
     const sell = document.createElement("fieldset");
     sell.dataset.side = "Ask";
     main.append(market, sell);

@@ -3287,6 +3287,21 @@ test.describe("Active market while reading notices", () => {
         await expect(advanced).toHaveAttribute("aria-pressed", "true");
         await expect(draft).toHaveValue("0.80");
       }
+      // A native selector cannot wrap on short phones. Check that the full
+      // current name is also readable without opening it or leaving the draft.
+      for (const width of [320, 375]) {
+        await page.setViewportSize({ width, height: 720 });
+        const title = main.getByRole("heading", { name: MARKET_SWITCH.heading("Unit-A/VQ"), level: 1 });
+        await title.evaluate(el => el.scrollIntoView({ block: "start" }));
+        await page.locator('[data-sonner-toast][data-front="true"]').hover();
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const parts = await title.evaluate(renderedWords);
+        expect.soft(parts.filter(word => !word.clear), "read the full pair at " + width).toEqual([]);
+        expect.soft(await title.evaluate(el => el.clientHeight)).toBeGreaterThanOrEqual(44);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        await expect(market).toHaveValue("local:8-local:7");
+        await expect(draft).toHaveValue("0.80");
+      }
     });
   }
   for (const [width, height] of [[1280, 720], [768, 720], [375, 720], [320, 640]]) for (const theme of ["light", "dark"]) {
