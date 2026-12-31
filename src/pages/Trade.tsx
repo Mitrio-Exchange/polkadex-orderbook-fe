@@ -1076,7 +1076,11 @@ function OrdersPanel({ market }: { market: any }) {
           <AllMarketsCancel count={count} />
         </>}
       </div>
-      <div data-waiting-state={tab === "open" ? resolveListState(read) : undefined} className="flex-1 overflow-auto">
+      <div
+        data-waiting-state={tab === "open" ? resolveListState(read) : undefined}
+        data-history-panel={tab === "open" ? undefined : tab}
+        className="flex-1 overflow-auto"
+      >
         {tab === "open" && (
           <>
             {/*

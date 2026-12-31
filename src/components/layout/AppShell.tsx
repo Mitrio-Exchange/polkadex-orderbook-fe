@@ -116,6 +116,8 @@ function useWarningSpace() {
       const recovery = main?.querySelector("[data-book-recovery]");
       const trades = main?.querySelector("[data-recent-trades]");
       const waiting = main?.querySelector(".waiting-status");
+      const history = main?.querySelector(".advanced-history");
+      const panel = main?.querySelector("[data-history-panel]");
       // Price and Amount have separate labels. Time in force and Expires
       // wrap their controls. Measure both kinds so a label can still be
       // tapped while a different field has focus.
@@ -126,7 +128,7 @@ function useWarningSpace() {
       const chartText = Array.from(chart?.querySelectorAll("[role=status], [role=alert], [data-chart-retry], [data-chart-coverage]") ?? []);
       // The chart margin can push the book out of view. Keep it for the
       // lifetime of the notice instead of toggling it on every resize.
-      const editing = !!chart || [heading, recovery, trades, waiting, ...fields, ...help, ...sizing].some(node => {
+      const editing = !!chart || [heading, recovery, trades, waiting, history, panel, ...fields, ...help, ...sizing].some(node => {
         const rect = node?.getBoundingClientRect();
         return rect && rect.bottom > 0 && rect.top < window.innerHeight;
       });
@@ -197,7 +199,9 @@ function useWarningSpace() {
           ...fields,
           ...help,
           ...sizing,
+          history,
           waiting,
+          panel,
           ...Array.from(trades?.querySelectorAll("h2, p, button") ?? []),
           main.querySelector(`[aria-label="${CHART_COPY.interval}"]`),
           ...chartText,
@@ -222,9 +226,9 @@ function useWarningSpace() {
     };
     const messages = new MutationObserver(update);
     messages.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-front", "data-mounted", "data-visible", "data-removed"] });
-    // The chart and Waiting trades can change state without resizing
+    // The chart and selected list can change without resizing
     // the grid. Ignore redraws of candles and order rows.
-    if (main) messages.observe(main, { subtree: true, attributeFilter: ["data-price-chart", "data-waiting-state"] });
+    if (main) messages.observe(main, { subtree: true, attributeFilter: ["data-price-chart", "data-waiting-state", "data-history-panel"] });
     const onFocus = () => {
       const focus = document.activeElement;
       if (host.contains(focus)) return;
@@ -265,7 +269,7 @@ function useWarningSpace() {
     // Do not add or collapse the reserved space under a pressed target.
     const holdTrade = (event: PointerEvent) => {
       if (tradePointer === null && event.target instanceof Element &&
-          (event.target.closest("[data-side], [data-recent-trades], [data-book-recovery]") || main?.querySelector("[data-price-chart]"))) {
+          (event.target.closest("[data-side], [data-recent-trades], [data-book-recovery], .advanced-history") || main?.querySelector("[data-price-chart]"))) {
         tradePointer = event.pointerId;
       }
     };
