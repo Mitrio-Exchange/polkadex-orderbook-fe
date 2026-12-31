@@ -25,7 +25,7 @@ export const ADD_FUNDS = {
   pickCoin: "Choose a coin",
   loadingCoin: "Reading coins...",
   emptyCoins: "No coins are listed.",
-  missingTradeCoin: "Trade coin unavailable",
+  missingTradeCoin: "Trade coin not listed",
   retryCoins: "Read coins again",
   coinDetails: "We could not read this coin's details. Please try again when they load.",
   precise: "Check the amount. It must fit the coin's smallest unit and size limit.",

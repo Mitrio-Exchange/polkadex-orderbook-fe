@@ -144,7 +144,8 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
   const [rejectedTicker, setRejectedTicker] = useState(location.state?.rejectedTicker === assetId);
   const row = assetId
     ? rows.find(r => r.id === assetId) ?? (rejectedTicker ? undefined : tickerMatch ?? undefined)
-    : linkedAssets.length ? undefined : rows[0];
+    // An amount entered offline needs an explicit first choice.
+    : linkedAssets.length || amount ? undefined : rows[0];
   const coinLabel = (coin: (typeof rows)[number]) =>
     byTicker.get(coin.ticker) === null ? S.namedCoin(coin.ticker, coin.id) : coin.ticker;
   const listNotice = readingCoins ? T.loadingCoin : failedCoins ? FUNDS.failedCoins : !rows.length ? T.emptyCoins : null;
@@ -476,7 +477,9 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
           <select id={savedId + "-coin"} disabled={busy || inTrade || !!listNotice} value={selectedId ?? ""}
             className="absolute inset-0 h-full w-full min-w-0 cursor-pointer opacity-0 disabled:cursor-default [color-scheme:dark] [[data-theme=light]_&]:[color-scheme:light]"
             onChange={(e) => {
-              setAssetChoice({ value: e.target.value, exact: true }); setAmount(""); setSuggested(false);
+              setAssetChoice({ value: e.target.value, exact: true });
+              if (assetId) setAmount("");
+              setSuggested(false);
             }}>
             {!row && <option value="">{placeholder}</option>}
             {rows.map(r => <option key={r.id} value={r.id}>{coinLabel(r)}</option>)}
@@ -526,7 +529,7 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
             id={amountId}
             aria-invalid={amountErrors.length > 0 || undefined}
             aria-describedby={amountDescription || undefined}
-            disabled={busy || !row}
+            disabled={busy || (!row && (!!assetId || linkedAssets.length > 0))}
             inputMode="decimal"
             value={amount}
             onChange={(e) => { setAmount(e.target.value); setSuggested(false); }}
