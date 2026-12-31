@@ -3679,6 +3679,19 @@ for (const [side, theme, width, size, count] of [
         expect.soft(hidden, "every line of the full amount or correction stays readable").toBe(0);
       }
       if (raw !== exact) await expect(form.getByText(ORDER_OPTIONS.fullAmount, { exact: true })).toHaveCount(0);
+      if (raw === "8.00") {
+        const balance = form.getByText(ORDER_OPTIONS.available, { exact: true }).locator("..");
+        await expect(balance).toContainText(ORDER_OPTIONS.unknown);
+        const choices = form.getByRole("group", { name: ORDER_OPTIONS.share }).getByRole("button");
+        await expect(choices).toHaveCount(4);
+        for (const item of [balance, ...await choices.all(), form.getByRole("slider", { name: ORDER_OPTIONS.share })]) {
+          expect.soft(await item.evaluate(el => {
+            const r = el.getBoundingClientRect();
+            return [r.top + 1, r.bottom - 1].every(y =>
+              el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+          }), item.toString() + " readable after correction").toBe(true);
+        }
+      }
       for (const target of [amount, caption, ...await stack.locator("[data-close-button]").all()]) {
         expect.soft(await target.evaluate(el => {
           const r = el.getBoundingClientRect();

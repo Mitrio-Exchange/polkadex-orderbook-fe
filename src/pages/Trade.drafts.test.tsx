@@ -933,6 +933,8 @@ describe("Advanced order form essentials", () => {
     expect(price).toHaveAccessibleDescription(O.fullPrice + " " + exact + " USDT");
     expect(amount).toHaveAccessibleDescription(O.fullAmount + " " + exact + " PDEX");
     expect(screen.getByText(O.fullPrice)).toBeVisible();
+    expect(screen.getByText(O.fullPrice).closest("[data-order-help]")).toBeNull();
+    expect.soft(screen.getByText(O.fullAmount).closest("[data-order-help]")).toHaveAttribute("data-order-help", "amount");
     expect(screen.getByText(exact + " USDT").innerHTML.split("<wbr>")).toEqual([
       "0", "001", "234", "567", "890", "123.", "450", "000", "000", "000", "000", "001 USDT",
     ]);
@@ -1026,7 +1028,11 @@ describe("Advanced order form essentials", () => {
     ]);
     fireEvent.change(amount, { target: { value: exact + "x" } });
     expect(amount).toHaveAccessibleDescription(AMOUNT_INPUT.amount.format);
+    expect.soft(screen.getByText(AMOUNT_INPUT.amount.format)).toHaveAttribute("data-order-help", "amount");
     expect(screen.queryByText("Full amount")).not.toBeInTheDocument();
+    fireEvent.change(amount, { target: { value: "" } });
+    expect(amount).not.toHaveAttribute("aria-describedby");
+    expect(document.querySelector('[data-order-help="amount"]')).toBeNull();
     expect(state.place).not.toHaveBeenCalled();
   });
 
