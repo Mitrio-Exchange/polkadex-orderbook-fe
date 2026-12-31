@@ -104,7 +104,7 @@ export function TourCard({
         </button>
       </div>
       <h3 className="font-semibold text-text">{copy.title}</h3>
-      <p className="mt-1 mb-2 text-sm text-muted max-w-prose">{copy.body}</p>
+      <p className="mt-1 mb-2 text-sm text-muted max-w-prose [text-wrap:balance]">{copy.body}</p>
       {actions}
     </Card>
   );
