@@ -2910,11 +2910,20 @@ test.describe("Initial Advanced price history explanation", () => {
       await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
       await page.evaluate(() => document.fonts.ready);
       const buy = main.getByRole("group", { name: TERMINAL.buyForm, exact: true });
+      const sell = main.getByRole("group", { name: TERMINAL.sellForm, exact: true });
+      const sellPrice = sell.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+      const buyPrice = buy.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+      await sellPrice.fill("1.25");
+      await buyPrice.fill("0.80");
       const amount = buy.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
       await amount.fill("8");
       const notices = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
       const close = notices.first().locator("[data-close-button]");
       const status = main.getByRole("status").filter({ hasText: CHART_COPY.unconfigured });
+      const warning = page.getByRole("alert").filter({ hasText: SHELL.connectionLabels.unavailable });
+      const market = main.getByRole("combobox", { name: MARKET_SWITCH.label });
+      const intervals = main.getByRole("group", { name: CHART_COPY.interval });
+      const reminder = main.getByText(TRADE_VIEW.drafts, { exact: true });
       await expect(status).toBeVisible();
       for (const count of [1, 2]) {
         if (count === 2) {
@@ -2936,10 +2945,40 @@ test.describe("Initial Advanced price history explanation", () => {
               el.contains(document.elementFromPoint(x, y))) ? [] : [i + 1];
           });
         });
-        expect.soft(hidden, "covered price history lines with " + count + " notices").toEqual([]);
+        expect.soft(hidden, "covered price history lines, notice count " + count).toEqual([]);
+        await expect(warning).toBeInViewport({ ratio: 1 });
+        await expect(market).toHaveValue("native-local:7");
+        await expect(intervals.getByRole("button")).toHaveCount(4);
+        for (const target of [status, reminder, market, buyPrice, sellPrice, ...await intervals.getByRole("button").all()]) {
+          const box = (await target.boundingBox())!;
+          expect.soft(box.y + box.height).toBeLessThanOrEqual(720);
+          for (const item of await notices.all()) {
+            const card = (await item.boundingBox())!;
+            const overlaps = card.x < box.x + box.width && box.x < card.x + card.width &&
+              card.y < box.y + box.height && box.y < card.y + card.height;
+            expect.soft(overlaps, target.toString() + " behind a market message").toBe(false);
+          }
+        }
+        for (const button of await notices.locator("[data-close-button]").all()) {
+          expect.soft(await button.evaluate(el => {
+            const r = el.getBoundingClientRect();
+            return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+          })).toBe(true);
+        }
         await expect(main.getByRole("img", { name: /Unit\/VQ/ })).toHaveCount(0);
         await expect(amount).toHaveValue("8");
+        await expect(buy.getByText(TERMINAL.active)).toBeVisible();
       }
+      await intervals.getByRole("button", { name: "1D" }).press("Enter");
+      await expect(intervals.getByRole("button", { pressed: true })).toHaveText("1D");
+      await expect(status).toHaveText(CHART_COPY.unconfigured);
+      await close.click();
+      await close.press("Enter");
+      await expect(notices).toHaveCount(0);
+      await expect(sellPrice).toHaveValue("1.25");
+      await expect(buyPrice).toHaveValue("0.80");
+      await expect(amount).toHaveValue("8");
+      await expect(buy.getByText(TERMINAL.active)).toBeVisible();
     });
   }
 });
