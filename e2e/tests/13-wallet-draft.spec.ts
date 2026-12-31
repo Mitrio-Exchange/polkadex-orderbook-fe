@@ -1976,9 +1976,13 @@ test.describe("Grouping guidance with a second failure during retry", () => {
   test.use({ hasTouch: true, reducedMotion: "reduce" });
 
   for (const theme of ["light", "dark"]) {
-    for (const [width, size] of [[320, 200], [320, 100], [1280, 100], [1280, 200]]) {
-      test(`retry keeps 1x readable in ${theme} at ${width}px and ${size}% text`, async ({ page }) => {
-        await page.setViewportSize({ width, height: 720 });
+    for (const [width, size, height] of [
+      [320, 200, 720], [320, 100, 720], [1280, 100, 720], [1280, 200, 720],
+      [320, 200, 640], [320, 100, 640], [320, 200, 568], [320, 100, 568],
+    ]) {
+      const short = height < 720 ? ` at ${height}px high` : "";
+      test(`retry keeps 1x readable in ${theme} at ${width}px and ${size}% text${short}`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
         await page.route("https://**/*", route => route.abort());
         await page.routeWebSocket("wss://**/*", socket => socket.close());
         await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
@@ -2039,6 +2043,18 @@ test.describe("Grouping guidance with a second failure during retry", () => {
           });
           expect.soft(clear, item.toString() + " remains clear of both notices").toBe(true);
         };
+        const headings = async () => {
+          const captions = main.locator("[data-book-heading] + div");
+          await check(captions.getByText(HISTORY.tradePrice, { exact: true }));
+          await check(captions.getByText(TERMINAL.size, { exact: true }));
+        };
+        await headings();
+        if (size === 100) {
+          for (const content of await stack.locator("[data-content]").all()) {
+            expect.soft(await content.evaluate(el => el.scrollHeight <= el.clientHeight),
+              "both standard messages fit without scrolling").toBe(true);
+          }
+        }
         await check(loading);
         await check(hint);
         finish();
@@ -2048,6 +2064,7 @@ test.describe("Grouping guidance with a second failure during retry", () => {
         await expect(retry).toBeFocused();
         await close.hover();
         await expect(stack.last()).toHaveAttribute("data-expanded", "true");
+        await headings();
         for (const item of [error, hint, retry, group, ...await stack.locator("[data-close-button]").all()]) await check(item);
         if (width === 320) {
           const links = page.locator("nav.sticky").getByRole("link");
@@ -3455,4 +3472,114 @@ for (const theme of ["light", "dark"]) {
       await expect(main.getByRole("button", { name: TERMINAL.waitingTrades })).toHaveAttribute("aria-pressed", "true");
     });
   }
+}
+
+for (const [width, height, theme] of [
+  [320, 640, "light"], [320, 640, "dark"], [320, 568, "dark"],
+  [320, 600, "light"], [1280, 720, "light"], [1280, 720, "dark"],
+] as const) {
+  test(`Advanced book captions during notices at ${width} by ${height} with double text in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+    if (height !== 640) await page.clock.install();
+    await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+    await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    await page.evaluate(() => document.fonts.ready);
+    const grouping = main.getByRole("combobox", { name: TERMINAL.grouping });
+    await grouping.selectOption("100");
+    await expect(main.getByText(TERMINAL.deepError)).toBeVisible();
+    await grouping.press("Tab");
+    const retry = main.getByRole("button", { name: SHELL.tryAgain, exact: true });
+    const captions = main.locator("[data-book-heading] + div");
+    const stack = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+    const close = stack.first().locator("[data-close-button]");
+    const checkText = async (stage: string) => {
+      await expect(retry).toBeFocused();
+      await expect(retry).toHaveAccessibleDescription(TERMINAL.deepHint);
+      await page.evaluate(async () => {
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+      });
+      for (const control of [grouping, retry]) {
+        const clear = await control.evaluate(el => {
+          const r = el.getBoundingClientRect();
+          return [r.top + 1, r.bottom - 1].every(y =>
+            el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+        });
+        expect.soft(clear, stage + " keeps " + control.toString() + " reachable").toBe(true);
+      }
+      for (const label of [HISTORY.tradePrice, TERMINAL.size, TERMINAL.deepError, TERMINAL.deepHint]) {
+        const scope = label === HISTORY.tradePrice || label === TERMINAL.size ? captions : main;
+        const covered = await scope.getByText(label, { exact: true }).evaluate(el => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return Array.from(range.getClientRects()).flatMap((line, i) => {
+            const y = line.top + line.height / 2;
+            for (const x of [line.left + 1, line.left + line.width / 2, line.right - 1]) {
+              const hit = document.elementFromPoint(x, y);
+              if (!el.contains(hit)) return [{ line: i + 1, y, by: hit?.closest("[data-sonner-toast]") ? "notice" : hit?.tagName }];
+            }
+            return [];
+          });
+        });
+        expect.soft(covered, stage + " covers " + label).toEqual([]);
+      }
+    };
+    await checkText("Keyboard arrival");
+    await close.hover();
+    // Keep the real retry delay on the original short phone.
+    if (height !== 640) {
+      for (let tick = 0; tick < 12 && await stack.count() === 1; tick++) await page.clock.runFor(1000);
+    }
+    await expect(stack.filter({ hasText: MARKET_SWITCH.failed })).toBeVisible({ timeout: 15000 });
+    await expect(stack).toHaveCount(2);
+    await page.mouse.move(1, 1);
+    await expect(stack.first()).toHaveAttribute("data-expanded", "false");
+    await checkText("Collapsed stack");
+    await close.hover();
+    await expect(stack.last()).toHaveAttribute("data-expanded", "true");
+    await checkText("Expanded stack");
+    await expect(stack.locator("[data-close-button]")).toHaveCount(2);
+    if (width === 1280) {
+      const title = main.getByText(ADVANCED_TERMS.book, { exact: true });
+      const banner = (await page.getByRole("banner").boundingBox())!;
+      expect.soft((await title.boundingBox())!.y, "the book title clears the sticky header")
+        .toBeGreaterThanOrEqual(banner.y + banner.height);
+    }
+    for (const item of await stack.all()) {
+      const content = item.locator("[data-content]");
+      const lines = await content.evaluate(el =>
+        el.clientHeight / parseFloat(getComputedStyle(el.querySelector("[data-title]")!).lineHeight));
+      expect.soft(lines, "leave complete lines beside Close").toBeGreaterThanOrEqual(height === 568 ? 1 : 2);
+      if (await content.evaluate(el => el.scrollHeight > el.clientHeight)) {
+        const cueSpace = await item.evaluate(el => {
+          const icon = el.querySelector("[data-icon]")!;
+          const cue = getComputedStyle(icon, "::after");
+          return el.getBoundingClientRect().bottom - icon.getBoundingClientRect().bottom - parseFloat(cue.lineHeight);
+        });
+        expect.soft(cueSpace, "the scroll cue fits inside the card").toBeGreaterThanOrEqual(0);
+        await item.locator("[data-close-button]").focus();
+        await page.keyboard.press("Tab");
+        await expect(content).toBeFocused();
+        await page.keyboard.press("End");
+        await expect.poll(() => content.evaluate(el => el.scrollTop + el.clientHeight >= el.scrollHeight - 1)).toBe(true);
+      }
+    }
+    await close.hover();
+    const held = await close.boundingBox();
+    await page.mouse.down();
+    await page.evaluate(() => window.dispatchEvent(new Event("resize")));
+    expect(await close.boundingBox()).toEqual(held);
+    await page.mouse.up();
+    await expect(stack).toHaveCount(1);
+    await close.press("Enter");
+    await expect(stack).toHaveCount(0);
+    await expect(grouping).toHaveValue("100");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
 }
