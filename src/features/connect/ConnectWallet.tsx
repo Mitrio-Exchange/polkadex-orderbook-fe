@@ -1,4 +1,4 @@
-import { type FocusEvent, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type FocusEvent, type PointerEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { mnemonicGenerate } from "@polkadot/util-crypto";
 import { useExtensions, useExtensionAccounts } from "@aksumite/react-providers";
 import { useConnectWalletProvider } from "@orderbook/core/providers/user/connectWalletProvider";
@@ -138,6 +138,14 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
   function holdCheck() {
     setCheckInUse(current => current ?? readyIds());
   }
+  const checkEvents = {
+    onFocus: holdCheck,
+    onPointerDown: holdCheck,
+    onPointerCancel(event: PointerEvent<HTMLButtonElement>) {
+      if (event.currentTarget !== document.activeElement) setCheckInUse(null);
+    },
+    onClick: recheckWallets,
+  };
   function recheckWallets() {
     readyBeforeCheck.current = checkInUse ?? readyIds();
     setCheckInUse(null);
@@ -330,14 +338,14 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
             {mobile && <p>{C.mobileNote}</p>}
             {mobile && market && <WalletMarketLink key={market} market={market} />}
             <Button data-wallet-check className="min-h-[44px] px-[16px]" disabled={busy}
-              onFocus={holdCheck} onPointerDown={holdCheck} onClick={recheckWallets}>{C.recheck}</Button>
+              {...checkEvents}>{C.recheck}</Button>
             {checked && !hasWallet && <p role="status">{C.notFound}</p>}
           </section>
         )}
         {showMixed && (
           <>
             <Button data-wallet-check className="min-h-[44px] px-[16px]" variant="secondary" disabled={busy}
-              onFocus={holdCheck} onPointerDown={holdCheck} onClick={recheckWallets}>
+              {...checkEvents}>
               {C.checkWallets}
             </Button>
             {checked && mixed && !busy && <p role="status" className="text-sm text-muted">{C.someMissing}</p>}
@@ -352,6 +360,10 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
             aria-labelledby={`${choiceId}-wallet-${index}`}
             aria-describedby={`${choiceId}-wallet-detail-${index}`}
             data-extension={ext.id}
+            onKeyDown={event => {
+              // Enter may still be held when a check moves focus here.
+              if (event.key === "Enter" && event.repeat) event.preventDefault();
+            }}
             disabled={!ext.usable || busy}
             onClick={() => {
               if (ext.usable && !busy) void chooseExtension(ext);
