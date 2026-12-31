@@ -1,14 +1,13 @@
 import { expect, type Locator } from "@playwright/test";
 
-export async function checkPermissionLayout(list: Locator, width: number, text: number) {
-  const cells = await list.locator("dt, dd").evaluateAll(elements => elements.map(el => {
+export async function checkPermissionText(items: Locator, width: number, text: number) {
+  const cells = await items.evaluateAll(elements => elements.map(el => {
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     const range = document.createRange();
     const split = [];
     while (walker.nextNode()) {
-      for (const match of walker.currentNode.textContent!.matchAll(/\S+/g)) {
-        // Exact numbers and identifiers may use multiple lines.
-        if (/\d/.test(match[0])) continue;
+      // Check each word, including both sides of a hyphen. A line may end at the hyphen.
+      for (const match of walker.currentNode.textContent!.matchAll(/\p{L}+/gu)) {
         range.setStart(walker.currentNode, match.index!);
         range.setEnd(walker.currentNode, match.index! + match[0].length);
         if (range.getClientRects().length !== 1) split.push(match[0]);
@@ -19,14 +18,21 @@ export async function checkPermissionLayout(list: Locator, width: number, text: 
       size: parseFloat(getComputedStyle(el).fontSize),
       fits: el.clientWidth >= el.scrollWidth && el.clientHeight >= el.scrollHeight };
   }));
-  expect(cells.map(c => c.tag).join(" ")).toBe("dt dd dt dd dt dd dt dd");
   expect.soft(cells.flatMap(c => c.split), "keep permission words intact").toEqual([]);
   for (const cell of cells) {
+    expect(cell.right).toBeGreaterThan(cell.left);
+    expect(cell.bottom).toBeGreaterThan(cell.top);
     expect(cell.size).toBeGreaterThanOrEqual(12 * text / 100);
     expect(cell.fits).toBe(true);
     expect(cell.left).toBeGreaterThanOrEqual(0);
     expect(cell.right).toBeLessThanOrEqual(width);
   }
+  return cells;
+}
+
+export async function checkPermissionLayout(list: Locator, width: number, text: number) {
+  const cells = await checkPermissionText(list.locator("dt, dd"), width, text);
+  expect(cells.map(c => c.tag).join(" ")).toBe("dt dd dt dd dt dd dt dd");
   let previousBottom = -Infinity;
   for (let i = 0; i < cells.length; i += 2) {
     const label = cells[i];

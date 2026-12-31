@@ -1,4 +1,4 @@
-import { checkPermissionLayout } from "../device-permission-layout";
+import { checkPermissionLayout, checkPermissionText } from "../device-permission-layout";
 import { expect, test } from "@playwright/test";
 import { DEVICE_ACCESS as T } from "../../src/copy/deviceAccess";
 
@@ -53,17 +53,10 @@ for (const theme of ["light", "dark"]) {
         await summary.tap();
         const raw = page.getByText(cap, { exact: true });
         await expect(raw).toBeVisible();
-        for (const term of await page.locator("main details dt").all()) {
-          const broken = await term.evaluate(el => {
-            const range = document.createRange();
-            return Array.from(el.textContent!.matchAll(/\S+/g)).filter(m => {
-              range.setStart(el.firstChild!, m.index!);
-              range.setEnd(el.firstChild!, m.index! + m[0].length);
-              return range.getClientRects().length > 1;
-            }).map(m => m[0]);
-          });
-          expect.soft(broken, "whole words inside Network details").toEqual([]);
-        }
+        const details = page.locator("main details");
+        await expect(details.getByRole("term")).toHaveText([T.rawPerOrder, T.rawRolling]);
+        await expect(details.getByRole("definition")).toHaveText([cap, T.noLimit]);
+        await checkPermissionText(details.locator("dt, dd, summary"), width, text);
         await expect(page.getByText(market, { exact: true })).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
         await summary.focus();
