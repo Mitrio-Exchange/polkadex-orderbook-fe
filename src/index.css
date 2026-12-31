@@ -967,12 +967,25 @@ body:has([data-notice-host][data-advanced]) [data-history-panel]:has(> .py-14) {
   }
 }
 
+/* The feed can report an unlisted market while the list itself fails.
+   Keep words together and leave space above a tall status for the notice. */
+[data-price-chart="unlisted"] div:has(> p[role="status"]) {
+  padding-inline: 8px;
+  margin-top: clamp(0px, 2 * (8rem - 100%), var(--chart-notice-space, 0px));
+}
+
 /* In the wide terminal the chart is on the left. Keep the notice and its
    dismiss target away from both order forms, including price and amount. */
 @media (min-width: 1024px) {
+  /* Leave room for the inline status above a single list failure.
+     A stack still sets its own, shorter line limit. */
+  body:has([data-price-chart="unlisted"]) [data-notice-host][data-advanced] {
+    --notice-leading: 1.2;
+    --notice-height: clamp(78px, 4.8em, 156px);
+  }
   /* Keep the unavailable explanation beside the intervals, leaving room
      below for both messages without moving the interval buttons. */
-  body:has([data-notice-host][data-advanced]) [data-price-chart="unconfigured"] {
+  body:has([data-notice-host][data-advanced]) :is([data-price-chart="unconfigured"], [data-price-chart="unlisted"]) {
     > div:first-child { padding-bottom: 4px; }
     div:has(> p[role="status"]) { align-items: start; padding: 8px; }
     p[role="status"] { line-height: 1.25; }
