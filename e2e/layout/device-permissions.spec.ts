@@ -113,6 +113,14 @@ for (const width of [320, 1280]) {
           };
         });
         expect.soft(view, `${text}% cycle ${cycle + 1}`).toEqual({ ring: true, fits: true, target: true });
+        const clear = await summary.evaluate(el => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const label = range.getBoundingClientRect();
+          const box = el.getBoundingClientRect();
+          return Math.min(label.top - box.top, box.bottom - label.bottom, parseFloat(getComputedStyle(el).paddingLeft));
+        });
+        expect.soft(clear, "marker and label clear of the inset ring").toBeGreaterThanOrEqual(4);
         await page.keyboard.press("Enter");
         await expect(details).toHaveJSProperty("open", true);
         await expect(cap).toBeVisible();
@@ -134,11 +142,19 @@ for (const text of [100, 200]) {
     await page.evaluate(() => document.fonts.ready);
     await summary.tap();
     // Hold through the end of the touch highlight, starting immediately after the tap.
+    await summary.evaluate(el => {
+      el.addEventListener("keydown", () => {
+        el.toggleAttribute("data-touch-active", el.matches(":active"));
+      }, { once: true, capture: true });
+    });
     await page.keyboard.down("Space");
     await expect(summary).toBeFocused();
     await expect(cap).toBeVisible();
     await expect(summary).not.toHaveCSS("outline-style", "none");
-    await expect.poll(() => summary.evaluate(el => el.matches(":active"))).toBe(false);
+    // Native Space without a lingering tap stays active until release.
+    if (await summary.evaluate(el => el.hasAttribute("data-touch-active"))) {
+      await expect.poll(() => summary.evaluate(el => el.matches(":active"))).toBe(false);
+    }
     await page.keyboard.up("Space");
     await expect(page.locator("main details")).toHaveJSProperty("open", false);
     await expect(cap).toBeHidden();

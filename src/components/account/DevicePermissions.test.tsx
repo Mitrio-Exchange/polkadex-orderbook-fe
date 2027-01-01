@@ -39,7 +39,8 @@ describe("installed device permissions", () => {
     if (action === "blur") fireEvent.blur(summary);
     if (action === "Escape") fireEvent.keyDown(summary, { key: "Escape" });
     if (action === "click") summary.click();
-    fireEvent.keyUp(summary, { key: " " });
+    expect(fireEvent.keyDown(summary, { key: " ", repeat: true })).toBe(false);
+    expect(fireEvent.keyUp(summary, { key: " " })).toBe(false);
     expect(summary.closest("details")!.open).toBe(action === "click");
     active.mockRestore();
   });
