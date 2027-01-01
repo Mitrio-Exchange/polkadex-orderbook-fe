@@ -628,6 +628,12 @@ describe("an Advanced limit order's options", () => {
       const selected = label.getByText(O.tifs[choice], { selector: "span" });
       expect(selected).toBeVisible();
       expect(selected).toHaveAttribute("aria-hidden", "true");
+      // The painted label and chevron must reflow within the same native hit area.
+      const surface = selected.parentElement!;
+      expect.soft(surface).toHaveClass("duration-choice");
+      expect(surface).toBe(tif.parentElement);
+      expect(selected.nextElementSibling).toHaveAttribute("aria-hidden", "true");
+      expect(tif).toHaveAttribute("aria-describedby", screen.getByText(O.tifHelp[choice]).id);
       for (const other of Object.values(O.tifs).filter(text => text !== O.tifs[choice])) {
         expect(label.queryByText(other, { selector: "span" })).toBeNull();
       }
