@@ -376,7 +376,9 @@ for (const theme of ["light", "dark"]) {
     const table = main.getByRole("table", { name: TERMINAL.waitingTrades });
     const cancel = table.getByRole("button", { name: TERMINAL.cancel, exact: true });
     const alert = table.getByRole("alert");
-    await expect(cancel).toHaveAccessibleDescription("Order 61 Check this device before cancelling.");
+    await expect(alert).toBeVisible();
+    await expect(alert).toHaveText(/\S/);
+    await expect(cancel).toHaveAccessibleDescription(`${TERMINAL.orderNumber("61")} ${await alert.innerText()}`);
     await page.evaluate(() => document.fonts.ready);
     for (const width of [320, 375, 768, 1280]) {
       await page.setViewportSize({ width, height: 720 });
@@ -395,6 +397,40 @@ for (const theme of ["light", "dark"]) {
           fits: box.left >= 0 && box.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1 };
       });
       expect.soft(warning, width + "px").toEqual({ broken: [], below: true, full: true, fits: true });
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    }
+  });
+}
+
+for (const theme of ["light", "dark"]) {
+  test(`Waiting focus below the wrapped header in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 568 });
+    await page.goto("/e2e/layout/index.html?connected&advancedWaiting=ask&lockedCancel&text=400");
+    await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    const cancel = main.getByRole("table", { name: TERMINAL.waitingTrades })
+      .getByRole("button", { name: TERMINAL.cancel, exact: true });
+    const all = main.getByRole("button", { name: TERMINAL.bulk(1), exact: true });
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [768, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 568 });
+      await all.focus();
+      await page.keyboard.press("Tab");
+      for (const step of ["tab", "dismiss"]) {
+        if (step === "dismiss") {
+          await page.keyboard.press("Enter");
+          await expect(page.getByRole("dialog", { name: UNLOCK.title })).toBeVisible();
+          await page.keyboard.press("Escape");
+        }
+        await expect(cancel).toBeFocused();
+        const clear = await cancel.evaluate(el => {
+          const box = el.getBoundingClientRect();
+          return box.top >= document.querySelector("header")!.getBoundingClientRect().bottom + 4 &&
+            box.bottom + 4 <= innerHeight;
+        });
+        expect.soft(clear, step + " at " + width + "px").toBe(true);
+      }
       await expect(page.getByRole("dialog")).toHaveCount(0);
     }
   });
