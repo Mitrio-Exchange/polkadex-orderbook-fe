@@ -957,6 +957,11 @@ button.device-status-action:disabled {
     scroll-margin-bottom: calc(40dvh + 5px);
   }
 }
+@media (min-width: 768px) {
+  .waiting-row button {
+    scroll-margin-top: clamp(5px, 100dvh - max(44px, 1rem) - 10px, 6rem + 5px);
+  }
+}
 
 .markets-list {
   container-type: inline-size;
