@@ -55,11 +55,12 @@ for (const width of [320, 375, 768, 1280]) {
           const box = el.getBoundingClientRect();
           return {
             focused: document.activeElement === el,
-            visible: box.top >= 0 && box.bottom <= innerHeight &&
+            fits: document.documentElement.scrollWidth <= innerWidth + 1,
+            visible: box.top >= 4 && box.bottom <= innerHeight - 4 &&
               el.contains(document.elementFromPoint(box.left + box.width / 2, box.top + 2)),
           };
         });
-        expect.soft(position, title).toEqual({ focused: true, visible: true });
+        expect.soft(position, title).toEqual({ focused: true, visible: true, fits: true });
       };
       await page.goto("./#/legal");
       await check(LEGAL_COPY.title);

@@ -24,7 +24,8 @@ import { TransferRangeDetails } from "../../src/components/wallet/TransferRangeD
 import { RecentTransferDetails } from "../../src/components/wallet/RecentTransferDetails";
 import React from "react";
 import { createRoot } from "react-dom/client";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { legalRoutes } from "../../src/pages/legalRoutes";
+import { BrowserRouter, MemoryRouter, Route, Routes } from "react-router-dom";
 import { Header } from "../../src/components/layout/Header";
 import { WaitingTrades } from "../../src/features/simpleTrade/WaitingTrades";
 import { PastOrderLookup } from "../../src/features/simpleTrade/PastOrderLookup";
@@ -79,8 +80,15 @@ const transferForm = (
 );
 const transferRoute = params.get("transferCoin") === "unconfirmed" ? WALLET.withdraw
   : params.get("transferCoin") === "available" ? transferLink("to-trading", "native") : null;
+// Host the public documents at ordinary paths without mounting live providers.
+if (params.has("legal")) {
+  document.documentElement.dataset.theme = localStorage.getItem("nova-theme") ?? "dark";
+  history.replaceState(null, "", "/terms");
+}
 createRoot(document.getElementById("root")!).render(
-  <MemoryRouter initialEntries={[transferRoute ?? (params.has("addFunds") ? "/wallet/deposit" : params.has("funds") ? "/wallet" : params.has("help") ? `/help?topic=${params.get("help")}` : "/trading/UnitVQ?view=simple")]}>
+  params.has("legal") ? <BrowserRouter><React.Suspense fallback={null}>
+    <Routes>{legalRoutes()}</Routes>
+  </React.Suspense></BrowserRouter> : <MemoryRouter initialEntries={[transferRoute ?? (params.has("addFunds") ? "/wallet/deposit" : params.has("funds") ? "/wallet" : params.has("help") ? `/help?topic=${params.get("help")}` : "/trading/UnitVQ?view=simple")]}>
     {params.has("startupFailure") ? <RpcUnavailable /> : params.has("help") ? <><Help ipfs={false} />
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-2"><LegalLinks /><HelpLink /></footer></>
     : <div className="flex flex-col min-h-screen">
