@@ -612,23 +612,25 @@ function OrderbookPanel({
       <section data-recent-trades aria-labelledby={tradesHeading} className="border-t border-border">
         {/* The notice starts 16px below the viewport edge. Leave another
             4px beyond its reserved space when navigating to the heading. */}
-        <h2 id={tradesHeading} ref={tradesTitle} tabIndex={-1} className="max-lg:scroll-mt-[calc(var(--book-notice-space,0px)+20px)] px-3 py-2 text-xs font-semibold text-muted">{TERMINAL.recentTrades}</h2>
+        <h2 id={tradesHeading} ref={tradesTitle} tabIndex={-1} className="recent-trade-copy trade-focus-inset py-[min(0.5rem,12px)] text-xs font-semibold text-muted">{TERMINAL.recentTrades}</h2>
         {isPaused ? (
-          <p id={tradesWarning} role="status" className="px-3 pb-2 text-sm">{trades.length ? TERMINAL.tradesPausedCached : TERMINAL.tradesPaused}</p>
+          <p id={tradesWarning} role="status" className="recent-trade-copy pb-2 text-sm">{trades.length ? TERMINAL.tradesPausedCached : TERMINAL.tradesPaused}</p>
         ) : isError ? (
-          <div className="px-3 pb-2 text-sm">
+          <div className="recent-trade-copy pb-2 text-sm">
             <p id={tradesWarning} role="alert">{trades.length ? TERMINAL.tradesStale : TERMINAL.tradesFailed}</p>
-            <Button variant="secondary" className="mt-2 min-h-[44px] max-w-full" disabled={isFetching}
+            <Button variant="secondary" className="trade-focus-inset mt-2 min-h-[44px] max-w-full" disabled={isFetching}
               onClick={() => {
                 // The retry can disappear immediately. Keep Enter away from the order shortcut.
-                tradesTitle.current?.focus();
+                // Native focus can leave a partly visible heading under the sticky header.
+                tradesTitle.current?.focus({ preventScroll: true });
+                tradesTitle.current?.scrollIntoView?.({ block: "center" });
                 void refetch();
               }}>
               {isFetching ? TERMINAL.checkingTrades : TERMINAL.checkTrades}
             </Button>
           </div>
         ) : !trades.length && (
-          <p role="status" className="px-3 pb-2 text-sm">{loading || isFetching ? TERMINAL.tradesLoading : TERMINAL.tradesEmpty}</p>
+          <p role="status" className="recent-trade-copy pb-2 text-sm">{loading || isFetching ? TERMINAL.tradesLoading : TERMINAL.tradesEmpty}</p>
         )}
         {hasTrades && (
           <div role="table" aria-labelledby={tradesHeading} tabIndex={0}

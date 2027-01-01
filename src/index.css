@@ -393,6 +393,37 @@ body {
   font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+/* Leave 5.4em for "connection." where possible. Only break inside a
+   word after using the spare padding. The table sizes its own columns. */
+.recent-trade-copy {
+  padding-inline: clamp(6px, 50% - 2.7em, 0.75rem);
+}
+.recent-trade-copy button {
+  padding-inline: clamp(4px, 50% - 2.1em, 1rem);
+  padding-block: min(0.625rem, 12px);
+  letter-spacing: -0.025em;
+}
+@media (max-width: 767px) {
+  [data-recent-trades] :is(h2, button) {
+    /* Leave room for two notices even when the book itself has no error. */
+    scroll-margin-top: max(var(--book-notice-space, 0px) + 20px, min(38dvh, 3.5rem));
+    scroll-margin-bottom: 40dvh;
+  }
+}
+@media (min-width: 768px) {
+  [data-recent-trades] :is(h2, button) {
+    scroll-margin-top: max(var(--book-notice-space, 0px) + 20px, min(33dvh, 4rem));
+  }
+}
+
+/* In the single-column tablet layout the notices sit on the right,
+   beside the book. Use the same clearance as the list above it. */
+@media (768px <= width < 1024px) {
+  .recent-trade-copy {
+    margin-right: var(--recent-notice-space, 0px);
+  }
+}
+
 /* At high text zoom, keep both columns in view below the desktop header.
    Leave the keyboard outline inside the scroll area. */
 [data-recent-trades] > [role="table"] {

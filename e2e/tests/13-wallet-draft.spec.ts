@@ -5428,3 +5428,71 @@ for (const [width, height, theme] of [[320, 640, "light"], [1280, 720, "dark"]] 
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 }
+
+for (const [width, height, theme, scrolled] of [
+  [320, 720, "dark"], [320, 568, "light"], [768, 720, "dark"], [768, 720, "light", true], [1280, 720, "light"],
+] as const) {
+  test(`Recent trades wording and retry during stacked notices at ${width} by ${height}${scrolled ? " after scrolling" : ""}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+    await page.clock.install();
+    await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+    await page.addStyleTag({ content: "html { font-size: 400% !important; }" });
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    const stack = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+    const close = stack.first().locator("[data-close-button]");
+    await close.hover();
+    const panel = main.getByRole("region", { name: TERMINAL.recentTrades });
+    const title = panel.getByRole("heading");
+    if (scrolled) {
+      const funds = main.getByRole("group", { name: HISTORY.lists }).getByRole("button", { name: TERMS.funds, exact: true });
+      await funds.press("Enter");
+      await expect(funds).toHaveAttribute("aria-pressed", "true");
+      await close.hover();
+    }
+    const retry = panel.getByRole("button", { name: TERMINAL.checkTrades });
+    for (let tick = 0; tick < 12 && (await stack.count() < 2 || !(await retry.count())); tick++) {
+      await page.clock.runFor(1000);
+    }
+    await expect(stack).toHaveCount(2);
+    await expect(panel.getByRole("alert")).toHaveText(TERMINAL.tradesFailed);
+    await page.evaluate(() => document.fonts.ready);
+    await title.focus();
+    await page.keyboard.press("Tab");
+    await expect(retry).toBeFocused();
+    for (const item of [retry, title]) {
+      if (item === title) {
+        if (width === 768) {
+          // A trader can scroll the action clear of the bottom edge before retrying.
+          if (scrolled) await retry.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().bottom - innerHeight + 96));
+          await page.evaluate(() => new Promise(requestAnimationFrame));
+          const overlap = await panel.evaluate(el => {
+            const items = el.querySelectorAll("h2, [role=alert], button");
+            return [...document.querySelectorAll('[data-sonner-toast][data-visible="true"]')].some(notice => {
+              const box = notice.getBoundingClientRect();
+              return [...items].some(item => {
+                const r = item.getBoundingClientRect();
+                return r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top;
+              });
+            });
+          });
+          expect.soft(overlap, "the heading, failed read and retry clear the tablet messages").toBe(false);
+        }
+        await page.keyboard.press("Enter");
+        await expect(title).toBeFocused();
+      }
+      await close.hover();
+      await expect(stack.last()).toHaveAttribute("data-expanded", "true");
+      await expect.configure({ soft: true }).poll(() => item.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return [r.top + 1, r.top + r.height / 2, r.bottom - 1].every(y =>
+          el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+      }), { timeout: 1200, message: item.toString() + " is clear of both notices" }).toBe(true);
+    }
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+}

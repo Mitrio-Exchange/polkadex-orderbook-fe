@@ -182,3 +182,157 @@ for (const width of [320, 1280]) {
     }
   });
 }
+
+for (const width of [320, 1280]) {
+  for (const theme of ["light", "dark"]) {
+    test(`Recent trades wording in the empty book at ${width}px in ${theme}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      await page.goto("/e2e/layout/index.html?connected&longBook&recoverDepth&sizingBalance=long&text=400");
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+      const panel = main.getByRole("region", { name: TERMINAL.recentTrades });
+      const heading = panel.getByRole("heading", { name: TERMINAL.recentTrades, level: 2 });
+      const status = panel.getByRole("status");
+      await expect(status).toHaveText(TERMINAL.tradesEmpty);
+      await expect(panel.getByRole("table")).toHaveCount(0);
+      await page.evaluate(() => document.fonts.ready);
+      for (const size of [100, 200, 400]) {
+        await page.evaluate(n => document.documentElement.style.setProperty("font-size", n + "%", "important"), size);
+        await heading.scrollIntoViewIfNeeded();
+        if (width === 1280) {
+          // Reading from the heading after scrolling back must clear the sticky header.
+          await heading.evaluate(el => el.scrollIntoView({ block: "start" }));
+          expect.soft(await heading.evaluate(el => {
+            const box = el.getBoundingClientRect();
+            return el.contains(document.elementFromPoint(box.left + box.width / 2, box.top + 1));
+          }), `heading clears header at ${size}%`).toBe(true);
+        }
+        for (const [item, base] of [[heading, 12], [status, 14]] as const) {
+          const view = await item.evaluate(el => {
+            const range = document.createRange();
+            const split = [];
+            const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+            while (walker.nextNode()) {
+              for (const token of walker.currentNode.textContent!.matchAll(/\S+/g)) {
+                range.setStart(walker.currentNode, token.index!);
+                range.setEnd(walker.currentNode, token.index! + token[0].length);
+                if (range.getClientRects().length !== 1) split.push(token[0]);
+              }
+            }
+            return {
+              split, font: parseFloat(getComputedStyle(el).fontSize),
+              fits: el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1 &&
+                document.documentElement.scrollWidth <= innerWidth,
+            };
+          });
+          expect.soft(view, `${size}% ${await item.textContent()}`).toEqual({ split: [], font: base * size / 100, fits: true });
+        }
+      }
+    });
+  }
+}
+
+for (const width of [320, 375, 1280]) {
+  for (const theme of ["light", "dark"]) {
+    test(`Recent trades wording through a retry at ${width}px in ${theme}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      await page.goto("/e2e/layout/index.html?connected&recentRead&sizingBalance=long");
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+      if (width < 768) await main.getByRole("button", { name: SIMPLE_TRADE.sell, exact: true }).click();
+      const draft = main.getByRole("group", { name: TERMINAL.sellForm, exact: true });
+      const amount = draft.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+      const price = draft.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+      await amount.fill("2");
+      await price.fill("17");
+      const panel = main.getByRole("region", { name: TERMINAL.recentTrades });
+      const title = panel.getByRole("heading", { name: TERMINAL.recentTrades });
+      const table = panel.getByRole("table", { name: TERMINAL.recentTrades });
+      const update = (state: string) => page.evaluate(detail => {
+        window.dispatchEvent(new CustomEvent("fixture-recent-read", { detail }));
+      }, state);
+      await page.evaluate(() => document.fonts.ready);
+      await expect(panel.getByRole("status")).toHaveText(TERMINAL.tradesLoading, { timeout: 1200 });
+      for (const size of [100, 200, 400]) {
+        await page.evaluate(n => document.documentElement.style.setProperty("font-size", n + "%", "important"), size);
+        for (const [state, role, text, cached] of [
+          ["loading", "status", TERMINAL.tradesLoading, false],
+          ["paused", "status", TERMINAL.tradesPaused, false],
+          ["failed", "alert", TERMINAL.tradesFailed, false],
+          ["offline-cache", "status", TERMINAL.tradesPausedCached, true],
+          ["stale", "alert", TERMINAL.tradesStale, true],
+        ] as const) {
+          await update(state);
+          const message = panel.getByRole(role);
+          await expect(message).toHaveText(text);
+          await expect(panel.getByText(TERMINAL.tradesEmpty)).toHaveCount(0);
+          if (cached) await expect(table).toHaveAccessibleDescription(text);
+          else await expect(table).toHaveCount(0);
+          const result = await message.evaluate(el => {
+            const split = [];
+            const range = document.createRange();
+            // Compare to the available panel, including the space occupied by padding.
+            const measure = document.createElement("span");
+            measure.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap";
+            const available = el.closest("section")!.clientWidth - 12;
+            el.append(measure);
+            for (const token of el.firstChild!.textContent!.matchAll(/\S+/g)) {
+              range.setStart(el.firstChild!, token.index!);
+              range.setEnd(el.firstChild!, token.index! + token[0].length);
+              measure.textContent = token[0];
+              if (measure.getBoundingClientRect().width <= available && range.getClientRects().length !== 1) split.push(token[0]);
+            }
+            measure.remove();
+            return { split, font: parseFloat(getComputedStyle(el).fontSize),
+              fits: el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1 &&
+                document.documentElement.scrollWidth <= innerWidth };
+          });
+          expect.soft(result, `${state} at ${size}%`).toEqual({ split: [], font: 14 * size / 100, fits: true });
+          const retry = panel.getByRole("button", { name: TERMINAL.checkTrades });
+          if (role === "alert") {
+            await title.focus();
+            await page.keyboard.press("Tab");
+            await expect(retry).toBeFocused();
+            const label = await retry.evaluate(el => {
+              const range = document.createRange();
+              range.selectNodeContents(el);
+              const box = el.getBoundingClientRect();
+              return {
+                lines: range.getClientRects().length,
+                fits: el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1,
+                clear: [box.top + 1, box.bottom - 1].every(y => el.contains(document.elementFromPoint(box.left + box.width / 2, y))),
+                ring: parseFloat(getComputedStyle(el).outlineWidth) >= 2,
+              };
+            });
+            expect.soft(label.lines, "check and trades each fit on a line").toBeLessThanOrEqual(2);
+            expect.soft(label, `retry at ${size}%`).toMatchObject({ fits: true, clear: true, ring: true });
+            expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+            await retry.press("Enter");
+            await expect(title).toBeFocused();
+            await expect(panel.getByRole("button", { name: TERMINAL.checkingTrades })).toBeDisabled();
+            expect.soft(await title.evaluate(el => {
+              const box = el.getBoundingClientRect();
+              return parseFloat(getComputedStyle(el).outlineWidth) >= 2 &&
+                [box.top + 1, box.bottom - 1].every(y => el.contains(document.elementFromPoint(box.left + box.width / 2, y)));
+            }), `focus returns to the visible heading at ${size}%`).toBe(true);
+            expect.soft(await panel.getByRole("button").evaluate(el => {
+              const range = document.createRange();
+              range.selectNodeContents(el);
+              return range.getClientRects().length;
+            }), "checking and trades each fit on a line").toBeLessThanOrEqual(2);
+            await update("ready");
+            await expect(table.getByRole("cell", { name: "7.25", exact: true })).toBeVisible();
+            await expect(table).not.toHaveAttribute("aria-describedby");
+            await expect(panel.getByRole("alert")).toHaveCount(0);
+            await expect(title).toBeFocused();
+            await expect(price).toHaveValue("17");
+            await expect(amount).toHaveValue("2");
+            await expect(page.getByRole("dialog")).toHaveCount(0);
+          } else await expect(retry).toHaveCount(0);
+        }
+      }
+    });
+  }
+}
