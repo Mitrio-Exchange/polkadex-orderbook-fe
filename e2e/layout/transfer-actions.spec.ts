@@ -69,7 +69,8 @@ for (const theme of ["light", "dark"]) {
         Object.defineProperty(navigator, "clipboard", { value: {
           writeText: async (value: string) => {
             if (value !== "0x" + "aB12".repeat(16)) throw new Error("Unexpected fixture reference");
-            if (++attempts === 1) {
+            document.documentElement.dataset.copies = String(++attempts);
+            if (attempts === 1) {
               await new Promise<void>(resolve => window.addEventListener("deny-copy", () => resolve(), { once: true }));
               throw new Error("Clipboard denied");
             }
@@ -119,6 +120,10 @@ for (const theme of ["light", "dark"]) {
       await readable(copy, T.copy);
       await page.keyboard.press("Tab");
       await keyboardFocus(copy);
+      if (width === 320 && text === 400) {
+        // Reading the reference can leave the focused button just above the bar.
+        await copy.evaluate(el => scrollBy(0, el.getBoundingClientRect().bottom - innerHeight * 0.6 + 6));
+      }
       await page.keyboard.press("Enter");
       await expect(copy).toHaveAttribute("aria-busy", "true");
       await expect(copy).toHaveAttribute("aria-disabled", "true");
@@ -126,14 +131,18 @@ for (const theme of ["light", "dark"]) {
       await page.keyboard.press("Enter");
       await expect(main.getByRole("status", { name: T.copy })).toBeEmpty();
       // A delayed reply must not move the page under a held press.
-      await copy.hover();
+      const button = await copy.boundingBox();
+      await page.mouse.move(button!.x + 12, button!.y + 12);
+      await page.keyboard.down("Space");
       await page.mouse.down();
       const held = await page.evaluate(() => scrollY);
       await page.evaluate(() => window.dispatchEvent(new Event("deny-copy")));
       await expect(main.getByRole("alert")).toHaveText(T.copyFailed);
       expect(await page.evaluate(() => scrollY)).toBe(held);
-      await page.mouse.move(2, 100);
       await page.mouse.up();
+      await page.keyboard.up("Space");
+      // Neither press was a retry. The original denial must stay available.
+      await expect(page.locator("html")).toHaveAttribute("data-copies", "1", { timeout: 400 });
       await expect(copy).toHaveAccessibleDescription(new RegExp(T.copyFailed));
       await expect(copy).toBeFocused();
       await copyFeedback(main.getByRole("alert"), T.copyFailed.split(".")[0]);
@@ -148,6 +157,7 @@ for (const theme of ["light", "dark"]) {
         await copy.evaluate(el => scrollBy(0, el.getBoundingClientRect().bottom - innerHeight * 0.6 + 6));
       }
       await copy.tap();
+      await expect(page.locator("html")).toHaveAttribute("data-copies", "2");
       await expect(main.getByRole("alert")).toHaveCount(0);
       await expect(main.getByRole("status", { name: T.copy })).toHaveText(T.copied);
       await copyFeedback(main.getByRole("status", { name: T.copy }), T.copied);
