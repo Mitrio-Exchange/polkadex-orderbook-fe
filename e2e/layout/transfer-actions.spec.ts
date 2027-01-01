@@ -177,6 +177,7 @@ for (const theme of ["light", "dark"]) {
         expect(await page.evaluate(() => scrollY)).toBe(before);
         await page.mouse.up();
         await expect.soft(writes).toHaveAttribute("data-copies", "3", { timeout: 400 });
+        await copyFeedback(main.getByRole("status", { name: T.copy }), T.copied);
         await page.keyboard.down("Space");
         const count = Number(await writes.getAttribute("data-copies"));
         await copy.tap();
@@ -184,6 +185,16 @@ for (const theme of ["light", "dark"]) {
         await expect(writes).toHaveAttribute("data-copies", String(count + 1), { timeout: 400 });
         await page.keyboard.press("Space");
         await expect(writes).toHaveAttribute("data-copies", String(count + 2));
+        // Reading the reference during the press takes precedence over the reveal.
+        await copy.hover();
+        await page.mouse.down();
+        await page.keyboard.press("Enter");
+        const reading = await page.evaluate(() => { scrollBy(0, -100); return scrollY; });
+        await page.mouse.up();
+        await page.evaluate(() => new Promise<void>(resolve =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+        expect(await page.evaluate(() => scrollY)).toBe(reading);
+        await expect(writes).toHaveAttribute("data-copies", String(count + 3));
       }
       await page.setViewportSize({ width: width + 10, height: 800 });
       await page.setViewportSize({ width, height: 800 });
