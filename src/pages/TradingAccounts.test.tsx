@@ -1356,3 +1356,41 @@ for (const mode of ["loading", "unavailable", "ready"]) {
     expect(state.remove).not.toHaveBeenCalled();
   });
 }
+
+describe("choosing where to remove a key", () => {
+  it.each(["linked", "local", "blocked", "elsewhere"])("keeps the %s choices distinct from final confirmation", async mode => {
+    state.removeHere = vi.fn();
+    if (mode !== "elsewhere") state.local = [{ address: state.proxy }];
+    if (mode === "local") state.read.mockResolvedValue({ ...snapshot(), devices: [] });
+    if (mode === "blocked") {
+      state.removal = { version: 1, main: state.main, proxy: state.proxy, hash: "0x" + "ab".repeat(32),
+        createdAt: 1, beforeBlock: "1000", observedBlock: null, state: "pending" };
+    }
+    open();
+    await screen.findByText(mode === "local" ? T.notLinked : T.noCaps);
+    if (mode === "blocked") await screen.findByText(R.pending);
+    const local = screen.queryByRole("button", { name: T.removeHere });
+    const exchange = screen.queryByRole("button", { name: T.removeExchange });
+    if (mode === "elsewhere") expect(local).toBeNull();
+    else {
+      expect(local).toBeEnabled();
+      expect.soft(local!.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+      expect.soft(local!.querySelector("svg")).toHaveClass("shrink-0");
+    }
+    if (mode === "local") expect(exchange).toBeNull();
+    else if (mode === "blocked") {
+      expect(exchange).toBeDisabled();
+      expect(exchange).toHaveAttribute("title", R.blocked);
+    } else await waitFor(() => expect(exchange).toBeEnabled());
+    for (const trigger of [local, exchange]) {
+      if (!trigger) continue;
+      expect.soft(trigger).toHaveClass("trade-focus", "min-h-[44px]");
+      expect(trigger).toHaveClass("bg-transparent");
+      expect(trigger).toHaveAttribute("aria-expanded", "false");
+    }
+    expect(state.estimate).not.toHaveBeenCalled();
+    expect(state.sign).not.toHaveBeenCalled();
+    expect(state.removeHere).not.toHaveBeenCalled();
+    expect(state.remove).not.toHaveBeenCalled();
+  });
+});
