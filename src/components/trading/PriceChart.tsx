@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import {
   createChartEx,
   type Time,
+  type TimeScaleOptions,
   type CandlestickData,
   type WhitespaceData,
   type IChartApi,
@@ -28,7 +29,7 @@ import {
   type Resolution,
 } from "@/lib/chart/udf";
 import { chartConfigured, fetchHistory } from "@/lib/chart/datafeed";
-import { ChartTimeAxis } from "@/lib/chart/timeAxis";
+import { ChartTimeAxis, utcTick } from "@/lib/chart/timeAxis";
 import { chartColors, chartThemeOptions, candleColors } from "@/lib/chart/theme";
 
 function CandleCloses({ bars, market, interval, quote, warning }: {
@@ -224,6 +225,12 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
     };
     let fontSize = axisSize();
     const theme = chartThemeOptions(colors);
+    // Leave room after the latest candle for its time. Keep the chosen
+    // window as the price axis grows without restricting horizontal panning.
+    const timeScale: Partial<TimeScaleOptions> = {
+      ...theme.timeScale, timeVisible: true, secondsVisible: false,
+      tickMarkFormatter: utcTick, lockVisibleTimeRangeOnResize: true, rightOffset: 2,
+    };
     const axis = new ChartTimeAxis(() => fontSize);
     const chart = createChartEx<Time, ChartTimeAxis>(el, axis, {
       localization: { dateFormat: "dd MMM 'yy" },
@@ -231,12 +238,7 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
       ...theme,
       rightPriceScale: { ...theme.rightPriceScale, entireTextOnly: true, scaleMargins: { top: 0.2, bottom: 0.25 } },
       layout: { ...theme.layout, fontSize, fontFamily: '"IBM Plex Sans", sans-serif' },
-      // Leave room after the latest candle for its time. Keep the chosen
-      // window as the price axis grows without restricting horizontal panning.
-      timeScale: {
-        ...theme.timeScale, timeVisible: true, secondsVisible: false,
-        lockVisibleTimeRangeOnResize: true, rightOffset: 2,
-      },
+      timeScale,
       crosshair: { mode: 0 },
     });
     axis.plot = chart.timeScale();
