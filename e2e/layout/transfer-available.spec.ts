@@ -161,6 +161,15 @@ for (const theme of ["light", "dark"]) {
       await page.keyboard.press("Tab");
       await expect(max).toBeFocused();
       await checkEntered(input, selected);
+      if (width === 1280 && text === 100) {
+        // Reflow can narrow a field without a window resize or a new font.
+        await expect(main.locator("[data-entered-amount]")).toHaveCount(0);
+        await input.evaluate(el => el.style.maxWidth = "180px");
+        await expect(main.locator("[data-entered-amount]")).toHaveCount(1, { timeout: 1000 });
+        await input.evaluate(el => el.style.removeProperty("max-width"));
+        await expect(main.locator("[data-entered-amount]")).toHaveCount(0, { timeout: 1000 });
+        await expect(max).toBeFocused();
+      }
       if ((width === 375 && text === 200) || (width === 320 && text === 100)) {
         if (text === 100) await expect(main.locator("[data-entered-amount]")).toHaveCount(1);
         await page.setViewportSize({ width: 1280, height: 800 });
