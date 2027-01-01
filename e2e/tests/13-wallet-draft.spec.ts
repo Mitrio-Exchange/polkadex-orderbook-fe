@@ -2967,6 +2967,22 @@ test.describe("Recovered candles with gaps during market notices", () => {
         }
       };
       await readChart(8);
+      if (width === 1280 && size === 200 && stacked) {
+        await page.setViewportSize({ width, height: 720 });
+        await selected.evaluate(el => {
+          const edge = document.querySelector("header")!.getBoundingClientRect().bottom;
+          window.scrollBy(0, el.parentElement!.getBoundingClientRect().top - edge - 12);
+        });
+        await close.hover();
+        await expect(notices.last()).toHaveAttribute("data-expanded", "true");
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const closes = main.getByText(CHART_COPY.closes, { exact: true });
+        await expect(selected).toBeFocused();
+        expect.soft(await closes.evaluate(el => {
+          const r = el.getBoundingClientRect();
+          return [r.top + 2, r.bottom - 2].every(y => el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+        }), "Candle closes stays visible with the gaps explanation").toBe(true);
+      }
       if (width === 320) {
         // The two notices grow back to two lines as the viewport gets taller.
         // Leave room for a natural scroll position on both sides of the change.
@@ -3306,6 +3322,14 @@ test.describe("Advanced chart status during market notices", () => {
         const box = (await disclosure.boundingBox())!;
         expect.soft(box.height).toBeGreaterThanOrEqual(44);
         expect.soft(plot.height).toBeGreaterThanOrEqual(Math.max(180, 8 * 16 * size / 100));
+        // A pointer user has not tabbed to the summary to move the messages.
+        await disclosure.click({ timeout: 2000 });
+        await expect(prices.locator("dd")).toHaveText(["4 VQ", "3 VQ"]);
+        await expect(prices.locator("time").first()).toHaveText("2025-09-21 17:00:00");
+        await prices.evaluate(el => el.scrollIntoView({ block: "center" }));
+        await read([prices.getByText(CHART_COPY.start, { exact: true }), prices.locator("time").first(), prices.locator("dd").first()]);
+        await disclosure.click({ timeout: 2000 });
+        await expect(prices).toHaveCount(0);
       }
       await intervals.getByRole("button").last().focus();
       await page.keyboard.press("Tab");
