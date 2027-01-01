@@ -657,3 +657,47 @@ for (const theme of ["light", "dark"]) {
     });
   }
 }
+
+for (const theme of ["light", "dark"]) {
+  for (const width of [320, 375, 768, 1280]) {
+    test(`This device status refresh scales in ${theme} at ${width}px`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const main = await openLinkedKey(page, width, theme);
+      const refresh = main.getByRole("button", { name: device.refresh, exact: true });
+      await expect(refresh).toBeEnabled();
+      await expect(main.getByText(device.source)).toBeVisible();
+      const delay = main.getByText(device.lag);
+      await expect(delay).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      for (const size of [100, 200, 400]) {
+        await page.evaluate(n => document.documentElement.style.setProperty("font-size", n + "%", "important"), size);
+        await refresh.focus();
+        await page.keyboard.press("Tab");
+        await page.keyboard.press("Shift+Tab");
+        await expect(refresh).toBeFocused();
+        const control = await refresh.evaluate(el => {
+          const style = getComputedStyle(el);
+          const box = el.getBoundingClientRect();
+          const x = box.left + box.width / 2;
+          return {
+            font: parseFloat(style.fontSize),
+            target: Math.min(box.width, box.height),
+            outline: parseFloat(style.outlineWidth),
+            top: box.top,
+            clear: [box.top + 1, box.bottom - 1].every(y => el.contains(document.elementFromPoint(x, y))),
+            fits: box.left >= 0 && box.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1 &&
+              el.scrollHeight <= el.clientHeight + 1 && document.documentElement.scrollWidth <= innerWidth,
+          };
+        });
+        const gap = control.top - await delay.evaluate(el => el.getBoundingClientRect().bottom);
+        expect.soft(gap).toBeGreaterThanOrEqual(0);
+        expect.soft(gap).toBeLessThanOrEqual(8 * size / 100);
+        expect.soft(control.font, "Check for changes at " + size + "%").toBeGreaterThanOrEqual(13 * size / 100);
+        expect.soft(control.target).toBeGreaterThanOrEqual(44);
+        expect.soft(control.fits).toBe(true);
+        expect.soft(control.clear, "refresh clear of navigation at " + size + "%").toBe(true);
+        expect.soft(control.outline).toBeGreaterThanOrEqual(2);
+      }
+    });
+  }
+}
