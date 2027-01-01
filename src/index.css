@@ -787,6 +787,14 @@ button.device-status-action:disabled {
 @media (min-width: 1280px) {
   .duration-choice { --extra: clamp(0px, 5rem - 100%, 18px); }
 }
+[data-order-help="duration"] {
+  margin-inline: clamp(-12px, 100% - 4rem, 0px);
+}
+@media (max-width: 767px) {
+  .duration-choice select {
+    scroll-margin-bottom: calc(40dvh + 5px);
+  }
+}
 @media (min-width: 768px) {
   .duration-choice select {
     scroll-margin-top: min(50dvh, 6rem);
