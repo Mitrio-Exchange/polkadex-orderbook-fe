@@ -1295,6 +1295,8 @@ describe("Advanced recent trades", () => {
     await userEvent.selectOptions(grouping, "100");
     const region = screen.getByRole("region", { name: TERMINAL.recentTrades });
     expect.soft(region).toHaveAttribute("data-recent-trades");
+    expect.soft(panel().getByRole("heading")).toHaveClass("trade-focus-inset");
+    expect.soft(panel().getByRole("button", { name: TERMINAL.checkTrades })).toHaveClass("trade-focus-inset");
     expect(panel().getByRole("alert")).toHaveTextContent(TERMINAL.tradesFailed);
     expect(panel().queryByText(TERMINAL.tradesEmpty)).toBeNull();
     await userEvent.click(panel().getByRole("button", { name: TERMINAL.checkTrades }));
@@ -1307,6 +1309,7 @@ describe("Advanced recent trades", () => {
     data.tradesFailed = true;
     view.rerender(page());
     expect(panel().getByRole("table")).toHaveAccessibleDescription(TERMINAL.tradesStale);
+    expect(panel().getByRole("table")).toHaveAccessibleName(TERMINAL.recentTrades);
     const retry = panel().getByRole("button", { name: TERMINAL.checkTrades });
     retry.focus();
     await userEvent.keyboard("{Enter}");
