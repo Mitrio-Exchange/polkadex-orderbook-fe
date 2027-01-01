@@ -37,7 +37,7 @@ const NETWORK_STORAGE_KEY = "mm.faucet.network";
 const ADDRESS_FIELD_ID = "faucet-wallet-address";
 const ACTION_ID = "faucet-primary-action";
 // Allow for the phone navigation, wrapped desktop header and keyboard outline.
-const focusSpace = "scroll-mt-[5px] scroll-mb-[calc(40dvh+5px)] md:scroll-mb-[5px] md:scroll-mt-[min(40dvh,calc(6rem+5px))]";
+const focusSpace = "scroll-mt-[5px] scroll-mb-[calc(40dvh+6px)] md:scroll-mb-[5px] md:scroll-mt-[min(40dvh,calc(6rem+5px))]";
 const TOKEN_FIELD_ID = "faucet-token";
 
 /**
