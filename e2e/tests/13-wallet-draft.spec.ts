@@ -5496,3 +5496,114 @@ for (const [width, height, theme, scrolled] of [
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 }
+
+test.describe("Advanced hourly time labels", () => {
+  test.use({ reducedMotion: "reduce", timezoneId: "America/New_York" });
+  for (const theme of ["light", "dark"]) for (const width of [320, 1280]) {
+    const retry = (theme === "dark") === (width === 320);
+    for (const count of [2, 48]) {
+      const series = count === 2 ? "two hourly candles" : "long history with a gap";
+      test(`${series} at ${width}px in ${theme} ${retry ? "after retry" : "on first load"}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 720 });
+        await page.route("https://**/*", route => route.abort());
+        await page.routeWebSocket("wss://**/*", socket => socket.close());
+        await page.addInitScript(value => {
+          localStorage.setItem("nova-theme", value);
+          const paint = CanvasRenderingContext2D.prototype.fillText;
+          CanvasRenderingContext2D.prototype.fillText = function (...args) {
+            const [label, x] = args;
+            if (label === "22" && this.textAlign === "center") this.canvas.dataset.day = label;
+            if (/^\d\d:\d\d$/.test(label)) {
+              // Measure the actual digits against the bitmap, including the canvas scale.
+              const metrics = this.measureText(label);
+              const { a, e } = this.getTransform();
+              const left = a * (x - metrics.actualBoundingBoxLeft) + e;
+              const right = a * (x + metrics.actualBoundingBoxRight) + e;
+              this.canvas.dataset.hour = label;
+              if (label === "16:00") this.canvas.dataset.firstHour = label;
+              if (left < -0.5 || right > this.canvas.width + 0.5)
+                this.canvas.dataset.clippedHour = [label, left, right, this.canvas.width].join(" ");
+            }
+            paint.apply(this, args);
+          };
+        }, theme);
+        const times = Array.from({ length: count }, (_, i) => 1758470400 + 3600 * (i < 12 ? i : i + 2));
+        let ready = !retry;
+        await page.route("**/datafeed/gateway/history?**", route => ready
+          ? route.fulfill({ json: {
+            s: "ok", t: times, o: times.map(() => 2), h: times.map(() => 4), l: times.map(() => 1),
+            c: times.map((_, i) => 3 + i % 2), v: times.map(() => 10),
+          } })
+          : route.fulfill({ status: 503, body: "" }));
+        await page.goto("/trading/UnitVQ?view=simple&marketNotice=1&chartFeed=1");
+        await page.evaluate(() => document.documentElement.style.fontSize = "200%");
+        const main = page.getByRole("main");
+        await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+        if (retry) {
+          const again = main.getByRole("button", { name: CHART_COPY.retry });
+          await expect(again).toHaveAccessibleDescription(CHART_COPY.failed);
+          ready = true;
+          await again.press("Enter");
+        }
+        const chart = main.getByRole("img", { name: /Unit\/VQ.*1h/ });
+        await expect(main.locator("[data-chart-coverage] time")).toHaveText("2025-09-21 16:00:00");
+        await page.evaluate(() => document.fonts.ready);
+        const summary = main.getByText(CHART_COPY.closes, { exact: true });
+        if (count > 2) await expect(main.getByText(TRADE_VIEW.gaps)).toBeVisible();
+        await expect(chart.getByRole("link")).toBeVisible();
+        await summary.focus();
+        await page.keyboard.press("Enter");
+        const prices = main.getByRole("region", { name: /Unit\/VQ.*1h/ });
+        await expect(prices.locator("time")).toHaveCount(count);
+        await expect(prices.locator("time").last()).toHaveText("2025-09-21 16:00:00");
+        await page.keyboard.press("Tab");
+        await expect(prices).toBeFocused();
+        const clear = async () => {
+          await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)))));
+          expect.soft(await chart.locator("canvas[data-clipped-hour]").evaluateAll(nodes =>
+            nodes.map(node => node.getAttribute("data-clipped-hour"))), "the hour must not lose its first or last digit").toEqual([]);
+        };
+        for (const [i, size] of [200, 100, 400, 200].entries()) {
+          if (i > 0)
+            await chart.evaluate(el => el.querySelectorAll("canvas").forEach(canvas => {
+              delete canvas.dataset.firstHour;
+              delete canvas.dataset.day;
+            }));
+          await page.evaluate(value => document.documentElement.style.fontSize = value + "%", size);
+          if (count === 2) await expect(chart.locator("canvas[data-hour]")).toBeVisible();
+          await clear();
+          if (count === 2) await expect.soft(chart.locator("canvas[data-first-hour]")).toBeVisible({ timeout: 900 });
+          if (count === 48 && size === 200 && width === 320)
+            await expect.soft(chart.locator("canvas[data-day]")).toBeVisible({ timeout: 900 });
+          await expect(prices).toBeFocused();
+        }
+      });
+    }
+  }
+
+  test("UTC hour stays accurate through a skipped local hour", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.addInitScript(() => {
+      const paint = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function (...args) {
+        if (/^\d\d:\d\d$/.test(args[0])) this.canvas.dataset.hours = (this.canvas.dataset.hours ?? "") + args[0] + " ";
+        paint.apply(this, args);
+      };
+    });
+    // New York has no local 02:00 that day. Both UTC hours still exist.
+    const start = Date.parse("2026-03-08T02:00:00Z") / 1000;
+    await page.route("**/datafeed/gateway/history?**", route => route.fulfill({ json: {
+      s: "ok", t: [start, start + 3600], o: [2, 3], h: [3, 4], l: [1, 2], c: [3, 4], v: [10, 20],
+    } }));
+    await page.goto("/trading/UnitVQ?view=simple&chartFeed=1");
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    await expect(main.locator("[data-chart-coverage] time")).toHaveText("2026-03-08 02:00:00");
+    const ticks = main.locator("canvas[data-hours]");
+    await expect(ticks).toHaveAttribute("data-hours", /03:00/);
+    await expect(ticks).toHaveAttribute("data-hours", /02:00/, { timeout: 1000 });
+  });
+});
