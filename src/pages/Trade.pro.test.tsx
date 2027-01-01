@@ -1104,6 +1104,37 @@ it.each(["empty", "populated"])("retries a failed waiting read in place until %s
     expect(list.getByRole("button", { name: TERMINAL.cancel })).toBeEnabled();
     expect(list.queryByText(HISTORY.noWaiting)).toBeNull();
   }
+  const announcement = screen.getByText(outcome === "empty" ? HISTORY.noWaiting : TERMINAL.waiting(1),
+    { selector: '[aria-live="polite"]' });
+  expect(announcement).toHaveAttribute("aria-atomic", "true");
+  // Live updates after recovery must not repeat the announcement or retain an old count.
+  data.orders = [ORDER, { ...ORDER, orderId: "62" }];
+  view.rerender(page());
+  expect(announcement).toBeEmptyDOMElement();
+  expect(list.getAllByRole("button", { name: TERMINAL.cancel })).toHaveLength(2);
+});
+
+it("leaves a different list and its focus alone when a waiting retry finishes", async () => {
+  data.readFailed = true;
+  const page = () => <MemoryRouter initialEntries={["/trading/UnitVQ"]}>
+    <Routes><Route path="/trading/:id" element={<Trade />} /></Routes>
+  </MemoryRouter>;
+  const view = render(page());
+  await userEvent.click(screen.getByRole("button", { name: TERMS.advanced }));
+  await userEvent.click(screen.getByRole("button", { name: SHELL.tryAgain }));
+  data.ordersLoading = true;
+  view.rerender(page());
+  const history = screen.getByRole("button", { name: HISTORY.orderList });
+  await userEvent.click(history);
+  data.readFailed = false;
+  data.ordersLoading = false;
+  view.rerender(page());
+  expect(history).toHaveFocus();
+  expect(history).toHaveAttribute("aria-pressed", "true");
+  await userEvent.click(screen.getByRole("button", { name: TERMINAL.waitingTrades }));
+  expect(screen.queryByText(TERMINAL.waiting(1), { selector: '[aria-live="polite"]' })).toBeNull();
+  expect(screen.getByRole("button", { name: TERMINAL.cancel })).toBeEnabled();
+  expect(data.retryOrders).toHaveBeenCalledTimes(1);
 });
 
 it("blocks uncertain waiting actions while paused and respects focus moved to the draft", async () => {
