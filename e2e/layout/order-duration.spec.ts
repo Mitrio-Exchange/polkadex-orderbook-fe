@@ -197,6 +197,9 @@ test.describe("Advanced duration words", () => {
                 await page.keyboard.press("Escape");
                 await expect(control).toBeFocused();
                 await expect(control).toHaveValue(choice);
+                // Check the restored page after the native picker has closed.
+                await page.evaluate(() => new Promise(requestAnimationFrame));
+                await checkDuration(control, choice);
               }
               await expect(form.getByRole("checkbox", { name: O.postOnly })).toBeEnabled({ enabled: choice === "gtc" });
               await expect(form.getByRole("combobox", { name: O.expires })).toBeEnabled({ enabled: choice === "gtc" });
