@@ -211,7 +211,9 @@ test.describe("Waiting trade captions", () => {
         const row = table.getByRole("row").last();
         const cells = row.getByRole("cell");
         await expect(cells).toHaveText(["LONGASSETNAME/LONGQUOTENAME", HISTORY.buy,
-          "9,007,199,254,740,993.000001", "0.000000000001", "OPEN", TERMINAL.cancel]);
+          "9,007,199,254,740,993.000001", "0.000000000001", "OPEN", TERMINAL.cancel + TERMINAL.orderNumber("61")]);
+        await expect(row.getByRole("button", { name: TERMINAL.cancel, exact: true }))
+          .toHaveAccessibleDescription(TERMINAL.orderNumber("61"));
         await page.evaluate(() => document.fonts.ready);
         for (const size of [100, 200, 400]) {
           await page.evaluate(n => document.documentElement.style.fontSize = n + "%", size);
