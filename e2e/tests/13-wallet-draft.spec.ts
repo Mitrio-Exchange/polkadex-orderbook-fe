@@ -5301,3 +5301,85 @@ for (const mobile of [false, true]) {
     }
   });
 }
+
+for (const width of [320, 375, 768, 1280]) {
+  test.describe(`Wallet discovery during recheck at ${width}px`, () => {
+    if (width < 768) test.use({ userAgent: "Mozilla/5.0 (iPhone)", isMobile: true, hasTouch: true });
+    for (const theme of ["light", "dark"]) {
+      test(`keeps keyboard focus in ${theme} when a wallet arrives during Space`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 720 });
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await page.route("https://**/*", route => route.abort());
+        await page.routeWebSocket("wss://**/*", socket => socket.close());
+        await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+        // Advance the real provider poll while the key is held, independent of runner speed.
+        const start = new Date("2026-01-01T00:00:00Z");
+        await page.clock.install({ time: start });
+        await page.clock.pauseAt(new Date(start.getTime() + 1000));
+        await page.goto("/markets");
+        const url = page.url();
+        const opener = page.getByRole("main").getByRole("button", { name: TERMS.connectWallet, exact: true });
+        await opener.press("Enter");
+        const dialog = page.getByRole("dialog", { name: CONNECT_WALLET.title });
+        const retry = dialog.getByRole("button", { name: CONNECT_WALLET.recheck });
+        await expect(retry).toBeVisible();
+        await page.clock.runFor(300);
+        await retry.press("Enter");
+        await expect(dialog.getByText(CONNECT_WALLET.notFound)).toBeVisible();
+        await expect(retry).toBeFocused();
+        await page.keyboard.down("Space");
+        await page.evaluate(() => {
+          const unexpected = async () => {
+            document.documentElement.dataset.unexpectedWalletRequest = "true";
+            throw new Error("Discovery must not request wallet access");
+          };
+          Object.assign(window, { injectedWeb3: { "subwallet-js": { enable: unexpected } } });
+        });
+        await page.clock.runFor(550);
+        const choice = dialog.getByRole("button", { name: WALLET_NAMES.subwallet, exact: true });
+        await expect(choice).toBeVisible();
+        await expect(dialog.getByText(CONNECT_WALLET.notFound)).toHaveCount(0);
+        expect(await retry.evaluateAll(nodes => nodes.includes(document.activeElement as HTMLElement)),
+          "focused recheck remains until Space is released").toBe(true);
+        await page.keyboard.up("Space");
+        await expect(choice).toBeFocused();
+        await expect(choice).toHaveAccessibleDescription(CONNECT_WALLET.detected);
+        await expect(choice).toHaveCSS("outline-width", "2px");
+        await expect(retry).toHaveCount(0);
+        await expect(page.locator("html")).not.toHaveAttribute("data-unexpected-wallet-request", "true");
+        expect(page.url()).toBe(url);
+        await page.keyboard.press("Escape");
+        await expect(dialog).toHaveCount(0);
+        await expect(opener).toBeFocused();
+      });
+    }
+  });
+}
+
+test("Wallet recheck requires a fresh Enter before selecting the detected wallet", async ({ page }) => {
+  await page.route("https://**/*", route => route.abort());
+  await page.routeWebSocket("wss://**/*", socket => socket.close());
+  await page.goto("/markets");
+  const opener = page.getByRole("main").getByRole("button", { name: TERMS.connectWallet, exact: true });
+  await opener.press("Enter");
+  const dialog = page.getByRole("dialog", { name: CONNECT_WALLET.title });
+  const retry = dialog.getByRole("button", { name: CONNECT_WALLET.recheck });
+  await retry.focus();
+  await page.evaluate(() => {
+    Object.assign(window, { injectedWeb3: { talisman: { enable: async () => {
+      document.documentElement.dataset.walletRequests = String(Number(document.documentElement.dataset.walletRequests ?? 0) + 1);
+      throw new Error("Fixture declined");
+    } } } });
+  });
+  await page.keyboard.down("Enter");
+  const choice = dialog.getByRole("button", { name: WALLET_NAMES.talisman, exact: true });
+  await expect(choice).toBeFocused();
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expect(page.locator("html")).not.toHaveAttribute("data-wallet-requests", /.+/, { timeout: 800 });
+  await expect(choice).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("html")).toHaveAttribute("data-wallet-requests", "1");
+  await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
+});
