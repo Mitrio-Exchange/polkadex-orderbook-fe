@@ -136,6 +136,17 @@ for (const theme of ["dark", "light"]) {
   }
 }
 
+function splitWords(el: Element) {
+  const range = document.createRange();
+  const split: string[] = [];
+  for (const match of el.textContent!.matchAll(/\S+/g)) {
+    range.setStart(el.firstChild!, match.index);
+    range.setEnd(el.firstChild!, match.index + match[0].length);
+    if (new Set(Array.from(range.getClientRects(), rect => Math.round(rect.top))).size > 1) split.push(match[0]);
+  }
+  return split;
+}
+
 test.describe("Advanced duration words", () => {
   test.use({ hasTouch: true });
   for (const theme of ["light", "dark"]) {
@@ -150,6 +161,13 @@ test.describe("Advanced duration words", () => {
         const control = form.getByRole("combobox", { name: O.tif });
         const amount = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
         const price = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+        // Reserve the sticky phone navigation missing from the layout fixture.
+        await main.evaluate(el => {
+          const bar = document.createElement("nav");
+          bar.className = "md:hidden";
+          bar.style.cssText = "position:sticky;bottom:0;z-index:20;height:40dvh;flex-shrink:0;background:var(--bg)";
+          el.after(bar);
+        });
         await price.fill("2.50");
         await amount.fill("3.10");
         await page.evaluate(() => document.fonts.ready);
@@ -166,17 +184,20 @@ test.describe("Advanced duration words", () => {
               const label = control.locator("xpath=ancestor::label").getByText(O.tifs[choice], { exact: true }).and(page.locator("span"));
               const layout = await label.evaluate(el => {
                 const arrow = el.nextElementSibling!.getBoundingClientRect();
-                const range = document.createRange();
-                const split: string[] = [];
-                for (const match of el.textContent!.matchAll(/\S+/g)) {
-                  range.setStart(el.firstChild!, match.index);
-                  range.setEnd(el.firstChild!, match.index + match[0].length);
-                  if (new Set(Array.from(range.getClientRects(), rect => Math.round(rect.top))).size > 1) split.push(match[0]);
-                }
-                return { split, clear: el.getBoundingClientRect().right <= arrow.left, fits: document.documentElement.scrollWidth <= innerWidth };
+                return { clear: el.getBoundingClientRect().right <= arrow.left, fits: document.documentElement.scrollWidth <= innerWidth };
               });
-              expect.soft(layout, `${width}px ${size}% ${choice}`).toEqual({ split: [], clear: true, fits: true });
-              await expect(form.getByText(O.tifHelp[choice], { exact: true })).toBeVisible();
+              const context = `${width}px ${size}% ${choice}`;
+              expect.soft(layout, context).toEqual({ clear: true, fits: true });
+              expect.soft(await label.evaluate(splitWords), context).toEqual([]);
+              const help = form.getByText(O.tifHelp[choice], { exact: true });
+              await expect(help).toBeVisible();
+              expect.soft(await help.evaluate(splitWords), context + " explanation").toEqual([]);
+              if (width === 320 && size === 400) {
+                await control.tap();
+                await page.keyboard.press("Escape");
+                await expect(control).toBeFocused();
+                await expect(control).toHaveValue(choice);
+              }
               await expect(form.getByRole("checkbox", { name: O.postOnly })).toBeEnabled({ enabled: choice === "gtc" });
               await expect(form.getByRole("combobox", { name: O.expires })).toBeEnabled({ enabled: choice === "gtc" });
             }
