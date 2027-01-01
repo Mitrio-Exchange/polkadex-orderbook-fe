@@ -64,13 +64,13 @@ it("takes focus to every rejected preview and lets a correction reach review wit
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Place practice trade" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Buy", pressed: true })).toBeVisible();
-    expect(screen.getByRole("textbox", { name: "Amount in USDT" })).toHaveValue("21");
+    expect(screen.getByRole("textbox", { name: "Amount in USDT Type the most you want to spend." })).toHaveValue("21");
     expect(sessionStorage.getItem(key)).toBe(saved);
   };
   check();
   await click("Review");
   check();
-  const amount = screen.getByRole("textbox", { name: "Amount in USDT" });
+  const amount = screen.getByRole("textbox", { name: "Amount in USDT Type the most you want to spend." });
   await userEvent.clear(amount);
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   await userEvent.type(amount, "12.34{Enter}");
