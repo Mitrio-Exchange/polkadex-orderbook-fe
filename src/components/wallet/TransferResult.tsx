@@ -1,3 +1,4 @@
+import { RiArrowDownLine } from "@remixicon/react";
 import { Link } from "react-router-dom";
 import { useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { copy } from "@/lib/format";
@@ -48,8 +49,11 @@ function ReferenceCopy({ hash }: { hash: string }) {
   const [state, setState] = useState<"idle" | "pending" | "copied" | "failed">("idle");
   const busy = state === "pending";
 
-  async function copyReference() {
+  async function copyReference(button: HTMLButtonElement, detail: number) {
     if (busy) return;
+    // Tab reserves two lines below the button. Make the same room for a
+    // tap at the screen edge, on release only. A late reply never scrolls.
+    if (detail > 0) button.scrollIntoView?.({ block: "nearest", behavior: "instant" });
     setState("pending");
     setState(await copy(hash) ? "copied" : "failed");
   }
@@ -58,13 +62,16 @@ function ReferenceCopy({ hash }: { hash: string }) {
     <p>{T.reference}</p>
     <code id={id} className="select-all break-all max-w-full">{hash}</code>
     <Button type="button" variant="secondary"
-      className="max-w-full trade-focus min-h-[44px] max-sm:!px-[8px] scroll-mt-[5px] scroll-mb-[calc(40dvh+5px)] md:scroll-mb-[5px] md:scroll-mt-[min(40dvh,calc(6rem+5px))]"
-      aria-busy={busy} aria-disabled={busy} onClick={copyReference}
+      className="max-w-full trade-focus min-h-[44px] max-sm:!px-[8px] !py-[8px] scroll-mt-[5px] scroll-mb-[calc(40dvh+2.5rem+5px)] md:scroll-mb-[calc(2.5rem+5px)] md:scroll-mt-[min(40dvh,calc(6rem+5px))]"
+      aria-busy={busy} aria-disabled={busy} onClick={event => void copyReference(event.currentTarget, event.detail)}
       aria-describedby={state === "failed" ? `${id} ${id}-error` : id}>
       {T.copy}
     </Button>
     <p role="status" aria-label={T.copy} className="empty:sr-only">{state === "copied" ? T.copied : null}</p>
-    {state === "failed" && <p id={`${id}-error`} role="alert">{T.copyFailed}</p>}
+    {state === "failed" && <p id={`${id}-error`} role="alert">
+      {T.copyDenied} <RiArrowDownLine aria-hidden="true" className="inline-block size-[1em] align-middle" />
+      <span className="block">{T.copyHelp}</span>
+    </p>}
   </div>;
 }
 
