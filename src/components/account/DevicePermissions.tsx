@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { DEVICE_ACCESS as T } from "@/copy/deviceAccess";
 import { deviceAmountText } from "@/lib/account/deviceScope";
 import type { Asset } from "@orderbook/core/utils/orderbookService/types";
@@ -10,6 +11,11 @@ export function DevicePermissions({ scope, block, dailyWindow, assets, keyLabel 
   keyLabel?: string;
   scope: DeviceScope | null; block: string; dailyWindow: string; assets: Asset[];
 }) {
+  const space = useRef<"pending" | "cancelled" | null>(null);
+  const cancelSpace = () => {
+    // Suppress native release too, even if another tap renewed the highlight.
+    if (space.current === "pending") space.current = "cancelled";
+  };
   const markets = scope?.markets ?? [];
   const quotes = new Set(markets.map((m) => m.split("_")[1]));
   const quote = quotes.size === 1 ? assets.find((a) => a.id === [...quotes][0]) : undefined;
@@ -48,7 +54,28 @@ export function DevicePermissions({ scope, block, dailyWindow, assets, keyLabel 
       <p>{T.rollingHelp}</p><p>{T.windowUnknown}</p><p>{T.remainingUnknown}</p>
     </div>}
     <details className="text-muted">
-      <summary className="cursor-pointer" aria-label={keyLabel ? T.details + " " + keyLabel : undefined}>{T.details}</summary>
+      <summary
+        className="cursor-pointer min-h-[44px] px-[6px] py-[12px] trade-focus-inset"
+        aria-label={keyLabel ? T.details + " " + keyLabel : undefined}
+        onBlur={cancelSpace}
+        onClick={cancelSpace}
+        onKeyDown={event => {
+          if (event.key === "Escape") cancelSpace();
+          if (event.key !== " " || event.defaultPrevented || event.nativeEvent.isComposing ||
+              event.altKey || event.ctrlKey || event.metaKey) return;
+          // Chromium can drop the native click when the touch highlight expires
+          // during Space. Only take over a press that starts while already active.
+          if (!event.repeat) space.current = event.currentTarget.matches(":active") ? "pending" : null;
+          if (space.current) event.preventDefault();
+        }}
+        onKeyUp={event => {
+          if (event.key !== " " || !space.current) return;
+          event.preventDefault();
+          const activate = space.current === "pending";
+          space.current = null;
+          if (activate) event.currentTarget.click();
+        }}
+      >{T.details}</summary>
       <p className="mt-2">{T.window(number(dailyWindow))}</p>
       <ul className="break-all mt-2">{markets.map((m) => <li key={m}>{m}</li>)}</ul>
       <dl className="mt-2 flex flex-col gap-2 [overflow-wrap:anywhere]">

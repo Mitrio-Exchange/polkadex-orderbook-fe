@@ -996,3 +996,45 @@ for (const theme of ["light", "dark"]) {
     });
   }
 }
+
+test.describe("Held Space after a tap on This device", () => {
+  test.use({ hasTouch: true, reducedMotion: "reduce" });
+  for (const width of [320, 1280]) {
+    test(`mixed input at ${width}px`, async ({ page }) => {
+      const main = await openLinkedKey(page, width, width === 320 ? "light" : "dark");
+      const summary = main.getByText(device.details, { exact: true });
+      const raw = main.getByText(device.rawPerOrder);
+      await expect(summary).toHaveAccessibleName(device.details + " 0x22222222…22222222");
+      await page.evaluate(() => document.fonts.ready);
+      for (let cycle = 0; cycle < 3; cycle++) {
+        await summary.tap();
+        await page.keyboard.press("Space", { delay: 250 });
+        await expect(raw).toBeHidden();
+        await expect(summary).toBeFocused();
+        await expect(summary).toHaveCSS("outline-width", "2px");
+        await page.keyboard.press("Enter");
+        await expect(raw).toBeVisible();
+        await expect(summary).toBeFocused();
+        await summary.tap();
+        await expect(raw).toBeHidden();
+      }
+    });
+  }
+});
+
+test("Network details on This device support mouse and keyboard at desktop width", async ({ page }) => {
+  const main = await openLinkedKey(page, 1280, "light");
+  const summary = main.getByText(device.details, { exact: true });
+  const raw = main.getByText(device.rawPerOrder);
+  expect.soft((await summary.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await summary.click();
+  await expect(raw).toBeVisible();
+  await page.keyboard.press("Space");
+  await expect(raw).toBeHidden();
+  await expect(summary).toBeFocused();
+  await expect(summary).toHaveCSS("outline-width", "2px");
+  await page.keyboard.press("Enter");
+  await expect(raw).toBeVisible();
+  await summary.click();
+  await expect(raw).toBeHidden();
+});

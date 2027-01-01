@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { DevicePermissions } from "./DevicePermissions";
 import { DEVICE_ACCESS as T } from "@/copy/deviceAccess";
 import type { DeviceScope } from "@orderbook/core/utils/orderbookService/venue/deviceAccess";
@@ -12,6 +12,53 @@ describe("installed device permissions", () => {
   it("names the disclosure during a single key import without adding an address", () => {
     open();
     expect(screen.getByText(T.details, { selector: "summary" })).toHaveAccessibleName(T.details);
+  });
+
+  it("activates once on release if the touch highlight expires while Space is down", () => {
+    open();
+    const summary = screen.getByText(T.details);
+    const details = summary.closest("details")!;
+    const active = vi.spyOn(summary, "matches").mockReturnValue(true);
+    summary.click();
+    expect(fireEvent.keyDown(summary, { key: " " })).toBe(false);
+    active.mockReturnValue(false);
+    expect(fireEvent.keyDown(summary, { key: " ", repeat: true })).toBe(false);
+    expect(details.open).toBe(true);
+    expect(fireEvent.keyUp(summary, { key: " " })).toBe(false);
+    expect(details.open).toBe(false);
+    expect(fireEvent.keyUp(summary, { key: " " })).toBe(true);
+    expect(details.open).toBe(false);
+    active.mockRestore();
+  });
+
+  it.each(["blur", "Escape", "click"])("cancels a pending Space activation on %s", action => {
+    open();
+    const summary = screen.getByText(T.details);
+    const active = vi.spyOn(summary, "matches").mockReturnValue(true);
+    expect(fireEvent.keyDown(summary, { key: " " })).toBe(false);
+    if (action === "blur") fireEvent.blur(summary);
+    if (action === "Escape") fireEvent.keyDown(summary, { key: "Escape" });
+    if (action === "click") summary.click();
+    expect(fireEvent.keyDown(summary, { key: " ", repeat: true })).toBe(false);
+    expect(fireEvent.keyUp(summary, { key: " " })).toBe(false);
+    expect(summary.closest("details")!.open).toBe(action === "click");
+    expect(fireEvent.keyUp(summary, { key: " " })).toBe(true);
+    active.mockRestore();
+  });
+
+  it("leaves ordinary keyboard use, composition and shortcuts to the browser", () => {
+    open();
+    const summary = screen.getByText(T.details);
+    const active = vi.spyOn(summary, "matches").mockReturnValue(false);
+    expect(fireEvent.keyDown(summary, { key: " " })).toBe(true);
+    active.mockReturnValue(true);
+    for (const event of [{ key: "Enter" }, { key: " ", isComposing: true }, { key: " ", metaKey: true },
+      { key: " ", ctrlKey: true }, { key: " ", altKey: true }, { key: " ", repeat: true }]) {
+      expect(fireEvent.keyDown(summary, event)).toBe(true);
+    }
+    expect(fireEvent.keyUp(summary, { key: " " })).toBe(true);
+    expect(summary.closest("details")!.open).toBe(false);
+    active.mockRestore();
   });
 
   it("groups each imported limit with its own value in the summary and Network details", () => {

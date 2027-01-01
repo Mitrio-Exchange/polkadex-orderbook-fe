@@ -81,3 +81,102 @@ test("Device permission labels retain the expired warning and both caps", async 
   await page.locator("main summary").press("Enter");
   await expect(page.getByText("12345", { exact: true })).toBeVisible();
 });
+
+for (const width of [320, 1280]) {
+  test(`Permission details keep keyboard focus through repeated taps and keys at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 320 ? 568 : 800 });
+    await page.goto("/e2e/layout/index.html?permissions");
+    const summary = page.locator("main summary");
+    const details = page.locator("main details");
+    const cap = page.getByText("340282366920938463463374607431768211455", { exact: true });
+    await expect(summary).toHaveAccessibleName(T.details + " Device 2");
+    await page.evaluate(() => document.fonts.ready);
+    for (const text of [100, 200]) {
+      await page.evaluate(size => document.documentElement.style.fontSize = size + "%", text);
+      for (let cycle = 0; cycle < 3; cycle++) {
+        await summary.tap();
+        await expect(cap).toBeVisible();
+        await expect(details).toHaveJSProperty("open", true);
+        await summary.focus();
+        await page.keyboard.press("Space");
+        await expect(details).toHaveJSProperty("open", false);
+        await expect(cap).toBeHidden();
+        await expect(summary).toBeFocused();
+        const view = await summary.evaluate(el => {
+          const box = el.getBoundingClientRect();
+          const css = getComputedStyle(el);
+          return {
+            ring: css.outlineStyle === "solid" && parseFloat(css.outlineWidth) >= 2 &&
+              css.outlineColor === getComputedStyle(document.body).color,
+            fits: box.top >= 0 && box.bottom <= innerHeight && box.left >= 0 && box.right <= innerWidth,
+            target: Math.min(box.width, box.height) >= 44,
+          };
+        });
+        expect.soft(view, `${text}% cycle ${cycle + 1}`).toEqual({ ring: true, fits: true, target: true });
+        const clear = await summary.evaluate(el => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const label = range.getBoundingClientRect();
+          const box = el.getBoundingClientRect();
+          return Math.min(label.top - box.top, box.bottom - label.bottom, parseFloat(getComputedStyle(el).paddingLeft));
+        });
+        expect.soft(clear, "marker and label clear of the inset ring").toBeGreaterThanOrEqual(4);
+        await page.keyboard.press("Enter");
+        await expect(details).toHaveJSProperty("open", true);
+        await expect(cap).toBeVisible();
+        await expect(summary).toBeFocused();
+        await summary.tap();
+        await expect(details).toHaveJSProperty("open", false);
+        await expect(cap).toBeHidden();
+      }
+    }
+  });
+}
+
+for (const text of [100, 200]) {
+  test(`Held Space after a tap closes the exact cap at ${text}% text`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto(`/e2e/layout/index.html?permissions&text=${text}`);
+    const summary = page.locator("main summary");
+    const cap = page.getByText("340282366920938463463374607431768211455", { exact: true });
+    await page.evaluate(() => document.fonts.ready);
+    // Hold through the end of the touch highlight, starting immediately after the tap.
+    await summary.evaluate(el => {
+      el.addEventListener("keydown", () => {
+        el.toggleAttribute("data-touch-active", el.matches(":active"));
+      }, { once: true, capture: true });
+    });
+    await summary.tap();
+    await page.keyboard.down("Space");
+    await expect(summary).toBeFocused();
+    await expect(cap).toBeVisible();
+    await expect(summary).not.toHaveCSS("outline-style", "none");
+    // Native Space without a lingering tap stays active until release.
+    if (await summary.evaluate(el => el.hasAttribute("data-touch-active"))) {
+      await expect.poll(() => summary.evaluate(el => el.matches(":active"))).toBe(false);
+    }
+    await page.keyboard.up("Space");
+    await expect(page.locator("main details")).toHaveJSProperty("open", false);
+    await expect(cap).toBeHidden();
+    await page.keyboard.press("Enter");
+    await expect(cap).toBeVisible();
+    await expect(summary).toBeFocused();
+  });
+}
+
+for (const action of ["Escape", "second tap"]) {
+  test(`Space after a tap cancelled by ${action} does not toggle again on release`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto("/e2e/layout/index.html?permissions");
+    const summary = page.locator("main summary");
+    const details = page.locator("main details");
+    await summary.tap();
+    await page.keyboard.down("Space");
+    if (action === "Escape") await page.keyboard.press("Escape");
+    else await summary.tap();
+    await expect(details).toHaveJSProperty("open", action === "Escape");
+    await page.keyboard.up("Space");
+    await expect(details).toHaveJSProperty("open", action === "Escape");
+    await expect(summary).toBeFocused();
+  });
+}
