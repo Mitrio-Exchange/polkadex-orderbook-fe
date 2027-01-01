@@ -18,6 +18,13 @@ export const FAUCET = {
   enterAddress: "Paste your wallet address",
   requesting: "Requesting...",
   request: "Request test coins",
+  outcome: {
+    sent: "Sent",
+    registration: "Setup failed",
+    refused: "Refused",
+    unknown: "Check wallet",
+    limit: "Limit hit",
+  },
   noReply: "The faucet did not respond. Check your wallet before you try again.",
   sent: (name: string) => `Sent to ${name}`,
   unknownAmount: (coin: string) => `Your ${coin} is on its way. The service did not report an amount.`,

@@ -2,7 +2,7 @@ import { FAUCET } from "@/copy/faucet";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type SelectHTMLAttributes } from "react";
 import { Link } from "react-router-dom";
 import { useProfile } from "@orderbook/core/providers/user/profile";
-import { RiExternalLinkLine } from "@remixicon/react";
+import { RiArrowDownLine, RiExternalLinkLine } from "@remixicon/react";
 import { toast } from "sonner";
 
 import { Page, PageTitle } from "./_shared";
@@ -171,8 +171,26 @@ function FaucetForm() {
   const [token, setToken] = useState<FaucetToken | undefined>();
   const [address, setAddress] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Exclude<keyof typeof FAUCET.outcome, "sent"> | null>(null);
   const [result, setResult] = useState<LastResult | null>(null);
+  const requestPosition = useRef<number | null>(null);
+  const pressedWhileBusy = useRef(false);
+
+  useLayoutEffect(() => {
+    if (submitting) {
+      // A new press may still be down when the reply arrives.
+      const leaveInPlace = () => { requestPosition.current = null; };
+      window.addEventListener("pointerdown", leaveInPlace, true);
+      return () => window.removeEventListener("pointerdown", leaveInPlace, true);
+    }
+    const position = requestPosition.current;
+    requestPosition.current = null;
+    if ((!result && !problem) || position !== window.scrollY) return;
+    const button = document.getElementById(ACTION_ID);
+    if (!button || (document.activeElement !== button && document.activeElement !== document.body)) return;
+    // Keep focus on the request and reveal the feedback below it in one move.
+    button.scrollIntoView?.({ block: "start", behavior: "instant" });
+  }, [submitting, result, problem]);
 
   /*
    * Whether the address in the box is the USER'S, rather than one we filled in.
@@ -252,6 +270,7 @@ function FaucetForm() {
     if (!token || submitting) return;
     const trimmed = address.trim();
     let registering = network.id === "polkadex";
+    requestPosition.current = window.scrollY;
     setSubmitting(true);
     setProblem(null);
     setResult(null);
@@ -262,7 +281,7 @@ function FaucetForm() {
         const registration = await faucetRegister(trimmed);
         if (!mounted.current) return;
         if (registration.address !== undefined && !sameAddress(trimmed, registration.address)) {
-          setProblem(FAUCET.registration);
+          setProblem("registration");
           return;
         }
         registering = false;
@@ -289,12 +308,12 @@ function FaucetForm() {
       // FaucetError on a 2xx response means the service explicitly returned success: false.
       const refused = status === 400 || status === 422 ||
         (status !== undefined && status >= 200 && status < 300);
-      const message = status === 429 ? FAUCET.limit
-        : registering ? FAUCET.registration
-        : refused ? FAUCET.refused
-        : FAUCET.unknown;
-      setProblem(message);
-      toast.error(message);
+      const reason = status === 429 ? "limit"
+        : registering ? "registration"
+        : refused ? "refused"
+        : "unknown";
+      setProblem(reason);
+      toast.error(FAUCET[reason]);
     } finally {
       if (mounted.current) setSubmitting(false);
     }
@@ -413,13 +432,28 @@ function FaucetForm() {
         aria-busy={submitting || undefined}
         aria-disabled={submitting || undefined}
         aria-describedby={problem ? problemId : undefined}
-        onClick={submitting ? undefined : action.kind === "submit" ? request : perform}
+        onPointerDown={() => { pressedWhileBusy.current = submitting; }}
+        onKeyDown={event => {
+          if ((submitting || event.repeat) && (event.key === "Enter" || event.key === " ")) event.preventDefault();
+        }}
+        onClick={event => {
+          // A click can arrive after the press that started it, even across a reply.
+          if (submitting || (event.detail > 0 && pressedWhileBusy.current)) return;
+          if (action.kind === "submit") void request();
+          else perform();
+        }}
       >
         {submitting && <span aria-hidden="true" className="spinner w-4 h-4" />}
         {action.label}
       </Button>
 
-      {problem && <p id={problemId} role="alert" className="text-sm text-failure">{problem}</p>}
+      {(problem || result) && (
+        <div className="test-coin-outcome hidden text-xs font-semibold" aria-hidden="true">
+          {FAUCET.outcome[problem ?? "sent"]}
+          <RiArrowDownLine className="w-5 h-5 shrink-0" />
+        </div>
+      )}
+      {problem && <p id={problemId} role="alert" className="text-sm text-failure">{FAUCET[problem]}</p>}
       <div role="status" className={result ? undefined : "sr-only"}>
         {submitting && action.label}
         {result && (

@@ -389,6 +389,21 @@ body {
   }
 }
 
+/* Leave room for the request outcome above the phone navigation. */
+@container (max-width: 8rem) {
+  #faucet-primary-action {
+    padding-block: 8px;
+    line-height: 1.2;
+  }
+  .test-coin-outcome {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    line-height: 1.2;
+    margin-block: -0.5rem;
+  }
+}
+
 .mono {
   font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
