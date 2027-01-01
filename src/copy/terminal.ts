@@ -7,6 +7,11 @@ function quoted(price: string, ticker?: string | null) {
   return unit ? `${price} ${unit}` : price;
 }
 
+function tradeUnit(ticker?: string | null) {
+  const symbol = ticker?.trim();
+  return symbol ? `(${symbol})` : "";
+}
+
 const cancelUnknown = `The cancel could not be confirmed. Check your ${inSentence(TERMS.waiting)} orders before trying again.`;
 const checkSaved = `Check ${CANCEL_RECOVERY.title} in the ${TERMS.simpleView}.`;
 export const TERMINAL = {
@@ -24,7 +29,11 @@ export const TERMINAL = {
   grouping: "Group prices by tick",
   size: "Size",
   recentTrades: "Recent trades",
-  tradeColumn: (label: string, ticker?: string | null) => ticker?.trim() ? `${label} (${ticker.trim()})` : label,
+  tradeUnit,
+  tradeColumn: (label: string, ticker?: string | null) => {
+    const unit = tradeUnit(ticker);
+    return unit ? `${label} ${unit}` : label;
+  },
   tradesLoading: "Reading recent trades...",
   tradesEmpty: "No recent trades for this pair.",
   tradesFailed: "We could not read recent trades. Try again.",
