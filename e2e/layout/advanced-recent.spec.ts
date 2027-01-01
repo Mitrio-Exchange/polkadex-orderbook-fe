@@ -116,6 +116,34 @@ for (const theme of ["light", "dark"]) {
         await expect(headings).toHaveText([
           TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ"), TERMINAL.tradeColumn(TERMINAL.size, "Unit"),
         ]);
+        for (const [i, name] of [
+          TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ"), TERMINAL.tradeColumn(TERMINAL.size, "Unit"),
+        ].entries()) {
+          const heading = headings.nth(i);
+          await expect(heading).toHaveAccessibleName(name);
+          const view = await heading.evaluate(el => {
+            const nodes = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+            const range = document.createRange();
+            const lines = new Map<number, string>();
+            while (nodes.nextNode()) {
+              const node = nodes.currentNode;
+              for (let j = 0; j < node.textContent!.length; j++) {
+                range.setStart(node, j);
+                range.setEnd(node, j + 1);
+                const y = range.getBoundingClientRect().top;
+                lines.set(y, (lines.get(y) || "") + node.textContent![j]);
+              }
+            }
+            return {
+              words: [...lines.values()].flatMap(line => line.match(/\S+/g) || []),
+              font: parseFloat(getComputedStyle(el).fontSize),
+              fits: el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1,
+            };
+          });
+          expect.soft(view.words, name).toEqual(name.split(/\s+/));
+          expect.soft(view.font).toBeGreaterThanOrEqual(12 * text / 100);
+          expect.soft(view.fits).toBe(true);
+        }
         for (const key of ["End", "Home"]) {
           await page.keyboard.press(key);
           await expect.poll(() => table.evaluate((el, first) =>
