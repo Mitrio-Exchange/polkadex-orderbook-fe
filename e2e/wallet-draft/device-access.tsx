@@ -9,6 +9,14 @@ const localTradingAccounts = [{ address, meta: { name } }];
 
 export function useConnectWalletProvider() {
   const wallet = useWallet();
+  if (mode === "restore") return {
+    localTradingAccounts,
+    onImportFromFile: () => new Promise<void>((_, reject) => {
+      window.addEventListener("fixture:reject-restore", () => {
+        reject(new Error("Unable to decode using the supplied passphrase"));
+      }, { once: true });
+    }),
+  };
   return mode ? { localTradingAccounts } : wallet;
 }
 
@@ -18,7 +26,7 @@ export function useDeviceAccess(main: string, meta?: Parameters<typeof useAccess
   if (!synthetic) return access;
   return {
     isError: mode === "unavailable",
-    data: mode === "ready" ? {
+    data: mode === "ready" || mode === "restore" ? {
       main, block: "1000", maxProxies: 7, dailyWindow: "7200", devices: [{ address, scope: null }],
     } : undefined,
   };
