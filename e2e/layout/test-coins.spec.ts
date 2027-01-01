@@ -435,6 +435,10 @@ test("Test coins destination focus clears sticky navigation on Tab and zoom", as
     await clear(action);
     await page.evaluate(text => document.documentElement.style.fontSize = text + "%", size === 400 ? 200 : 400);
     await clear(action);
+    // Chromium hit testing rounds fractional coordinates at the sticky edge.
+    const bar = page.locator("main + nav");
+    const gap = (await bar.boundingBox())!.y - (await action.evaluate(el => el.getBoundingClientRect().bottom));
+    expect.soft(Math.floor(gap), "four pixels of focus and a clear pixel before navigation").toBeGreaterThanOrEqual(5);
     await page.keyboard.press("Shift+Tab");
     await clear(address);
   }
