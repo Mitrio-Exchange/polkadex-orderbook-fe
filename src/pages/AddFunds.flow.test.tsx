@@ -764,6 +764,11 @@ it("labels the full transfer amount separately and keeps its exact digits when t
   fireEvent.change(input, { target: { value: "4.100000000010" } });
   expect(review()).toHaveTextContent("4.100000000010 PDEX");
   expect(confirm).toBeEnabled();
+  for (const value of ["00000000000004.", ".100000000010", "000004.100000000010"]) {
+    fireEvent.change(input, { target: { value } });
+    expect(review()).toHaveTextContent(value + " PDEX");
+    expect(confirm).toBeEnabled();
+  }
   fireEvent.change(input, { target: { value: "4..100000000010" } });
   expect(input).toHaveAttribute("aria-invalid", "true");
   expect(review()).toBeNull();
