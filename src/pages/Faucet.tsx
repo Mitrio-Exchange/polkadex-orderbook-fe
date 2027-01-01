@@ -158,6 +158,51 @@ function DestinationReview({ address }: { address: string }) {
   );
 }
 
+// A press can begin before keyboard submission or while the reply is pending.
+// Keep the page still until every pointer has lifted and the click has run.
+function useRequestReveal(ready: boolean) {
+  const position = useRef<number | null>(null);
+  const held = useRef(new Set<number>());
+  useLayoutEffect(() => {
+    const pointers = held.current;
+    const reveal = () => {
+      if (!ready || pointers.size) return;
+      const start = position.current;
+      position.current = null;
+      if (start !== window.scrollY) return;
+      const button = document.getElementById(ACTION_ID);
+      if (!button || (document.activeElement !== button && document.activeElement !== document.body)) return;
+      button.scrollIntoView?.({ block: "start", behavior: "instant" });
+    };
+    let frame = 0;
+    const down = (event: PointerEvent) => pointers.add(event.pointerId);
+    const release = (event: PointerEvent) => {
+      pointers.delete(event.pointerId);
+      if (ready && !pointers.size && position.current !== null) {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(reveal);
+      }
+    };
+    const reset = () => {
+      pointers.clear();
+      position.current = null;
+    };
+    window.addEventListener("pointerdown", down, true);
+    window.addEventListener("pointerup", release, true);
+    window.addEventListener("pointercancel", release, true);
+    window.addEventListener("blur", reset);
+    reveal();
+    return () => {
+      window.removeEventListener("pointerdown", down, true);
+      window.removeEventListener("pointerup", release, true);
+      window.removeEventListener("pointercancel", release, true);
+      window.removeEventListener("blur", reset);
+      cancelAnimationFrame(frame);
+    };
+  }, [ready]);
+  return position;
+}
+
 function FaucetForm() {
   const { selectedAddresses } = useProfile();
 
@@ -173,24 +218,8 @@ function FaucetForm() {
   const [submitting, setSubmitting] = useState(false);
   const [problem, setProblem] = useState<Exclude<keyof typeof FAUCET.outcome, "sent"> | null>(null);
   const [result, setResult] = useState<LastResult | null>(null);
-  const requestPosition = useRef<number | null>(null);
-  const pressedWhileBusy = useRef(false);
-
-  useLayoutEffect(() => {
-    if (submitting) {
-      // A new press may still be down when the reply arrives.
-      const leaveInPlace = () => { requestPosition.current = null; };
-      window.addEventListener("pointerdown", leaveInPlace, true);
-      return () => window.removeEventListener("pointerdown", leaveInPlace, true);
-    }
-    const position = requestPosition.current;
-    requestPosition.current = null;
-    if ((!result && !problem) || position !== window.scrollY) return;
-    const button = document.getElementById(ACTION_ID);
-    if (!button || (document.activeElement !== button && document.activeElement !== document.body)) return;
-    // Keep focus on the request and reveal the feedback below it in one move.
-    button.scrollIntoView?.({ block: "start", behavior: "instant" });
-  }, [submitting, result, problem]);
+  const requestPosition = useRequestReveal(!submitting && !!(result || problem));
+  const stalePress = useRef(false);
 
   /*
    * Whether the address in the box is the USER'S, rather than one we filled in.
@@ -270,6 +299,8 @@ function FaucetForm() {
     if (!token || submitting) return;
     const trimmed = address.trim();
     let registering = network.id === "polkadex";
+    // Invalidate any pointer still down when Enter starts a request.
+    stalePress.current = true;
     requestPosition.current = window.scrollY;
     setSubmitting(true);
     setProblem(null);
@@ -432,13 +463,13 @@ function FaucetForm() {
         aria-busy={submitting || undefined}
         aria-disabled={submitting || undefined}
         aria-describedby={problem ? problemId : undefined}
-        onPointerDown={() => { pressedWhileBusy.current = submitting; }}
+        onPointerDown={() => { stalePress.current = submitting; }}
         onKeyDown={event => {
           if ((submitting || event.repeat) && (event.key === "Enter" || event.key === " ")) event.preventDefault();
         }}
         onClick={event => {
           // A click can arrive after the press that started it, even across a reply.
-          if (submitting || (event.detail > 0 && pressedWhileBusy.current)) return;
+          if (submitting || (event.detail > 0 && stalePress.current)) return;
           if (action.kind === "submit") void request();
           else perform();
         }}
