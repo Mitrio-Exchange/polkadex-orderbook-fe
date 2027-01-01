@@ -403,6 +403,10 @@ body {
     padding-block: 8px;
     line-height: 1.2;
   }
+  /* Keep the pending label in the same space as the action. */
+  #faucet-primary-action .spinner {
+    display: none;
+  }
   .test-coin-outcome {
     display: flex;
     align-items: center;

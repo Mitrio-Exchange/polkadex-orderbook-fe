@@ -443,7 +443,7 @@ function FaucetForm() {
           else perform();
         }}
       >
-        {submitting && <span aria-hidden="true" className="spinner w-4 h-4" />}
+        {submitting && <span aria-hidden="true" className="spinner !w-4 !h-4" />}
         {action.label}
       </Button>
 
