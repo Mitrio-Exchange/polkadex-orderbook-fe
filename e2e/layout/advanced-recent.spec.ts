@@ -225,7 +225,7 @@ for (const width of [320, 1280]) {
   }
 }
 
-for (const width of [320, 1280]) {
+for (const width of [320, 375, 1280]) {
   for (const theme of ["light", "dark"]) {
     test(`Recent trades wording through a retry at ${width}px in ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 720 });
@@ -233,7 +233,7 @@ for (const width of [320, 1280]) {
       await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
       const main = page.getByRole("main");
       await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
-      if (width === 320) await main.getByRole("button", { name: SIMPLE_TRADE.sell, exact: true }).click();
+      if (width < 768) await main.getByRole("button", { name: SIMPLE_TRADE.sell, exact: true }).click();
       const draft = main.getByRole("group", { name: TERMINAL.sellForm, exact: true });
       const amount = draft.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
       const price = draft.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
