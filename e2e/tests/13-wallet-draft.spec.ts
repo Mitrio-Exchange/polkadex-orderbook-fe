@@ -5684,7 +5684,9 @@ test.describe("Phone navigation with hidden scrollbars", () => {
         await expect(cue).toBeInViewport({ ratio: 1 });
         await expect(page).toHaveURL(/trading\/UnitVQ/);
       }
-      await links.first().focus();
+      // Return by keyboard after touch so the focus ring is expected.
+      await links.nth(1).focus();
+      await page.keyboard.press("Shift+Tab");
       for (let i = 0; i < 4; i++) {
         if (i) await page.keyboard.press("Tab");
         const link = links.nth(i);
