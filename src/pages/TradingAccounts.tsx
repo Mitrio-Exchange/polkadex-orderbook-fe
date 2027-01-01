@@ -476,6 +476,7 @@ function ImportBackup() {
   const submitId = useId();
   const fileId = useId();
   const fileInput = useRef<HTMLInputElement>(null);
+  const progress = useRef<HTMLParagraphElement>(null);
   const wasOpen = useRef(false);
   const passwordError = error === R.wrongFilePassword || error === R.needsFilePassword;
   const fileError = !!error && (!backup || error === R.unsupportedBackup);
@@ -489,12 +490,15 @@ function ImportBackup() {
   }, [open, triggerId]);
 
   useEffect(() => {
-    if (!error || busy) return;
-    // The user may have moved elsewhere while the wallet was working.
+    if (!error && !busy) return;
+    // Keep the active field and the start of the message together. The reader
+    // may already have moved elsewhere during a file read or restore.
     const active = document.activeElement;
-    if (active !== document.body && active?.id !== submitId) return;
-    if (fileError) fileInput.current?.focus();
-    else document.getElementById(passwordError ? passwordId : errorId)?.focus();
+    const field = fileError ? fileInput.current : document.getElementById(passwordError ? passwordId : errorId);
+    if (active !== document.body && active?.id !== submitId && active !== field) return;
+    const target = busy ? progress.current : field;
+    if (!busy) target?.focus({ preventScroll: true });
+    target?.scrollIntoView?.({ block: "nearest", behavior: "instant" });
   }, [busy, error, errorId, fileError, passwordError, passwordId, submitId]);
 
   const reset = () => {
@@ -574,7 +578,7 @@ function ImportBackup() {
   }
 
   return (
-    <Card className="device-backup-form px-[8px] sm:px-[16px] py-4 flex flex-col gap-3">
+    <Card className="device-backup-form device-restore-form px-[8px] sm:px-[16px] py-4 flex flex-col gap-3">
       <div className="text-sm font-semibold">{R.restore}</div>
       <p id={helpId} className="text-xs text-muted">
         {R.restoreHelp}
@@ -619,10 +623,11 @@ function ImportBackup() {
           disabled={busy}
         />
       </Field>
+      {passwordError && problem}
       <p id={hintId} className="text-xs text-muted">{R.filePasswordHint}</p>
-      {busy && <p role="status" className="text-sm">{R.restoring}</p>}
+      {busy && <p ref={progress} role="status" className="text-sm">{R.restoring}</p>}
 
-      {!fileError && problem}
+      {!fileError && !passwordError && problem}
 
       <div className="flex flex-wrap justify-end gap-2">
         <Button className="device-backup-action trade-focus min-h-[44px]" variant="ghost" size="sm" onClick={reset} disabled={busy}>

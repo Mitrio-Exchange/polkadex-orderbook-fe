@@ -553,6 +553,30 @@ button.device-status-action:disabled {
   }
 }
 
+/* Keep the first line of restore feedback visible with its field. */
+.device-restore-form > label {
+  margin-bottom: 0;
+}
+.device-restore-form input[aria-invalid="true"] {
+  scroll-margin-top: 5px;
+  scroll-margin-bottom: calc(40dvh + 1.75rem + 5px);
+}
+.device-restore-form > [role="status"],
+.device-restore-form > [role="alert"] {
+  scroll-margin-bottom: calc(40dvh + 5px);
+}
+@media (min-width: 768px) {
+  .device-restore-form input[aria-invalid="true"] {
+    scroll-margin-top: min(60dvh, calc(6rem + 5px));
+    scroll-margin-bottom: calc(1.75rem + 5px);
+  }
+  .device-restore-form > [role="status"],
+  .device-restore-form > [role="alert"] {
+    scroll-margin-top: min(60dvh, calc(6rem + 5px));
+    scroll-margin-bottom: 5px;
+  }
+}
+
 /* Scale the header labels without increasing the space around the text. */
 .header-action {
   font-size: 0.8125rem;
