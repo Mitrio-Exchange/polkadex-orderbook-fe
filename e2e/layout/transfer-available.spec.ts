@@ -161,8 +161,10 @@ for (const theme of ["light", "dark"]) {
       await page.keyboard.press("Tab");
       await expect(max).toBeFocused();
       await checkEntered(input, selected);
-      if (width === 375 && text === 200) {
+      if ((width === 375 && text === 200) || (width === 320 && text === 100)) {
+        if (text === 100) await expect(main.locator("[data-entered-amount]")).toHaveCount(1);
         await page.setViewportSize({ width: 1280, height: 800 });
+        if (text === 100) await expect(main.locator("[data-entered-amount]")).toHaveCount(0, { timeout: 1000 });
         await checkEntered(input, selected);
         await page.setViewportSize({ width, height: 800 });
         await checkEntered(input, selected);

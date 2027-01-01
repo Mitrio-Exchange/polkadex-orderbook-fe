@@ -746,7 +746,10 @@ it("labels the full transfer amount separately and keeps its exact digits when t
   const view = open({ path: "/wallet/transfer", asset: "native" });
   const input = screen.getByRole("textbox", { name: M.amount });
   const confirm = screen.getByRole("button", { name: M.confirm });
-  Object.defineProperties(input, { scrollWidth: { value: 300 }, clientWidth: { value: 120 } });
+  Object.defineProperties(input, {
+    scrollWidth: { get: () => (input as HTMLInputElement).value.length > 8 ? 300 : 120 },
+    clientWidth: { value: 120 },
+  });
   await userEvent.click(screen.getByRole("button", { name: M.max }));
   const review = () => view.container.querySelector("[data-entered-amount]");
   expect(review()).toHaveTextContent("9.986200000001 PDEX");
@@ -761,6 +764,8 @@ it("labels the full transfer amount separately and keeps its exact digits when t
   expect(input).toHaveFocus();
   expect(confirm).toBeDisabled();
   expect(review()).toHaveTextContent("9.986200000001 PDEX");
+  fireEvent.change(input, { target: { value: "4.1" } });
+  expect(review()).toBeNull();
   fireEvent.change(input, { target: { value: "4.100000000010" } });
   expect(review()).toHaveTextContent("4.100000000010 PDEX");
   expect(confirm).toBeEnabled();
