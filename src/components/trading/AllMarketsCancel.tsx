@@ -52,7 +52,7 @@ export function AllMarketsCancel({ count }: { count: number | null }) {
   };
   return <>
     {eligible && <Button className={`${actionSize} trade-focus trade-focus-inset ${triggerClearance}`} variant="secondary" disabled={busy}
-      aria-describedby={result || problem ? outcomeId : undefined}
+      aria-haspopup="dialog" aria-describedby={result || problem ? outcomeId : undefined}
       onClick={event => { trigger.current = event.currentTarget; setReview(true); }}>{T.bulk(count)}</Button>}
     {eligible && <Sheet scrollable open={review} onClose={() => setReview(false)} label={TRADE_VIEW.cancelWaiting}>
       <h2 className="account-cancel-heading font-semibold">{TRADE_VIEW.cancelWaiting}</h2>
