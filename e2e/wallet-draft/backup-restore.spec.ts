@@ -849,13 +849,16 @@ for (const theme of ["light", "dark"]) {
 }
 
 async function checkRestoreMessage(message: Locator, full = false) {
-  const clear = await message.evaluate((el, full) => {
+  const clear = () => message.evaluate((el, full) => {
     const box = el.getBoundingClientRect();
     const x = box.left + box.width / 2;
     const bottom = full ? box.bottom : box.top + parseFloat(getComputedStyle(el).lineHeight);
     return [box.top + 1, bottom - 1].every(y => el.contains(document.elementFromPoint(x, y)));
   }, full);
-  expect.soft(clear, full ? "restore progress visible" : "first line of restore error visible").toBe(true);
+  // A rendered alert can precede the effect that scrolls its field into view.
+  await expect.poll(clear, {
+    message: full ? "restore progress visible" : "first line of restore error visible",
+  }).toBe(true);
 }
 
 for (const theme of ["light", "dark"]) {
