@@ -18,15 +18,17 @@ const chartOptions = vi.fn<(options: { layout: { fontSize?: number } }) => void>
 const setData = vi.fn();
 const applySeries = vi.fn();
 const fitContent = vi.fn();
+const setVisibleLogicalRange = vi.fn();
 const remove = vi.fn();
 
-vi.mock("lightweight-charts", () => ({
-  createChart: (_container: HTMLElement, options: Parameters<typeof chartOptions>[0]) => {
+vi.mock("lightweight-charts", async importOriginal => ({
+  ...await importOriginal<typeof import("lightweight-charts")>(),
+  createChartEx: (_container: HTMLElement, _axis: unknown, options: Parameters<typeof chartOptions>[0]) => {
     chartOptions(options);
     return {
       addCandlestickSeries: () => ({ setData, applyOptions: applySeries }),
       applyOptions: vi.fn(),
-      timeScale: () => ({ fitContent }),
+      timeScale: () => ({ fitContent, setVisibleLogicalRange }),
       remove,
     };
   },
@@ -703,4 +705,20 @@ it("omits partial price ticks at the edges of a short chart", async () => {
   render(<PriceChart marketName="UNIT/VQ" />);
   await flush();
   expect(chartOptions.mock.calls[0][0]).toMatchObject({ rightPriceScale: { entireTextOnly: true } });
+});
+
+it("centres two adjacent candles on first load without resetting a chosen range on refresh", async () => {
+  vi.useFakeTimers();
+  fetchHistory.mockResolvedValueOnce({ kind: "bars", bars: bars(2), dropped: 0, status: 200 })
+    .mockResolvedValueOnce({ kind: "bars", bars: bars(2, 2.25), dropped: 0, status: 200 });
+  render(<PriceChart marketName="UNIT/VQ" />);
+  await flush();
+  expect(setVisibleLogicalRange).toHaveBeenCalledWith({ from: -0.5, to: 1.5 });
+  await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+  expect(setData.mock.lastCall?.[0][1].close).toBe(2.25);
+  expect(setVisibleLogicalRange).toHaveBeenCalledTimes(1);
+  expect(fitContent).not.toHaveBeenCalled();
+  const { timeScale } = chartOptions.mock.calls[0][0] as { timeScale?: Record<string, unknown> };
+  expect(timeScale?.fixLeftEdge).not.toBe(true);
+  expect(timeScale?.fixRightEdge).not.toBe(true);
 });
