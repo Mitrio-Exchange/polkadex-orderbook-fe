@@ -444,6 +444,11 @@ body {
     padding: 4px 6px;
     line-height: 1.15;
   }
+  /* Keep short trade units together without shrinking the text or the figures. */
+  [data-recent-trades] [role="columnheader"] {
+    letter-spacing: -0.025em;
+    line-height: 1.3;
+  }
   [data-recent-trades] [role="cell"] {
     font-family: inherit;
     font-variant-numeric: tabular-nums;
