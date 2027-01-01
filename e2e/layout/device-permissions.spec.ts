@@ -147,3 +147,20 @@ for (const text of [100, 200]) {
     await expect(summary).toBeFocused();
   });
 }
+
+for (const action of ["Escape", "second tap"]) {
+  test(`Space after a tap cancelled by ${action} does not toggle again on release`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto("/e2e/layout/index.html?permissions");
+    const summary = page.locator("main summary");
+    const details = page.locator("main details");
+    await summary.tap();
+    await page.keyboard.down("Space");
+    if (action === "Escape") await page.keyboard.press("Escape");
+    else await summary.tap();
+    await expect(details).toHaveJSProperty("open", action === "Escape");
+    await page.keyboard.up("Space");
+    await expect(details).toHaveJSProperty("open", action === "Escape");
+    await expect(summary).toBeFocused();
+  });
+}
