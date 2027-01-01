@@ -5496,3 +5496,56 @@ for (const [width, height, theme, scrolled] of [
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 }
+
+test.describe("Advanced hourly time labels", () => {
+  test.use({ reducedMotion: "reduce" });
+  for (const theme of ["light", "dark"]) {
+    const retry = theme === "dark";
+    test("two hourly candles at double text in " + theme + (retry ? " after retry" : " on first load"), async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 720 });
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.addInitScript(value => {
+        localStorage.setItem("nova-theme", value);
+        const paint = CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText = function (...args) {
+          const [label, x] = args;
+          if (/^\d\d:\d\d$/.test(label)) {
+            // Measure the actual digits against the bitmap, including the canvas scale.
+            const metrics = this.measureText(label);
+            const { a, e } = this.getTransform();
+            const left = a * (x - metrics.actualBoundingBoxLeft) + e;
+            const right = a * (x + metrics.actualBoundingBoxRight) + e;
+            this.canvas.dataset.hour = label;
+            if (left < -0.5 || right > this.canvas.width + 0.5)
+              this.canvas.dataset.clippedHour = [label, left, right, this.canvas.width].join(" ");
+          }
+          paint.apply(this, args);
+        };
+      }, theme);
+      let ready = !retry;
+      await page.route("**/datafeed/gateway/history?**", route => ready
+        ? route.fulfill({ json: {
+          s: "ok", t: [1758470400, 1758474000], o: [2, 3], h: [3, 4], l: [1, 2], c: [3, 4], v: [10, 20],
+        } })
+        : route.fulfill({ status: 503, body: "" }));
+      await page.goto("/trading/UnitVQ?view=simple&marketNotice=1&chartFeed=1");
+      await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+      if (retry) {
+        const again = main.getByRole("button", { name: CHART_COPY.retry });
+        await expect(again).toHaveAccessibleDescription(CHART_COPY.failed);
+        ready = true;
+        await again.press("Enter");
+      }
+      const chart = main.getByRole("img", { name: /Unit\/VQ.*1h/ });
+      await expect(main.locator("[data-chart-coverage] time")).toHaveText("2025-09-21 16:00:00");
+      await page.evaluate(() => document.fonts.ready);
+      await expect(chart.locator("canvas[data-hour]")).toBeVisible();
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      expect(await chart.locator("canvas[data-clipped-hour]").evaluateAll(nodes =>
+        nodes.map(node => node.getAttribute("data-clipped-hour"))), "the hour must not lose its first or last digit").toEqual([]);
+    });
+  }
+});
