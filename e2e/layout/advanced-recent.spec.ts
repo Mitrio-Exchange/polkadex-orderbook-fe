@@ -205,6 +205,9 @@ for (const width of [320, 1280]) {
       await table.scrollIntoViewIfNeeded();
       for (const column of [quote, unit]) {
         const layout = await columnLayout(column);
+        if (column === quote) {
+          expect.soft(layout.lines.flatMap(line => line.match(/\S+/g) || [])).toEqual(["Price", "(DOT)"]);
+        }
         expect.soft(layout.lines).not.toContain(")");
         expect.soft(layout.lines).not.toContain("(");
         expect.soft(layout.fits).toBe(true);
