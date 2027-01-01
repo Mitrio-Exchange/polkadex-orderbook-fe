@@ -1056,17 +1056,41 @@ function OrdersPanel({ market }: { market: any }) {
   // Open orders belong to an account. Without one there is nothing to wait for,
   // and useOpenOrders reports itself as loading forever in that case.
   const connected = useIsConnected();
-  const { openOrders, isLoading, isError } = useOpenOrders(undefined, true);
-  const read = { isConnected: connected, isLoading, isError, count: openOrders?.length ?? 0 };
-  const rows = connected && !isError && !isLoading ? openOrders ?? [] : [];
+  const { openOrders, isLoading, isError, isPaused, refetch } = useOpenOrders(undefined, true);
+  // A paused refresh may still carry cached orders. Keep every cancellation
+  // path unavailable until the current account has a successful read.
+  const read = { isConnected: connected, isLoading: isLoading || isPaused, isError, count: openOrders?.length ?? 0 };
+  const state = resolveListState(read);
+  const rows = state === "ready" ? openOrders : [];
+  const tabs = useRef<HTMLDivElement>(null);
+  const focusedRetry = useRef<HTMLButtonElement | null>(null);
+  const offeredRetry = useRef(false);
+  const message = useId();
+  const retry = state === "failed" || (state === "loading" && offeredRetry.current);
+  useLayoutEffect(() => {
+    if (tab !== "open" || state !== "loading") offeredRetry.current = tab === "open" && state === "failed";
+    // If recovery removes the focused button, keep Enter on the selected
+    // tab, away from the order shortcut. Never interrupt edits elsewhere.
+    if (focusedRetry.current && !focusedRetry.current.isConnected) {
+      focusedRetry.current = null;
+      if (tab === "open" && document.activeElement === document.body) {
+        tabs.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus();
+      }
+    }
+  });
+  useLayoutEffect(() => {
+    // The progress message can be several lines shorter than the failure.
+    const button = focusedRetry.current;
+    if (button && button === document.activeElement) button.scrollIntoView?.({ block: "center" });
+  }, [state, isPaused]);
   // Bulk cancel uses the venue's account index. Individual eligibility does not determine its scope.
-  const count = connected && !isLoading && !isError && rows.every(row => !!row.status)
+  const count = (state === "ready" || state === "empty") && rows.every(row => !!row.status)
     ? rows.filter(row => row.status === "OPEN").length : null;
   const cancellable = rows.map(o => ({ orderId: o.orderId, market: marketId(o.market), status: o.status }));
   return (
     <Card className="flex flex-col min-h-[160px]">
       <div className="advanced-history-head px-[min(0.75rem,16px)] py-2 border-b border-border flex flex-wrap items-center justify-between gap-3">
-        <div role="group" aria-label={HISTORY.lists} className="min-w-0 max-w-full">
+        <div ref={tabs} role="group" aria-label={HISTORY.lists} className="min-w-0 max-w-full">
           <Tabs
             className="advanced-choices advanced-history"
             value={tab}
@@ -1085,26 +1109,47 @@ function OrdersPanel({ market }: { market: any }) {
         </>}
       </div>
       <div
-        data-waiting-state={tab === "open" ? resolveListState(read) : undefined}
+        data-waiting-state={tab === "open" ? state : undefined}
         data-history-panel={tab === "open" ? undefined : tab}
         className="flex-1 overflow-auto"
       >
         {tab === "open" && (
           <>
-            {/*
-              This read `!isLoading && length === 0 -> "No open orders"`, which
-              says "you have none" when the truth is "we could not find out".
-              ListState checks failure BEFORE emptiness; see
-              src/lib/lists/listState.ts.
-            */}
-            <ListState
-              // Without this the panel spins forever for a signed-out visitor:
-              // useOpenOrders returns `isLoading: !shouldFetchOpenOrders || ...`,
-              // so no account means permanently loading.
-              {...read}
-              emptyText={HISTORY.noWaiting}
-              className="waiting-status text-center text-sm my-8 [overflow-wrap:anywhere]"
-            />
+            {retry || (connected && isPaused) ? (
+              <div className="waiting-status text-center text-xs my-8 px-[4px] [overflow-wrap:anywhere]">
+                <div id={state === "failed" ? message : undefined}>
+                  {isPaused ? (
+                    <p role="status" id={message} className="text-muted">{TERMINAL.tradesPaused}</p>
+                  ) : state === "loading" ? (
+                    <p role="status" aria-label={SHELL.loading} className="text-muted"><span id={message}>{WAITING_TRADES.checking}</span></p>
+                  ) : (
+                    <ListState {...read} emptyText={HISTORY.noWaiting} className="waiting-status !m-0 !p-0" />
+                  )}
+                </div>
+                {retry && refetch && (
+                  <button
+                    type="button"
+                    className="waiting-retry trade-focus mt-[8px] min-h-[44px] min-w-[44px] max-w-full px-[4px] text-sm font-semibold
+                      underline underline-offset-4 hover:bg-surface-2 aria-disabled:text-muted aria-disabled:no-underline"
+                    aria-describedby={message}
+                    aria-disabled={state === "loading"}
+                    onFocus={event => { focusedRetry.current = event.currentTarget; }}
+                    onBlur={event => {
+                      const target = event.currentTarget;
+                      queueMicrotask(() => {
+                        if (focusedRetry.current === target && document.activeElement !== target) focusedRetry.current = null;
+                      });
+                    }}
+                    onClick={() => { if (state === "failed") void refetch({ cancelRefetch: false }); }}
+                  >
+                    {SHELL.tryAgain}
+                  </button>
+                )}
+              </div>
+            ) : (
+              <ListState {...read} emptyText={HISTORY.noWaiting}
+                className="waiting-status text-center text-sm my-8 [overflow-wrap:anywhere]" />
+            )}
             <div role="table" aria-label={TERMINAL.waitingTrades} className="waiting-table">
               <div role="row" className="waiting-head grid gap-2 px-3 py-2 text-xs text-muted">
                 {waitingColumns.map(label => <span key={label} role="columnheader">{label}</span>)}
