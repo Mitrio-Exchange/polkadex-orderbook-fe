@@ -948,6 +948,7 @@ for (const theme of ["light", "dark"]) {
             };
           });
           expect.soft(view.clear, "focused restore control clear of navigation at " + size + "%").toBe(true);
+          expect.soft(await control.evaluate(el => el.getBoundingClientRect().top), "room for the focus outline").toBeGreaterThanOrEqual(4);
           expect.soft(view.outline).toBeGreaterThanOrEqual(2);
         };
         await opener.press("Enter");
