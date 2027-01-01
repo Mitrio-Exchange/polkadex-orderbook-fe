@@ -526,6 +526,101 @@ for (const theme of ["light", "dark"]) {
         const a = (await local.boundingBox())!;
         const b = (await exchange.boundingBox())!;
         expect.soft(a.x + a.width <= b.x || a.y + a.height <= b.y, "separate removal scopes").toBe(true);
+        await expect(exchange).toBeEnabled();
+        const checkFocus = async (button: typeof local) => {
+          await expect(button).toBeFocused();
+          const layout = await button.evaluate(el => {
+            const box = el.getBoundingClientRect();
+            const x = box.left + box.width / 2;
+            return {
+              clear: [box.top + 1, box.bottom - 1].every(y => el.contains(document.elementFromPoint(x, y))),
+              outline: parseFloat(getComputedStyle(el).outlineWidth),
+            };
+          });
+          expect.soft(layout.clear, "focused choice clear of navigation at " + size + "%").toBe(true);
+          expect.soft(layout.outline).toBeGreaterThanOrEqual(2);
+        };
+        await local.focus();
+        await page.keyboard.press("Tab");
+        await checkFocus(exchange);
+        await page.keyboard.press("Shift+Tab");
+        await checkFocus(local);
+        // Only open the reviews. No confirmation word, wallet access or key operation.
+        for (const name of [device.removeHere, device.removeExchange]) {
+          const here = name === device.removeHere;
+          const opener = here ? local : exchange;
+          if (!here) await page.keyboard.press("Tab");
+          await expect(opener).toBeFocused();
+          await page.keyboard.press("Enter");
+          const panel = main.getByRole("group", { name, exact: true });
+          const field = panel.getByRole("textbox");
+          await expect(here ? field : panel).toBeFocused();
+          await expect(field).toHaveAttribute("placeholder", copy.removeWord);
+          await expect(field).toHaveValue("");
+          await expect(panel.getByText(here ? device.endLocal : copy.orders)).toBeVisible();
+          if (!here) await expect(panel.getByText(copy.feeDeposit)).toBeVisible();
+          const confirm = panel.getByRole("button", { name, exact: true });
+          await expect(confirm).toBeDisabled();
+          await expect(confirm).toHaveClass(/bg-failure/);
+          await panel.getByRole("button", { name: copy.fileCancel, exact: true }).press("Enter");
+          await expect(panel).toHaveCount(0);
+          await checkFocus(opener);
+        }
+      }
+    });
+  }
+}
+
+for (const theme of ["light", "dark"]) {
+  for (const width of [320, 375, 768, 1280]) {
+    test(`This device removal scope stays readable when blocked or local only in ${theme} at ${width}px`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      // An unreadable removal record must block the exchange action, even with a current device list.
+      await page.addInitScript(() => {
+        const read = Storage.prototype.getItem;
+        Storage.prototype.getItem = function (key) {
+          if (key.startsWith("venue-device-removal:v1:")) return "{";
+          return read.call(this, key);
+        };
+      });
+      const main = await openLinkedKey(page, width, theme);
+      const local = main.getByRole("button", { name: device.removeHere, exact: true });
+      const exchange = main.getByRole("button", { name: device.removeExchange, exact: true });
+      for (const linked of [true, false]) {
+        if (linked) {
+          await expect(main.getByText(copy.readFailed)).toBeVisible();
+          await expect(exchange).toBeDisabled();
+          await expect(exchange).toHaveAttribute("title", copy.blocked);
+        } else {
+          await page.goto("/wallet/accounts?deviceFixture=unavailable");
+          await expect(main.getByText(device.chainUnknown)).toBeVisible();
+          await expect(exchange).toHaveCount(0);
+        }
+        await expect(local).toBeEnabled();
+        await page.evaluate(() => document.fonts.ready);
+        for (const size of [100, 200, 400]) {
+          await page.evaluate(n => document.documentElement.style.setProperty("font-size", n + "%", "important"), size);
+          for (const button of linked ? [local, exchange] : [local]) {
+            const view = await button.evaluate(el => {
+              const r = el.getBoundingClientRect();
+              const icon = el.querySelector("svg")?.getBoundingClientRect();
+              return {
+                font: parseFloat(getComputedStyle(el).fontSize),
+                icon: icon?.width,
+                fits: r.left >= 0 && r.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1 &&
+                  el.scrollHeight <= el.clientHeight + 1 && Math.min(r.width, r.height) >= 44,
+              };
+            });
+            expect.soft(view.font).toBeGreaterThanOrEqual(13 * size / 100);
+            expect.soft(view.fits).toBe(true);
+            if (button === local) expect.soft(view.icon).toBeLessThanOrEqual(20);
+          }
+          await local.focus();
+          await page.keyboard.press("Tab");
+          await expect(main.getByRole("button", { name: copy.restore, exact: true })).toBeFocused();
+          await page.keyboard.press("Shift+Tab");
+          await expect(local).toBeFocused();
+        }
       }
     });
   }
