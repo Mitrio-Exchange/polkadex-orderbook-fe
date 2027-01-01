@@ -233,3 +233,59 @@ test.describe("Bridge coin identity", () => {
     }
   }
 });
+
+test.describe("Bridge direction labels scale", () => {
+  test.use({ hasTouch: true, reducedMotion: "reduce" });
+  for (const theme of ["light", "dark"]) {
+    for (const width of [320, 375, 768, 1280]) {
+      test(`both destinations at ${width}px in ${theme}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 720 });
+        await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+        await page.route("https://**/*", route => route.abort());
+        await page.routeWebSocket(/^wss?:/, () => {});
+        await page.goto("/wallet/bridge?coinChoices=1");
+        const main = page.getByRole("main");
+        await expect(main.getByRole("status").filter({ hasText: B.preview })).toBeVisible();
+        const routes = main.getByRole("button", { name: /^To / });
+        await expect(routes).toHaveCount(2);
+        const inbound = routes.first();
+        const outbound = routes.last();
+        const swap = main.getByRole("button", { name: B.swap, exact: true });
+        await page.evaluate(() => document.fonts.ready);
+        for (const size of [100, 200, 400]) {
+          await page.evaluate(n => document.documentElement.style.setProperty("font-size", n + "%", "important"), size);
+          await expect(inbound).toHaveAttribute("aria-pressed", "true");
+          await expect(outbound).toHaveAttribute("aria-pressed", "false");
+          for (const control of [inbound, outbound]) {
+            const layout = await control.evaluate(el => {
+              const r = el.getBoundingClientRect();
+              const parent = el.parentElement!.getBoundingClientRect();
+              return {
+                font: parseFloat(getComputedStyle(el).fontSize),
+                target: Math.min(r.width, r.height),
+                fits: r.left >= parent.left && r.right <= parent.right && r.left >= 0 && r.right <= innerWidth &&
+                  el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1 &&
+                  document.documentElement.scrollWidth <= innerWidth,
+              };
+            });
+            expect.soft(layout.font, "destination label at " + size + "%").toBeGreaterThanOrEqual(13 * size / 100);
+            expect.soft(layout.target).toBeGreaterThanOrEqual(44);
+            expect.soft(layout.fits).toBe(true);
+          }
+          const a = (await inbound.boundingBox())!;
+          const b = (await outbound.boundingBox())!;
+          expect.soft(a.x + a.width <= b.x || a.y + a.height <= b.y, "separate destination controls").toBe(true);
+          await inbound.focus();
+          await page.keyboard.press("Tab");
+          await expect(outbound).toBeFocused();
+          expect.soft(await outbound.evaluate(el => parseFloat(getComputedStyle(el).outlineWidth))).toBeGreaterThanOrEqual(2);
+          await page.keyboard.press("Enter");
+          await expect(outbound).toHaveAttribute("aria-pressed", "true");
+          await expect(inbound).toHaveAttribute("aria-pressed", "false");
+          await swap.press("Enter");
+          await expect(inbound).toHaveAttribute("aria-pressed", "true");
+        }
+      });
+    }
+  }
+});
