@@ -61,7 +61,7 @@ async function keyboardFocus(button: Locator) {
 }
 
 for (const theme of ["light", "dark"]) {
-  for (const [width, text] of [[320, 400], [320, 200], [320, 100], [1280, 100], [1280, 200]]) {
+  for (const [width, text] of [[320, 400], [320, 200], [320, 100], [1280, 100], [1280, 200], [1280, 400]]) {
     test(`Transfer action labels in ${theme} at ${width}px with ${text}% text`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await page.addInitScript(() => {
@@ -125,15 +125,35 @@ for (const theme of ["light", "dark"]) {
       await readable(copy, T.copy);
       await page.keyboard.press("Enter");
       await expect(main.getByRole("status", { name: T.copy })).toBeEmpty();
+      // A delayed reply must not move the page under a held press.
+      await copy.hover();
+      await page.mouse.down();
+      const held = await page.evaluate(() => scrollY);
       await page.evaluate(() => window.dispatchEvent(new Event("deny-copy")));
       await expect(main.getByRole("alert")).toHaveText(T.copyFailed);
+      expect(await page.evaluate(() => scrollY)).toBe(held);
+      await page.mouse.move(2, 100);
+      await page.mouse.up();
       await expect(copy).toHaveAccessibleDescription(new RegExp(T.copyFailed));
       await expect(copy).toBeFocused();
       await copyFeedback(main.getByRole("alert"), T.copyFailed.split(".")[0]);
+      const more = main.getByRole("alert").locator("svg[aria-hidden=true]");
+      await expect(more).toBeInViewport({ ratio: 1, timeout: 800 });
+      expect(await more.evaluate(el => {
+        const box = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(box.left + box.width / 2, box.bottom - 1));
+      })).toBe(true);
+      if (width === 320 && text === 400) {
+        // A touch retry near the bar cannot rely on keyboard focus scrolling.
+        await copy.evaluate(el => scrollBy(0, el.getBoundingClientRect().bottom - innerHeight * 0.6 + 6));
+      }
       await copy.tap();
       await expect(main.getByRole("alert")).toHaveCount(0);
       await expect(main.getByRole("status", { name: T.copy })).toHaveText(T.copied);
       await copyFeedback(main.getByRole("status", { name: T.copy }), T.copied);
+      await page.setViewportSize({ width: width + 10, height: 800 });
+      await page.setViewportSize({ width, height: 800 });
+      await expect(main.getByText(T.unknown, { exact: true })).toBeVisible();
       await expect(main.getByText(T.noRepeat)).toBeVisible();
       await expect(reference).toHaveText("0x" + "aB12".repeat(16));
       await expect(confirm).toHaveCount(0);
