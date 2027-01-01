@@ -358,7 +358,7 @@ function ProTerminal({ market, id, drafts, side, editDraft, chooseSide, onBusyCh
   };
 
   return (
-    <div ref={root} className="min-w-0 flex-1 grid gap-2 p-2 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px_300px] xl:grid-cols-[minmax(0,1fr)_minmax(200px,0.6fr)_minmax(480px,1.4fr)]">
+    <div ref={root} className="min-w-0 flex-1 grid gap-2 p-2 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px_300px] xl:grid-cols-[minmax(0,1fr)_minmax(256px,0.6fr)_minmax(480px,1.4fr)]">
       <div className="flex flex-col gap-2 min-w-0">
         <Chart market={market} />
         <OrdersPanel market={market} />
@@ -695,7 +695,7 @@ function GroupedBook({ market, multiple, pick, selector }: {
       }}
     >
       {loading || unavailable ? (
-        <div data-book-recovery className="max-lg:mb-[var(--book-notice-space,0px)] px-3 py-[12px] text-sm [overflow-wrap:anywhere]">
+        <div data-book-recovery className="max-lg:mb-[var(--book-notice-space,0px)] py-[12px] text-sm [overflow-wrap:anywhere]">
           {loading ? <p role="status">{TERMINAL.deepLoading}</p> : <p role="alert">{TERMINAL.deepError}</p>}
           <p className="mt-1 text-muted" id={hint}>{TERMINAL.deepHint}</p>
           {(!loading || offeredRetry.current) && (

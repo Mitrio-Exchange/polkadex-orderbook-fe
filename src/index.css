@@ -1048,6 +1048,12 @@ button.device-status-action:disabled {
   }
 }
 
+/* At 400% text the longest word with its full stop needs 237px.
+   Give it space before wrapping while keeping the retry outline inside. */
+[data-book-recovery] {
+  padding-inline: clamp(6px, 50% - 2.15em, var(--book-padding, 0.75rem));
+}
+
 /* Keep the book title and the selector above the focused retry button
    clear of the sticky header, including when the guidance wraps. */
 @media (min-width: 768px) {
@@ -1063,7 +1069,8 @@ button.device-status-action:disabled {
     padding-bottom: 4px;
   }
   [data-book-recovery] {
-    padding: 4px 12px;
+    --book-padding: 12px;
+    padding-block: 4px;
     line-height: 1.2;
   }
   [data-book-recovery] button {
