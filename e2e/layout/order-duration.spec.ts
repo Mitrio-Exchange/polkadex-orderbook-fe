@@ -135,3 +135,57 @@ for (const theme of ["dark", "light"]) {
     });
   }
 }
+
+test.describe("Advanced duration words", () => {
+  test.use({ hasTouch: true });
+  for (const theme of ["light", "dark"]) {
+    for (const side of ["buy", "sell"] as const) {
+      test(`stay intact for ${side} in ${theme} as the draft reflows`, async ({ page }) => {
+        await page.setViewportSize({ width: 1280, height: 720 });
+        await page.goto("/e2e/layout/index.html?connected");
+        await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+        const main = page.getByRole("main");
+        await main.getByRole("button", { name: TERMS.advanced, exact: true }).tap();
+        const form = main.getByRole("group", { name: side === "buy" ? TERMINAL.buyForm : TERMINAL.sellForm });
+        const control = form.getByRole("combobox", { name: O.tif });
+        const amount = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+        const price = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+        await price.fill("2.50");
+        await amount.fill("3.10");
+        await page.evaluate(() => document.fonts.ready);
+        for (const width of [1024, 320, 375, 768, 1280]) {
+          await page.setViewportSize({ width, height: 720 });
+          for (const size of [100, 200, 400]) {
+            await page.evaluate(value => document.documentElement.style.fontSize = value + "%", size);
+            await expect(control.getByRole("option")).toHaveText([O.tifs.gtc, O.tifs.ioc, O.tifs.fok]);
+            for (const choice of ["gtc", "ioc", "fok"] as const) {
+              await control.selectOption(choice);
+              await control.evaluate(el => el.scrollIntoView({ block: "center" }));
+              await focusDuration(control);
+              await checkDuration(control, choice);
+              const label = control.locator("xpath=ancestor::label").getByText(O.tifs[choice], { exact: true }).and(page.locator("span"));
+              const layout = await label.evaluate(el => {
+                const arrow = el.nextElementSibling!.getBoundingClientRect();
+                const range = document.createRange();
+                const split: string[] = [];
+                for (const match of el.textContent!.matchAll(/\S+/g)) {
+                  range.setStart(el.firstChild!, match.index);
+                  range.setEnd(el.firstChild!, match.index + match[0].length);
+                  if (new Set(Array.from(range.getClientRects(), rect => Math.round(rect.top))).size > 1) split.push(match[0]);
+                }
+                return { split, clear: el.getBoundingClientRect().right <= arrow.left, fits: document.documentElement.scrollWidth <= innerWidth };
+              });
+              expect.soft(layout, `${width}px ${size}% ${choice}`).toEqual({ split: [], clear: true, fits: true });
+              await expect(form.getByText(O.tifHelp[choice], { exact: true })).toBeVisible();
+              await expect(form.getByRole("checkbox", { name: O.postOnly })).toBeEnabled({ enabled: choice === "gtc" });
+              await expect(form.getByRole("combobox", { name: O.expires })).toBeEnabled({ enabled: choice === "gtc" });
+            }
+            await expect(price).toHaveValue("2.50");
+            await expect(amount).toHaveValue("3.10");
+            await expect(page.getByRole("dialog")).toHaveCount(0);
+          }
+        }
+      });
+    }
+  }
+});
