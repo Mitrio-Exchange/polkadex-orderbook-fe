@@ -1181,3 +1181,40 @@ it("keeps the history strip and selected panel clear without a chart and defers 
     host.remove();
   }
 });
+
+it("reserves the Recent trades edge for notices without a Waiting trades status", () => {
+  const host = document.createElement("div");
+  host.dataset.noticeHost = "";
+  const notice = document.createElement("li");
+  notice.dataset.sonnerToast = "";
+  notice.dataset.front = "true";
+  host.append(notice);
+  document.body.append(host);
+  try {
+    render(<MemoryRouter><AppShell /></MemoryRouter>);
+    const main = screen.getByRole("main");
+    const trades = document.createElement("section");
+    trades.dataset.recentTrades = "";
+    const check = document.createElement("button");
+    trades.append(check);
+    const side = document.createElement("fieldset");
+    side.dataset.side = "Ask";
+    main.append(trades, side);
+    vi.spyOn(trades, "getBoundingClientRect").mockReturnValue(new DOMRect(33, 310, 702, 220));
+    const face = vi.spyOn(notice, "getBoundingClientRect").mockReturnValue(new DOMRect(380, 16, 356, 135));
+    const room = () => main.style.getPropertyValue("--recent-notice-space");
+    window.dispatchEvent(new Event("scroll"));
+    expect.soft(room()).toBe("363px");
+    fireEvent.pointerDown(check);
+    face.mockReturnValue(new DOMRect(412, 16, 356, 135));
+    window.dispatchEvent(new Event("resize"));
+    expect.soft(room()).toBe("363px");
+    fireEvent.pointerCancel(window);
+    expect.soft(room()).toBe("331px");
+    notice.remove();
+    window.dispatchEvent(new Event("resize"));
+    expect(room()).toBe("");
+  } finally {
+    host.remove();
+  }
+});

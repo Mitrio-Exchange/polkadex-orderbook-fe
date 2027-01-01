@@ -5448,6 +5448,11 @@ for (const [width, height, theme, scrolled] of [
     await close.hover();
     const panel = main.getByRole("region", { name: TERMINAL.recentTrades });
     const title = panel.getByRole("heading");
+    if (scrolled) {
+      const funds = main.getByRole("group", { name: HISTORY.lists }).getByRole("button", { name: TERMS.funds, exact: true });
+      await funds.press("Enter");
+      await expect(funds).toHaveAttribute("aria-pressed", "true");
+    }
     const retry = panel.getByRole("button", { name: TERMINAL.checkTrades });
     for (let tick = 0; tick < 12 && (await stack.count() < 2 || !(await retry.count())); tick++) {
       await page.clock.runFor(1000);
