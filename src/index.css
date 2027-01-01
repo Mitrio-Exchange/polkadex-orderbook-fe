@@ -1483,6 +1483,25 @@ body:has([data-notice-host][data-advanced]) div.trade-actions:has(select) {
   opacity: 1;
 }
 
+/* Keep "No connection" together when the warning has room for only
+   one line. The rest of the guidance keeps the reader's full text size. */
+[data-connection-warning]::first-line {
+  font-size: min(0.75rem, 12vw);
+}
+
+/* The shell makes an overflowing warning focusable. Use the existing
+   padding for the cue so it cannot change whether the text fits. */
+[data-connection-warning][tabindex="0"]::before {
+  content: "↕" / "";
+  position: absolute;
+  inset-inline-end: 0;
+  top: 8px;
+  width: 16px;
+  font-size: clamp(16px, 0.75rem, 24px);
+  line-height: 1rem;
+  pointer-events: none;
+}
+
 /* A system may hide the scrollbar until the first movement. */
 [data-notice-host] [data-sonner-toast]:has([data-content][tabindex]) [data-icon]::after {
   content: "↕" / "";
