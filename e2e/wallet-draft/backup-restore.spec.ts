@@ -1,7 +1,7 @@
 import { checkPermissionLayout } from "../device-permission-layout";
 import { DEVICE_ACCESS as device } from "../../src/copy/deviceAccess";
 import { DEVICE_REMOVAL as copy } from "../../src/copy/deviceRemoval";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { ACTIVE_ACCOUNT_KEY } from "../../src/core/providers/user/profile/constants";
 
 const savedAccountKey = [ACTIVE_ACCOUNT_KEY, process.env.VENUE_GENESIS_HASH, process.env.VENUE_ID].join(":");
@@ -848,6 +848,16 @@ for (const theme of ["light", "dark"]) {
   }
 }
 
+async function checkRestoreMessage(message: Locator, full = false) {
+  const clear = await message.evaluate((el, full) => {
+    const box = el.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const bottom = full ? box.bottom : box.top + parseFloat(getComputedStyle(el).lineHeight);
+    return [box.top + 1, bottom - 1].every(y => el.contains(document.elementFromPoint(x, y)));
+  }, full);
+  expect.soft(clear, full ? "restore progress visible" : "first line of restore error visible").toBe(true);
+}
+
 for (const theme of ["light", "dark"]) {
   for (const width of [320, 375, 768, 1280]) {
     test(`Restore file guidance stays beside the picker in ${theme} at ${width}px`, async ({ page }) => {
@@ -878,6 +888,7 @@ for (const theme of ["light", "dark"]) {
           await input.setInputFiles(fixture(body));
           await expect(alert).toHaveCount(1);
           await expect(alert).toHaveText(reason);
+          await checkRestoreMessage(alert);
           await expect(input).toHaveAccessibleDescription(copy.restoreHelp + " " + reason);
           await expect(input).toBeFocused();
           await expect(password).toHaveAccessibleDescription(copy.filePasswordHint);
@@ -954,6 +965,7 @@ for (const theme of ["light", "dark"]) {
         // Only this fixture substitutes a pending callback. It ignores all form values.
         await page.keyboard.press("Enter");
         await expect(main.getByText(copy.restoring)).toBeVisible();
+        await checkRestoreMessage(main.getByText(copy.restoring), true);
         for (const control of [file, password, cancel, restore]) await expect(control).toBeDisabled();
         for (const action of [cancel, restore]) {
           const view = await action.evaluate(el => ({
@@ -968,6 +980,7 @@ for (const theme of ["light", "dark"]) {
         await expect(alert).toHaveText(copy.wrongFilePassword);
         await focused(password);
         await expect(password).toHaveAccessibleDescription(copy.wrongFilePassword);
+        await checkRestoreMessage(alert);
         await expect(file).toHaveAccessibleDescription(copy.restoreHelp);
         await password.fill("");
         await expect(alert).toHaveCount(0);
