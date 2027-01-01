@@ -3295,6 +3295,34 @@ test.describe("Advanced chart status during market notices", () => {
       const stackEnd = (await notices.last().boundingBox())!;
       if (plot.y + plot.height + stackEnd.y + stackEnd.height - stackStart + 16 <= bottom)
         await separate(chart);
+      const disclosure = main.getByText(CHART_COPY.closes, { exact: true });
+      const prices = main.getByRole("region", { name: /Unit\/VQ.*1h/ });
+      await expect(prices).toHaveCount(0);
+      await expect(selected).toBeFocused();
+      // On desktop both messages can hide this label even when the whole plot fits.
+      if (width === 1280) {
+        await read([disclosure]);
+        await separate(disclosure);
+      }
+      await intervals.getByRole("button").last().focus();
+      await page.keyboard.press("Tab");
+      await expect(disclosure).toBeFocused();
+      await read([disclosure]);
+      if (theme === "dark") await page.keyboard.press("Enter");
+      else await disclosure.click({ timeout: 2000 });
+      await expect(prices.locator("dd")).toHaveText(["4 VQ", "3 VQ"]);
+      await expect(prices.getByText(CHART_COPY.start, { exact: true })).toBeVisible();
+      await expect(prices.locator("time")).toHaveText(["2025-09-21 17:00:00", "2025-09-21 16:00:00"]);
+      await page.keyboard.press("Tab");
+      await expect(prices).toBeFocused();
+      await read([prices.getByText(CHART_COPY.start, { exact: true }), prices.locator("dd").first()]);
+      await page.keyboard.press("Shift+Tab");
+      await expect(disclosure).toBeFocused();
+      await page.keyboard.press("Space");
+      await expect(prices).toHaveCount(0);
+      await expect(selected).toHaveText("1h");
+      await expect(chart).toBeVisible();
+      await expect(notices).toHaveCount(stacked ? 2 : 1);
       await expect(main.getByRole("combobox", { name: TERMINAL.grouping })).toBeEnabled();
       await close.hover();
       const pressed = await close.boundingBox();
