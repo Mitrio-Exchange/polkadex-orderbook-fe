@@ -5498,7 +5498,7 @@ for (const [width, height, theme, scrolled] of [
 }
 
 test.describe("Advanced hourly time labels", () => {
-  test.use({ reducedMotion: "reduce" });
+  test.use({ reducedMotion: "reduce", timezoneId: "America/New_York" });
   for (const theme of ["light", "dark"]) for (const width of [320, 1280]) {
     const retry = (theme === "dark") === (width === 320);
     for (const count of [2, 48]) {
@@ -5512,6 +5512,7 @@ test.describe("Advanced hourly time labels", () => {
           const paint = CanvasRenderingContext2D.prototype.fillText;
           CanvasRenderingContext2D.prototype.fillText = function (...args) {
             const [label, x] = args;
+            if (label === "22" && this.textAlign === "center") this.canvas.dataset.day = label;
             if (/^\d\d:\d\d$/.test(label)) {
               // Measure the actual digits against the bitmap, including the canvas scale.
               const metrics = this.measureText(label);
@@ -5519,6 +5520,7 @@ test.describe("Advanced hourly time labels", () => {
               const left = a * (x - metrics.actualBoundingBoxLeft) + e;
               const right = a * (x + metrics.actualBoundingBoxRight) + e;
               this.canvas.dataset.hour = label;
+              if (label === "16:00") this.canvas.dataset.firstHour = label;
               if (left < -0.5 || right > this.canvas.width + 0.5)
                 this.canvas.dataset.clippedHour = [label, left, right, this.canvas.width].join(" ");
             }
@@ -5562,13 +5564,46 @@ test.describe("Advanced hourly time labels", () => {
           expect.soft(await chart.locator("canvas[data-clipped-hour]").evaluateAll(nodes =>
             nodes.map(node => node.getAttribute("data-clipped-hour"))), "the hour must not lose its first or last digit").toEqual([]);
         };
-        for (const size of [200, 100, 400, 200]) {
+        for (const [i, size] of [200, 100, 400, 200].entries()) {
+          if (i > 0)
+            await chart.evaluate(el => el.querySelectorAll("canvas").forEach(canvas => {
+              delete canvas.dataset.firstHour;
+              delete canvas.dataset.day;
+            }));
           await page.evaluate(value => document.documentElement.style.fontSize = value + "%", size);
           if (count === 2) await expect(chart.locator("canvas[data-hour]")).toBeVisible();
           await clear();
+          if (count === 2) await expect.soft(chart.locator("canvas[data-first-hour]")).toBeVisible({ timeout: 900 });
+          if (count === 48 && size === 200 && width === 320)
+            await expect.soft(chart.locator("canvas[data-day]")).toBeVisible({ timeout: 900 });
           await expect(prices).toBeFocused();
         }
       });
     }
   }
+
+  test("UTC hour stays accurate through a skipped local hour", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.addInitScript(() => {
+      const paint = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function (...args) {
+        if (/^\d\d:\d\d$/.test(args[0])) this.canvas.dataset.hours = (this.canvas.dataset.hours ?? "") + args[0] + " ";
+        paint.apply(this, args);
+      };
+    });
+    // New York has no local 02:00 that day. Both UTC hours still exist.
+    const start = Date.parse("2026-03-08T02:00:00Z") / 1000;
+    await page.route("**/datafeed/gateway/history?**", route => route.fulfill({ json: {
+      s: "ok", t: [start, start + 3600], o: [2, 3], h: [3, 4], l: [1, 2], c: [3, 4], v: [10, 20],
+    } }));
+    await page.goto("/trading/UnitVQ?view=simple&chartFeed=1");
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    await expect(main.locator("[data-chart-coverage] time")).toHaveText("2026-03-08 02:00:00");
+    const ticks = main.locator("canvas[data-hours]");
+    await expect(ticks).toHaveAttribute("data-hours", /03:00/);
+    await expect(ticks).toHaveAttribute("data-hours", /02:00/, { timeout: 1000 });
+  });
 });

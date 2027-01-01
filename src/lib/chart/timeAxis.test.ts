@@ -38,3 +38,21 @@ it("does not reuse a clipped label after pan, zoom or a text size change", () =>
   expect(label()).toBe("16:00");
   expect(axis.cacheKey(axis.convertHorzItemToInternal((start + 3600) as UTCTimestamp))).not.toBe(visible);
 });
+
+it("retains a short day label on a narrow plot and omits it only at the edge", () => {
+  let x = 27;
+  const axis = new ChartTimeAxis(() => 24);
+  axis.setOptions({
+    timeScale: { timeVisible: true, secondsVisible: false },
+    localization: { locale: "en-GB", dateFormat: "dd MMM 'yy" },
+  } as ChartOptions);
+  const midnight = 1758499200 as UTCTimestamp;
+  const time = axis.convertHorzItemToInternal(midnight);
+  const mark = { originalTime: midnight, time, weight: 50, index: 0 } as TickMark;
+  axis.plot = { width: () => 176, timeToCoordinate: () => x };
+  const day = axis.cacheKey(time);
+  expect(axis.formatTickmark(mark, axis.options().localization)).toBe("22");
+  x = 6;
+  expect(axis.cacheKey(time)).not.toBe(day);
+  expect(axis.formatTickmark(mark, axis.options().localization)).toBe("");
+});
