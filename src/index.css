@@ -285,6 +285,12 @@ body {
   padding-inline: min(1.25rem, 6.25vw);
 }
 
+/* Preserve the width of the account-wide scope and its confirmation. */
+[role="dialog"]:has(> .account-cancel-heading) {
+  padding-inline: min(1.25rem, 5vw);
+  overflow-wrap: anywhere;
+}
+
 /* Give the result text the viewport as it grows. The sheet normally
    uses rem padding, which can consume half of a narrow screen. */
 [role="dialog"]:has(> .simple-result) {
