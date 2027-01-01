@@ -912,6 +912,26 @@ button.device-status-action:disabled {
     @apply text-muted text-left font-sans;
   }
 }
+/* Stack each caption above its value when a third of the row cannot
+   accommodate a short word. Keep the caption closer to its own value. */
+@container (width < 14rem) {
+  .waiting-row {
+    padding-inline: 12px;
+  }
+  .waiting-row > [role="cell"] {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 4px;
+    text-align: left;
+  }
+  .waiting-row > [role="cell"] > button {
+    justify-self: start;
+  }
+}
+@media (max-width: 767px) {
+  .waiting-row button {
+    scroll-margin-bottom: calc(40dvh + 5px);
+  }
+}
 
 .markets-list {
   container-type: inline-size;
