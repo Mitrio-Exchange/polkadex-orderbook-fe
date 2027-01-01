@@ -439,3 +439,52 @@ test("Test coins destination focus clears sticky navigation on Tab and zoom", as
     await clear(address);
   }
 });
+
+for (const theme of ["light", "dark"]) {
+  for (const success of [false, true]) {
+    test(`Test coins request outcome stays visible after ${success ? "success" : "refusal"} in ${theme}`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 720 });
+      let requests = 0;
+      await page.route("**/faucet-api/**", route => {
+        requests++;
+        return route.fulfill(success
+          ? { json: { success: true, token: "USDC", amount: "1" } }
+          : { status: 400, json: { success: false } });
+      });
+      await page.goto("/e2e/layout/index.html?testCoins&text=200");
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      const main = page.getByRole("main");
+      await main.getByRole("combobox", { name: FAUCET.network }).selectOption("sepolia");
+      await main.getByRole("combobox", { name: FAUCET.coin }).selectOption("USDC");
+      const address = main.getByRole("textbox");
+      const action = main.getByRole("button", { name: FAUCET.request });
+      await page.evaluate(() => document.fonts.ready);
+      await address.fill("0x" + "aB13".repeat(10));
+      await address.press("Tab");
+      await expect(action).toBeFocused();
+      await page.keyboard.press("Enter");
+      const result = main.getByRole(success ? "status" : "alert");
+      await expect(result).toContainText(success ? "1 USDC" : FAUCET.refused);
+      await expect(action).toBeFocused();
+      // No scroll or extra key press should be needed to learn the outcome.
+      const cue = success ? FAUCET.sent("Sepolia") : FAUCET.refused.split(".")[0];
+      await expect.soft.poll(() => result.evaluate((el, phrase) => {
+        const nodes = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        const range = document.createRange();
+        while (nodes.nextNode()) {
+          const node = nodes.currentNode;
+          const start = node.textContent!.indexOf(phrase);
+          if (start === -1) continue;
+          range.setStart(node, start);
+          range.setEnd(node, start + phrase.length);
+          const boxes = Array.from(range.getClientRects()).filter(rect => rect.width > 0);
+          return boxes.length > 0 && boxes.every(box => box.top >= 0 && box.bottom <= innerHeight &&
+            box.left >= 0 && box.right <= innerWidth &&
+            el.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)));
+        }
+        return false;
+      }, cue), { message: "the persistent result is readable from the request button", timeout: 900 }).toBe(true);
+      expect(requests).toBe(1);
+    });
+  }
+}
