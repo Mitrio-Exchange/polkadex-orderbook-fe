@@ -314,6 +314,9 @@ test.describe("Bridge destination changes", () => {
         const checkRoute = async (from: string, destination: string) => {
           await expect(to(from)).toHaveAttribute("aria-pressed", "false");
           await expect(to(destination)).toHaveAttribute("aria-pressed", "true");
+          const marked = await to(destination).evaluate(el => getComputedStyle(el).textDecorationLine);
+          expect.soft(marked, "selected route has a cue beyond colour").toContain("underline");
+          expect.soft(await to(from).evaluate(el => getComputedStyle(el).textDecorationLine)).not.toContain("underline");
           await expect(swap).toHaveAccessibleDescription(`${B.from} ${from} ${B.to} ${destination}`);
           await expect(coin).toHaveValue("usdt");
           await expect(amount).toHaveValue("1.250001");
