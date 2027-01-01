@@ -1,5 +1,5 @@
-import { render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { Privacy, Terms } from "./Legal";
 
 vi.mock("@orderbook/core/providers/user/profile", () => ({ useProfile: vi.fn() }));
@@ -29,6 +29,19 @@ it("lists the risk disclosure and gives each document links to its siblings and 
       expect(screen.getAllByRole("link").some(link => link.getAttribute("href") === path)).toBe(true);
     }
   }
+});
+
+it("leaves direct entries alone and gives the linked document a visible focus target outside the tab order", () => {
+  render(<MemoryRouter initialEntries={["/terms"]}><Routes>
+    <Route path="/terms" element={<Terms />} />
+    <Route path="/privacy" element={<Privacy />} />
+  </Routes></MemoryRouter>);
+  expect(screen.getByRole("heading", { level: 1 })).not.toHaveFocus();
+  fireEvent.click(screen.getByRole("link", { name: "Privacy" }));
+  const title = screen.getByRole("heading", { level: 1, name: "Privacy" });
+  expect.soft(title).toHaveFocus();
+  expect.soft(title).toHaveAttribute("tabindex", "-1");
+  expect.soft(title).toHaveClass("trade-focus");
 });
 
 it("lets readers check current US sanctions programs and listed parties from the terms", () => {

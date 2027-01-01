@@ -53,14 +53,26 @@ for (const width of [320, 375, 768, 1280]) {
         const heading = page.getByRole("heading", { level: 1, name: title, exact: true });
         const position = await heading.evaluate(el => {
           const box = el.getBoundingClientRect();
+          const range = document.createRange();
+          const words = [...el.textContent!.matchAll(/\S+/g)];
+          const whole = words.every(word => {
+            range.setStart(el.firstChild!, word.index!);
+            range.setEnd(el.firstChild!, word.index! + word[0].length);
+            return range.getClientRects().length === 1 && range.getBoundingClientRect().right <= box.right + 1;
+          });
+          const article = el.closest("article")!;
+          const notice = article.querySelector("div > p")!;
+          const summary = article.querySelectorAll(":scope > div > p")[1];
+          const readable = [notice, summary].every(p => p.getBoundingClientRect().width >= Math.min(210, innerWidth * 0.6));
           return {
+            whole, readable,
             focused: document.activeElement === el,
             fits: document.documentElement.scrollWidth <= innerWidth + 1,
             visible: box.top >= 4 && box.bottom <= innerHeight - 4 &&
               el.contains(document.elementFromPoint(box.left + box.width / 2, box.top + 2)),
           };
         });
-        expect.soft(position, title).toEqual({ focused: true, visible: true, fits: true });
+        expect.soft(position, title).toEqual({ whole: true, readable: true, focused: true, visible: true, fits: true });
       };
       await page.goto("./#/legal");
       await check(LEGAL_COPY.title);
@@ -93,6 +105,7 @@ for (const width of [320, 375, 768, 1280]) {
         }
         await page.reload();
         await check(title);
+        await expect(page.getByRole("heading", { level: 1, name: title })).not.toBeFocused();
       }
     });
   }
