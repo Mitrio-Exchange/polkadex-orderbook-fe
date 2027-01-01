@@ -141,3 +141,29 @@ it("describes a new device block before any older account-wide result", async ()
     expect(screen.queryByRole("status")).toBeNull();
   } finally { held.blocked = null; }
 });
+
+it("identifies the all-markets action as a review and keeps the latest count through keyboard dismissal", async () => {
+  bulk.mockReset();
+  const user = userEvent.setup();
+  const view = render(<AllMarketsCancel count={1} />);
+  const trigger = screen.getByRole("button", { name: TERMINAL.bulk(1) });
+  await user.tab();
+  expect(trigger).toHaveFocus();
+  expect.soft(trigger).toHaveAttribute("aria-haspopup", "dialog");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await user.keyboard("{Enter}");
+  const dialog = screen.getByRole("dialog", { name: TRADE_VIEW.cancelWaiting });
+  await user.tab();
+  const keep = within(dialog).getByRole("button", { name: TERMINAL.keep });
+  expect(keep).toHaveFocus();
+  view.rerender(<AllMarketsCancel count={123} />);
+  expect(keep).toHaveFocus();
+  expect(within(dialog).getByRole("button", { name: TERMINAL.bulk(123) })).toHaveAccessibleDescription(
+    [TERMINAL.waiting(123), TERMINAL.scope, TRADE_VIEW.losePlace].join(" "),
+  );
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(trigger).toHaveAccessibleName(TERMINAL.bulk(123));
+  expect(trigger).toHaveFocus();
+  expect(bulk).not.toHaveBeenCalled();
+});
