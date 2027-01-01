@@ -482,6 +482,27 @@ test.describe("Waiting read retry", () => {
           await expect(main.getByRole("button", { name: TERMINAL.bulk(1) })).toHaveCount(0);
           await expect(main.getByRole("button", { name: TERMINAL.marketCancel("Unit/VQ") })).toHaveCount(0);
         };
+        const checkFeedback = async (locator: Locator) => {
+          const layout = await locator.evaluate(el => {
+            const range = document.createRange();
+            const nodes = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+            const split: string[] = [];
+            while (nodes.nextNode()) {
+              const node = nodes.currentNode;
+              for (const word of node.textContent!.matchAll(/\S+/g)) {
+                range.setStart(node, word.index!);
+                range.setEnd(node, word.index! + word[0].length);
+                if (range.getClientRects().length !== 1) split.push(word[0]);
+              }
+            }
+            const last = Array.from(range.getClientRects()).at(-1)!;
+            const hit = document.elementFromPoint(last.x + last.width / 2, last.y + last.height / 2);
+            return { split, lastVisible: el.contains(hit), font: parseFloat(getComputedStyle(el).fontSize) };
+          });
+          expect.soft(layout.split).toEqual([]);
+          expect.soft(layout.lastVisible, "last line of " + await locator.textContent()).toBe(true);
+          return layout.font;
+        };
         const checkFocus = async (target: Locator, keyboard: boolean) => {
           await expect(target).toBeFocused();
           const view = await target.evaluate(el => {
@@ -516,6 +537,7 @@ test.describe("Waiting read retry", () => {
           await expect(panel.getByRole("status", { name: SHELL.loading })).toBeVisible();
           await expect(retry).toHaveAccessibleDescription(WAITING_TRADES.checking);
           await checkFocus(retry, true);
+          expect.soft(await checkFeedback(panel.getByRole("status", { name: SHELL.loading }))).toBeGreaterThanOrEqual(12 * size / 100);
           await page.keyboard.press("Enter");
           await page.keyboard.press("Space");
           await uncertain();
@@ -523,6 +545,7 @@ test.describe("Waiting read retry", () => {
           await requests[i].fulfill({ status: 503, json: {} });
           await expect(alert).toHaveText(LIST_STATE.failed);
           await checkFocus(retry, true);
+          expect.soft(await checkFeedback(alert)).toBeGreaterThanOrEqual(12 * size / 100);
         }
         await retry.tap();
         await expect.poll(() => requests.length).toBe(4);
