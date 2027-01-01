@@ -48,12 +48,49 @@ function ReferenceCopy({ hash }: { hash: string }) {
   const id = useId();
   const [state, setState] = useState<"idle" | "pending" | "copied" | "failed">("idle");
   const busy = state === "pending";
+  const stalePress = useRef(false);
+  const staleSpace = useRef(false);
+  const held = useRef(new Set<number>());
+  const deferred = useRef<(() => void) | null>(null);
+
+  useLayoutEffect(() => {
+    const pointers = held.current;
+    const down = (event: PointerEvent) => pointers.add(event.pointerId);
+    const release = (event: PointerEvent) => {
+      pointers.delete(event.pointerId);
+      if (pointers.size || !deferred.current) return;
+      const reveal = deferred.current;
+      deferred.current = null;
+      requestAnimationFrame(reveal);
+    };
+    const clear = () => {
+      pointers.clear();
+      deferred.current = null;
+    };
+    window.addEventListener("pointerdown", down, true);
+    window.addEventListener("pointerup", release, true);
+    window.addEventListener("pointercancel", release, true);
+    window.addEventListener("blur", clear);
+    return () => {
+      window.removeEventListener("pointerdown", down, true);
+      window.removeEventListener("pointerup", release, true);
+      window.removeEventListener("pointercancel", release, true);
+      window.removeEventListener("blur", clear);
+    };
+  }, []);
 
   async function copyReference(button: HTMLButtonElement, detail: number) {
-    if (busy) return;
-    // Tab reserves two lines below the button. Make the same room for a
-    // tap at the screen edge, on release only. A late reply never scrolls.
-    if (detail > 0) button.scrollIntoView?.({ block: "nearest", behavior: "instant" });
+    if (busy || (detail > 0 && stalePress.current)) return;
+    // Invalidate any other press in progress, even across a fast reply.
+    stalePress.current = staleSpace.current = true;
+    // Make room at activation. A late reply must never disturb scrolling.
+    const reveal = () => button.scrollIntoView?.({ block: "nearest", behavior: "instant" });
+    if (held.current.size) {
+      const start = window.scrollY;
+      deferred.current = () => {
+        if (!held.current.size && window.scrollY === start && document.activeElement === button) reveal();
+      };
+    } else reveal();
     setState("pending");
     setState(await copy(hash) ? "copied" : "failed");
   }
@@ -63,7 +100,16 @@ function ReferenceCopy({ hash }: { hash: string }) {
     <code id={id} className="select-all break-all max-w-full">{hash}</code>
     <Button type="button" variant="secondary"
       className="max-w-full trade-focus min-h-[44px] max-sm:!px-[8px] !py-[8px] scroll-mt-[5px] scroll-mb-[calc(40dvh+2.5rem+5px)] md:scroll-mb-[calc(2.5rem+5px)] md:scroll-mt-[min(40dvh,calc(6rem+5px))]"
-      aria-busy={busy} aria-disabled={busy} onClick={event => void copyReference(event.currentTarget, event.detail)}
+      aria-busy={busy} aria-disabled={busy}
+      onPointerDown={() => { stalePress.current = busy; }}
+      onKeyDown={event => {
+        if (event.key === " " && !event.repeat) staleSpace.current = busy;
+        if ((busy || event.repeat) && (event.key === "Enter" || event.key === " ")) event.preventDefault();
+      }}
+      onKeyUp={event => {
+        if (event.key === " " && staleSpace.current) event.preventDefault();
+      }}
+      onClick={event => void copyReference(event.currentTarget, event.detail)}
       aria-describedby={state === "failed" ? `${id} ${id}-error` : id}>
       {T.copy}
     </Button>
