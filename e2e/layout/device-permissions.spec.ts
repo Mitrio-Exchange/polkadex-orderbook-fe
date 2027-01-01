@@ -140,13 +140,13 @@ for (const text of [100, 200]) {
     const summary = page.locator("main summary");
     const cap = page.getByText("340282366920938463463374607431768211455", { exact: true });
     await page.evaluate(() => document.fonts.ready);
-    await summary.tap();
     // Hold through the end of the touch highlight, starting immediately after the tap.
     await summary.evaluate(el => {
       el.addEventListener("keydown", () => {
         el.toggleAttribute("data-touch-active", el.matches(":active"));
       }, { once: true, capture: true });
     });
+    await summary.tap();
     await page.keyboard.down("Space");
     await expect(summary).toBeFocused();
     await expect(cap).toBeVisible();

@@ -11,8 +11,11 @@ export function DevicePermissions({ scope, block, dailyWindow, assets, keyLabel 
   keyLabel?: string;
   scope: DeviceScope | null; block: string; dailyWindow: string; assets: Asset[];
 }) {
-  const pendingSpace = useRef(false);
-  const cancelSpace = () => { pendingSpace.current = false; };
+  const space = useRef<"pending" | "cancelled" | null>(null);
+  const cancelSpace = () => {
+    // Suppress native release too, even if another tap renewed the highlight.
+    if (space.current === "pending") space.current = "cancelled";
+  };
   const markets = scope?.markets ?? [];
   const quotes = new Set(markets.map((m) => m.split("_")[1]));
   const quote = quotes.size === 1 ? assets.find((a) => a.id === [...quotes][0]) : undefined;
@@ -52,7 +55,7 @@ export function DevicePermissions({ scope, block, dailyWindow, assets, keyLabel 
     </div>}
     <details className="text-muted">
       <summary
-        className="cursor-pointer min-h-[44px] trade-focus-inset"
+        className="cursor-pointer min-h-[44px] px-[6px] py-[12px] trade-focus-inset"
         aria-label={keyLabel ? T.details + " " + keyLabel : undefined}
         onBlur={cancelSpace}
         onClick={cancelSpace}
@@ -62,14 +65,15 @@ export function DevicePermissions({ scope, block, dailyWindow, assets, keyLabel 
               event.altKey || event.ctrlKey || event.metaKey) return;
           // Chromium can drop the native click when the touch highlight expires
           // during Space. Only take over a press that starts while already active.
-          if (!event.repeat) pendingSpace.current = event.currentTarget.matches(":active");
-          if (pendingSpace.current) event.preventDefault();
+          if (!event.repeat) space.current = event.currentTarget.matches(":active") ? "pending" : null;
+          if (space.current) event.preventDefault();
         }}
         onKeyUp={event => {
-          if (event.key !== " " || !pendingSpace.current) return;
-          cancelSpace();
+          if (event.key !== " " || !space.current) return;
           event.preventDefault();
-          event.currentTarget.click();
+          const activate = space.current === "pending";
+          space.current = null;
+          if (activate) event.currentTarget.click();
         }}
       >{T.details}</summary>
       <p className="mt-2">{T.window(number(dailyWindow))}</p>
