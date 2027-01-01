@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { HISTORY } from "../../src/copy/history";
 import { TERMINAL } from "../../src/copy/terminal";
 import { TERMS } from "../../src/copy/terms";
+import { UNLOCK } from "../../src/copy/unlock";
 import { WAITING_TRADES } from "../../src/copy/waitingTrades";
 
 test.use({ reducedMotion: "reduce" });
@@ -246,6 +247,85 @@ test.describe("Waiting trade captions", () => {
           expect.soft(layout.fits).toBe(true);
           await expect(row.getByRole("button", { name: TERMINAL.cancel, exact: true })).toBeEnabled();
           await expect(page.getByRole("dialog")).toHaveCount(0);
+        }
+      });
+    }
+  }
+});
+
+test.describe("Waiting sell actions", () => {
+  test.use({ hasTouch: true });
+  for (const theme of ["light", "dark"]) {
+    for (const width of [320, 375, 768, 1280]) {
+      test(`keep the draft and the single order at ${width}px in ${theme}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 720 });
+        await page.goto("/e2e/layout/index.html?connected&advancedWaiting=ask&lockedCancel");
+        await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+        const main = page.getByRole("main");
+        await main.getByRole("button", { name: TERMS.advanced, exact: true }).tap();
+        const buy = main.getByRole("group", { name: TERMINAL.buyForm });
+        const price = buy.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+        const amount = buy.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+        await price.fill("2.50");
+        await amount.fill("3.10");
+        const table = main.getByRole("table", { name: TERMINAL.waitingTrades });
+        const row = table.getByRole("row").last();
+        const cells = row.getByRole("cell");
+        await expect(cells).toHaveCount(6);
+        expect.soft(await cells.nth(1).textContent()).toBe(HISTORY.sell);
+        const cancel = row.getByRole("button", { name: TERMINAL.cancel, exact: true });
+        const all = main.getByRole("button", { name: TERMINAL.bulk(1), exact: true });
+        const dialog = page.getByRole("dialog", { name: UNLOCK.title });
+        const field = dialog.getByLabel(UNLOCK.password, { exact: true });
+        await page.evaluate(() => document.fonts.ready);
+        // Reserve the sticky phone navigation missing from the layout fixture.
+        await main.evaluate(el => {
+          const bar = document.createElement("nav");
+          bar.className = "md:hidden";
+          bar.style.cssText = "position:sticky;bottom:0;z-index:20;height:40dvh;flex-shrink:0;background:var(--bg)";
+          el.after(bar);
+        });
+        for (const size of [100, 200, 400]) {
+          await page.evaluate(n => document.documentElement.style.fontSize = n + "%", size);
+          await expect(table.getByRole("columnheader")).toHaveCount(6);
+          await expect(cells.nth(1)).toHaveAttribute("data-label", HISTORY.side);
+          await expect(cells.nth(2)).toHaveText("9,007,199,254,740,993.000001");
+          await expect(cells.nth(3)).toHaveText("0.000000000001");
+          await all.focus();
+          await page.keyboard.press("Tab");
+          await expect(cancel).toBeFocused();
+          await expect(cancel).toHaveAccessibleDescription(TERMINAL.orderNumber("61"));
+          await expect(page.getByRole("dialog")).toHaveCount(0);
+          const view = await cancel.evaluate(el => {
+            const style = getComputedStyle(el);
+            const box = el.getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const side = el.closest('[role="row"]')!.querySelectorAll('[role="cell"]')[1];
+            const sideRange = document.createRange();
+            sideRange.selectNodeContents(side);
+            return {
+              whole: range.getClientRects().length === 1 && sideRange.getClientRects().length === 1,
+              target: Math.min(box.width, box.height) >= 44,
+              ring: el.matches(":focus-visible") && parseFloat(style.outlineWidth) >= 2,
+              clear: [box.top + 1, box.bottom - 1].every(y =>
+                el.contains(document.elementFromPoint(box.left + box.width / 2, y))),
+            };
+          });
+          expect.soft(view, "single cancellation at " + size + "%").toEqual({
+            whole: true, target: true, ring: true, clear: true,
+          });
+          await page.keyboard.press("Enter");
+          await expect(field).toHaveAccessibleDescription(UNLOCK.prompt(TERMINAL.cancelOnePurpose));
+          await page.keyboard.press("Escape");
+          await expect(cancel).toBeFocused();
+          await cancel.tap();
+          await expect(field).toBeFocused();
+          await dialog.getByRole("button", { name: UNLOCK.notNow }).tap();
+          await expect(cancel).toBeFocused();
+          await expect(page.getByRole("dialog")).toHaveCount(0);
+          await expect(price).toHaveValue("2.50");
+          await expect(amount).toHaveValue("3.10");
         }
       });
     }
