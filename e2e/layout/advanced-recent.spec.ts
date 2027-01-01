@@ -224,3 +224,81 @@ for (const width of [320, 1280]) {
     });
   }
 }
+
+for (const width of [320, 1280]) {
+  for (const theme of ["light", "dark"]) {
+    test(`Recent trades wording through a retry at ${width}px in ${theme}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      await page.goto("/e2e/layout/index.html?connected&recentRead&sizingBalance=long");
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+      if (width === 320) await main.getByRole("button", { name: SIMPLE_TRADE.sell, exact: true }).click();
+      const draft = main.getByRole("group", { name: TERMINAL.sellForm, exact: true });
+      const amount = draft.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+      const price = draft.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+      await amount.fill("2");
+      await price.fill("17");
+      const panel = main.getByRole("region", { name: TERMINAL.recentTrades });
+      const title = panel.getByRole("heading", { name: TERMINAL.recentTrades });
+      const table = panel.getByRole("table", { name: TERMINAL.recentTrades });
+      const update = (state: string) => page.evaluate(detail => {
+        window.dispatchEvent(new CustomEvent("fixture-recent-read", { detail }));
+      }, state);
+      await page.evaluate(() => document.fonts.ready);
+      await expect(panel.getByRole("status")).toHaveText(TERMINAL.tradesLoading, { timeout: 1200 });
+      for (const size of [100, 200, 400]) {
+        await page.evaluate(n => document.documentElement.style.setProperty("font-size", n + "%", "important"), size);
+        for (const [state, role, text, cached] of [
+          ["loading", "status", TERMINAL.tradesLoading, false],
+          ["paused", "status", TERMINAL.tradesPaused, false],
+          ["failed", "alert", TERMINAL.tradesFailed, false],
+          ["offline-cache", "status", TERMINAL.tradesPausedCached, true],
+          ["stale", "alert", TERMINAL.tradesStale, true],
+        ] as const) {
+          await update(state);
+          const message = panel.getByRole(role);
+          await expect(message).toHaveText(text);
+          await expect(panel.getByText(TERMINAL.tradesEmpty)).toHaveCount(0);
+          if (cached) await expect(table).toHaveAccessibleDescription(text);
+          else await expect(table).toHaveCount(0);
+          const result = await message.evaluate(el => {
+            const split = [];
+            const range = document.createRange();
+            // Compare to the available panel, including the space occupied by padding.
+            const measure = document.createElement("span");
+            measure.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap";
+            const available = el.closest("section")!.clientWidth - 12;
+            el.append(measure);
+            for (const token of el.firstChild!.textContent!.matchAll(/\S+/g)) {
+              range.setStart(el.firstChild!, token.index!);
+              range.setEnd(el.firstChild!, token.index! + token[0].length);
+              measure.textContent = token[0];
+              if (measure.getBoundingClientRect().width <= available && range.getClientRects().length !== 1) split.push(token[0]);
+            }
+            measure.remove();
+            return { split, font: parseFloat(getComputedStyle(el).fontSize),
+              fits: el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1 &&
+                document.documentElement.scrollWidth <= innerWidth };
+          });
+          expect.soft(result, `${state} at ${size}%`).toEqual({ split: [], font: 14 * size / 100, fits: true });
+          const retry = panel.getByRole("button", { name: TERMINAL.checkTrades });
+          if (role === "alert") {
+            expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+            await retry.press("Enter");
+            await expect(title).toBeFocused();
+            await expect(panel.getByRole("button", { name: TERMINAL.checkingTrades })).toBeDisabled();
+            await update("ready");
+            await expect(table.getByRole("cell", { name: "7.25", exact: true })).toBeVisible();
+            await expect(table).not.toHaveAttribute("aria-describedby");
+            await expect(panel.getByRole("alert")).toHaveCount(0);
+            await expect(title).toBeFocused();
+            await expect(price).toHaveValue("17");
+            await expect(amount).toHaveValue("2");
+            await expect(page.getByRole("dialog")).toHaveCount(0);
+          } else await expect(retry).toHaveCount(0);
+        }
+      }
+    });
+  }
+}
