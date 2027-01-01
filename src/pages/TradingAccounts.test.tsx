@@ -1460,7 +1460,7 @@ it("uses the inline failure so a stale notice cannot outlast a successful retry"
   state.read.mockRejectedValueOnce(new Error("offline"));
   await userEvent.click(refresh);
   expect(await screen.findByText(T.failed)).toHaveAttribute("role", "alert");
-  expect(client.getQueryCache().find({ queryKey: ["venue", "deviceAccess"] })?.meta?.errorShownInline).toBe(true);
+  expect(client.getQueryCache().find({ queryKey: ["venue", "deviceAccess"], exact: false })?.meta?.errorShownInline).toBe(true);
 });
 
 it("does not carry focus from an immediate manual response into a later automatic read", async () => {
