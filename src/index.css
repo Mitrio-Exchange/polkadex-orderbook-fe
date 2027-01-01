@@ -416,6 +416,14 @@ body {
   }
 }
 
+/* In the single-column tablet layout the notices sit on the right,
+   beside the book. Use the same clearance as the list above it. */
+@media (768px <= width < 1024px) {
+  .recent-trade-copy {
+    margin-right: var(--recent-notice-space, 0px);
+  }
+}
+
 /* At high text zoom, keep both columns in view below the desktop header.
    Leave the keyboard outline inside the scroll area. */
 [data-recent-trades] > [role="table"] {

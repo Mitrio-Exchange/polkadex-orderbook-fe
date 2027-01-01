@@ -91,6 +91,7 @@ function useWarningSpace() {
       main?.style.removeProperty("--duration-notice-space");
       main?.style.removeProperty("--chart-notice-space");
       main?.style.removeProperty("--waiting-notice-space");
+      main?.style.removeProperty("--recent-notice-space");
       host.style.removeProperty("--notice-top");
       host.removeAttribute("data-warning");
       host.removeAttribute("data-advanced");
@@ -194,6 +195,11 @@ function useWarningSpace() {
         const overlap = waiting.parentElement.getBoundingClientRect().right - notice.left;
         main?.style.setProperty("--waiting-notice-space", Math.max(0, Math.ceil(overlap + gap)) + "px");
       } else main?.style.removeProperty("--waiting-notice-space");
+      // Recent trades can remain visible when a different history tab is selected.
+      if (advanced && trades) {
+        const overlap = trades.getBoundingClientRect().right - notice.left;
+        main?.style.setProperty("--recent-notice-space", Math.max(0, Math.ceil(overlap + gap)) + "px");
+      } else main?.style.removeProperty("--recent-notice-space");
       const limit = bottom - notice.height - gap;
       const focus = document.activeElement;
       const avoid = [

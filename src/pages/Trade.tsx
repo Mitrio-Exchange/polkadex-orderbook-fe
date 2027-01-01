@@ -621,7 +621,9 @@ function OrderbookPanel({
             <Button variant="secondary" className="trade-focus-inset mt-2 min-h-[44px] max-w-full" disabled={isFetching}
               onClick={() => {
                 // The retry can disappear immediately. Keep Enter away from the order shortcut.
-                tradesTitle.current?.focus();
+                // Native focus can leave a partly visible heading under the sticky header.
+                tradesTitle.current?.focus({ preventScroll: true });
+                tradesTitle.current?.scrollIntoView?.({ block: "center" });
                 void refetch();
               }}>
               {isFetching ? TERMINAL.checkingTrades : TERMINAL.checkTrades}
