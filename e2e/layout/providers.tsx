@@ -124,10 +124,26 @@ const fixtureFunds = () => (transferCoin || showFunds ||
     reservedText: "0.000000000000000009", onChainBalance: walletBalance && id === "native" ? "9007199254740993.000000000000000001" : "3",
     walletTotalText: id === "native" ? "9007199254740993.000000000000000019" : "3" })),
 } : { balances: [], tradingBalanceState: "loading" };
-export const useRecentTrades = () => ({
-  list: new URLSearchParams(location.search).has("advancedRecent")
-    ? Array.from({ length: 21 }, (_, i) => ({ price: 123456789.25 - i, qty: 123456789.5 + i })) : [],
-});
+export function useRecentTrades() {
+  const [state, setState] = useState(marketParams.has("recentRead") ? "loading" : "idle");
+  useEffect(() => {
+    if (!marketParams.has("recentRead")) return;
+    const read = (event: Event) => setState((event as CustomEvent<string>).detail);
+    window.addEventListener("fixture-recent-read", read);
+    return () => window.removeEventListener("fixture-recent-read", read);
+  }, []);
+  const cached = state === "offline-cache" || state === "stale" || state === "refreshing";
+  return {
+    list: marketParams.has("advancedRecent")
+      ? Array.from({ length: 21 }, (_, i) => ({ price: 123456789.25 - i, qty: 123456789.5 + i }))
+      : cached || state === "ready" ? [{ price: 7.25, qty: 1 }] : [],
+    loading: state === "loading",
+    isPaused: state === "paused" || state === "offline-cache",
+    isError: ["failed", "stale", "retrying", "refreshing"].includes(state),
+    isFetching: state === "retrying" || state === "refreshing",
+    refetch: () => setState(cached ? "refreshing" : "retrying"),
+  };
+}
 export const useOrderReadiness = () => ({
   // Allow a valid draft to show its enabled button. Submission stays blocked.
   ready: new URLSearchParams(location.search).has("reviewReady"),
