@@ -1,13 +1,27 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { resetRuntimeConfig, setRuntimeConfig } from "@orderbook/core/config";
 
-import { NAV_ITEMS, desktopNav, mobileNav, visible, type NavItem } from "./nav";
+import { NAV_ITEMS, currentNavItem, desktopNav, mobileNav, visible, type NavItem } from "./nav";
 import { LEGACY_ROUTES, TRADE } from "./wallet";
 import { BUY_COINS } from "@/copy/buyCoins";
 import { TERMS } from "@/copy/terms";
 import { WALLET } from "./wallet";
 
 describe("navigation", () => {
+  it("recognises Trade on any single market and retains the configured destination", () => {
+    setRuntimeConfig({ LANDING_PAGE: "UnitVQ" });
+    for (const path of ["/trading/UnitVQ", "/trading/PDEXUSDT", "/trading/local:8-local:7/"]) {
+      const current = currentNavItem(path);
+      expect(current?.label).toBe(TERMS.trade);
+      expect(current?.to).toBe(TRADE.trading("UnitVQ"));
+    }
+    expect(currentNavItem("/trading/a/b")).toBeUndefined();
+    expect(currentNavItem("/trading-not-a-route")).toBeUndefined();
+    expect(currentNavItem("/wallet/activity")?.label).toBe(TERMS.funds);
+    expect(currentNavItem("/markets")?.label).toBe(TERMS.markets);
+    expect(currentNavItem("/")?.label).toBe("Home");
+  });
+
   afterEach(() => resetRuntimeConfig());
   it("sends Trade to the configured landing pair, set after this module loaded", () => {
     setRuntimeConfig({ LANDING_PAGE: "UnitVQ" });

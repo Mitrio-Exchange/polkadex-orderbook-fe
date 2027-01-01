@@ -1218,3 +1218,40 @@ it("reserves the Recent trades edge for notices without a Waiting trades status"
     host.remove();
   }
 });
+
+it("marks Trade in both the bar and drawer off the landing market without changing the link", async () => {
+  render(<MemoryRouter initialEntries={["/trading/UnitVQ?view=advanced"]}><AppShell /></MemoryRouter>);
+  const nav = screen.getByRole("navigation", { name: HOME.mainPages });
+  const trade = within(nav).getByRole("link", { name: TERMS.trade });
+  const destination = desktopNav().find(item => item.label === TERMS.trade)!.to;
+  expect.soft(trade).toHaveAttribute("aria-current", "page");
+  expect.soft(trade).toHaveClass("border-accent", "text-text");
+  expect(trade).toHaveAttribute("href", destination);
+  await userEvent.click(screen.getByRole("button", { name: SHELL.openMenu }));
+  const drawer = screen.getByRole("dialog", { name: HOME.mainPages });
+  const active = within(drawer).getByRole("link", { name: TERMS.trade });
+  expect(active).toHaveAttribute("href", destination);
+  expect(active).toHaveAttribute("aria-current", "page");
+  expect(active).toHaveClass("bg-surface-2");
+});
+
+it("shows a noninteractive scroll hint only while more destinations are outside the phone bar", async () => {
+  render(<MemoryRouter initialEntries={["/wallet/activity"]}><AppShell /></MemoryRouter>);
+  const nav = screen.getByRole("navigation", { name: HOME.mainPages });
+  const funds = within(nav).getByRole("link", { name: TERMS.funds });
+  const cue = () => nav.querySelector("[data-nav-scroll-cue]");
+  expect(cue()).toBeNull();
+  funds.focus();
+  Object.defineProperty(nav, "clientHeight", { value: 101 });
+  Object.defineProperty(nav, "scrollHeight", { value: 360, configurable: true });
+  fireEvent.resize(window);
+  await waitFor(() => expect(cue()).toHaveTextContent("Scroll"));
+  expect(cue()).toHaveTextContent(TERMS.funds);
+  expect(cue()).toHaveAttribute("aria-hidden", "true");
+  expect(cue()?.querySelector("button, a, [tabindex]")).toBeNull();
+  expect(funds).toHaveFocus();
+  Object.defineProperty(nav, "scrollHeight", { value: 101 });
+  fireEvent.resize(window);
+  await waitFor(() => expect(cue()).toBeNull());
+  expect(funds).toHaveFocus();
+});
