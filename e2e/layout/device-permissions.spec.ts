@@ -81,3 +81,46 @@ test("Device permission labels retain the expired warning and both caps", async 
   await page.locator("main summary").press("Enter");
   await expect(page.getByText("12345", { exact: true })).toBeVisible();
 });
+
+for (const width of [320, 1280]) {
+  test(`Permission details keep keyboard focus through repeated taps and keys at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 320 ? 568 : 800 });
+    await page.goto("/e2e/layout/index.html?permissions");
+    const summary = page.locator("main summary");
+    const details = page.locator("main details");
+    const cap = page.getByText("340282366920938463463374607431768211455", { exact: true });
+    await expect(summary).toHaveAccessibleName(T.details + " Device 2");
+    await page.evaluate(() => document.fonts.ready);
+    for (const text of [100, 200]) {
+      await page.evaluate(size => document.documentElement.style.fontSize = size + "%", text);
+      for (let cycle = 0; cycle < 3; cycle++) {
+        await summary.tap();
+        await expect(cap).toBeVisible();
+        await expect(details).toHaveJSProperty("open", true);
+        await summary.focus();
+        await page.keyboard.press("Space");
+        await expect(details).toHaveJSProperty("open", false);
+        await expect(cap).toBeHidden();
+        await expect(summary).toBeFocused();
+        const view = await summary.evaluate(el => {
+          const box = el.getBoundingClientRect();
+          const css = getComputedStyle(el);
+          return {
+            ring: css.outlineStyle === "solid" && parseFloat(css.outlineWidth) >= 2 &&
+              css.outlineColor === getComputedStyle(document.body).color,
+            fits: box.top >= 0 && box.bottom <= innerHeight && box.left >= 0 && box.right <= innerWidth,
+            target: Math.min(box.width, box.height) >= 44,
+          };
+        });
+        expect.soft(view, `${text}% cycle ${cycle + 1}`).toEqual({ ring: true, fits: true, target: true });
+        await page.keyboard.press("Enter");
+        await expect(details).toHaveJSProperty("open", true);
+        await expect(cap).toBeVisible();
+        await expect(summary).toBeFocused();
+        await summary.tap();
+        await expect(details).toHaveJSProperty("open", false);
+        await expect(cap).toBeHidden();
+      }
+    }
+  });
+}
