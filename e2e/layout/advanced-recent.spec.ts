@@ -182,3 +182,45 @@ for (const width of [320, 1280]) {
     }
   });
 }
+
+for (const width of [320, 1280]) {
+  for (const theme of ["light", "dark"]) {
+    test(`Recent trades wording in the empty book at ${width}px in ${theme}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      await page.goto("/e2e/layout/index.html?connected&longBook&recoverDepth&sizingBalance=long&text=400");
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+      const panel = main.getByRole("region", { name: TERMINAL.recentTrades });
+      const heading = panel.getByRole("heading", { name: TERMINAL.recentTrades, level: 2 });
+      const status = panel.getByRole("status");
+      await expect(status).toHaveText(TERMINAL.tradesEmpty);
+      await expect(panel.getByRole("table")).toHaveCount(0);
+      await page.evaluate(() => document.fonts.ready);
+      for (const size of [100, 200, 400]) {
+        await page.evaluate(n => document.documentElement.style.setProperty("font-size", n + "%", "important"), size);
+        await heading.scrollIntoViewIfNeeded();
+        for (const [item, base] of [[heading, 12], [status, 14]] as const) {
+          const view = await item.evaluate(el => {
+            const range = document.createRange();
+            const split = [];
+            const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+            while (walker.nextNode()) {
+              for (const token of walker.currentNode.textContent!.matchAll(/\S+/g)) {
+                range.setStart(walker.currentNode, token.index!);
+                range.setEnd(walker.currentNode, token.index! + token[0].length);
+                if (range.getClientRects().length !== 1) split.push(token[0]);
+              }
+            }
+            return {
+              split, font: parseFloat(getComputedStyle(el).fontSize),
+              fits: el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1 &&
+                document.documentElement.scrollWidth <= innerWidth,
+            };
+          });
+          expect.soft(view, `${size}% ${await item.textContent()}`).toEqual({ split: [], font: base * size / 100, fits: true });
+        }
+      }
+    });
+  }
+}
