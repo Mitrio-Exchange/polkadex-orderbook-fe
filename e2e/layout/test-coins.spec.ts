@@ -568,7 +568,7 @@ test.describe("Test coins request outcome with navigation", () => {
   }
 });
 
-for (const interaction of ["scroll", "press", "space", "repeat"]) {
+for (const interaction of ["scroll", "press", "space", "repeat", "prior press", "prior space", "released press"]) {
   test(`Test coins pending response respects a deliberate ${interaction}`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 720 });
     let finish!: () => void;
@@ -587,6 +587,13 @@ for (const interaction of ["scroll", "press", "space", "repeat"]) {
     await input.fill("0x" + "aB13".repeat(10));
     await input.press("Tab");
     const action = main.getByRole("button");
+    const press = async () => {
+      const b = (await action.boundingBox())!;
+      await page.mouse.move(b.x + b.width / 2, b.y + 10);
+      await page.mouse.down();
+    };
+    if (interaction === "prior press") await press();
+    if (interaction === "prior space") await page.keyboard.down("Space");
     await page.keyboard.down("Enter");
     await expect(action).toHaveAttribute("aria-busy", "true");
     await expect(action).toHaveAttribute("aria-disabled", "true");
@@ -594,27 +601,28 @@ for (const interaction of ["scroll", "press", "space", "repeat"]) {
     await expect.poll(() => requests).toBe(1);
     if (interaction !== "repeat") await page.keyboard.up("Enter");
     if (interaction === "scroll") await page.evaluate(() => window.scrollBy(0, -240));
-    if (interaction === "press") {
-      const b = (await action.boundingBox())!;
-      await page.mouse.move(b.x + b.width / 2, b.y + 10);
-      await page.mouse.down();
-    }
+    if (interaction === "press") await press();
+    if (interaction === "released press") await action.click();
     if (interaction === "space") await page.keyboard.down("Space");
     const position = await page.evaluate(() => scrollY);
     finish();
     const warning = main.getByRole("alert");
     await expect(warning).toHaveText(FAUCET.unknown);
     await expect(action).toHaveAccessibleDescription(FAUCET.unknown);
-    if (interaction === "press" || interaction === "scroll") {
+    if (interaction === "press" || interaction === "prior press" || interaction === "scroll") {
       expect.soft(await page.evaluate(() => scrollY)).toBe(position);
     }
-    if (interaction === "press") await page.mouse.up();
-    if (interaction === "space") await page.keyboard.up("Space");
+    if (interaction === "press" || interaction === "prior press") await page.mouse.up();
+    if (interaction === "space" || interaction === "prior space") await page.keyboard.up("Space");
     if (interaction === "repeat") {
       await page.keyboard.down("Enter");
       await page.keyboard.up("Enter");
     }
     await expect(action).toBeFocused();
+    if (interaction === "released press" || interaction === "press" || interaction === "prior press") {
+      await expect.soft.poll(() => phraseVisible(warning, FAUCET.unknown.split(".")[0]),
+        { message: "reveal the reply once the pointer is up", timeout: 900 }).toBe(true);
+    }
     await input.focus();
     await input.fill("");
     await expect(warning).toHaveCount(0);
