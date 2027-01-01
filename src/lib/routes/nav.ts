@@ -1,3 +1,4 @@
+import { matchPath } from "react-router-dom";
 import { TRADE, WALLET } from "./wallet";
 import { defaultConfig } from "@orderbook/core/config";
 
@@ -33,6 +34,7 @@ import { SHELL } from "@/copy/shell";
 export type NavItem = {
   to: string;
   label: string;
+  pattern?: string;
   /**
    * Shown in the mobile drawer only.
    *
@@ -60,7 +62,7 @@ export const PRIMARY_NAV: NavItem[] = [
   { to: TRADE.markets, label: TERMS.markets },
   // A getter: this array is built when the module loads, before main.tsx has set the runtime
   // config, so a value read here was always the default pair, not the configured LANDING_PAGE.
-  { get to() { return TRADE.trading(defaultConfig.landingPageMarket); }, label: TERMS.trade },
+  { get to() { return TRADE.trading(defaultConfig.landingPageMarket); }, label: TERMS.trade, pattern: TRADE.trading(":id") },
   { to: WALLET.root, label: TERMS.funds },
 ];
 
@@ -98,6 +100,14 @@ export const NAV_ITEMS: NavItem[] = [
  */
 export const visible = (items: NavItem[]): NavItem[] =>
   items.filter((i) => !i.available || i.available());
+
+// Trade links to the configured landing market, but any pair belongs to
+// the same destination. Keep the drawer, desktop and phone bar in sync.
+export function currentNavItem(pathname: string) {
+  return visible(NAV_ITEMS).find(item => matchPath({
+    path: item.pattern ?? item.to, end: item.to !== WALLET.root,
+  }, pathname));
+}
 
 export const desktopNav = (): NavItem[] =>
   visible(NAV_ITEMS).filter((i) => !i.mobileOnly);
