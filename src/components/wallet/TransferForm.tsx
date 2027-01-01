@@ -444,7 +444,8 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
           className="flex-wrap [&>button]:basis-[8rem] [&>button]:px-[8px] [&>button]:py-[10px]
             [&>button]:text-[0.8125rem] [&>button]:leading-snug [&>button]:text-balance
             [&>button[aria-pressed=true]]:underline [&>button]:underline-offset-[0.12em]
-            [&>button]:scroll-mb-[calc(40dvh+5px)] md:[&>button]:scroll-mb-[5px]"
+            [&>button]:scroll-mb-[calc(40dvh+5px)] md:[&>button]:scroll-mb-[5px]
+            md:[&>button]:scroll-mt-[min(60dvh,calc(6rem+5px))]"
           value={direction}
           onChange={(v) => setDirection(v as Direction)}
           items={[
