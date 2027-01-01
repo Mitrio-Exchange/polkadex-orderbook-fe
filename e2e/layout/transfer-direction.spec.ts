@@ -146,6 +146,22 @@ for (const theme of ["light", "dark"]) {
       // Existing safety behaviour clears the previous amount on direction change.
       await expect(input).toHaveValue("");
       const add = main.getByRole("button", { name: M.toTrading });
+      if (width === 768 && text === 400) {
+        // Come back from the coin list after reading below the wrapped header.
+        await coin.focus();
+        await coin.evaluate(el => el.scrollIntoView({ block: "center" }));
+        await page.keyboard.press("Shift+Tab");
+        await visibleFocus(send);
+        await page.keyboard.press("Shift+Tab");
+        await visibleFocus(add);
+        await page.keyboard.press("Space");
+        await checkSummary(main, M.inWallet, M.ready);
+        await visibleFocus(add);
+        await expect(add).toHaveAttribute("aria-pressed", "true");
+        await expect(coin).toHaveValue("native");
+        await send.tap();
+        await checkSummary(main, M.ready, M.inWallet);
+      }
       await add.tap();
       await expect(add).toHaveAttribute("aria-pressed", "true");
       await checkDirections(main, M.toTrading);
