@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { TERMINAL } from "../../src/copy/terminal";
 import { MARKET_SWITCH } from "../../src/copy/marketSwitch";
 import { SIMPLE_TRADE } from "../../src/copy/simpleTrade";
@@ -6,6 +6,29 @@ import { HISTORY } from "../../src/copy/history";
 import { TERMS } from "../../src/copy/terms";
 
 test.use({ reducedMotion: "reduce" });
+
+function columnLayout(column: Locator) {
+  return column.evaluate(el => {
+    const nodes = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    const lines = new Map<number, string>();
+    while (nodes.nextNode()) {
+      const node = nodes.currentNode;
+      for (let j = 0; j < node.textContent!.length; j++) {
+        range.setStart(node, j);
+        range.setEnd(node, j + 1);
+        const y = range.getBoundingClientRect().top;
+        lines.set(y, (lines.get(y) || "") + node.textContent![j]);
+      }
+    }
+    return {
+      lines: [...lines.values()].map(line => line.trim()),
+      font: parseFloat(getComputedStyle(el).fontSize),
+      fits: el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1,
+    };
+  });
+}
+
 for (const [width, height, text] of [[320, 568, 100], [320, 568, 200], [640, 360, 100], [1280, 720, 100]]) {
   test(`Advanced recent trades at ${width}px and ${text}% text`, async ({ page }) => {
     await page.setViewportSize({ width, height });
@@ -121,26 +144,8 @@ for (const theme of ["light", "dark"]) {
         ].entries()) {
           const heading = headings.nth(i);
           await expect(heading).toHaveAccessibleName(name);
-          const view = await heading.evaluate(el => {
-            const nodes = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-            const range = document.createRange();
-            const lines = new Map<number, string>();
-            while (nodes.nextNode()) {
-              const node = nodes.currentNode;
-              for (let j = 0; j < node.textContent!.length; j++) {
-                range.setStart(node, j);
-                range.setEnd(node, j + 1);
-                const y = range.getBoundingClientRect().top;
-                lines.set(y, (lines.get(y) || "") + node.textContent![j]);
-              }
-            }
-            return {
-              words: [...lines.values()].flatMap(line => line.match(/\S+/g) || []),
-              font: parseFloat(getComputedStyle(el).fontSize),
-              fits: el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1,
-            };
-          });
-          expect.soft(view.words, name).toEqual(name.split(/\s+/));
+          const view = await columnLayout(heading);
+          expect.soft(view.lines.flatMap(line => line.match(/\S+/g) || []), name).toEqual(name.split(/\s+/));
           expect.soft(view.font).toBeGreaterThanOrEqual(12 * text / 100);
           expect.soft(view.fits).toBe(true);
         }
@@ -192,9 +197,18 @@ for (const width of [320, 1280]) {
     await expect(unit).toContainText("WWWWWWWWWWWW");
     await page.evaluate(() => document.fonts.ready);
     await table.focus();
+    const quote = table.getByRole("columnheader").first();
+    await expect(quote).toHaveAccessibleName("Price (DOT)", { timeout: 1000 });
+    await expect(unit).toHaveAccessibleName("Size (WWWWWWWWWWWW)");
     for (const scale of [400, 100]) {
       await page.evaluate(n => document.documentElement.style.fontSize = n + "%", scale);
       await table.scrollIntoViewIfNeeded();
+      for (const column of [quote, unit]) {
+        const layout = await columnLayout(column);
+        expect.soft(layout.lines).not.toContain(")");
+        expect.soft(layout.lines).not.toContain("(");
+        expect.soft(layout.fits).toBe(true);
+      }
       await page.keyboard.press("End");
       await expect.poll(() => table.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThanOrEqual(1);
       const size = table.getByRole("cell").last();
