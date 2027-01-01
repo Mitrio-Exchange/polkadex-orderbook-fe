@@ -50,19 +50,27 @@ export function Demo() {
   const [amount, setAmount] = useState("");
   const [outcome, setOutcome] = useState<Outcome>("fill");
   const [review, setReview] = useState<{ request: Request; summary: string } | null>(null);
-  const [error, setError] = useState("");
+  // Keep each refusal distinct so repeating a preview returns focus even for identical text.
+  const [failure, setFailure] = useState<{ error: string } | null>(null);
 
+  const banner = useRef<HTMLElement>(null);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const result = useRef<HTMLParagraphElement>(null);
   const focusAfterReview = useRef<"amount" | "result" | null>(null);
 
   useLayoutEffect(() => {
-    if (review) reviewHeading.current?.focus();
+    if (failure && result.current) {
+      // On a short screen the enlarged banner can exceed the form's usual scroll margin.
+      const alert = result.current;
+      if (banner.current) alert.style.scrollMarginTop = `${banner.current.getBoundingClientRect().height + 5}px`;
+      alert.focus({ preventScroll: true });
+      alert.scrollIntoView?.({ block: "start" });
+    } else if (review) reviewHeading.current?.focus();
     else if (focusAfterReview.current === "amount") form.current?.querySelector("input")?.focus();
     else if (focusAfterReview.current === "result") result.current?.focus();
     focusAfterReview.current = null;
-  }, [review]);
+  }, [review, failure]);
 
   function persist(state: DemoState, events: DemoCommand[]) {
     let stored = false;
@@ -79,19 +87,19 @@ export function Demo() {
     setCoin(next === "sell" || next === "send" ? COINS[0] : "USDT");
     setOutcome("fill");
     setAmount("");
-    setError("");
+    setFailure(null);
   }
 
   function preview() {
     if (!session) return;
     const request = { action, amount, coin, outcome };
     const q = quoteDemo(session.state, request);
-    if (!q.ok) { setError(q.error); return; }
+    if (!q.ok) { setFailure(q); return; }
     const spent = quantity(q.spent, q.from);
     const summary = action === "add" ? T.addReview(spent) : action === "send" ? T.sendReview(spent)
       : T.tradeReview(spent, quantity(q.received, q.to));
     setReview({ request, summary });
-    setError("");
+    setFailure(null);
   }
 
   function commit(command: DemoCommand) {
@@ -101,17 +109,17 @@ export function Demo() {
     setReview(null);
     if (!next.ok) {
       setOutcome("fill");
-      setError(next.error);
+      setFailure(next);
       return;
     }
     persist(next.state, [...session.events, command]);
-    setError("");
+    setFailure(null);
     setAmount("");
     setOutcome("fill");
   }
 
   return <div className="min-h-screen bg-bg text-text [overflow-wrap:anywhere]">
-    <header className="sticky top-0 z-10 border-b border-border bg-surface">
+    <header ref={banner} className="sticky top-0 z-10 border-b border-border bg-surface">
       <div className="mx-auto flex max-w-4xl items-center justify-between gap-[8px] px-[12px] py-[12px]">
         <span className="rounded-md bg-info/15 px-[8px] py-[4px] text-[length:min(1rem,14vw)] font-semibold text-text">{T.label}</span>
         <Link to={TRADE.markets} className="text-[length:min(0.875rem,13vw)] font-semibold text-text underline trade-focus">{T.leave}</Link>
@@ -136,13 +144,13 @@ export function Demo() {
             {!isTrade(action) && <Field label={T.coin}><Select value={coin} onChange={e => {
               setCoin(e.target.value as DemoCoin);
               setAmount("");
-              setError("");
+              setFailure(null);
             }}>{COINS.map(c => <option key={c}>{c}</option>)}</Select></Field>}
             <Field label={T.amount(coin)} hint={action === "buy" ? T.budget : undefined}>
-              <Input inputMode="decimal" value={amount} onChange={e => { setAmount(e.target.value); setError(""); }} />
+              <Input inputMode="decimal" value={amount} onChange={e => { setAmount(e.target.value); setFailure(null); }} />
             </Field>
             <details className="mb-4 text-sm"><summary className="mb-2 cursor-pointer text-muted">{T.settings}</summary>
-              <Field label={T.result}><Select value={outcome} onChange={e => { setOutcome(e.target.value as Outcome); setError(""); }}>
+              <Field label={T.result}><Select value={outcome} onChange={e => { setOutcome(e.target.value as Outcome); setFailure(null); }}>
                 {outcomesFor(action).map(value => <option key={value} value={value}>{T.outcomes[value]}</option>)}
               </Select></Field>
             </details>
@@ -154,8 +162,8 @@ export function Demo() {
               {isTrade(review.request.action) ? T.confirmTrade : T.confirmTransfer}
             </Button><Button variant="secondary" onClick={() => { focusAfterReview.current = "amount"; setReview(null); }}>{T.back}</Button></div>
           </div>}
-          {error && <p ref={result} tabIndex={-1} role="alert" className="text-failure">{error}</p>}
-          {!error && !review && (session.state.last || session.state.pending) && <p ref={result} tabIndex={-1} role="status">
+          {failure && <p ref={result} tabIndex={-1} role="alert" className="text-failure">{failure.error}</p>}
+          {!failure && !review && (session.state.last || session.state.pending) && <p ref={result} tabIndex={-1} role="status">
             {session.state.pending ? T.lost : session.state.last}
           </p>}
           {session.state.pending && <Button onClick={() => commit({ action: "check" })}>{T.check}</Button>}
