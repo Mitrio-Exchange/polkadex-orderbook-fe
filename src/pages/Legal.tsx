@@ -2,10 +2,10 @@ import { HELP } from "@/copy/help";
 import { LEGAL_COPY } from "@/copy/legal";
 import { HELP_PATH } from "@/lib/routes/appPaths";
 import { SHELL } from "@/copy/shell";
-import { Link } from "react-router-dom";
+import { Link, useNavigationType } from "react-router-dom";
 import { RiInformationLine } from "@remixicon/react";
 
-import type { PropsWithChildren } from "react";
+import { useLayoutEffect, useRef, type PropsWithChildren } from "react";
 import { Card } from "@/ui";
 import { LEGAL, type LegalDoc } from "@/lib/routes/legal";
 import {
@@ -18,8 +18,17 @@ import {
 
 // Public references can render before any wallet or network provider has loaded.
 function LegalLayout({ title, children }: PropsWithChildren<{ title: string }>) {
-  return <article className="mx-auto w-full max-w-2xl px-4 py-6">
-    <h1 className="text-xl font-bold">{title}</h1>
+  const heading = useRef<HTMLHeadingElement>(null);
+  const navigation = useNavigationType();
+  useLayoutEffect(() => {
+    // Let the browser restore history entries and direct visits.
+    if (navigation === "POP") return;
+    heading.current?.focus({ preventScroll: true });
+    document.scrollingElement?.scrollTo({ top: 0, left: 0 });
+  }, [navigation, title]);
+
+  return <article className="mx-auto w-full max-w-2xl px-[16px] py-[24px] [overflow-wrap:anywhere]">
+    <h1 ref={heading} tabIndex={-1} className="trade-focus text-[length:min(1.25rem,20vw)] font-bold">{title}</h1>
     <p className="mb-5 mt-1 text-sm text-muted">{LEGAL_COPY.updated(LEGAL_UPDATED)}</p>
     <InterimBanner />
     {children}
@@ -65,8 +74,8 @@ export function Risks() {
 function InterimBanner() {
   if (!LEGAL_INTERIM) return null;
   return (
-    <Card className="p-4 mb-4 flex gap-3 items-start">
-      <RiInformationLine className="w-4 h-4 mt-0.5 shrink-0 text-muted" aria-hidden="true" />
+    <Card className="p-[16px] mb-4 flex gap-[12px] items-start">
+      <RiInformationLine className="w-[16px] h-[16px] mt-0.5 shrink-0 text-muted" aria-hidden="true" />
       <p className="text-xs text-muted leading-relaxed">{INTERIM_NOTICE}</p>
     </Card>
   );
@@ -78,7 +87,7 @@ function LegalPage({ name }: { name: LegalDoc }) {
   const doc = LEGAL_DOCS[name];
   return (
     <LegalLayout title={doc.title}>
-      <Card className="p-6 flex flex-col gap-6">
+      <Card className="p-[24px] flex flex-col gap-6">
         <p className="text-sm text-muted">{doc.summary}</p>
         {doc.sections.map((section) => (
           <section key={section.heading} className="flex flex-col gap-2">
