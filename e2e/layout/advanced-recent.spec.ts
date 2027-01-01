@@ -200,6 +200,14 @@ for (const width of [320, 1280]) {
       for (const size of [100, 200, 400]) {
         await page.evaluate(n => document.documentElement.style.setProperty("font-size", n + "%", "important"), size);
         await heading.scrollIntoViewIfNeeded();
+        if (width === 1280) {
+          // Reading from the heading after scrolling back must clear the sticky header.
+          await heading.evaluate(el => el.scrollIntoView({ block: "start" }));
+          expect.soft(await heading.evaluate(el => {
+            const box = el.getBoundingClientRect();
+            return el.contains(document.elementFromPoint(box.left + box.width / 2, box.top + 1));
+          }), `heading clears header at ${size}%`).toBe(true);
+        }
         for (const [item, base] of [[heading, 12], [status, 14]] as const) {
           const view = await item.evaluate(el => {
             const range = document.createRange();
