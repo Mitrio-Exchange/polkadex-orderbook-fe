@@ -393,6 +393,29 @@ body {
   font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+/* Reclaim side padding before a status word would wrap. Keep the table's
+   independent column sizing and the reading order above it. */
+.recent-trade-copy {
+  padding-inline: clamp(6px, 50% - 2.2em, 0.75rem);
+}
+.recent-trade-copy button {
+  padding-inline: clamp(4px, 50% - 2.1em, 1rem);
+  padding-block: min(0.625rem, 12px);
+  letter-spacing: -0.025em;
+}
+@media (max-width: 767px) {
+  [data-recent-trades] :is(h2, button) {
+    /* Leave room for two notices even when the book itself has no error. */
+    scroll-margin-top: max(var(--book-notice-space, 0px) + 20px, min(38dvh, 3.5rem));
+    scroll-margin-bottom: 40dvh;
+  }
+}
+@media (min-width: 768px) {
+  [data-recent-trades] :is(h2, button) {
+    scroll-margin-top: max(var(--book-notice-space, 0px) + 20px, min(33dvh, 4rem));
+  }
+}
+
 /* At high text zoom, keep both columns in view below the desktop header.
    Leave the keyboard outline inside the scroll area. */
 [data-recent-trades] > [role="table"] {
