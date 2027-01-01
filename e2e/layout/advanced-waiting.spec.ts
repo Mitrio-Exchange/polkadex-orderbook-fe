@@ -331,3 +331,36 @@ test.describe("Waiting sell actions", () => {
     }
   }
 });
+
+for (const theme of ["light", "dark"]) {
+  test(`Waiting row warning stays below its action in ${theme}`, async ({ page }) => {
+    await page.goto("/e2e/layout/index.html?advancedWaiting&connected&blockedCancel&text=400");
+    await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    const table = main.getByRole("table", { name: TERMINAL.waitingTrades });
+    const cancel = table.getByRole("button", { name: TERMINAL.cancel, exact: true });
+    const alert = table.getByRole("alert");
+    await expect(cancel).toHaveAccessibleDescription("Order 61 Check this device before cancelling.");
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [320, 375, 768, 1280]) {
+      await page.setViewportSize({ width, height: 720 });
+      const warning = await alert.evaluate(el => {
+        const cell = el.parentElement!;
+        const action = cell.querySelector("button")!.getBoundingClientRect();
+        const box = el.getBoundingClientRect();
+        const range = document.createRange();
+        const node = el.firstChild!;
+        const broken = Array.from(node.textContent!.matchAll(/\w+/g)).filter(word => {
+          range.setStart(node, word.index!);
+          range.setEnd(node, word.index! + word[0].length);
+          return range.getClientRects().length !== 1;
+        }).map(word => word[0]);
+        return { broken, below: box.top >= action.bottom, full: box.width >= cell.clientWidth - 1,
+          fits: box.left >= 0 && box.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1 };
+      });
+      expect.soft(warning, width + "px").toEqual({ broken: [], below: true, full: true, fits: true });
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    }
+  });
+}
