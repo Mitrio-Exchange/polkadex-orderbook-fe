@@ -568,9 +568,10 @@ test.describe("Test coins request outcome with navigation", () => {
   }
 });
 
-for (const interaction of ["scroll", "press", "space", "repeat", "prior press", "prior space", "released press"]) {
+for (const interaction of ["scroll", "press", "space", "repeat", "prior press", "prior space", "released press", "desktop press"]) {
   test(`Test coins pending response respects a deliberate ${interaction}`, async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 720 });
+    const desktop = interaction === "desktop press";
+    await page.setViewportSize({ width: desktop ? 1280 : 320, height: 720 });
     let finish!: () => void;
     const pending = new Promise<void>(resolve => { finish = resolve; });
     let requests = 0;
@@ -579,7 +580,7 @@ for (const interaction of ["scroll", "press", "space", "repeat", "prior press", 
       await pending;
       await route.fulfill({ status: 503, json: { success: false } });
     });
-    await page.goto("/e2e/layout/index.html?testCoins&text=200");
+    await page.goto("/e2e/layout/index.html?testCoins&text=" + (desktop ? 100 : 200));
     const main = page.getByRole("main");
     await main.getByRole("combobox", { name: FAUCET.network }).selectOption("sepolia");
     await main.getByRole("combobox", { name: FAUCET.coin }).selectOption("USDC");
@@ -592,7 +593,7 @@ for (const interaction of ["scroll", "press", "space", "repeat", "prior press", 
       await page.mouse.move(b.x + b.width / 2, b.y + 10);
       await page.mouse.down();
     };
-    if (interaction === "prior press") await press();
+    if (desktop || interaction === "prior press") await press();
     if (interaction === "prior space") await page.keyboard.down("Space");
     await page.keyboard.down("Enter");
     await expect(action).toHaveAttribute("aria-busy", "true");
@@ -602,7 +603,11 @@ for (const interaction of ["scroll", "press", "space", "repeat", "prior press", 
     if (interaction !== "repeat") await page.keyboard.up("Enter");
     if (interaction === "scroll") await page.evaluate(() => window.scrollBy(0, -240));
     if (interaction === "press") await press();
-    if (interaction === "released press") await action.click();
+    if (interaction === "released press") {
+      // A real pointer can land on an aria-disabled action.
+      await press();
+      await page.mouse.up();
+    }
     if (interaction === "space") await page.keyboard.down("Space");
     const position = await page.evaluate(() => scrollY);
     finish();
@@ -612,7 +617,7 @@ for (const interaction of ["scroll", "press", "space", "repeat", "prior press", 
     if (interaction === "press" || interaction === "prior press" || interaction === "scroll") {
       expect.soft(await page.evaluate(() => scrollY)).toBe(position);
     }
-    if (interaction === "press" || interaction === "prior press") await page.mouse.up();
+    if (desktop || interaction === "press" || interaction === "prior press") await page.mouse.up();
     if (interaction === "space" || interaction === "prior space") await page.keyboard.up("Space");
     if (interaction === "repeat") {
       await page.keyboard.down("Enter");
