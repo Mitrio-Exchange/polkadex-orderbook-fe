@@ -129,6 +129,9 @@ for (const theme of ["light", "dark"]) {
       await expect(copy).toHaveAttribute("aria-disabled", "true");
       await readable(copy, T.copy);
       await page.keyboard.down("Enter");
+      // An accessible activation can arrive without a pointer or a key event.
+      await copy.evaluate(el => (el as HTMLButtonElement).click());
+      await expect(page.locator("html")).toHaveAttribute("data-copies", "1", { timeout: 400 });
       await expect(main.getByRole("status", { name: T.copy })).toBeEmpty();
       // A delayed reply must not move the page under a held press.
       const button = await copy.boundingBox();
