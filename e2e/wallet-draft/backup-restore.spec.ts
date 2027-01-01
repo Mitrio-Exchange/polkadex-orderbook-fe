@@ -847,3 +847,66 @@ for (const theme of ["light", "dark"]) {
     });
   }
 }
+
+for (const theme of ["light", "dark"]) {
+  for (const width of [320, 375, 768, 1280]) {
+    test(`Restore file guidance stays beside the picker in ${theme} at ${width}px`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const main = await openLinkedKey(page, width, theme);
+      await page.setViewportSize({ width, height: 720 });
+      await page.evaluate(() => document.fonts.ready);
+      const opener = main.getByRole("button", { name: copy.restore, exact: true });
+      const input = main.getByLabel(copy.restoreFile, { exact: true });
+      const password = main.getByLabel(copy.restorePassword, { exact: true });
+      const restore = main.getByRole("button", { name: copy.restoreKey, exact: true });
+      const alert = main.getByRole("alert");
+      const fixture = (body: string) => ({ name: "sample.json", mimeType: "application/json", buffer: Buffer.from(body) });
+      for (const size of [100, 200, 400]) {
+        await page.evaluate(n => document.documentElement.style.setProperty("font-size", n + "%", "important"), size);
+        await opener.press("Enter");
+        for (const [body, reason] of [["", copy.emptyBackup], ["{", copy.invalidBackup], ["unreadable", copy.cannotReadBackup]]) {
+          await expect(input).toBeFocused();
+          if (reason === copy.cannotReadBackup) {
+            await page.evaluate(() => {
+              const read = File.prototype.text;
+              File.prototype.text = function () {
+                File.prototype.text = read;
+                return Promise.reject(new Error("Fixture read failed"));
+              };
+            });
+          }
+          await input.setInputFiles(fixture(body));
+          await expect(alert).toHaveCount(1);
+          await expect(alert).toHaveText(reason);
+          await expect(input).toHaveAccessibleDescription(copy.restoreHelp + " " + reason);
+          await expect(input).toBeFocused();
+          await expect(password).toHaveAccessibleDescription(copy.filePasswordHint);
+          await expect(restore).toBeDisabled();
+          const layout = await alert.evaluate(el => {
+            const box = el.getBoundingClientRect();
+            const node = el.firstChild!;
+            const range = document.createRange();
+            const whole = Array.from(node.textContent!.matchAll(/\S+/g)).every(word => {
+              range.setStart(node, word.index!);
+              range.setEnd(node, word.index! + word[0].length);
+              return new Set(Array.from(range.getClientRects(), r => r.top)).size === 1;
+            });
+            return { top: box.top, bottom: box.bottom, whole,
+              fits: box.left >= 0 && box.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1 &&
+                document.documentElement.scrollWidth <= innerWidth };
+          });
+          const pickerEnd = await input.evaluate(el => el.getBoundingClientRect().bottom);
+          const labelTop = await password.evaluate(el => el.closest("label")!.getBoundingClientRect().top);
+          expect.soft(layout.top >= pickerEnd && layout.bottom <= labelTop, "file error before password").toBe(true);
+          expect.soft(layout.whole && layout.fits, "complete file guidance at " + size + "%").toBe(true);
+        }
+        await input.setInputFiles(fixture(JSON.stringify({ address: "fixture", encoded: "fixture" })));
+        await expect(restore).toBeEnabled();
+        await expect(alert).toHaveCount(0);
+        await expect(input).toHaveAccessibleDescription(copy.restoreHelp);
+        await main.getByRole("button", { name: copy.fileCancel, exact: true }).press("Enter");
+        await expect(opener).toBeFocused();
+      }
+    });
+  }
+}
