@@ -3893,8 +3893,22 @@ for (const width of [320, 375, 480, 600]) {
     await page.evaluate(() => window.scrollTo(0, 0));
     await checkWalletBeforeFocus(page);
     const nav = page.locator("nav.sticky");
+    await page.addStyleTag({ content: "nav { scrollbar-width: none; }" });
+    const checkNavigation = async () => {
+      await expect.soft(nav.getByRole("link", { name: TERMS.trade, exact: true })).toHaveAttribute("aria-current", "page", { timeout: 800 });
+      const overflow = await nav.evaluate(el => el.scrollHeight > el.clientHeight + 1);
+      const cue = page.locator("[data-nav-scroll-cue]");
+      if (overflow) {
+        await expect.soft(cue, "make additional destinations discoverable before focus").toBeInViewport({ ratio: 1, timeout: 800 });
+        await expect.soft(cue, "identify the active page beside the scroll hint").toContainText(TERMS.trade, { timeout: 800 });
+      } else {
+        await expect.soft(cue).toBeHidden();
+      }
+    };
+    await checkNavigation();
     await close.click();
     await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+    await checkNavigation();
     // The four links regain their usual space after dismissal.
     const room = await nav.evaluate(el => Math.min(el.scrollHeight, innerHeight * 0.4));
     expect.soft((await nav.boundingBox())!.height).toBeGreaterThanOrEqual(room - 1);
