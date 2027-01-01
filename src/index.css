@@ -504,7 +504,11 @@ button.history-csv {
   flex-wrap: wrap;
   max-width: 100%;
 }
-.device-status-action,
+.device-status-action {
+  padding-inline: 4px;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
 .device-removal-action {
   padding-inline: 8px;
   overflow-wrap: anywhere;
@@ -513,9 +517,15 @@ button.history-csv {
 .device-removal-word {
   padding: 12px 4px;
 }
+button.device-status-action:disabled {
+  opacity: 1;
+  background: var(--surface-2);
+  color: var(--text);
+}
+.device-status-action,
 .device-removal-action,
 .device-removal-word {
-  /* Leave room for an unreadable removal record notice above the local choice. */
+  /* Leave room for a failed read notice above the focused action. */
   scroll-margin-top: min(22dvh, max(96px, 2rem + 32px));
 }
 .device-backup-action,
