@@ -680,6 +680,20 @@ button.device-status-action:disabled {
       padding: 4px 8px;
     }
   }
+  /* Count columns using the whole bar. If the scroll cue narrowed the
+     grid used to count them, it could keep itself visible after rotation. */
+  nav.sticky:has(> .phone-links) {
+    container: phone-nav / inline-size;
+  }
+  @container phone-nav (min-width: 10rem) {
+    .phone-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @container phone-nav (min-width: 15rem) {
+    .phone-links { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @container phone-nav (min-width: 20rem) {
+    .phone-links { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
   /* Leave space for a warning line, the header and both messages.
      Navigation already scrolls when its links wrap onto more rows. */
   body:has([data-notice-host][data-advanced]) header:has(> div > button.header-action) ~ nav.sticky {

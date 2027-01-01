@@ -366,7 +366,7 @@ function PhoneNavigation() {
 
   return (
     <nav ref={bar} aria-label={HOME.mainPages} className="sticky bottom-0 z-20 focus-within:z-[31] max-h-[40dvh] overflow-y-auto flex items-start border-t border-border bg-bg pb-[env(safe-area-inset-bottom)] md:hidden">
-      <div ref={links} className="grid flex-1 min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,5rem),1fr))]">
+      <div ref={links} className="phone-links grid flex-1 min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,5rem),1fr))]">
         {PRIMARY_NAV.map(item => (
           <Link key={item.to} to={item.to} aria-current={current === item ? "page" : undefined}
             className={cn("trade-focus-inset flex min-h-[48px] items-center justify-center px-[4px] py-[4px] text-center text-sm font-semibold border-b-2",
