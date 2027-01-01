@@ -393,10 +393,10 @@ body {
   font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-/* Reclaim side padding before a status word would wrap. Keep the table's
-   independent column sizing and the reading order above it. */
+/* Leave 5.4em for "connection." where possible. Only break inside a
+   word after using the spare padding. The table sizes its own columns. */
 .recent-trade-copy {
-  padding-inline: clamp(6px, 50% - 2.2em, 0.75rem);
+  padding-inline: clamp(6px, 50% - 2.7em, 0.75rem);
 }
 .recent-trade-copy button {
   padding-inline: clamp(4px, 50% - 2.1em, 1rem);
