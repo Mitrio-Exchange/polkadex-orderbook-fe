@@ -164,6 +164,27 @@ for (const theme of ["light", "dark"]) {
       await expect(main.getByRole("alert")).toHaveCount(0);
       await expect(main.getByRole("status", { name: T.copy })).toHaveText(T.copied);
       await copyFeedback(main.getByRole("status", { name: T.copy }), T.copied);
+      if (width === 320 && text === 400) {
+        // The other input may already be down when the request starts.
+        const writes = page.locator("html");
+        await copy.evaluate(el => scrollBy(0, el.getBoundingClientRect().bottom - innerHeight * 0.6 + 6));
+        const edge = await copy.boundingBox();
+        await page.mouse.move(edge!.x + 12, edge!.y + 12);
+        await page.mouse.down();
+        const before = await page.evaluate(() => scrollY);
+        await page.keyboard.press("Enter");
+        await expect(writes).toHaveAttribute("data-copies", "3");
+        expect(await page.evaluate(() => scrollY)).toBe(before);
+        await page.mouse.up();
+        await expect.soft(writes).toHaveAttribute("data-copies", "3", { timeout: 400 });
+        await page.keyboard.down("Space");
+        const count = Number(await writes.getAttribute("data-copies"));
+        await copy.tap();
+        await page.keyboard.up("Space");
+        await expect(writes).toHaveAttribute("data-copies", String(count + 1), { timeout: 400 });
+        await page.keyboard.press("Space");
+        await expect(writes).toHaveAttribute("data-copies", String(count + 2));
+      }
       await page.setViewportSize({ width: width + 10, height: 800 });
       await page.setViewportSize({ width, height: 800 });
       await expect(main.getByText(T.unknown, { exact: true })).toBeVisible();
