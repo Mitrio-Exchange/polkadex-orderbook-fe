@@ -213,3 +213,34 @@ test.describe("Advanced duration words", () => {
     }
   }
 });
+
+for (const name of [TERMINAL.buyForm, TERMINAL.sellForm]) {
+  test(`Focused duration stays visible when the full price appears in ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto("/e2e/layout/index.html?connected&text=200");
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    const form = main.getByRole("group", { name, exact: true });
+    const price = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+    const control = form.getByRole("combobox", { name: O.tif });
+    const full = form.getByText(O.fullPrice, { exact: true });
+    await page.evaluate(() => document.fonts.ready);
+    await price.fill("2.50");
+    await expect(full).toHaveCount(0);
+    // Focus before the price field's ResizeObserver reports clipping.
+    await control.evaluate(el => {
+      document.documentElement.style.fontSize = "400%";
+      el.focus();
+      el.scrollIntoView({ block: "center" });
+    });
+    await expect(full).toBeVisible();
+    await expect(price).toHaveAccessibleDescription(O.fullPrice + " 2.50 VQ");
+    await expect(control).toBeFocused();
+    const box = (await control.boundingBox())!;
+    const header = (await page.getByRole("banner").boundingBox())!;
+    expect.soft(box.y).toBeGreaterThanOrEqual(header.y + header.height + 5);
+    expect.soft(box.y + box.height + 5).toBeLessThanOrEqual(720);
+    await checkDuration(control, "gtc");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+}
