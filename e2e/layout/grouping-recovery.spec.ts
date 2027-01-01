@@ -156,3 +156,101 @@ for (const width of [320, 1280]) {
     });
   }
 }
+
+for (const width of [320, 1280]) {
+  for (const theme of ["light", "dark"]) {
+    test(`Grouped retry guidance during recovery at ${width}px in ${theme}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      const methods: string[] = [];
+      let gate: Promise<void>;
+      await page.route("**/layout-depth", async route => {
+        methods.push(route.request().method());
+        await gate;
+        await route.fulfill({ json: { asks: [["201", "3"]], bids: [["100", "1"]] } });
+      });
+      await page.goto("/e2e/layout/index.html?connected&longBook&recoverDepth&sizingBalance=long");
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+      if (width === 320) await main.getByRole("button", { name: SIMPLE_TRADE.sell, exact: true }).click();
+      const form = main.getByRole("group", { name: TERMINAL.sellForm, exact: true });
+      const price = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+      const amount = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+      const group = main.getByRole("combobox", { name: TERMINAL.grouping });
+      const panel = main.locator("[data-book-recovery]");
+      const retry = panel.getByRole("button", { name: SHELL.tryAgain });
+      await amount.fill("2");
+      await page.evaluate(() => document.fonts.ready);
+      for (const size of [100, 200, 400]) for (const factor of ["10", "100"]) {
+        await page.evaluate(n => document.documentElement.style.setProperty("font-size", n + "%", "important"), size);
+        await price.fill("17");
+        await group.selectOption(factor);
+        await group.selectOption("1");
+        await expect(panel).toHaveCount(0);
+        await expect(price).toHaveValue("17");
+        await expect(amount).toHaveValue("2");
+        await group.selectOption(factor);
+        await group.press("Tab");
+        await expect(retry).toBeFocused();
+        await expect(retry).toHaveAccessibleDescription(TERMINAL.deepHint);
+        const check = async (loading: boolean) => {
+          await expect(panel.getByRole(loading ? "status" : "alert")).toHaveText(loading ? TERMINAL.deepLoading : TERMINAL.deepError);
+          const result = await panel.evaluate(root => {
+            const split: string[] = [];
+            const range = document.createRange();
+            const labels = [...root.querySelectorAll("p")];
+            for (const label of labels) {
+              const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+              while (walker.nextNode()) {
+                for (const token of walker.currentNode.textContent!.matchAll(/\S+/g)) {
+                  range.setStart(walker.currentNode, token.index!);
+                  range.setEnd(walker.currentNode, token.index! + token[0].length);
+                  if (range.getClientRects().length !== 1) split.push(token[0]);
+                }
+              }
+            }
+            const button = root.querySelector("button")!;
+            const rect = button.getBoundingClientRect();
+            const css = getComputedStyle(button);
+            return {
+              split,
+              fonts: labels.map(el => parseFloat(getComputedStyle(el).fontSize)),
+              fits: labels.every(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1) &&
+                document.documentElement.scrollWidth <= innerWidth,
+              target: Math.min(rect.height, rect.width) >= 44,
+              focused: button === document.activeElement && parseFloat(css.outlineWidth) >= 2 &&
+                [rect.top + 1, rect.bottom - 1].every(y => button.contains(document.elementFromPoint(rect.left + rect.width / 2, y))),
+            };
+          });
+          expect.soft(result, `${factor}x ${size}% ${loading ? "loading" : "failed"}`).toEqual({
+            split: [], fonts: [14 * size / 100, 14 * size / 100], fits: true, target: true, focused: true,
+          });
+        };
+        await check(false);
+        let finish!: () => void;
+        gate = new Promise<void>(resolve => { finish = resolve; });
+        try {
+          await page.keyboard.press("Enter");
+          await expect(retry).toBeDisabled();
+          await check(true);
+          await page.keyboard.press("Space");
+          await expect(price).toHaveValue("17");
+          await expect(amount).toHaveValue("2");
+        } finally { finish(); }
+        const expected = factor === "10" ? "210" : "300";
+        const ask = main.getByRole("button", { name: TERMINAL.useAsk(expected, "VQ"), exact: true });
+        await expect(ask).toBeVisible();
+        await expect(group).toBeFocused();
+        await expect(price).toHaveValue("17");
+        await page.keyboard.press("Tab");
+        await expect(ask).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expect(price).toHaveValue(expected);
+        await expect(amount).toHaveValue("2");
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await group.selectOption("1");
+      }
+      expect(methods).toEqual(Array(6).fill("GET"));
+    });
+  }
+}
