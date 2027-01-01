@@ -289,3 +289,85 @@ test.describe("Bridge direction labels scale", () => {
     }
   }
 });
+
+test.describe("Bridge destination changes", () => {
+  test.use({ hasTouch: true, reducedMotion: "reduce" });
+  for (const theme of ["light", "dark"]) {
+    for (const width of [320, 375, 768, 1280]) {
+      test(`keep both network names and the draft at ${width}px in ${theme}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 720 });
+        await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+        await page.route("https://**/*", route => route.abort());
+        await page.routeWebSocket(/^wss?:/, () => {});
+        await page.goto("/wallet/bridge?coinChoices=1");
+        const main = page.getByRole("main");
+        const home = "Polkadex Testnet";
+        const away = "Sepolia Testnet";
+        const to = (name: string) => main.getByRole("button", { name: B.toNetwork(name), exact: true });
+        const swap = main.getByRole("button", { name: B.swap, exact: true });
+        const coin = main.getByRole("combobox", { name: B.coin, exact: true });
+        const amount = main.getByRole("textbox", { name: B.amount });
+        await expect(main.getByRole("status").filter({ hasText: B.preview })).toBeVisible();
+        await coin.selectOption("usdt");
+        await amount.fill("1.250001");
+        await page.evaluate(() => document.fonts.ready);
+        const checkRoute = async (from: string, destination: string) => {
+          await expect(to(from)).toHaveAttribute("aria-pressed", "false");
+          await expect(to(destination)).toHaveAttribute("aria-pressed", "true");
+          await expect(swap).toHaveAccessibleDescription(`${B.from} ${from} ${B.to} ${destination}`);
+          await expect(coin).toHaveValue("usdt");
+          await expect(amount).toHaveValue("1.250001");
+          await expect(main.getByRole("button", { name: /connect|send |withdraw /i })).toHaveCount(0);
+        };
+        for (const size of [100, 200, 400]) {
+          await page.evaluate(n => document.documentElement.style.setProperty("font-size", n + "%", "important"), size);
+          const checkFocus = async (button: typeof swap) => {
+            await expect(button).toBeFocused();
+            const view = await button.evaluate(el => {
+              const box = el.getBoundingClientRect();
+              const x = box.left + box.width / 2;
+              const style = getComputedStyle(el);
+              return {
+                clear: [box.top + 1, box.bottom - 1].every(y => el.contains(document.elementFromPoint(x, y))),
+                ring: el.matches(":focus-visible") && parseFloat(style.outlineWidth) >= 2,
+              };
+            });
+            expect.soft(view.ring, "visible focus at " + size + "%").toBe(true);
+            expect.soft(view.clear, "control clear of navigation at " + size + "%").toBe(true);
+          };
+          await checkRoute(away, home);
+          for (const name of [home, away]) {
+            for (const label of [to(name), main.getByText(name, { exact: true })]) {
+              const whole = await label.evaluate(el => {
+                const node = el.firstChild!;
+                const range = document.createRange();
+                return Array.from(node.textContent!.matchAll(/\S+/g)).every(word => {
+                  range.setStart(node, word.index!);
+                  range.setEnd(node, word.index! + word[0].length);
+                  return new Set(Array.from(range.getClientRects(), rect => rect.top)).size === 1;
+                }) && el.scrollWidth <= el.clientWidth + 1;
+              });
+              expect.soft(whole, name + " words at " + size + "%").toBe(true);
+            }
+          }
+          await swap.focus();
+          await page.keyboard.press("Shift+Tab");
+          await checkFocus(to(away));
+          await page.keyboard.press("Shift+Tab");
+          await checkFocus(to(home));
+          await page.keyboard.press("Tab");
+          await page.keyboard.press("Tab");
+          await checkFocus(swap);
+          await page.keyboard.press("Space");
+          await checkRoute(home, away);
+          await to(home).tap();
+          await checkRoute(away, home);
+          await to(away).tap();
+          await checkRoute(home, away);
+          await swap.tap();
+          await checkRoute(away, home);
+        }
+      });
+    }
+  }
+});
