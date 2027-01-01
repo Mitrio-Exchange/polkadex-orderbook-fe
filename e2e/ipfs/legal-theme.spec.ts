@@ -2,7 +2,9 @@ import { expect, test } from "@playwright/test";
 import { LEGAL_COPY } from "../../src/copy/legal";
 import { LEGAL_DOCS } from "../../src/config/legal";
 
-for (const width of [320, 1280]) {
+test.use({ hasTouch: true });
+
+for (const width of [320, 375, 768, 1280]) {
   for (const theme of ["light", "dark"]) {
     test(`standalone Legal theme on direct visits and keyboard navigation at ${width}px in ${theme}`, async ({ page, baseURL }) => {
       await page.setViewportSize({ width, height: 720 });
@@ -46,12 +48,42 @@ for (const width of [320, 1280]) {
         expect(await page.evaluate(() => localStorage.getItem("nova-theme"))).toBe(theme);
         expect(unexpected).toEqual([]);
       };
+      const start = async (title: string) => {
+        await check(title);
+        const heading = page.getByRole("heading", { level: 1, name: title, exact: true });
+        const position = await heading.evaluate(el => {
+          const box = el.getBoundingClientRect();
+          return {
+            focused: document.activeElement === el,
+            visible: box.top >= 0 && box.bottom <= innerHeight &&
+              el.contains(document.elementFromPoint(box.left + box.width / 2, box.top + 2)),
+          };
+        });
+        expect.soft(position, title).toEqual({ focused: true, visible: true });
+      };
       await page.goto("./#/legal");
       await check(LEGAL_COPY.title);
       await page.keyboard.press("Tab");
       await expect(page.getByRole("link", { name: LEGAL_DOCS.terms.title })).toBeFocused();
       await page.keyboard.press("Enter");
       await check(LEGAL_DOCS.terms.title);
+      for (const size of [100, 200, 400]) {
+        await page.evaluate(value => document.documentElement.style.setProperty("font-size", value + "%", "important"), size);
+        const privacy = page.getByRole("link", { name: LEGAL_DOCS.privacy.title, exact: true });
+        await page.getByRole("link", { name: "Search sanctions lists" }).focus();
+        await page.keyboard.press("Tab");
+        await expect(privacy).toBeFocused();
+        await page.keyboard.press("Enter");
+        await start(LEGAL_DOCS.privacy.title);
+        await page.goBack();
+        await check(LEGAL_DOCS.terms.title);
+        await page.goForward();
+        await check(LEGAL_DOCS.privacy.title);
+        await page.getByRole("link", { name: LEGAL_DOCS.risks.title, exact: true }).tap();
+        await start(LEGAL_DOCS.risks.title);
+        await page.getByRole("link", { name: LEGAL_DOCS.terms.title, exact: true }).tap();
+        await start(LEGAL_DOCS.terms.title);
+      }
       for (const key of ["terms", "risks", "privacy"] as const) {
         const title = LEGAL_DOCS[key].title;
         if (key !== "terms") {

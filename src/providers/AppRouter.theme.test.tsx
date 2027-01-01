@@ -174,6 +174,10 @@ for (const [mode, prefix] of [["production", ""], ["ipfs", "/nested/#"]] as cons
       const title = LEGAL_DOCS[key].title;
       fireEvent.click(screen.getByRole("link", { name: title }));
       expect(await screen.findByRole("heading", { name: title, level: 1 })).toBeVisible();
+      const heading = screen.getByRole("heading", { name: title, level: 1 });
+      expect.soft(heading).toHaveFocus();
+      expect.soft(heading.nextElementSibling).toHaveTextContent(/Last updated/);
+      expect.soft(heading.nextElementSibling?.nextElementSibling).toHaveTextContent(/interim wording/i);
       expect.soft(document.documentElement.dataset.theme).toBe("light");
       expect(location.pathname + location.hash).toBe(prefix + LEGAL[key]);
     }
