@@ -33,6 +33,22 @@ async function readable(button: Locator, label: string) {
   expect(metrics.fits).toBe(true);
 }
 
+async function copyFeedback(message: Locator, cue: string) {
+  // Read the outcome before the user scrolls or moves to the next control.
+  await expect.soft.poll(() => message.evaluate((el, phrase) => {
+    const text = el.firstChild;
+    const start = text?.textContent?.indexOf(phrase) ?? -1;
+    if (!text || start < 0) return false;
+    const range = document.createRange();
+    range.setStart(text, start);
+    range.setEnd(text, start + phrase.length);
+    const lines = Array.from(range.getClientRects()).filter(line => line.width > 0);
+    return lines.length > 0 && lines.every(line => line.left >= 0 && line.right <= innerWidth &&
+      line.top >= 0 && line.bottom <= innerHeight &&
+      [line.top + 1, line.bottom - 1].every(y => el.contains(document.elementFromPoint(line.left + line.width / 2, y))));
+  }, cue), { message: cue + " clears the sticky navigation", timeout: 800 }).toBe(true);
+}
+
 async function keyboardFocus(button: Locator) {
   await expect(button).toBeFocused();
   await expect.soft(button).toHaveCSS("outline-style", "solid", { timeout: 500 });
@@ -113,9 +129,13 @@ for (const theme of ["light", "dark"]) {
       await expect(main.getByRole("alert")).toHaveText(T.copyFailed);
       await expect(copy).toHaveAccessibleDescription(new RegExp(T.copyFailed));
       await expect(copy).toBeFocused();
+      await copyFeedback(main.getByRole("alert"), T.copyFailed.split(".")[0]);
       await copy.tap();
       await expect(main.getByRole("alert")).toHaveCount(0);
       await expect(main.getByRole("status", { name: T.copy })).toHaveText(T.copied);
+      await copyFeedback(main.getByRole("status", { name: T.copy }), T.copied);
+      await expect(main.getByText(T.noRepeat)).toBeVisible();
+      await expect(reference).toHaveText("0x" + "aB12".repeat(16));
       await expect(confirm).toHaveCount(0);
       await expect(main.getByRole("button", { name: T.again })).toHaveCount(0);
       await expect(page.locator("html")).toHaveAttribute("data-fixture-sends", "1");
