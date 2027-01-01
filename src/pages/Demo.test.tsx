@@ -51,6 +51,37 @@ it("shows an honest refusal and lets the trader correct it", async () => {
   expect(screen.queryByRole("button", { name: "Place practice trade" })).not.toBeInTheDocument();
   expect(sessionStorage.getItem(key)).toBeNull();
 });
+it("takes focus to every rejected preview and lets a correction reach review without spending", async () => {
+  open();
+  await review("Add funds", "20");
+  await click("Use demo wallet");
+  const saved = sessionStorage.getItem(key);
+  await review("Buy", "21");
+  const check = () => {
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(/add funds/i);
+    expect.soft(alert).toHaveFocus();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Place practice trade" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Buy", pressed: true })).toBeVisible();
+    expect(screen.getByRole("textbox", { name: "Amount in USDT" })).toHaveValue("21");
+    expect(sessionStorage.getItem(key)).toBe(saved);
+  };
+  check();
+  await click("Review");
+  check();
+  const amount = screen.getByRole("textbox", { name: "Amount in USDT" });
+  await userEvent.clear(amount);
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  await userEvent.type(amount, "12.34{Enter}");
+  expect(screen.getByRole("heading", { name: "Check the amounts" })).toHaveFocus();
+  expect(screen.getByText("Spend up to 12.34 USDT to get up to 6.17 PDEX.")).toBeVisible();
+  await click("Back");
+  expect(amount).toHaveValue("12.34");
+  expect(amount).toHaveFocus();
+  expect(sessionStorage.getItem(key)).toBe(saved);
+});
+
 it("opens saved history after a lost reply and never enables a second submission", async () => {
   sessionStorage.setItem(key, JSON.stringify([
     { action: "add", coin: "USDT", amount: "20", outcome: "fill" },
