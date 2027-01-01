@@ -56,6 +56,39 @@ describe("test coin outcomes", () => {
     return user;
   }
 
+  it.each([
+    [200, "Sent", "3 USDC"],
+    [400, "Refused", FAUCET.refused],
+    [429, "Limit hit", FAUCET.limit],
+    [503, "Check wallet", FAUCET.unknown],
+  ] as const)("pairs the compact result with one detailed announcement for %s", async (status, cue, detail) => {
+    send.mockResolvedValueOnce(response(status === 200
+      ? { success: true, token: "USDC", amount: "3" } : { success: false }, status));
+    const user = await request(true);
+    const summary = screen.getByText(cue, { exact: true });
+    expect(summary).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByRole(status === 200 ? "status" : "alert")).toHaveTextContent(detail);
+    expect(screen.getByRole("button", { name: FAUCET.request })).toHaveFocus();
+    await user.clear(screen.getByRole("textbox"));
+    expect(summary).not.toBeInTheDocument();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("distinguishes setup failure from a send and drops the cue while requesting again", async () => {
+    let finish!: (reply: Response) => void;
+    send.mockResolvedValueOnce(response({ success: true, address: "other" }))
+      .mockImplementationOnce(() => new Promise<Response>(resolve => { finish = resolve; }));
+    const user = await request();
+    expect(screen.getByText("Setup failed")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByRole("alert")).toHaveTextContent(FAUCET.registration);
+    await user.keyboard("{Enter}");
+    expect(screen.queryByText("Setup failed")).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent(FAUCET.requesting);
+    finish(response({ success: false }, 400));
+    expect(await screen.findByText("Setup failed")).toBeInTheDocument();
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
   it("stops before the coin request when registration was refused", async () => {
     send.mockResolvedValueOnce(response({ success: false, error: "internal detail" }));
     await request();
