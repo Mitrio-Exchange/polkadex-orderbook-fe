@@ -534,11 +534,13 @@ for (const theme of ["light", "dark"]) {
             const x = box.left + box.width / 2;
             return {
               clear: [box.top + 1, box.bottom - 1].every(y => el.contains(document.elementFromPoint(x, y))),
+              ring: box.top >= 4 && box.bottom <= innerHeight - 4,
               outline: parseFloat(getComputedStyle(el).outlineWidth),
             };
           });
           expect.soft(layout.clear, "focused choice clear of navigation at " + size + "%").toBe(true);
           expect.soft(layout.outline).toBeGreaterThanOrEqual(2);
+          expect.soft(layout.ring, "complete outline at " + size + "%").toBe(true);
         };
         await local.focus();
         await page.keyboard.press("Tab");
@@ -562,6 +564,30 @@ for (const theme of ["light", "dark"]) {
           const confirm = panel.getByRole("button", { name, exact: true });
           await expect(confirm).toBeDisabled();
           await expect(confirm).toHaveClass(/bg-failure/);
+          const cancel = panel.getByRole("button", { name: copy.fileCancel, exact: true });
+          for (const action of here ? [cancel, confirm] :
+            [cancel, confirm, panel.getByRole("button", { name: copy.feeRefresh, exact: true })]) {
+            const button = await action.evaluate(el => ({
+              font: parseFloat(getComputedStyle(el).fontSize),
+              fits: el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1 &&
+                document.documentElement.scrollWidth <= innerWidth,
+            }));
+            expect.soft(button.font, "review action at " + size + "%").toBeGreaterThanOrEqual(13 * size / 100);
+            expect.soft(button.fits).toBe(true);
+          }
+          if (!here) await field.focus();
+          await checkFocus(field);
+          const fitsWord = await field.evaluate(el => {
+            const input = el as HTMLInputElement;
+            const style = getComputedStyle(input);
+            const context = document.createElement("canvas").getContext("2d")!;
+            context.font = style.font;
+            return context.measureText(input.placeholder).width <=
+              input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+          });
+          expect.soft(fitsWord, "the full confirmation word fits at " + size + "%").toBe(true);
+          await page.keyboard.press("Tab");
+          await checkFocus(cancel);
           await panel.getByRole("button", { name: copy.fileCancel, exact: true }).press("Enter");
           await expect(panel).toHaveCount(0);
           await checkFocus(opener);
@@ -620,6 +646,12 @@ for (const theme of ["light", "dark"]) {
           await expect(main.getByRole("button", { name: copy.restore, exact: true })).toBeFocused();
           await page.keyboard.press("Shift+Tab");
           await expect(local).toBeFocused();
+          const clear = await local.evaluate(el => {
+            const box = el.getBoundingClientRect();
+            const x = box.left + box.width / 2;
+            return [box.top + 1, box.bottom - 1].every(y => el.contains(document.elementFromPoint(x, y)));
+          });
+          expect.soft(clear, "local removal clear of the recovery notice at " + size + "%").toBe(true);
         }
       }
     });
