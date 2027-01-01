@@ -960,3 +960,36 @@ it("keeps the visible Bridge coin name in sync with the selected option before e
   expect(wallet.outbound).not.toHaveBeenCalled();
   expect(wallet.open).not.toHaveBeenCalled();
 });
+
+it.each([true, false])("keeps a directional choice tied to its source and draft (live %s)", async live => {
+  wallet.live = live;
+  wallet.pauseSelection = true;
+  const user = userEvent.setup();
+  render(<Bridge />);
+  const inbound = screen.getByRole("button", { name: B.toNetwork(home) });
+  const outbound = screen.getByRole("button", { name: B.toNetwork(away) });
+  const change = screen.getByRole("button", { name: B.swap });
+  const amount = screen.getByRole("textbox", { name: B.amount });
+  const coin = screen.getByRole("combobox", { name: B.coin });
+  expect.soft(change).toHaveClass("trade-focus");
+  await user.type(amount, "0.12500001");
+  await user.click(outbound);
+  expect(change).toHaveAccessibleDescription(`From ${home} To ${away}`);
+  expect(outbound).toHaveAttribute("aria-pressed", "true");
+  expect(inbound).toHaveAttribute("aria-pressed", "false");
+  expect(amount).toHaveValue("0.12500001");
+  expect(coin).toHaveValue("weth");
+  if (live) {
+    expect(screen.getByRole("button", { name: /^Send / })).toBeDisabled();
+    expect(amount).toHaveAccessibleDescription(/checking.*balance/i);
+    expect(screen.queryByRole("button", { name: B.max })).toBeNull();
+  }
+  await user.click(inbound);
+  expect(change).toHaveAccessibleDescription(`From ${away} To ${home}`);
+  expect(inbound).toHaveAttribute("aria-pressed", "true");
+  expect(amount).toHaveValue("0.12500001");
+  expect(coin).toHaveValue("weth");
+  expect(wallet.open).not.toHaveBeenCalled();
+  expect(wallet.inbound).not.toHaveBeenCalled();
+  expect(wallet.outbound).not.toHaveBeenCalled();
+});

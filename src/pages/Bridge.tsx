@@ -250,7 +250,7 @@ function BridgeForm({
     !submitting;
 
   return (
-    <Card className="p-[12px] sm:p-5 flex flex-col gap-3 [overflow-wrap:anywhere]">
+    <Card className="bridge-form p-[12px] sm:p-5 flex flex-col gap-3 [overflow-wrap:anywhere]">
       {isDeposit && draft && <TradeNeed draft={draft} />}
       <Segmented
         besidePrimary={!preview}
@@ -260,14 +260,14 @@ function BridgeForm({
           { value: "in", label: B.toNetwork(SUBSTRATE.name) },
           { value: "out", label: B.toNetwork(EVM.name) },
         ]}
-        className="mb-1 [&>button]:min-h-[44px] [&>button]:px-[8px]"
+        className="bridge-directions mb-1 [&>button]:min-h-[44px] [&>button]:px-[8px]"
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-[8px]">
+      <div className="bridge-networks grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-[8px]">
         <ChainBox id={fromId} role={B.from} name={sourceChain.name} />
         <button
           onClick={() => setDir(isDeposit ? "out" : "in")}
-          className="grid place-items-center justify-self-center w-[44px] h-[44px] rounded-lg bg-surface-2 border border-border text-muted hover:text-text transition"
+          className="trade-focus grid place-items-center justify-self-center w-[44px] h-[44px] rounded-lg bg-surface-2 border border-border text-muted hover:text-text transition"
           aria-label={B.swap}
           aria-describedby={`${fromId} ${toId}`}
         >
