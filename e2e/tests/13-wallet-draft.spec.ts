@@ -3303,6 +3303,9 @@ test.describe("Advanced chart status during market notices", () => {
       if (width === 1280) {
         await read([disclosure]);
         await separate(disclosure);
+        const box = (await disclosure.boundingBox())!;
+        expect.soft(box.height).toBeGreaterThanOrEqual(44);
+        expect.soft(plot.height).toBeGreaterThanOrEqual(Math.max(180, 8 * 16 * size / 100));
       }
       await intervals.getByRole("button").last().focus();
       await page.keyboard.press("Tab");
