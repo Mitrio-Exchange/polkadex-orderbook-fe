@@ -124,11 +124,11 @@ for (const theme of ["light", "dark"]) {
         // Reading the reference can leave the focused button just above the bar.
         await copy.evaluate(el => scrollBy(0, el.getBoundingClientRect().bottom - innerHeight * 0.6 + 6));
       }
-      await page.keyboard.press("Enter");
+      await page.keyboard.down("Enter");
       await expect(copy).toHaveAttribute("aria-busy", "true");
       await expect(copy).toHaveAttribute("aria-disabled", "true");
       await readable(copy, T.copy);
-      await page.keyboard.press("Enter");
+      await page.keyboard.down("Enter");
       await expect(main.getByRole("status", { name: T.copy })).toBeEmpty();
       // A delayed reply must not move the page under a held press.
       const button = await copy.boundingBox();
@@ -139,11 +139,14 @@ for (const theme of ["light", "dark"]) {
       await page.evaluate(() => window.dispatchEvent(new Event("deny-copy")));
       await expect(main.getByRole("alert")).toHaveText(T.copyFailed);
       expect(await page.evaluate(() => scrollY)).toBe(held);
+      await copyFeedback(main.getByRole("alert"), T.copyFailed.split(".")[0]);
+      await page.keyboard.down("Enter");
+      await page.keyboard.up("Enter");
       await page.mouse.up();
       await page.keyboard.up("Space");
       // Neither press was a retry. The original denial must stay available.
       await expect(page.locator("html")).toHaveAttribute("data-copies", "1", { timeout: 400 });
-      await expect(copy).toHaveAccessibleDescription(new RegExp(T.copyFailed));
+      await expect(copy).toHaveAccessibleDescription(new RegExp(T.copyFailed), { timeout: 800 });
       await expect(copy).toBeFocused();
       await copyFeedback(main.getByRole("alert"), T.copyFailed.split(".")[0]);
       const more = main.getByRole("alert").locator("svg[aria-hidden=true]");
