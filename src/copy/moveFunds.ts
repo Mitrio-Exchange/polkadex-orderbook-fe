@@ -25,6 +25,7 @@ export const MOVE_FUNDS = {
   ready: TERMS.readyToTrade,
   coin: "Coin",
   amount: "Amount",
+  entered: "Amount entered",
   max: "Max",
   chooseCoin: "Choose a coin to move.",
   haveInWallet: (amount: string) => `You have ${amount} for this move.`,

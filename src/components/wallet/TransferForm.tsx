@@ -83,6 +83,30 @@ function availableBalance(value: string, unit: string) {
   ));
 }
 
+// The field owns the accessible value. Repeat only a clipped entry visually,
+// using the typed digits even when a balance update has changed the limit.
+function EnteredAmount({ id, amount, coin }: { id: string; amount: string; coin: string }) {
+  const [clipped, setClipped] = useState(false);
+  useLayoutEffect(() => {
+    const field = document.getElementById(id);
+    if (!field) return;
+    const measure = () => setClipped(field.scrollWidth > field.clientWidth);
+    measure();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(field);
+    document.fonts?.addEventListener("loadingdone", measure);
+    return () => {
+      observer?.disconnect();
+      document.fonts?.removeEventListener("loadingdone", measure);
+    };
+  }, [id, amount]);
+
+  return clipped ? <div className="mt-1.5 text-sm" aria-hidden="true">
+    <span className="block text-xs font-semibold text-muted">{M.entered}</span>
+    <bdi data-entered-amount dir="ltr" className="block tabular-nums [overflow-wrap:anywhere]">{amount} {coin}</bdi>
+  </div> : null;
+}
+
 export function TransferForm({ draft, mainAddress, ignored, directionFocus, sendToWallet = false, onFundingBusy, onBroadcast, afterApplied }: {
   directionFocus?: { current: string | null };
   draft: FundingDraft | null; mainAddress: string; ignored?: boolean; sendToWallet?: boolean; onFundingBusy?: (busy: boolean) => void; afterApplied?: ReactNode; onBroadcast?: (hash: string) => void;
@@ -556,6 +580,8 @@ export function TransferForm({ draft, mainAddress, ignored, directionFocus, send
             </Button>
           )}
         </div>
+        {row && exact && exactFundingAmount(exact, decimals) &&
+          <EnteredAmount id={amountId} amount={amount} coin={coinLabel(row)} />}
         {row && <span id={amountId + "-balance"} className="block text-xs text-muted mt-1.5">
           {balanceLabel}: {availableBalance(available === null ? UNKNOWN_FIGURE : amountText(available, 38, "down"), row.ticker)}
         </span>}
