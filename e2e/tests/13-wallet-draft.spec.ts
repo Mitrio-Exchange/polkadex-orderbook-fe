@@ -5458,6 +5458,22 @@ for (const [width, height, theme] of [[320, 720, "dark"], [320, 568, "light"], [
     await expect(retry).toBeFocused();
     for (const item of [retry, title]) {
       if (item === title) {
+        if (width === 768) {
+          // A trader can scroll the action clear of the bottom edge before retrying.
+          await retry.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().bottom - innerHeight + 96));
+          await page.evaluate(() => new Promise(requestAnimationFrame));
+          const overlap = await panel.evaluate(el => {
+            const items = el.querySelectorAll("h2, [role=alert], button");
+            return [...document.querySelectorAll('[data-sonner-toast][data-visible="true"]')].some(notice => {
+              const box = notice.getBoundingClientRect();
+              return [...items].some(item => {
+                const r = item.getBoundingClientRect();
+                return r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top;
+              });
+            });
+          });
+          expect.soft(overlap, "the heading, failed read and retry clear the tablet messages").toBe(false);
+        }
         await page.keyboard.press("Enter");
         await expect(title).toBeFocused();
       }
