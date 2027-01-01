@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { HISTORY } from "../../src/copy/history";
 import { TERMINAL } from "../../src/copy/terminal";
 import { TERMS } from "../../src/copy/terms";
+import { WAITING_TRADES } from "../../src/copy/waitingTrades";
 
 test.use({ reducedMotion: "reduce" });
 for (const [width, height, text] of [[320, 568, 100], [320, 568, 200], [640, 360, 100], [900, 720, 100], [1024, 720, 100], [1280, 720, 100]]) {
@@ -189,5 +190,62 @@ test.describe("Advanced history tabs on touch screens", () => {
         }
       }
     });
+  }
+});
+
+test.describe("Waiting trade captions", () => {
+  for (const theme of ["light", "dark"]) {
+    for (const width of [320, 375, 768, 1280]) {
+      test(`keep words whole beside exact values at ${width}px in ${theme}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 720 });
+        await page.goto("/e2e/layout/index.html?connected&advancedWaiting");
+        await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+        const main = page.getByRole("main");
+        await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+        const table = main.getByRole("table", { name: TERMINAL.waitingTrades });
+        const headings = table.getByRole("columnheader");
+        const captions = [TERMINAL.pair, HISTORY.side, HISTORY.tradePrice, WAITING_TRADES.remaining,
+          HISTORY.orderStatus, TERMINAL.action];
+        await expect(headings).toHaveText(captions);
+        await expect(table.getByRole("row")).toHaveCount(2);
+        const row = table.getByRole("row").last();
+        const cells = row.getByRole("cell");
+        await expect(cells).toHaveText(["LONGASSETNAME/LONGQUOTENAME", HISTORY.buy,
+          "9,007,199,254,740,993.000001", "0.000000000001", "OPEN", TERMINAL.cancel]);
+        await page.evaluate(() => document.fonts.ready);
+        for (const size of [100, 200, 400]) {
+          await page.evaluate(n => document.documentElement.style.fontSize = n + "%", size);
+          const layout = await cells.evaluateAll(elements => {
+            const measure = document.createElement("canvas").getContext("2d")!;
+            const split: string[] = [];
+            const clipped: string[] = [];
+            const stacked = elements[1].getBoundingClientRect().top >= elements[0].getBoundingClientRect().bottom;
+            const labels = elements.map(cell => {
+              const label = cell.getAttribute("data-label")!;
+              const box = cell.getBoundingClientRect();
+              if (box.left < 0 || box.right > innerWidth || cell.scrollWidth > cell.clientWidth + 1 ||
+                  cell.scrollHeight > cell.clientHeight + 1) clipped.push(label);
+              if (!stacked) return null;
+              // The captions are generated content. Compare each word in its actual
+              // typeface with the space the grid gave the caption, not the full cell.
+              const style = getComputedStyle(cell, "::before");
+              measure.font = style.fontWeight + " " + style.fontSize + " " + style.fontFamily;
+              const available = parseFloat(style.width);
+              for (const word of label.split(/\s+/)) {
+                if (!(measure.measureText(word).width <= available + 1)) split.push(word);
+              }
+              return style.content;
+            });
+            return { stacked, labels, split, clipped, fits: document.documentElement.scrollWidth <= innerWidth };
+          });
+          if (layout.stacked) expect.soft(layout.labels).toEqual(captions.map(label => JSON.stringify(label)));
+          expect.soft(layout.split, "broken captions at " + size + "%").toEqual([]);
+          expect.soft(layout.clipped, "clipped values at " + size + "%").toEqual([]);
+          expect.soft(layout.fits).toBe(true);
+          await expect(row.getByRole("button", { name: TERMINAL.cancel, exact: true })).toBeEnabled();
+          await expect(page.getByRole("dialog")).toHaveCount(0);
+        }
+      });
+    }
   }
 });
