@@ -3,6 +3,40 @@ import { MOVE_FUNDS as M } from "../../src/copy/moveFunds";
 
 test.use({ hasTouch: true, reducedMotion: "reduce" });
 
+async function checkDirections(main: Locator, selected: string) {
+  const boxes = [];
+  for (const name of [M.toTrading, M.toWallet]) {
+    const action = main.getByRole("button", { name, exact: true, pressed: name === selected });
+    await expect(action).toHaveText(name);
+    const metrics = await action.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      const range = document.createRange();
+      const tree = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const split: string[] = [];
+      while (tree.nextNode()) {
+        for (const match of tree.currentNode.textContent!.matchAll(/\S+/g)) {
+          range.setStart(tree.currentNode, match.index!);
+          range.setEnd(tree.currentNode, match.index! + match[0].length);
+          const rect = range.getBoundingClientRect();
+          if (range.getClientRects().length !== 1 || rect.left < box.left - 1 || rect.right > box.right + 1 ||
+              rect.top < box.top - 1 || rect.bottom > box.bottom + 1) split.push(match[0]);
+        }
+      }
+      return {
+        split, size: parseFloat(getComputedStyle(el).fontSize) / parseFloat(getComputedStyle(document.documentElement).fontSize),
+        target: Math.min(box.height, box.width), fits: box.left >= 0 && box.right <= innerWidth,
+        left: box.left, right: box.right, top: box.top, bottom: box.bottom,
+      };
+    });
+    expect.soft(metrics.size, name + " scales with the form").toBeGreaterThanOrEqual(0.8125);
+    expect.soft(metrics.split, name).toEqual([]);
+    expect(metrics.target).toBeGreaterThanOrEqual(44);
+    expect(metrics.fits).toBe(true);
+    boxes.push(metrics);
+  }
+  expect(boxes[0].right <= boxes[1].left + 1 || boxes[0].bottom <= boxes[1].top + 1).toBe(true);
+}
+
 async function checkSummary(main: Locator, source: string, destination: string) {
   const coin = main.getByRole("combobox", { name: M.coin });
   const summary = main.locator("dl").filter({ has: main.page().getByText(source, { exact: true }) });
@@ -48,7 +82,7 @@ async function checkSummary(main: Locator, source: string, destination: string) 
 }
 
 for (const theme of ["light", "dark"]) {
-  for (const [width, text] of [[320, 100], [320, 200], [320, 400], [375, 200], [1280, 100], [1280, 200]]) {
+  for (const [width, text] of [[320, 100], [320, 200], [320, 400], [375, 200], [1280, 100], [1280, 200], [1280, 400]]) {
     test(`Transfer direction summary in ${theme} at ${width}px and ${text}% text`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       const open = async (mode: string) => {
@@ -69,6 +103,7 @@ for (const theme of ["light", "dark"]) {
       await expect(input).toHaveValue("0.0123");
 
       await open("available");
+      await checkDirections(main, M.toTrading);
       await checkSummary(main, M.inWallet, M.ready);
       await input.fill("0.0123");
       const send = main.getByRole("button", { name: M.toWallet });
@@ -77,6 +112,7 @@ for (const theme of ["light", "dark"]) {
       await expect(send).toBeFocused();
       await expect(send).toHaveAttribute("aria-pressed", "true");
       await checkSummary(main, M.ready, M.inWallet);
+      await checkDirections(main, M.toWallet);
       // Check the newly mounted button after the destination has changed.
       await expect(main.getByRole("button", { name: M.toWallet, pressed: true })).toBeFocused();
       await expect(coin).toHaveValue("native");
@@ -85,6 +121,7 @@ for (const theme of ["light", "dark"]) {
       const add = main.getByRole("button", { name: M.toTrading });
       await add.tap();
       await expect(add).toHaveAttribute("aria-pressed", "true");
+      await checkDirections(main, M.toTrading);
       await checkSummary(main, M.inWallet, M.ready);
       await expect(coin).toHaveValue("native");
       await expect(main.getByRole("button", { name: M.confirm })).toBeDisabled();
