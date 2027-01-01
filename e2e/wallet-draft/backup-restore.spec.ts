@@ -794,3 +794,56 @@ for (const theme of ["light", "dark"]) {
     });
   }
 }
+
+for (const theme of ["light", "dark"]) {
+  for (const width of [320, 375, 768, 1280]) {
+    test(`This device restore actions scale in ${theme} at ${width}px`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const main = await openLinkedKey(page, width, theme);
+      await page.setViewportSize({ width, height: 720 });
+      await page.evaluate(() => document.fonts.ready);
+      const opener = main.getByRole("button", { name: copy.restore, exact: true });
+      const cancel = main.getByRole("button", { name: copy.fileCancel, exact: true });
+      const restore = main.getByRole("button", { name: copy.restoreKey, exact: true });
+      for (const size of [100, 200, 400]) {
+        await page.evaluate(n => document.documentElement.style.setProperty("font-size", n + "%", "important"), size);
+        await opener.press("Enter");
+        await expect(main.getByLabel(copy.restoreFile, { exact: true })).toBeFocused();
+        await expect(main.getByText(copy.filePasswordHint, { exact: true })).toBeVisible();
+        await expect(restore).toBeDisabled();
+        await page.keyboard.press("Tab");
+        await expect(main.getByLabel(copy.restorePassword, { exact: true })).toBeFocused();
+        await page.keyboard.press("Tab");
+        await expect(cancel).toBeFocused();
+        for (const action of [cancel, restore]) {
+          const layout = await action.evaluate(el => {
+            const box = el.getBoundingClientRect();
+            const style = getComputedStyle(el);
+            const x = box.left + box.width / 2;
+            return {
+              font: parseFloat(style.fontSize),
+              target: Math.min(box.width, box.height),
+              outline: parseFloat(style.outlineWidth),
+              clear: [box.top + 1, box.bottom - 1].every(y => el.contains(document.elementFromPoint(x, y))),
+              fits: box.left >= 0 && box.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1 &&
+                el.scrollHeight <= el.clientHeight + 1 && document.documentElement.scrollWidth <= innerWidth,
+            };
+          });
+          expect.soft(layout.font, (await action.innerText()) + " at " + size + "%").toBeGreaterThanOrEqual(13 * size / 100);
+          expect.soft(layout.target).toBeGreaterThanOrEqual(44);
+          expect.soft(layout.fits).toBe(true);
+          if (action === cancel) {
+            expect.soft(layout.outline).toBeGreaterThanOrEqual(2);
+            expect.soft(layout.clear, "Not now clear of navigation at " + size + "%").toBe(true);
+          }
+        }
+        const a = (await cancel.boundingBox())!;
+        const b = (await restore.boundingBox())!;
+        expect.soft(a.x + a.width <= b.x || a.y + a.height <= b.y, "separate restore actions").toBe(true);
+        await page.keyboard.press("Enter");
+        await expect(opener).toBeFocused();
+        await expect(restore).toHaveCount(0);
+      }
+    });
+  }
+}
