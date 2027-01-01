@@ -389,6 +389,14 @@ body {
   }
 }
 
+/* At tablet widths the header can occupy three rows at enlarged text. */
+@media (min-width: 768px) {
+  #faucet-primary-action {
+    scroll-margin-top: min(55dvh, 5rem + 5px);
+    padding-block: min(0.875rem, 16px);
+  }
+}
+
 /* Leave room for the request outcome above the phone navigation. */
 @container (max-width: 8rem) {
   #faucet-primary-action {
