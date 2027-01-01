@@ -245,9 +245,9 @@ for (const theme of ["light", "dark"]) {
 test.describe("Demo rejected preview", () => {
   test.use({ hasTouch: true, reducedMotion: "reduce" });
   for (const theme of ["light", "dark"]) {
-    for (const width of [320, 375, 768, 1280]) {
-      test(`guidance and retry in ${theme} at ${width}px`, async ({ page }) => {
-        await page.setViewportSize({ width, height: width < 768 ? 568 : 800 });
+    for (const [width, height] of [[320, 568], [375, 568], [375, 400], [568, 375], [768, 800], [1280, 800]]) {
+      test(`guidance and retry in ${theme} at ${width}px by ${height}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
         await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
         await page.route("https://**/*", route => route.abort());
         await page.routeWebSocket("wss://**/*", socket => socket.close());
