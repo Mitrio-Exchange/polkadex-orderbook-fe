@@ -1086,6 +1086,17 @@ function OrdersPanel({ market }: { market: any }) {
   // Bulk cancel uses the venue's account index. Individual eligibility does not determine its scope.
   const count = (state === "ready" || state === "empty") && rows.every(row => !!row.status)
     ? rows.filter(row => row.status === "OPEN").length : null;
+  const requested = useRef(false);
+  const [announcement, setAnnouncement] = useState("");
+  useLayoutEffect(() => {
+    // Only announce the first successful result of an explicit retry.
+    // A subscription update, account change or different tab ends it.
+    const completed = requested.current && tab === "open";
+    if (state !== "loading" || tab !== "open") requested.current = false;
+    if (completed && state === "empty") setAnnouncement(HISTORY.noWaiting);
+    else if (completed && state === "ready" && count === rows.length) setAnnouncement(TERMINAL.waiting(count));
+    else setAnnouncement("");
+  }, [tab, state, count, rows.length]);
   const cancellable = rows.map(o => ({ orderId: o.orderId, market: marketId(o.market), status: o.status }));
   return (
     <Card className="flex flex-col min-h-[160px]">
@@ -1103,6 +1114,7 @@ function OrdersPanel({ market }: { market: any }) {
             ]}
           />
         </div>
+        <span aria-live="polite" aria-atomic="true" className="sr-only">{announcement}</span>
         {tab === "open" && <>
           <CancelAllOrdersButton orders={cancellable} market={market.id} marketLabel={market.name} />
           <AllMarketsCancel count={count} />
@@ -1140,7 +1152,11 @@ function OrdersPanel({ market }: { market: any }) {
                         if (focusedRetry.current === target && document.activeElement !== target) focusedRetry.current = null;
                       });
                     }}
-                    onClick={() => { if (state === "failed") void refetch({ cancelRefetch: false }); }}
+                    onClick={() => {
+                      if (state !== "failed") return;
+                      requested.current = true;
+                      void refetch({ cancelRefetch: false });
+                    }}
                   >
                     {SHELL.tryAgain}
                   </button>
