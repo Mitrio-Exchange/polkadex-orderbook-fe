@@ -3846,6 +3846,30 @@ test.describe("Connect wallet before focus during market notices", () => {
         if (stacked) await expect(messages.last()).toHaveAttribute("data-expanded", "true");
         await checkWalletBeforeFocus(page);
         await expect(warning).toBeInViewport();
+        const opening = await warning.evaluate((el, label) => {
+          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          const bounds = el.getBoundingClientRect();
+          let readable = false;
+          while (walker.nextNode()) {
+            const node = walker.currentNode;
+            const start = node.textContent!.indexOf(label);
+            if (start < 0) continue;
+            const range = document.createRange();
+            range.setStart(node, start);
+            range.setEnd(node, start + label.length);
+            readable = Array.from(range.getClientRects()).every(r =>
+              r.left >= bounds.left && r.right <= bounds.right && r.top >= bounds.top && r.bottom <= bounds.bottom &&
+              el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)));
+            break;
+          }
+          const cue = getComputedStyle(el, "::before");
+          return {
+            readable, overflow: el.scrollHeight > el.clientHeight,
+            cue: cue.content !== "none" && cue.display !== "none" && cue.visibility === "visible",
+          };
+        }, SHELL.connectionLabels.unavailable);
+        expect.soft(opening.readable, "show the complete connection problem before focus").toBe(true);
+        expect.soft(opening.cue, "indicate more warning text only when it scrolls").toBe(opening.overflow);
         expect.soft(await connect.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(13 * size / 100);
         for (const target of [connect, header.getByRole("button", { name: SHELL.openMenu }), ...await messages.locator("[data-close-button]").all()]) {
           const clear = await target.evaluate(el => {
