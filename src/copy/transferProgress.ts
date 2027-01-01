@@ -3,7 +3,6 @@ import { SEND_TO_WALLET } from "./sendToWallet";
 import { TERMS } from "./terms";
 
 const copyDenied = "Not copied.";
-const copyHelp = "Select the reference above to copy it.";
 
 export const TRANSFER_PROGRESS = {
   preparing: "Getting ready to move your coins...",
@@ -47,7 +46,6 @@ export const TRANSFER_PROGRESS = {
   copy: "Copy transfer reference",
   copied: "Reference copied",
   copyDenied,
-  copyHelp,
-  copyFailed: `${copyDenied} ${copyHelp}`,
+  copyFailed: `${copyDenied} Select the text above to copy it.`,
   summary: (amount: string, coin: string) => `${amount} ${coin}`,
 } as const;

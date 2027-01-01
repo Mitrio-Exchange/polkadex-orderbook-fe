@@ -116,7 +116,7 @@ function ReferenceCopy({ hash }: { hash: string }) {
     <p role="status" aria-label={T.copy} className="empty:sr-only">{state === "copied" ? T.copied : null}</p>
     {state === "failed" && <p id={`${id}-error`} role="alert">
       {T.copyDenied} <RiArrowDownLine aria-hidden="true" className="inline-block size-[1em] align-middle" />
-      <span className="block">{T.copyHelp}</span>
+      <span className="block">{T.copyFailed.slice(T.copyDenied.length).trim()}</span>
     </p>}
   </div>;
 }
