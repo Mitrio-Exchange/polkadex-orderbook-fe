@@ -879,6 +879,17 @@ button.device-status-action:disabled {
   }
 }
 
+/* Leave a line of feedback above the action as focus moves past the
+   sticky phone navigation or a wrapped desktop header. */
+.waiting-retry {
+  scroll-margin-block: calc(1.25rem + 12px) calc(40dvh + 5px);
+}
+@media (min-width: 768px) {
+  .waiting-retry {
+    scroll-margin-block: min(70dvh, calc(7.25rem + 12px)) 5px;
+  }
+}
+
 .waiting-table {
   container-type: inline-size;
 }

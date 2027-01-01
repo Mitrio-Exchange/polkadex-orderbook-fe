@@ -135,13 +135,23 @@ export const useOrderReadiness = () => ({
   halted: new URLSearchParams(location.search).has("tradeHalted"),
   checking: false, canSubmit: () => false, refresh: async () => {},
 });
-export const useOpenOrders = () => ({
-  openOrders: new URLSearchParams(location.search).has("advancedWaiting") ? [{
+export const useOpenOrders = () => {
+  const [state, setState] = useState(marketParams.has("recoverWaiting") ? "failed" : "ready");
+  // Keep a cached order during a failed read to catch unsafe cancellation controls.
+  const openOrders = marketParams.has("advancedWaiting") && state !== "empty" ? [{
     orderId: "61", market: { ...market, name: "LONGASSETNAME/LONGQUOTENAME" },
     side: marketParams.get("advancedWaiting") === "ask" ? "Ask" : "Bid",
     status: "OPEN", priceText: "9007199254740993.000001", remainingQuantity: "0.000000000001",
-  }] : [],
-});
+  }] : [];
+  return {
+    openOrders, isLoading: state === "loading", isError: state === "failed",
+    refetch: async () => {
+      setState("loading");
+      const response = await fetch("/layout-waiting");
+      setState(!response.ok ? "failed" : (await response.json()).empty ? "empty" : "ready");
+    },
+  };
+};
 
 const refused = () => { throw new Error("Layout fixtures cannot submit transactions"); };
 export const useCreateOrder = () => ({

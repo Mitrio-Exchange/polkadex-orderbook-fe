@@ -64,6 +64,8 @@ const data = vi.hoisted(() => ({
   tickersRead: 2,
   trades: [] as unknown[],
   tradesPaused: false, tradesLoading: false, tradesFailed: false, tradesFetching: false, refreshTrades: vi.fn(),
+  ordersPaused: false, mainAddress: "5Main",
+  retryOrders: vi.fn(), cancelOne: vi.fn(), connect: vi.fn(),
   ordersLoading: false, orders: [] as unknown[],
 }));
 const reset = () => {
@@ -71,6 +73,11 @@ const reset = () => {
   data.markets = [MARKET, OTHER];
   data.deepSnapshot = undefined;
   data.deepEmpty = data.deepRefreshing = false;
+  data.ordersPaused = false;
+  data.mainAddress = "5Main";
+  data.retryOrders.mockReset().mockResolvedValue({});
+  data.cancelOne.mockClear();
+  data.connect.mockClear();
   data.ordersLoading = false;
   data.deepError = data.deepLoading = data.readFailed = false;
   data.retryDepth.mockReset().mockResolvedValue({});
@@ -94,7 +101,7 @@ vi.mock("@orderbook/core/hooks", () => ({
     list: data.trades, isPaused: data.tradesPaused, loading: data.tradesLoading, isError: data.tradesFailed,
     isFetching: data.tradesFetching, refetch: data.refreshTrades,
   }),
-  useOpenOrders: () => ({ openOrders: data.orders, isLoading: data.ordersLoading, isError: data.readFailed }),
+  useOpenOrders: () => ({ openOrders: data.orders, isLoading: data.ordersLoading, isError: data.readFailed, isPaused: data.ordersPaused, refetch: data.retryOrders }),
   useCreateOrder: () => ({ mutateAsync: data.place, isPending: data.placing }),
   useSimpleOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useSimpleBook: () => {
@@ -108,7 +115,7 @@ vi.mock("@orderbook/core/hooks", () => ({
   useFunds: () => ({ assetsState: "ready", walletBalanceState: "ready", tradingBalanceState: "ready",
     balances: [{ asset: { id: "local:7", ticker: "VQ", name: "Venue quote", decimal: 6 },
       freeText: "4.5", reservedText: "0.125", onChainBalance: "9" }] }),
-  useCancelOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useCancelOrder: () => ({ mutateAsync: data.cancelOne, isPending: false }),
   useCancelAllOrders: () => ({ mutateAsync: data.bulk, isPending: false }),
 }));
 vi.mock("@/components/trading/PriceChart", () => ({ PriceChart: () => null }));
@@ -116,13 +123,13 @@ vi.mock("@/features/simpleTrade/RecentPrices", () => ({ RecentPrices: () => null
 vi.mock("@/features/simpleTrade/WaitingTrades", () => ({ WaitingTrades: () => null }));
 vi.mock("@aksumite/react-providers", () => ({ useUserAccounts: () => ({ wallet: { getPair: () => undefined } }) }));
 vi.mock("@orderbook/core/providers/user/profile", () => ({
-  useProfile: () => ({ onUserFavoriteMarketPush: data.toggle, selectedAddresses: { mainAddress: "5Main", tradeAddress: "5Trade" } }),
+  useProfile: () => ({ onUserFavoriteMarketPush: data.toggle, selectedAddresses: { mainAddress: data.mainAddress, tradeAddress: "5Trade" } }),
 }));
 vi.mock("@orderbook/core/providers/user/connectWalletProvider", () => ({
   useConnectWalletProvider: () => ({ localTradingAccounts: [], selectedWallet: undefined }),
 }));
 vi.mock("@orderbook/core/providers/public/settings", () => ({
-  useSettingsProvider: () => ({ onToogleConnectExtension: vi.fn() }),
+  useSettingsProvider: () => ({ onToogleConnectExtension: data.connect }),
 }));
 
 function Where() {
@@ -1029,6 +1036,150 @@ it("keeps exact waiting prices and partial fills beyond the market's display pre
     [UNKNOWN_FIGURE, UNKNOWN_FIGURE],
     [UNKNOWN_FIGURE, "0.00"],
   ]);
+});
+
+it.each(["empty", "populated"])("retries a failed waiting read in place until %s recovery", async outcome => {
+  data.readFailed = true;
+  const user = userEvent.setup();
+  const page = () => <MemoryRouter initialEntries={["/trading/UnitVQ"]}>
+    <Routes><Route path="/trading/:id" element={<><Trade /><Where /></>} /></Routes>
+  </MemoryRouter>;
+  const view = render(page());
+  await user.click(screen.getByRole("button", { name: TERMS.advanced }));
+  const price = screen.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+  const amount = screen.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+  await user.type(price, "2.50");
+  await user.type(amount, "3.10");
+  const waiting = screen.getByRole("button", { name: TERMINAL.waitingTrades });
+  const table = screen.getByRole("table", { name: TERMINAL.waitingTrades });
+  const list = within(table.parentElement!);
+  const checkDraft = () => {
+    expect(screen.getByTestId("where")).toHaveTextContent("/trading/UnitVQ");
+    expect(waiting).toHaveAttribute("aria-pressed", "true");
+    expect(price).toHaveValue("2.50");
+    expect(amount).toHaveValue("3.10");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    for (const action of [data.place, data.cancelOne, data.bulk, data.connect]) expect(action).not.toHaveBeenCalled();
+  };
+  const uncertain = () => {
+    checkDraft();
+    expect(list.queryByText(HISTORY.noWaiting)).toBeNull();
+    expect(list.queryByRole("button", { name: TERMINAL.cancel })).toBeNull();
+    expect(screen.queryByRole("button", { name: TERMINAL.bulk(1) })).toBeNull();
+    expect(screen.queryByRole("button", { name: TERMINAL.marketCancel("Unit/VQ") })).toBeNull();
+  };
+  for (const attempt of [1, 2]) {
+    uncertain();
+    expect(list.getByRole("alert")).toHaveTextContent(LIST_STATE.failed);
+    const retry = list.getByRole("button", { name: SHELL.tryAgain });
+    if (attempt === 1) retry.focus();
+    expect(retry).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(data.retryOrders).toHaveBeenCalledTimes(attempt);
+    expect(data.retryOrders).toHaveBeenLastCalledWith({ cancelRefetch: false });
+    data.ordersLoading = true;
+    view.rerender(page());
+    uncertain();
+    expect(list.getByRole("status", { name: SHELL.loading })).toBeVisible();
+    expect(retry).toHaveFocus();
+    expect(retry).toHaveAttribute("aria-disabled", "true");
+    await user.keyboard("{Enter} ");
+    await user.click(retry);
+    expect(data.retryOrders).toHaveBeenCalledTimes(attempt);
+    data.ordersLoading = false;
+    if (attempt === 2) {
+      data.readFailed = false;
+      if (outcome === "empty") data.orders = [];
+    }
+    view.rerender(page());
+  }
+  checkDraft();
+  expect(list.queryByRole("alert")).toBeNull();
+  expect(list.queryByRole("button", { name: SHELL.tryAgain })).toBeNull();
+  expect(waiting).toHaveFocus();
+  if (outcome === "empty") {
+    expect(list.getByText(HISTORY.noWaiting)).toBeVisible();
+    expect(list.queryByRole("button", { name: TERMINAL.cancel })).toBeNull();
+  } else {
+    expect(list.getByRole("button", { name: TERMINAL.cancel })).toBeEnabled();
+    expect(list.queryByText(HISTORY.noWaiting)).toBeNull();
+  }
+  const announcement = screen.getByText(outcome === "empty" ? HISTORY.noWaiting : TERMINAL.waiting(1),
+    { selector: '[aria-live="polite"]' });
+  expect(announcement).toHaveAttribute("aria-atomic", "true");
+  // Live updates after recovery must not repeat the announcement or retain an old count.
+  data.orders = [ORDER, { ...ORDER, orderId: "62" }];
+  view.rerender(page());
+  expect(announcement).toBeEmptyDOMElement();
+  expect(list.getAllByRole("button", { name: TERMINAL.cancel })).toHaveLength(2);
+});
+
+it("leaves a different list and its focus alone when a waiting retry finishes", async () => {
+  data.readFailed = true;
+  const page = () => <MemoryRouter initialEntries={["/trading/UnitVQ"]}>
+    <Routes><Route path="/trading/:id" element={<Trade />} /></Routes>
+  </MemoryRouter>;
+  const view = render(page());
+  await userEvent.click(screen.getByRole("button", { name: TERMS.advanced }));
+  await userEvent.click(screen.getByRole("button", { name: SHELL.tryAgain }));
+  data.ordersLoading = true;
+  view.rerender(page());
+  const history = screen.getByRole("button", { name: HISTORY.orderList });
+  await userEvent.click(history);
+  data.readFailed = false;
+  data.ordersLoading = false;
+  view.rerender(page());
+  expect(history).toHaveFocus();
+  expect(history).toHaveAttribute("aria-pressed", "true");
+  await userEvent.click(screen.getByRole("button", { name: TERMINAL.waitingTrades }));
+  expect(screen.queryByText(TERMINAL.waiting(1), { selector: '[aria-live="polite"]' })).toBeNull();
+  expect(screen.getByRole("button", { name: TERMINAL.cancel })).toBeEnabled();
+  expect(data.retryOrders).toHaveBeenCalledTimes(1);
+});
+
+it("blocks uncertain waiting actions while paused and respects focus moved to the draft", async () => {
+  data.readFailed = true;
+  const page = () => <MemoryRouter initialEntries={["/trading/UnitVQ"]}>
+    <Routes><Route path="/trading/:id" element={<Trade />} /></Routes>
+  </MemoryRouter>;
+  const view = render(page());
+  await userEvent.click(screen.getByRole("button", { name: TERMS.advanced }));
+  const panel = within(screen.getByRole("table", { name: TERMINAL.waitingTrades }).parentElement!);
+  const retry = panel.getByRole("button", { name: SHELL.tryAgain });
+  expect(retry).toHaveAccessibleDescription(LIST_STATE.failed);
+  await userEvent.click(retry);
+  data.readFailed = false;
+  data.ordersPaused = true;
+  view.rerender(page());
+  expect(panel.getByRole("status")).toHaveTextContent(TERMINAL.tradesPaused);
+  expect(retry).toHaveAccessibleDescription(TERMINAL.tradesPaused);
+  expect(retry).toHaveFocus();
+  expect(retry).toHaveAttribute("aria-disabled", "true");
+  expect(panel.queryByRole("button", { name: TERMINAL.cancel })).toBeNull();
+  expect(screen.queryByRole("button", { name: TERMINAL.bulk(1) })).toBeNull();
+  expect(screen.queryByRole("button", { name: TERMINAL.marketCancel("Unit/VQ") })).toBeNull();
+  await userEvent.click(retry);
+  expect(data.retryOrders).toHaveBeenCalledTimes(1);
+  const price = screen.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+  await userEvent.type(price, "2.050");
+  data.ordersPaused = false;
+  view.rerender(page());
+  expect(price).toHaveFocus();
+  expect(price).toHaveValue("2.050");
+  expect(panel.getByRole("button", { name: TERMINAL.cancel })).toBeEnabled();
+  expect(data.place).not.toHaveBeenCalled();
+  expect(data.cancelOne).not.toHaveBeenCalled();
+});
+
+it("does not expose a read retry or cached orders to a disconnected trader", async () => {
+  data.mainAddress = "";
+  data.readFailed = true;
+  await renderPro();
+  const list = within(screen.getByRole("table", { name: TERMINAL.waitingTrades }).parentElement!);
+  expect(list.getByText(LIST_STATE.disconnected)).toBeVisible();
+  expect(list.queryByRole("button", { name: SHELL.tryAgain })).toBeNull();
+  expect(list.queryByRole("button", { name: TERMINAL.cancel })).toBeNull();
+  expect(data.retryOrders).not.toHaveBeenCalled();
 });
 
 it("keeps the four history choices and the unsent draft through waiting list changes", async () => {
