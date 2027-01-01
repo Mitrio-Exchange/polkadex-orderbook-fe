@@ -496,11 +496,11 @@ for (const theme of ["light", "dark"]) {
 test.describe("Test coins request outcome with navigation", () => {
   test.use({ hasTouch: true });
   for (const theme of ["dark", "light"]) {
-    for (const [width, text] of [[320, 100], [320, 200], [320, 400], [1280, 100], [1280, 200], [1280, 400]]) {
+    for (const [width, text] of [[320, 100], [320, 200], [320, 400], [768, 400], [1280, 100], [1280, 200], [1280, 400]]) {
       test(`touch in ${theme} at ${width}px and ${text}% text`, async ({ page }) => {
         await page.setViewportSize({ width, height: 720 });
         let requests = 0;
-        const replies = [400, 503, 200, 400];
+        const replies = [400, 503, 200, 400, 400, 503, 200, 400];
         await page.route("**/faucet-api/**", route => {
           const status = replies[requests++];
           return route.fulfill({ status, json: status === 200
@@ -522,10 +522,16 @@ test.describe("Test coins request outcome with navigation", () => {
         const action = main.getByRole("button", { name: FAUCET.request });
         await network.selectOption("sepolia");
         await coin.selectOption("USDC");
-        for (const [index, [detail, short]] of [
+        const cases = [
           [FAUCET.refused, "Refused"], [FAUCET.unknown, "Check wallet"],
           [FAUCET.sent("Sepolia"), "Sent"], [FAUCET.registration, "Setup failed"],
-        ].entries()) {
+        ];
+        for (const [step, [detail, short]] of [...cases, ...cases].entries()) {
+          const index = step % cases.length;
+          if (step === cases.length) {
+            await network.selectOption("sepolia");
+            await coin.selectOption("USDC");
+          }
           if (index === 3) {
             await network.selectOption("polkadex");
             await coin.selectOption("USDC");
@@ -534,7 +540,8 @@ test.describe("Test coins request outcome with navigation", () => {
           await address.fill("0x" + String(index + 1).repeat(index === 3 ? 64 : 40));
           await address.press("Tab");
           await expect(action).toBeFocused();
-          await action.tap();
+          if (step < cases.length) await action.tap();
+          else await page.keyboard.press("Enter");
           const outcome = main.getByRole(index === 2 ? "status" : "alert");
           await expect(outcome).toContainText(detail);
           const compact = width === 320 && text === 400;
@@ -547,9 +554,13 @@ test.describe("Test coins request outcome with navigation", () => {
           }
           expect.soft(await action.evaluate(el => {
             const b = el.getBoundingClientRect();
-            return [b.top + 1, b.bottom - 1].every(y => el.contains(document.elementFromPoint(b.x + b.width / 2, y)));
+            const x = b.x + b.width / 2;
+            return [b.top + 1, b.bottom - 1].every(y => el.contains(document.elementFromPoint(x, y))) &&
+              [b.top - 4, b.bottom + 4].every(y => y >= 0 && y < innerHeight &&
+                !document.elementFromPoint(x, y)?.closest("nav, header"));
           }), "request action stays visible").toBe(true);
-          expect(requests).toBe(index + 1);
+          await expect(action).toBeFocused();
+          expect(requests).toBe(step + 1);
           expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
         }
       });
