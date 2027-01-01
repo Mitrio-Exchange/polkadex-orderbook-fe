@@ -5429,9 +5429,9 @@ for (const [width, height, theme] of [[320, 640, "light"], [1280, 720, "dark"]] 
   });
 }
 
-for (const [width, theme] of [[320, "dark"], [1280, "light"]] as const) {
-  test(`Recent trades wording and retry during stacked notices at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 720 });
+for (const [width, height, theme] of [[320, 720, "dark"], [320, 568, "light"], [768, 720, "dark"], [1280, 720, "light"]] as const) {
+  test(`Recent trades wording and retry during stacked notices at ${width} by ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.route("https://**/*", route => route.abort());
     await page.routeWebSocket("wss://**/*", socket => socket.close());
