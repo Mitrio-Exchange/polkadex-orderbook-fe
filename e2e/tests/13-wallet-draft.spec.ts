@@ -3306,6 +3306,8 @@ test.describe("Advanced chart status during market notices", () => {
       }
       await intervals.getByRole("button").last().focus();
       await page.keyboard.press("Tab");
+      await expect(chart.getByRole("link")).toBeFocused();
+      await page.keyboard.press("Tab");
       await expect(disclosure).toBeFocused();
       await read([disclosure]);
       if (theme === "dark") await page.keyboard.press("Enter");
