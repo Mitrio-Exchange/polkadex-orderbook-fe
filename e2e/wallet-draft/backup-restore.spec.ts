@@ -491,3 +491,42 @@ for (const theme of ["light", "dark"]) {
     });
   }
 }
+
+for (const theme of ["light", "dark"]) {
+  for (const width of [320, 375, 768, 1280]) {
+    test(`This device removal choices scale in ${theme} at ${width}px`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const main = await openLinkedKey(page, width, theme);
+      const local = main.getByRole("button", { name: device.removeHere, exact: true });
+      const exchange = main.getByRole("button", { name: device.removeExchange, exact: true });
+      await expect(local).toBeEnabled();
+      await expect(exchange).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      for (const size of [100, 200, 400]) {
+        await page.evaluate(n => document.documentElement.style.setProperty("font-size", n + "%", "important"), size);
+        for (const [control, name] of [[local, device.removeHere], [exchange, device.removeExchange]] as const) {
+          await expect(control).toHaveAttribute("aria-expanded", "false");
+          await expect(control).toHaveText(name);
+          const view = await control.evaluate(el => {
+            const box = el.getBoundingClientRect();
+            const icon = el.querySelector("svg")?.getBoundingClientRect();
+            return {
+              size: parseFloat(getComputedStyle(el).fontSize),
+              target: Math.min(box.width, box.height),
+              icon: icon && Math.min(icon.width, icon.height),
+              fits: box.left >= 0 && box.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1 &&
+                el.scrollHeight <= el.clientHeight + 1 && document.documentElement.scrollWidth <= innerWidth,
+            };
+          });
+          expect.soft(view.size, name + " at " + size + "%").toBeGreaterThanOrEqual(13 * size / 100);
+          expect.soft(view.target).toBeGreaterThanOrEqual(44);
+          expect.soft(view.fits, name + " fits at " + size + "%").toBe(true);
+          if (control === local) expect.soft(view.icon).toBeGreaterThanOrEqual(14);
+        }
+        const a = (await local.boundingBox())!;
+        const b = (await exchange.boundingBox())!;
+        expect.soft(a.x + a.width <= b.x || a.y + a.height <= b.y, "separate removal scopes").toBe(true);
+      }
+    });
+  }
+}
