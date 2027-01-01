@@ -82,7 +82,28 @@ export function TradingAccounts() {
 }
 
 function AccountList({ mainAddress }: { mainAddress: string }) {
-  const access = useDeviceAccess(mainAddress);
+  const access = useDeviceAccess(mainAddress, { errorShownInline: true });
+  const statusId = useId();
+  const actionId = useId();
+  const returnFocus = useRef<string | null>(null);
+  const [manualRead, setManualRead] = useState<{ main: string; at: number }>();
+  const announce = manualRead?.main === mainAddress && manualRead.at === access.dataUpdatedAt;
+  const check = async () => {
+    if (document.activeElement?.id === actionId) returnFocus.current = mainAddress;
+    const result = await access.refetch();
+    if (result.isSuccess) setManualRead({ main: mainAddress, at: result.dataUpdatedAt });
+  };
+  // Disabling the button drops keyboard focus. Follow only a requested check,
+  // never a background poll, a different wallet or a reader who has moved on.
+  useEffect(() => {
+    if (returnFocus.current !== mainAddress) returnFocus.current = null;
+    if (!returnFocus.current) return;
+    const button = document.getElementById(actionId);
+    if (!access.isFetching) returnFocus.current = null;
+    if (!button || (document.activeElement !== document.body && document.activeElement !== button)) return;
+    if (!access.isFetching) button.focus({ preventScroll: true });
+    button.scrollIntoView?.({ block: "nearest", behavior: "instant" });
+  }, [mainAddress, access.isFetching, access.dataUpdatedAt, access.errorUpdatedAt, actionId]);
   const recovery = useDeviceRemovalRecovery(mainAddress);
   const chainBlocked = recovery.loading || recovery.failed || !!recovery.attempt || recovery.busy;
   const removalStatus = <><DeviceRemovalStatus recovery={recovery} />
@@ -90,9 +111,12 @@ function AccountList({ mainAddress }: { mainAddress: string }) {
   // A failed refresh must not leave cached permissions looking current.
   if (access.isError) return <div className="flex flex-col gap-3">
     {removalStatus}
-    <Card className="p-4 flex flex-col gap-3">
-      <p role="alert">{T.failed}</p>
-      <Button onClick={() => access.refetch()} disabled={access.isFetching}>{T.retry}</Button>
+    <Card className="px-[8px] py-[16px] sm:px-[16px] flex flex-col gap-3">
+      <p id={statusId} role="alert">{T.failed}</p>
+      <Button className="device-status-action trade-focus min-h-[44px]" aria-describedby={statusId}
+        id={actionId} onClick={check} disabled={access.isFetching}>
+        {access.isFetching ? T.checking : T.retry}
+      </Button>
     </Card>
     <LoadedAccounts key={mainAddress} snapshot={null} chainBlocked={chainBlocked} />
   </div>;
@@ -104,9 +128,10 @@ function AccountList({ mainAddress }: { mainAddress: string }) {
   return <div className="flex flex-col gap-3">
     {removalStatus}
     <div className="text-xs text-muted flex flex-col gap-2">
-      <p>{T.checked(deviceAmountText(access.data.block, 0))}</p>
+      <p id={statusId} role={announce ? "status" : undefined}>{T.checked(deviceAmountText(access.data.block, 0))}</p>
       <p>{T.source}</p><p>{T.lag}</p>
-      <Button variant="secondary" size="sm" className="self-start" onClick={() => access.refetch()} disabled={access.isFetching}>
+      <Button variant="secondary" size="sm" className="device-status-action trade-focus self-start min-h-[44px]"
+        aria-describedby={statusId} id={actionId} onClick={check} disabled={access.isFetching}>
         {access.isFetching ? T.checking : T.refresh}
       </Button>
     </div>

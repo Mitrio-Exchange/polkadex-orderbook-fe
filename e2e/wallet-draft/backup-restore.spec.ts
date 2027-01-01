@@ -171,7 +171,7 @@ for (const theme of ["light", "dark"]) {
   }
 }
 
-async function openLinkedKey(page: Page, width: number, theme: string) {
+async function openLinkedKey(page: Page, width: number, theme: string, fixture = "ready") {
   await page.setViewportSize({ width, height: 800 });
   await page.addInitScript(({ key, theme }) => {
     localStorage.setItem("nova-theme", theme);
@@ -182,7 +182,7 @@ async function openLinkedKey(page: Page, width: number, theme: string) {
   }, { key: savedAccountKey, theme });
   await page.routeWebSocket(/^wss?:/, () => {});
   await page.route("https://**/*", route => route.abort());
-  await page.goto("/wallet/accounts?deviceFixture=ready");
+  await page.goto(`/wallet/accounts?deviceFixture=${fixture}`);
   const main = page.getByRole("main");
   await expect(main.getByText(device.noCaps)).toBeVisible();
   return main;
@@ -654,6 +654,143 @@ for (const theme of ["light", "dark"]) {
           expect.soft(clear, "local removal clear of the recovery notice at " + size + "%").toBe(true);
         }
       }
+    });
+  }
+}
+
+for (const theme of ["light", "dark"]) {
+  for (const width of [320, 375, 768, 1280]) {
+    test(`This device status refresh scales in ${theme} at ${width}px`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const main = await openLinkedKey(page, width, theme);
+      const refresh = main.getByRole("button", { name: device.refresh, exact: true });
+      await expect(refresh).toBeEnabled();
+      await expect(main.getByText(device.source)).toBeVisible();
+      const delay = main.getByText(device.lag);
+      await expect(delay).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      for (const size of [100, 200, 400]) {
+        await page.evaluate(n => document.documentElement.style.setProperty("font-size", n + "%", "important"), size);
+        await refresh.focus();
+        await page.keyboard.press("Tab");
+        await page.keyboard.press("Shift+Tab");
+        await expect(refresh).toBeFocused();
+        const control = await refresh.evaluate(el => {
+          const style = getComputedStyle(el);
+          const box = el.getBoundingClientRect();
+          const x = box.left + box.width / 2;
+          return {
+            font: parseFloat(style.fontSize),
+            target: Math.min(box.width, box.height),
+            outline: parseFloat(style.outlineWidth),
+            top: box.top,
+            clear: [box.top + 1, box.bottom - 1].every(y => el.contains(document.elementFromPoint(x, y))),
+            fits: box.left >= 0 && box.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1 &&
+              el.scrollHeight <= el.clientHeight + 1 && document.documentElement.scrollWidth <= innerWidth,
+          };
+        });
+        const gap = control.top - await delay.evaluate(el => el.getBoundingClientRect().bottom);
+        expect.soft(gap).toBeGreaterThanOrEqual(0);
+        expect.soft(gap).toBeLessThanOrEqual(8 * size / 100);
+        expect.soft(control.font, "Check for changes at " + size + "%").toBeGreaterThanOrEqual(13 * size / 100);
+        expect.soft(control.target).toBeGreaterThanOrEqual(44);
+        expect.soft(control.fits).toBe(true);
+        expect.soft(control.clear, "refresh clear of navigation at " + size + "%").toBe(true);
+        expect.soft(control.outline).toBeGreaterThanOrEqual(2);
+      }
+    });
+  }
+}
+
+for (const theme of ["light", "dark"]) {
+  for (const width of [320, 375, 768, 1280]) {
+    test(`This device permission refresh and retry in ${theme} at ${width}px`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      let reads = 0;
+      let release!: () => void;
+      let gate = Promise.resolve();
+      await page.route("**/fixture-device-access", async route => {
+        const block = 1000 + reads++;
+        await gate;
+        if (block % 3 === 0) await route.fulfill({ status: 503 });
+        else await route.fulfill({ json: { block: String(block) } });
+      });
+      const main = await openLinkedKey(page, width, theme, "refresh");
+      const refresh = main.getByRole("button", { name: device.refresh, exact: true });
+      const retry = main.getByRole("button", { name: device.retry, exact: true });
+      const checking = main.getByRole("button", { name: device.checking, exact: true });
+      const height = (block: number) => main.getByText(device.checked(block.toLocaleString("en-US")));
+      await expect(height(1000)).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      for (const size of [100, 200, 400]) {
+        await page.evaluate(n => document.documentElement.style.setProperty("font-size", n + "%", "important"), size);
+        const clear = async (button: typeof refresh) => {
+          const visible = await button.evaluate(el => {
+            const box = el.getBoundingClientRect();
+            const x = box.left + box.width / 2;
+            return [box.top + 1, box.bottom - 1].every(y => el.contains(document.elementFromPoint(x, y)));
+          });
+          expect.soft(visible, "refresh or retry clear of navigation at " + size + "%").toBe(true);
+        };
+        const fits = async (button: typeof refresh) => {
+          const layout = await button.evaluate(el => {
+            const box = el.getBoundingClientRect();
+            return {
+              font: parseFloat(getComputedStyle(el).fontSize),
+              target: Math.min(box.width, box.height),
+              fits: box.left >= 0 && box.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1 &&
+                el.scrollHeight <= el.clientHeight + 1 && document.documentElement.scrollWidth <= innerWidth,
+            };
+          });
+          expect.soft(layout.font).toBeGreaterThanOrEqual(13 * size / 100);
+          expect.soft(layout.target).toBeGreaterThanOrEqual(44);
+          expect.soft(layout.fits).toBe(true);
+        };
+        for (const step of ["success", "failure", "retry"]) {
+          const action = step === "retry" ? retry : refresh;
+          await expect(action).toBeEnabled();
+          await fits(action);
+          const before = reads;
+          gate = new Promise<void>(resolve => { release = resolve; });
+          await action.press("Enter");
+          try {
+            await expect(checking).toBeDisabled();
+            await fits(checking);
+            await clear(checking);
+            const pending = await checking.evaluate(el => {
+              const style = getComputedStyle(el);
+              return { opacity: style.opacity, lines: el.clientHeight / parseFloat(style.lineHeight) };
+            });
+            expect.soft(pending.opacity).toBe("1");
+            expect.soft(pending.lines).toBeLessThan(4);
+            await expect.poll(() => reads).toBe(before + 1);
+            if (step === "retry") {
+              await expect(main.getByText(device.chainUnknown)).toBeVisible();
+              await expect(main.getByText(device.noCaps)).toHaveCount(0);
+            }
+          } finally {
+            release();
+          }
+          if (step === "failure") {
+            await expect(main.getByText(device.failed)).toBeVisible();
+            await expect(main.getByText(device.chainUnknown)).toBeVisible();
+            expect.soft(await page.getByText("Fixture read unavailable", { exact: true }).count()).toBe(0);
+            await expect(main.getByText(device.noCaps)).toHaveCount(0);
+            await expect(height(999 + before)).toHaveCount(0);
+            await expect(refresh).toHaveCount(0);
+          } else {
+            await expect(height(1000 + before)).toBeVisible();
+            await expect(main.getByText(device.noCaps)).toBeVisible();
+            await expect(main.getByText(device.chainUnknown)).toHaveCount(0);
+          }
+          const next = step === "failure" ? retry : refresh;
+          await expect(next).toBeEnabled();
+          await expect(next).toBeFocused();
+          expect.soft(await next.evaluate(el => el.matches(":focus-visible")), "keyboard focus after " + step).toBe(true);
+          await clear(next);
+        }
+      }
+      expect(reads).toBe(10);
     });
   }
 }

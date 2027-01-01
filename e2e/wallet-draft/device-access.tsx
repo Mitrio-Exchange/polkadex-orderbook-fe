@@ -12,9 +12,10 @@ export function useConnectWalletProvider() {
   return mode ? { localTradingAccounts } : wallet;
 }
 
-export function useDeviceAccess(main: string) {
-  const access = useAccess(mode ? "" : main);
-  if (!mode) return access;
+export function useDeviceAccess(main: string, meta?: Parameters<typeof useAccess>[1]) {
+  const synthetic = mode && mode !== "refresh";
+  const access = useAccess(synthetic ? "" : main, meta);
+  if (!synthetic) return access;
   return {
     isError: mode === "unavailable",
     data: mode === "ready" ? {

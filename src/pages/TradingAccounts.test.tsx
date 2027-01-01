@@ -1394,3 +1394,87 @@ describe("choosing where to remove a key", () => {
     expect(state.remove).not.toHaveBeenCalled();
   });
 });
+
+describe("linked key status refresh", () => {
+  it.each(["refresh", "retry"])("keeps a %s read-only with explicit pending status and no double read", async mode => {
+    state.local = [{ address: state.proxy }];
+    open();
+    const refresh = await screen.findByRole("button", { name: T.refresh });
+    expect.soft(refresh).toHaveAccessibleDescription(T.checked("1,000"));
+    if (mode === "retry") {
+      state.read.mockRejectedValueOnce(new Error("offline"));
+      await userEvent.click(refresh);
+      await screen.findByText(T.failed);
+    }
+    const button = screen.getByRole("button", { name: mode === "retry" ? T.retry : T.refresh });
+    if (mode === "retry") expect.soft(button).toHaveAccessibleDescription(T.failed);
+    expect.soft(button).toHaveClass("trade-focus", "min-h-[44px]");
+    const reads = state.read.mock.calls.length;
+    let finish!: (value: unknown) => void;
+    state.read.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    await userEvent.click(button);
+    await waitFor(() => expect(button).toBeDisabled());
+    expect.soft(button).toHaveAccessibleName(T.checking);
+    if (mode === "retry") {
+      expect(screen.queryByText(T.noCaps)).toBeNull();
+      expect(screen.queryByText(T.checked("1,000"))).toBeNull();
+      expect(screen.getByText(T.chainUnknown)).toBeVisible();
+    }
+    await userEvent.click(button);
+    expect(state.read).toHaveBeenCalledTimes(reads + 1);
+    await act(async () => { finish({ ...snapshot(), block: "12345678901" }); });
+    const updated = await screen.findByText(T.checked("12,345,678,901"));
+    expect.soft(updated).toHaveAttribute("role", "status");
+    expect(screen.getByRole("button", { name: T.refresh })).toBeEnabled();
+    expect(state.sign).not.toHaveBeenCalled();
+    expect(state.remove).not.toHaveBeenCalled();
+    expect(state.estimate).not.toHaveBeenCalled();
+    expect(state.export).not.toHaveBeenCalled();
+  });
+});
+
+it("keeps automatic permission reads quiet and leaves a reader who moved on in place", async () => {
+  state.local = [{ address: state.proxy }];
+  const { client } = open();
+  const current = await screen.findByText(T.checked("1,000"));
+  expect.soft(current).not.toHaveAttribute("role", "status");
+  const refresh = screen.getByRole("button", { name: T.refresh });
+  let finish!: (value: unknown) => void;
+  state.read.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  await userEvent.click(refresh);
+  await screen.findByText(T.checking);
+  const restore = screen.getByRole("button", { name: R.restore });
+  restore.focus();
+  await act(async () => { finish({ ...snapshot(), block: "1001" }); });
+  expect(await screen.findByText(T.checked("1,001"))).toHaveAttribute("role", "status");
+  expect(restore).toHaveFocus();
+  state.read.mockResolvedValueOnce({ ...snapshot(), block: "1002" });
+  await act(async () => { await refreshAccounts(client); });
+  expect(await screen.findByText(T.checked("1,002"))).not.toHaveAttribute("role", "status");
+  expect(restore).toHaveFocus();
+});
+
+it("uses the inline failure so a stale notice cannot outlast a successful retry", async () => {
+  const { client } = open();
+  const refresh = await screen.findByRole("button", { name: T.refresh });
+  state.read.mockRejectedValueOnce(new Error("offline"));
+  await userEvent.click(refresh);
+  expect(await screen.findByText(T.failed)).toHaveAttribute("role", "alert");
+  expect(client.getQueryCache().find({ queryKey: ["venue", "deviceAccess"], exact: false })?.meta?.errorShownInline).toBe(true);
+});
+
+it("does not carry focus from an immediate manual response into a later automatic read", async () => {
+  const { client } = open();
+  const refresh = await screen.findByRole("button", { name: T.refresh });
+  state.read.mockResolvedValueOnce({ ...snapshot(), block: "1001" });
+  await userEvent.click(refresh);
+  await screen.findByText(T.checked("1,001"));
+  refresh.blur();
+  let finish!: (value: unknown) => void;
+  state.read.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  void refreshAccounts(client);
+  await screen.findByText(T.checking);
+  await act(async () => { finish({ ...snapshot(), block: "1002" }); });
+  await screen.findByText(T.checked("1,002"));
+  expect(document.body).toHaveFocus();
+});
