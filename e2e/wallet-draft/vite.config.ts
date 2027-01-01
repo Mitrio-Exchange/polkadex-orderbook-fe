@@ -23,6 +23,8 @@ export default defineConfig(env => {
           return fileURLToPath(new URL("./sizing.tsx", import.meta.url));
         if (id.endsWith("/src/core/hooks") && importer?.endsWith("/src/components/trading/OrderSizingControls.tsx"))
           return fileURLToPath(new URL("./sizing-funds.tsx", import.meta.url));
+        if (id === "../utils/orderbookService/venue/service" && importer?.endsWith("/src/core/hooks/useDeviceAccess.ts"))
+          return fileURLToPath(new URL("./device-service.ts", import.meta.url));
         if (id === "../utils/orderbookService/venue/service" && importer?.endsWith("/src/core/hooks/useBookLevels.ts"))
           return fileURLToPath(new URL("./book-service.ts", import.meta.url));
         if (id === "./recoveryNodeConnection" && importer?.endsWith("/venue/exitRecovery.ts"))
