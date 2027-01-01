@@ -912,6 +912,31 @@ button.device-status-action:disabled {
     @apply text-muted text-left font-sans;
   }
 }
+/* Keep the figure inline. A separate grid item adds a newline when the
+   remaining amount is selected. Match the other cells' 1:2 split. */
+@container (max-width: 36rem) {
+  .waiting-row > .mono[role="cell"] {
+    display: block;
+  }
+  .waiting-row > .mono[role="cell"]::before {
+    display: block;
+    margin-bottom: 4px;
+  }
+}
+@container (14rem <= width <= 36rem) {
+  .waiting-row > .mono[role="cell"]::before,
+  .waiting-row > .mono > span {
+    display: inline-block;
+    vertical-align: middle;
+  }
+  .waiting-row > .mono[role="cell"]::before {
+    width: calc((100% - 0.5rem) / 3);
+    margin: 0 0.5rem 0 0;
+  }
+  .waiting-row > .mono > span {
+    width: calc((100% - 0.5rem) * 2 / 3);
+  }
+}
 /* Stack each caption above its value when a third of the row cannot
    accommodate a short word. Keep the caption closer to its own value. */
 @container (width < 14rem) {
