@@ -1492,3 +1492,132 @@ describe("accessible wallet choices", () => {
     expect(provider.onSelectWallet).toHaveBeenCalledWith(wallet.accounts[1]);
   });
 });
+
+it.each(["before the first check", "after a missed check", "during a Space press"])(
+  "keeps the focused recheck safe when the provider detects a wallet %s", async timing => {
+    const user = userEvent.setup();
+    wallet.status = {};
+    Object.defineProperty(window, "injectedWeb3", { configurable: true, value: undefined });
+    const app = () => <MemoryRouter initialEntries={["/markets"]}><ConnectWallet /><Where /></MemoryRouter>;
+    const view = render(app());
+    const retry = screen.getByRole("button", { name: C.recheck });
+    act(() => retry.focus());
+    if (timing !== "before the first check") {
+      await user.keyboard("{Enter}");
+      expect(screen.getByText(C.notFound)).toBeVisible();
+      expect(retry).toHaveFocus();
+    }
+    const holding = timing === "during a Space press";
+    if (holding) await user.keyboard("[Space>]");
+    // The provider publishes its own detection result independently of this button.
+    const enable = vi.fn();
+    Object.defineProperty(window, "injectedWeb3", { configurable: true, value: { "subwallet-js": { enable } } });
+    wallet.status = { "subwallet-js": "installed" };
+    view.rerender(app());
+    expect.soft(retry).toHaveFocus();
+    expect.soft(screen.queryByText(C.notFound)).toBeNull();
+    await user.keyboard(holding ? "[/Space]" : "{Enter}");
+    const choice = screen.getByRole("button", { name: WALLET_NAMES.subwallet });
+    expect(choice).toHaveFocus();
+    expect(choice).toHaveAccessibleDescription(C.detected);
+    expect(screen.queryByRole("button", { name: C.recheck })).toBeNull();
+    expect(screen.getByTestId("where")).toHaveTextContent("/markets");
+    expect(enable).not.toHaveBeenCalled();
+    expect(wallet.connect).not.toHaveBeenCalled();
+  }
+);
+
+it("updates an untouched guide without taking focus when discovery finishes", () => {
+  wallet.status = {};
+  const app = () => <MemoryRouter><ConnectWallet /></MemoryRouter>;
+  const view = render(app());
+  expect(screen.getByRole("button", { name: C.recheck })).toBeVisible();
+  wallet.status = { talisman: "installed" };
+  view.rerender(app());
+  expect(screen.queryByRole("button", { name: C.recheck })).toBeNull();
+  expect(screen.getByRole("button", { name: WALLET_NAMES.talisman })).not.toHaveFocus();
+  expect(wallet.connect).not.toHaveBeenCalled();
+});
+
+it("keeps the mixed wallet check focused until the user finishes checking the missing wallet", async () => {
+  wallet.status = { talisman: "installed", "subwallet-js": "installed" };
+  const app = () => <MemoryRouter><ConnectWallet /></MemoryRouter>;
+  const view = render(app());
+  const retry = screen.getByRole("button", { name: C.checkWallets });
+  await userEvent.click(retry);
+  expect(retry).toHaveFocus();
+  expect(screen.getByText(C.someMissing)).toBeVisible();
+  const enable = vi.fn();
+  Object.defineProperty(window, "injectedWeb3", {
+    configurable: true, value: { talisman: { enable }, "subwallet-js": { enable } },
+  });
+  view.rerender(app());
+  expect.soft(retry).toHaveFocus();
+  expect.soft(screen.queryByText(C.someMissing)).toBeNull();
+  await userEvent.keyboard("{Enter}");
+  expect(screen.getByRole("button", { name: WALLET_NAMES.subwallet })).toHaveFocus();
+  expect(screen.queryByRole("button", { name: C.checkWallets })).toBeNull();
+  expect(enable).not.toHaveBeenCalled();
+  expect(wallet.connect).not.toHaveBeenCalled();
+});
+
+it("removes the setup links before focusing the newly checked wallet", async () => {
+  wallet.status = {};
+  render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+  const retry = screen.getByRole("button", { name: C.recheck });
+  act(() => retry.focus());
+  const linksAtFocus: number[] = [];
+  const record = (event: FocusEvent) => {
+    if (!(event.target instanceof HTMLElement && event.target.matches("[data-extension]"))) return;
+    linksAtFocus.push(screen.queryAllByRole("link").length);
+  };
+  document.addEventListener("focusin", record);
+  try {
+    await userEvent.keyboard("{Enter}");
+  } finally {
+    document.removeEventListener("focusin", record);
+  }
+  expect(screen.getByRole("button", { name: WALLET_NAMES.talisman })).toHaveFocus();
+  expect(linksAtFocus).toEqual([0]);
+});
+
+it("returns to the setup check when the last usable wallet disappears during a mixed check", async () => {
+  wallet.status = { talisman: "installed", "subwallet-js": "installed" };
+  render(<MemoryRouter><ConnectWallet /></MemoryRouter>);
+  act(() => screen.getByRole("button", { name: C.checkWallets }).focus());
+  Object.defineProperty(window, "injectedWeb3", { configurable: true, value: undefined });
+  await userEvent.keyboard("{Enter}");
+  expect(screen.getByRole("button", { name: C.recheck })).toHaveFocus();
+  expect(screen.getByText(C.notFound)).toBeVisible();
+  expect(wallet.connect).not.toHaveBeenCalled();
+});
+
+it("releases the check when the user moves to Close before automatic discovery", () => {
+  wallet.status = {};
+  const app = () => <MemoryRouter><ConnectWallet /></MemoryRouter>;
+  const view = render(app());
+  act(() => screen.getByRole("button", { name: C.recheck }).focus());
+  const close = screen.getByRole("button", { name: /close/i });
+  act(() => close.focus());
+  wallet.status = { talisman: "installed" };
+  view.rerender(app());
+  expect(screen.queryByRole("button", { name: C.recheck })).toBeNull();
+  expect(close).toHaveFocus();
+  expect(wallet.connect).not.toHaveBeenCalled();
+});
+
+it.each([true, false])("handles discovery after an unfocused pointer press, cancelled %s", cancelled => {
+  wallet.status = {};
+  const app = () => <MemoryRouter><ConnectWallet /></MemoryRouter>;
+  const view = render(app());
+  const retry = screen.getByRole("button", { name: C.recheck });
+  act(() => { retry.dispatchEvent(new Event("pointerdown", { bubbles: true })); });
+  if (cancelled) act(() => { retry.dispatchEvent(new Event("pointercancel", { bubbles: true })); });
+  wallet.status = { talisman: "installed" };
+  view.rerender(app());
+  expect(retry.isConnected).toBe(!cancelled);
+  if (!cancelled) act(() => retry.click());
+  const choice = screen.getByRole("button", { name: WALLET_NAMES.talisman });
+  expect(document.activeElement === choice).toBe(!cancelled);
+  expect(wallet.connect).not.toHaveBeenCalled();
+});

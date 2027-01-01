@@ -1,4 +1,4 @@
-import { type FocusEvent, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type FocusEvent, type PointerEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { mnemonicGenerate } from "@polkadot/util-crypto";
 import { useExtensions, useExtensionAccounts } from "@aksumite/react-providers";
 import { useConnectWalletProvider } from "@orderbook/core/providers/user/connectWalletProvider";
@@ -130,9 +130,25 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
   const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
     || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const market = originMarket(location.pathname, "");
+  // A provider poll can finish between keydown and keyup. Keep the active
+  // check in place and remember which choices were usable when it started.
+  const [checkInUse, setCheckInUse] = useState<Set<string> | null>(null);
   const readyBeforeCheck = useRef<Set<string> | null>(null);
+  const readyIds = () => new Set(extensions.filter(ext => ext.usable).map(ext => ext.id));
+  function holdCheck() {
+    setCheckInUse(current => current ?? readyIds());
+  }
+  const checkEvents = {
+    onFocus: holdCheck,
+    onPointerDown: holdCheck,
+    onPointerCancel(event: PointerEvent<HTMLButtonElement>) {
+      if (event.currentTarget !== document.activeElement) setCheckInUse(null);
+    },
+    onClick: recheckWallets,
+  };
   function recheckWallets() {
-    readyBeforeCheck.current = new Set(extensions.filter(ext => ext.usable).map(ext => ext.id));
+    readyBeforeCheck.current = checkInUse ?? readyIds();
+    setCheckInUse(null);
     setWalletProblem(null);
     const injected = injectedWallets();
     // Retain names while the provider catches up. Usability is always
@@ -170,6 +186,8 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
 
   const hasWallet = extensions.some(ext => ext.usable);
   const mixed = hasWallet && extensions.some(ext => !ext.usable);
+  const showSetup = checkInUse ? checkInUse.size === 0 : !hasWallet;
+  const showMixed = checkInUse ? checkInUse.size > 0 : mixed;
 
   const fundingAccounts = useMemo(
     () =>
@@ -215,12 +233,16 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
     const buttons = list.querySelectorAll<HTMLButtonElement>("[data-extension]:enabled");
     const added = Array.from(buttons).find(button => !previous.has(button.dataset.extension ?? ""));
     const retry = list.querySelector<HTMLButtonElement>("[data-wallet-check]");
-    (added ?? retry ?? buttons[0])?.focus();
+    const target = added ?? retry ?? buttons[0];
+    // A failed check can leave focus on the same button, without a new focus event.
+    if (target === retry && retry === document.activeElement) holdCheck();
+    target?.focus();
   }, [found, step]);
 
   // A wallet shares its accounts only once it has allowed this site, so choosing it asks it to,
   // on the user's tap; one it has allowed already is not asked again.
   async function chooseExtension(ext: { id: string; title: string }) {
+    setCheckInUse(null);
     lastExtension.current = ext.id;
     setWalletProblem(null);
     if (!canEnableWallet(injectedWallets()?.[ext.id])) {
@@ -293,11 +315,14 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
   /* ---------- render ---------- */
   if (step === "extensions")
     return (
-      <div ref={choices} className="wallet-choices flex flex-col gap-3">
+      <div ref={choices} className="wallet-choices flex flex-col gap-3"
+        onBlur={event => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setCheckInUse(null);
+        }}>
         <p className="text-sm text-muted -mt-1 mb-1">
           {T.connectIntro}
         </p>
-        {!hasWallet && (
+        {showSetup && (
           <section className="wallet-setup text-sm bg-surface-2 border border-border rounded-xl p-[16px] flex flex-col gap-3">
             <h3 className="font-semibold">{C.getWallet}</h3>
             <ol className="list-decimal pl-5 space-y-2">
@@ -312,16 +337,18 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
             </div>
             {mobile && <p>{C.mobileNote}</p>}
             {mobile && market && <WalletMarketLink key={market} market={market} />}
-            <Button data-wallet-check className="min-h-[44px] px-[16px]" disabled={busy} onClick={recheckWallets}>{C.recheck}</Button>
-            {checked && <p role="status">{C.notFound}</p>}
+            <Button data-wallet-check className="min-h-[44px] px-[16px]" disabled={busy}
+              {...checkEvents}>{C.recheck}</Button>
+            {checked && !hasWallet && <p role="status">{C.notFound}</p>}
           </section>
         )}
-        {mixed && (
+        {showMixed && (
           <>
-            <Button data-wallet-check className="min-h-[44px] px-[16px]" variant="secondary" disabled={busy} onClick={recheckWallets}>
+            <Button data-wallet-check className="min-h-[44px] px-[16px]" variant="secondary" disabled={busy}
+              {...checkEvents}>
               {C.checkWallets}
             </Button>
-            {checked && !busy && <p role="status" className="text-sm text-muted">{C.someMissing}</p>}
+            {checked && mixed && !busy && <p role="status" className="text-sm text-muted">{C.someMissing}</p>}
           </>
         )}
         {busy && <p role="status" className="text-sm text-muted">{T.walletAsking}</p>}
@@ -333,6 +360,10 @@ function ConnectFlow({ onClose }: { onClose: () => void }) {
             aria-labelledby={`${choiceId}-wallet-${index}`}
             aria-describedby={`${choiceId}-wallet-detail-${index}`}
             data-extension={ext.id}
+            onKeyDown={event => {
+              // Enter may still be held when a check moves focus here.
+              if (event.key === "Enter" && event.repeat) event.preventDefault();
+            }}
             disabled={!ext.usable || busy}
             onClick={() => {
               if (ext.usable && !busy) void chooseExtension(ext);
