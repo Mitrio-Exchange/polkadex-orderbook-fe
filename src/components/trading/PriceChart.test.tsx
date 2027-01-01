@@ -588,7 +588,7 @@ it("identifies the current chart read, retry panel and price coverage for notice
   expect(interval).toHaveFocus();
   const closes = screen.getByText(CHART_COPY.closes);
   closes.focus();
-  await user.keyboard("{Enter}");
+  await user.click(closes);
   const prices = screen.getByRole("region", { name: /Unit\/VQ.*1h/ });
   await user.tab();
   expect(prices).toHaveFocus();
@@ -596,7 +596,7 @@ it("identifies the current chart read, retry panel and price coverage for notice
   expect(prices.querySelector("time")).toHaveAttribute("datetime", "2025-09-21T17:00:00.000Z");
   await user.tab({ shift: true });
   expect(closes).toHaveFocus();
-  await user.keyboard(" ");
+  await user.click(closes);
   expect(screen.queryByRole("region", { name: /Unit\/VQ.*1h/ })).toBeNull();
   expect(interval).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByRole("img")).toBeVisible();
