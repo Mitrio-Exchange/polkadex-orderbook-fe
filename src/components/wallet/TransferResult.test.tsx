@@ -34,7 +34,7 @@ it("keeps both routes out of an uncertain transfer identifiable without colour",
 });
 
 it("leads with the clipboard result and explains where to select the reference", () => {
-  expect(T.copyFailed).toBe("Not copied. Select the reference above to copy it.");
+  expect(T.copyFailed).toBe("Not copied. Select the text above to copy it.");
   expect(T.copied).toBe("Reference copied");
 });
 
