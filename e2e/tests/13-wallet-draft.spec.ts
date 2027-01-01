@@ -5383,3 +5383,48 @@ test("Wallet recheck requires a fresh Enter before selecting the detected wallet
   await page.keyboard.press("Escape");
   await expect(opener).toBeFocused();
 });
+
+for (const [width, height, theme] of [[320, 640, "light"], [1280, 720, "dark"]] as const) {
+  test(`Grouped retry guidance beside a notice at ${width}px and 400% text`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+    await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+    await page.addStyleTag({ content: "html { font-size: 400% !important; }" });
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    const notice = page.locator('[data-sonner-toast][data-front="true"]').first();
+    await expect(notice).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const group = main.getByRole("combobox", { name: TERMINAL.grouping });
+    await group.selectOption("10");
+    const panel = main.locator("[data-book-recovery]");
+    const retry = panel.getByRole("button", { name: SHELL.tryAgain });
+    await expect(retry).toBeEnabled();
+    await group.press("Tab");
+    await expect(retry).toBeFocused();
+    await expect(retry).toHaveAccessibleDescription(TERMINAL.deepHint);
+    await expect(notice).toBeVisible();
+    await expect.configure({ soft: true }).poll(() => retry.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return r.height >= 44 && r.width >= 44 && parseFloat(getComputedStyle(el).outlineWidth) >= 2 &&
+        [r.top + 1, r.bottom - 1].every(y => el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+    }), { timeout: 1200 }).toBe(true);
+    const hint = panel.getByText(TERMINAL.deepHint);
+    expect.soft(await hint.evaluate(el => {
+      const range = document.createRange();
+      const word = "grouping.";
+      const start = el.textContent!.indexOf(word);
+      range.setStart(el.firstChild!, start);
+      range.setEnd(el.firstChild!, start + word.length);
+      return range.getClientRects().length === 1 && el.scrollWidth <= el.clientWidth && document.documentElement.scrollWidth <= innerWidth;
+    }), "the fallback stays readable with the full stop").toBe(true);
+    await page.keyboard.press("Shift+Tab");
+    await expect(group).toBeFocused();
+    await group.selectOption("1");
+    await expect(panel).toHaveCount(0);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+}
