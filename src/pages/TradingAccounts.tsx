@@ -289,7 +289,7 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="min-h-[44px]"
+                  className="device-removal-action trade-focus min-h-[44px]"
                   aria-expanded={removing?.address === e.address && removing.kind === "device"}
                   onClick={event => {
                     removalTrigger.current = event.currentTarget;
@@ -300,7 +300,7 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
                     );
                   }}
                 >
-                  <RiDeleteBinLine className="w-3.5 h-3.5" /> {T.removeHere}
+                  <RiDeleteBinLine aria-hidden="true" className="w-[16px] h-[16px] shrink-0" /> {T.removeHere}
                 </Button>
               )}
               {installed && <Button
@@ -308,7 +308,7 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
                 variant="ghost"
                 disabled={chainBlocked || sending}
                 title={chainBlocked ? R.blocked : undefined}
-                className="min-h-[44px]"
+                className="device-removal-action trade-focus min-h-[44px]"
                 aria-expanded={removing?.address === e.address && removing.kind === "chain"}
                 onClick={event => {
                   removalTrigger.current = event.currentTarget;

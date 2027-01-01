@@ -494,7 +494,8 @@ button.history-csv {
 }
 
 /* Keep the text scalable and reserve room for the sticky navigation on focus. */
-.device-backup-action {
+.device-backup-action,
+.device-removal-action {
   font-size: 0.8125rem;
   line-height: 1.375;
   padding: 8px 12px;
@@ -502,17 +503,25 @@ button.history-csv {
   flex-wrap: wrap;
   max-width: 100%;
 }
+.device-removal-action {
+  padding-inline: clamp(4px, 50% - 2rem, 12px);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
 .device-backup-action,
+.device-removal-action,
 .device-backup-form input {
   scroll-margin-bottom: calc(40dvh + 5px);
 }
 @media (min-width: 768px) {
   .device-backup-action,
+  .device-removal-action,
   .device-backup-form input {
     scroll-margin-bottom: 5px;
     scroll-margin-top: min(45dvh, calc(6rem + 5px));
   }
   /* With enlarged text the tablet header can cover over half a short screen. */
+  .device-removal-action,
   .device-backup-form :is(input, button) {
     scroll-margin-top: min(60dvh, calc(6rem + 5px));
   }
