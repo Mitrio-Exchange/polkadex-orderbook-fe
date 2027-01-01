@@ -683,7 +683,7 @@ function RemovalConfirm({
             <p className="text-xs text-muted">{fee.data.tokenSource === "node" ? R.feeNode : R.feeSettings}</p>
           </>}
         <p className="text-xs text-muted">{R.feeDeposit}</p>
-        <Button variant="secondary" size="sm" className="self-start min-h-[44px]" disabled={busy || fee.isFetching || blocked} onClick={refreshFee}>{R.feeRefresh}</Button>
+        <Button variant="secondary" size="sm" className="device-removal-action trade-focus self-start min-h-[44px]" disabled={busy || fee.isFetching || blocked} onClick={refreshFee}>{R.feeRefresh}</Button>
       </>}
       {endsSession && kind === "device" && (
         <p id={sessionId} className="text-xs text-muted">
@@ -696,17 +696,17 @@ function RemovalConfirm({
         <Field label={R.confirmRemove}>
           <Input
             id={inputId}
-            className="min-h-[44px]"
+            className="device-removal-word trade-focus min-h-[44px]"
             aria-describedby={description}
             value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={R.removeWord} />
         </Field>
       )}
       {error && <p ref={failure} id={needsReview && !blocked ? feeId : undefined} tabIndex={-1} role="alert" className="text-xs text-failure">{error}</p>}
       <div className="flex flex-wrap justify-end gap-2">
-        <Button className="min-h-[44px]" variant="ghost" size="sm" onClick={onCancel} disabled={busy}>
+        <Button className="device-removal-action trade-focus min-h-[44px]" variant="ghost" size="sm" onClick={onCancel} disabled={busy}>
           {R.fileCancel}
         </Button>
-        <Button className="min-h-[44px]" variant="danger" size="sm" disabled={!ready || !feeReady || busy || blocked} onClick={async () => {
+        <Button className="device-removal-action min-h-[44px]" variant="danger" size="sm" disabled={!ready || !feeReady || busy || blocked} onClick={async () => {
           if (kind === "chain" && !removalFeeFresh(fee.data)) { setNeedsReview(true); setError(R.feeExpired); return; }
           setBusy(true);
           setError(null);

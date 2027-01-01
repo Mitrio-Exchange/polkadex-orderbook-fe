@@ -504,24 +504,35 @@ button.history-csv {
   max-width: 100%;
 }
 .device-removal-action {
-  padding-inline: clamp(4px, 50% - 2rem, 12px);
+  padding-inline: 8px;
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
+.device-removal-word {
+  padding: 12px 4px;
+}
+.device-removal-action,
+.device-removal-word {
+  /* Leave room for an unreadable removal record notice above the local choice. */
+  scroll-margin-top: min(22dvh, max(96px, 2rem + 32px));
+}
 .device-backup-action,
 .device-removal-action,
+.device-removal-word,
 .device-backup-form input {
   scroll-margin-bottom: calc(40dvh + 5px);
 }
 @media (min-width: 768px) {
   .device-backup-action,
   .device-removal-action,
+  .device-removal-word,
   .device-backup-form input {
     scroll-margin-bottom: 5px;
     scroll-margin-top: min(45dvh, calc(6rem + 5px));
   }
   /* With enlarged text the tablet header can cover over half a short screen. */
   .device-removal-action,
+  .device-removal-word,
   .device-backup-form :is(input, button) {
     scroll-margin-top: min(60dvh, calc(6rem + 5px));
   }
