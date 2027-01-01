@@ -1432,3 +1432,24 @@ describe("linked key status refresh", () => {
     expect(state.export).not.toHaveBeenCalled();
   });
 });
+
+it("keeps automatic permission reads quiet and leaves a reader who moved on in place", async () => {
+  state.local = [{ address: state.proxy }];
+  const { client } = open();
+  const current = await screen.findByText(T.checked("1,000"));
+  expect.soft(current).not.toHaveAttribute("role", "status");
+  const refresh = screen.getByRole("button", { name: T.refresh });
+  let finish!: (value: unknown) => void;
+  state.read.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  await userEvent.click(refresh);
+  await screen.findByText(T.checking);
+  const restore = screen.getByRole("button", { name: R.restore });
+  restore.focus();
+  await act(async () => { finish({ ...snapshot(), block: "1001" }); });
+  expect(await screen.findByText(T.checked("1,001"))).toHaveAttribute("role", "status");
+  expect(restore).toHaveFocus();
+  state.read.mockResolvedValueOnce({ ...snapshot(), block: "1002" });
+  await act(async () => { await refreshAccounts(client); });
+  expect(await screen.findByText(T.checked("1,002"))).not.toHaveAttribute("role", "status");
+  expect(restore).toHaveFocus();
+});

@@ -724,6 +724,14 @@ for (const theme of ["light", "dark"]) {
       await page.evaluate(() => document.fonts.ready);
       for (const size of [100, 200, 400]) {
         await page.evaluate(n => document.documentElement.style.setProperty("font-size", n + "%", "important"), size);
+        const clear = async (button: typeof refresh) => {
+          const visible = await button.evaluate(el => {
+            const box = el.getBoundingClientRect();
+            const x = box.left + box.width / 2;
+            return [box.top + 1, box.bottom - 1].every(y => el.contains(document.elementFromPoint(x, y)));
+          });
+          expect.soft(visible, "refresh or retry clear of navigation at " + size + "%").toBe(true);
+        };
         const fits = async (button: typeof refresh) => {
           const layout = await button.evaluate(el => {
             const box = el.getBoundingClientRect();
@@ -748,6 +756,13 @@ for (const theme of ["light", "dark"]) {
           try {
             await expect(checking).toBeDisabled();
             await fits(checking);
+            await clear(checking);
+            const pending = await checking.evaluate(el => {
+              const style = getComputedStyle(el);
+              return { opacity: style.opacity, lines: el.clientHeight / parseFloat(style.lineHeight) };
+            });
+            expect.soft(pending.opacity).toBe("1");
+            expect.soft(pending.lines).toBeLessThan(4);
             await expect.poll(() => reads).toBe(before + 1);
             if (step === "retry") {
               await expect(main.getByText(device.chainUnknown)).toBeVisible();
@@ -767,6 +782,10 @@ for (const theme of ["light", "dark"]) {
             await expect(main.getByText(device.noCaps)).toBeVisible();
             await expect(main.getByText(device.chainUnknown)).toHaveCount(0);
           }
+          const next = step === "failure" ? retry : refresh;
+          await expect(next).toBeEnabled();
+          expect.soft(await next.evaluate(el => el.matches(":focus-visible")), "keyboard focus after " + step).toBe(true);
+          await clear(next);
         }
       }
       expect(reads).toBe(10);
