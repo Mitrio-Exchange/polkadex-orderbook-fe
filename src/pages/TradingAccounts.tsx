@@ -289,7 +289,7 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="min-h-[44px]"
+                  className="device-removal-action trade-focus min-h-[44px]"
                   aria-expanded={removing?.address === e.address && removing.kind === "device"}
                   onClick={event => {
                     removalTrigger.current = event.currentTarget;
@@ -300,7 +300,7 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
                     );
                   }}
                 >
-                  <RiDeleteBinLine className="w-3.5 h-3.5" /> {T.removeHere}
+                  <RiDeleteBinLine aria-hidden="true" className="w-[16px] h-[16px] shrink-0" /> {T.removeHere}
                 </Button>
               )}
               {installed && <Button
@@ -308,7 +308,7 @@ function LoadedAccounts({ snapshot, chainBlocked, loading = false }: { snapshot:
                 variant="ghost"
                 disabled={chainBlocked || sending}
                 title={chainBlocked ? R.blocked : undefined}
-                className="min-h-[44px]"
+                className="device-removal-action trade-focus min-h-[44px]"
                 aria-expanded={removing?.address === e.address && removing.kind === "chain"}
                 onClick={event => {
                   removalTrigger.current = event.currentTarget;
@@ -683,7 +683,7 @@ function RemovalConfirm({
             <p className="text-xs text-muted">{fee.data.tokenSource === "node" ? R.feeNode : R.feeSettings}</p>
           </>}
         <p className="text-xs text-muted">{R.feeDeposit}</p>
-        <Button variant="secondary" size="sm" className="self-start min-h-[44px]" disabled={busy || fee.isFetching || blocked} onClick={refreshFee}>{R.feeRefresh}</Button>
+        <Button variant="secondary" size="sm" className="device-removal-action trade-focus self-start min-h-[44px]" disabled={busy || fee.isFetching || blocked} onClick={refreshFee}>{R.feeRefresh}</Button>
       </>}
       {endsSession && kind === "device" && (
         <p id={sessionId} className="text-xs text-muted">
@@ -696,17 +696,17 @@ function RemovalConfirm({
         <Field label={R.confirmRemove}>
           <Input
             id={inputId}
-            className="min-h-[44px]"
+            className="device-removal-word trade-focus min-h-[44px]"
             aria-describedby={description}
             value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={R.removeWord} />
         </Field>
       )}
       {error && <p ref={failure} id={needsReview && !blocked ? feeId : undefined} tabIndex={-1} role="alert" className="text-xs text-failure">{error}</p>}
       <div className="flex flex-wrap justify-end gap-2">
-        <Button className="min-h-[44px]" variant="ghost" size="sm" onClick={onCancel} disabled={busy}>
+        <Button className="device-removal-action trade-focus min-h-[44px]" variant="ghost" size="sm" onClick={onCancel} disabled={busy}>
           {R.fileCancel}
         </Button>
-        <Button className="min-h-[44px]" variant="danger" size="sm" disabled={!ready || !feeReady || busy || blocked} onClick={async () => {
+        <Button className="device-removal-action min-h-[44px]" variant="danger" size="sm" disabled={!ready || !feeReady || busy || blocked} onClick={async () => {
           if (kind === "chain" && !removalFeeFresh(fee.data)) { setNeedsReview(true); setError(R.feeExpired); return; }
           setBusy(true);
           setError(null);
