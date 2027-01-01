@@ -114,3 +114,45 @@ test("Grouped price recovery keeps an unavailable 10x book distinct from a confi
   await expect(retry).toHaveCount(0);
   expect(attempts).toBe(2);
 });
+
+for (const width of [320, 1280]) {
+  for (const theme of ["light", "dark"]) {
+    test(`Grouped retry guidance keeps whole words at ${width}px in ${theme}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      await page.goto("/e2e/layout/index.html?connected&longBook&recoverDepth&sizingBalance=long&text=400");
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+      const group = main.getByRole("combobox", { name: TERMINAL.grouping });
+      const recovery = main.locator("[data-book-recovery]");
+      await page.evaluate(() => document.fonts.ready);
+      for (const factor of ["10", "100"]) {
+        await group.selectOption(factor);
+        await expect(recovery.getByRole("alert")).toHaveText(TERMINAL.deepError);
+        await expect(recovery.getByRole("button", { name: SHELL.tryAgain })).toHaveAccessibleDescription(TERMINAL.deepHint);
+        const lines = await recovery.locator("p").evaluateAll(labels => labels.map(label => {
+          const range = document.createRange();
+          const split = [];
+          const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+          while (walker.nextNode()) {
+            for (const token of walker.currentNode.textContent!.matchAll(/\S+/g)) {
+              range.setStart(walker.currentNode, token.index!);
+              range.setEnd(walker.currentNode, token.index! + token[0].length);
+              if (range.getClientRects().length !== 1) split.push(token[0]);
+            }
+          }
+          return { split, font: parseFloat(getComputedStyle(label).fontSize), fits: label.scrollWidth <= label.clientWidth + 1 };
+        }));
+        expect(lines).toHaveLength(2);
+        for (const line of lines) {
+          expect.soft(line.split, factor + "x wording and punctuation").toEqual([]);
+          expect.soft(line.font).toBeGreaterThanOrEqual(56);
+          expect.soft(line.fits).toBe(true);
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        await group.selectOption("1");
+        await expect(recovery).toHaveCount(0);
+      }
+    });
+  }
+}
