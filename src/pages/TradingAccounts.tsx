@@ -82,7 +82,7 @@ export function TradingAccounts() {
 }
 
 function AccountList({ mainAddress }: { mainAddress: string }) {
-  const access = useDeviceAccess(mainAddress);
+  const access = useDeviceAccess(mainAddress, { errorShownInline: true });
   const statusId = useId();
   const actionId = useId();
   const returnFocus = useRef<string | null>(null);
@@ -103,7 +103,7 @@ function AccountList({ mainAddress }: { mainAddress: string }) {
     if (!button || (document.activeElement !== document.body && document.activeElement !== button)) return;
     if (!access.isFetching) button.focus({ preventScroll: true });
     button.scrollIntoView?.({ block: "nearest", behavior: "instant" });
-  }, [mainAddress, access.isFetching, actionId]);
+  }, [mainAddress, access.isFetching, access.dataUpdatedAt, access.errorUpdatedAt, actionId]);
   const recovery = useDeviceRemovalRecovery(mainAddress);
   const chainBlocked = recovery.loading || recovery.failed || !!recovery.attempt || recovery.busy;
   const removalStatus = <><DeviceRemovalStatus recovery={recovery} />
