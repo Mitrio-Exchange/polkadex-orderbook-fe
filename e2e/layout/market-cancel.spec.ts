@@ -227,11 +227,15 @@ async function checkScopeFocus(button: Locator) {
   const visible = await button.evaluate(el => {
     const box = el.getBoundingClientRect();
     const css = getComputedStyle(el);
+    const margin = parseFloat(css.outlineWidth) + parseFloat(css.outlineOffset);
+    const panel = el.closest('[role="dialog"]')?.getBoundingClientRect();
     return css.outlineStyle === "solid" && parseFloat(css.outlineWidth) >= 2 &&
       css.outlineColor === getComputedStyle(document.body).color &&
+      box.top - margin >= (panel?.top ?? 0) && box.bottom + margin <= (panel?.bottom ?? innerHeight) &&
       [box.top + 2, box.bottom - 2].every(y => el.contains(document.elementFromPoint(box.left + box.width / 2, y)));
   });
-  expect.soft(visible, await button.innerText()).toBe(true);
+  const viewport = button.page().viewportSize()!;
+  expect.soft(visible, `${await button.innerText()} at ${viewport.width}x${viewport.height}`).toBe(true);
 }
 
 test.describe("Account cancellation scope", () => {
@@ -265,9 +269,12 @@ test.describe("Account cancellation scope", () => {
           await expect(trigger).toBeVisible();
           await page.evaluate(() => document.fonts.ready);
           const dialog = page.getByRole("dialog", { name: TRADE_VIEW.cancelWaiting });
-          for (const width of advanced ? [320, 375, 768, 1024, 1280] : [320, 1280]) {
-            await page.setViewportSize({ width, height: width === 320 ? 568 : 720 });
-            for (const size of [100, 200, 400]) {
+          const screens = advanced
+            ? [[320, 568], [375, 720], [768, 720], [1024, 720], [1280, 720], [1024, 600], [1280, 400]]
+            : [[320, 568], [1280, 720]];
+          for (const [width, height] of screens) {
+            await page.setViewportSize({ width, height });
+            for (const size of height === 400 || height === 600 ? [400] : [100, 200, 400]) {
               await page.evaluate(value => document.documentElement.style.fontSize = value + "%", size);
               if (advanced) {
                 await market.focus();
