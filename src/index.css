@@ -493,6 +493,43 @@ button.history-csv {
   }
 }
 
+/* Keep each route label and its network name intact as the text grows. */
+.bridge-form {
+  container: bridge / inline-size;
+}
+.bridge-directions > button {
+  font-size: 0.8125rem;
+  line-height: 1.375;
+  padding-block: 10px;
+  text-wrap: balance;
+}
+.bridge-directions > button[aria-pressed="true"] {
+  text-decoration: underline;
+  text-underline-offset: 0.12em;
+}
+.bridge-directions > button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -4px;
+}
+@container bridge (width < 16rem) {
+  .bridge-directions {
+    flex-direction: column;
+  }
+  .bridge-form .bridge-networks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.bridge-directions > button,
+.bridge-networks > button {
+  scroll-margin-block: 5px calc(40dvh + 5px);
+}
+@media (min-width: 768px) {
+  .bridge-directions > button,
+  .bridge-networks > button {
+    scroll-margin-block: min(60dvh, calc(6rem + 5px)) 5px;
+  }
+}
+
 /* Keep the text scalable and reserve room for the sticky navigation on focus. */
 .device-backup-action,
 .device-status-action,
