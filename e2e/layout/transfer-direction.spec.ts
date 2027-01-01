@@ -3,6 +3,21 @@ import { MOVE_FUNDS as M } from "../../src/copy/moveFunds";
 
 test.use({ hasTouch: true, reducedMotion: "reduce" });
 
+async function visibleFocus(button: Locator) {
+  await expect(button).toBeFocused();
+  const result = await button.evaluate(el => {
+    const box = el.getBoundingClientRect();
+    const mid = box.left + box.width / 2;
+    return {
+      outline: parseFloat(getComputedStyle(el).outlineWidth),
+      clear: [box.top + 2, box.bottom - 2].every(y =>
+        y >= 0 && y < innerHeight && el.contains(document.elementFromPoint(mid, y))),
+    };
+  });
+  expect.soft(result.outline).toBeGreaterThanOrEqual(2);
+  expect.soft(result.clear, "direction focus clear of sticky navigation").toBe(true);
+}
+
 async function checkDirections(main: Locator, selected: string) {
   const boxes = [];
   for (const name of [M.toTrading, M.toWallet]) {
@@ -23,12 +38,14 @@ async function checkDirections(main: Locator, selected: string) {
         }
       }
       return {
+        marked: getComputedStyle(el).textDecorationLine.includes("underline"),
         split, size: parseFloat(getComputedStyle(el).fontSize) / parseFloat(getComputedStyle(document.documentElement).fontSize),
         target: Math.min(box.height, box.width), fits: box.left >= 0 && box.right <= innerWidth,
         left: box.left, right: box.right, top: box.top, bottom: box.bottom,
       };
     });
     expect.soft(metrics.size, name + " scales with the form").toBeGreaterThanOrEqual(0.8125);
+    expect.soft(metrics.marked, "mark only the selected direction").toBe(name === selected);
     expect.soft(metrics.split, name).toEqual([]);
     expect(metrics.target).toBeGreaterThanOrEqual(44);
     expect(metrics.fits).toBe(true);
@@ -82,7 +99,7 @@ async function checkSummary(main: Locator, source: string, destination: string) 
 }
 
 for (const theme of ["light", "dark"]) {
-  for (const [width, text] of [[320, 100], [320, 200], [320, 400], [375, 200], [1280, 100], [1280, 200], [1280, 400]]) {
+  for (const [width, text] of [[320, 100], [320, 200], [320, 400], [375, 200], [1280, 100], [1280, 200], [1280, 400], [768, 400]]) {
     test(`Transfer direction summary in ${theme} at ${width}px and ${text}% text`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       const open = async (mode: string) => {
@@ -103,11 +120,20 @@ for (const theme of ["light", "dark"]) {
       await expect(input).toHaveValue("0.0123");
 
       await open("available");
+      // The fixture has the real header. Reserve the maximum phone navigation height.
+      await main.evaluate(el => {
+        const bar = document.createElement("nav");
+        bar.className = "md:hidden";
+        bar.style.cssText = "position:sticky;bottom:0;z-index:20;height:40dvh;flex-shrink:0;background:var(--bg)";
+        el.after(bar);
+      });
       await checkDirections(main, M.toTrading);
       await checkSummary(main, M.inWallet, M.ready);
       await input.fill("0.0123");
       const send = main.getByRole("button", { name: M.toWallet });
-      await send.focus();
+      await main.getByRole("button", { name: M.toTrading }).focus();
+      await page.keyboard.press("Tab");
+      await visibleFocus(send);
       await page.keyboard.press("Enter");
       await expect(send).toBeFocused();
       await expect(send).toHaveAttribute("aria-pressed", "true");
@@ -115,6 +141,7 @@ for (const theme of ["light", "dark"]) {
       await checkDirections(main, M.toWallet);
       // Check the newly mounted button after the destination has changed.
       await expect(main.getByRole("button", { name: M.toWallet, pressed: true })).toBeFocused();
+      await visibleFocus(send);
       await expect(coin).toHaveValue("native");
       // Existing safety behaviour clears the previous amount on direction change.
       await expect(input).toHaveValue("");
@@ -139,6 +166,8 @@ for (const theme of ["light", "dark"]) {
       await page.evaluate(() => document.fonts.ready);
       const sheet = page.getByRole("dialog", { name: M.addTitle });
       await expect(sheet).toBeFocused();
+      await expect(sheet.getByRole("button", { name: M.toTrading, exact: true })).toHaveCount(0);
+      await expect(sheet.getByRole("button", { name: M.toWallet, exact: true })).toHaveCount(0);
       await expect(sheet).toHaveCSS("opacity", "1");
       expect(await sheet.locator(":scope > div").evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
       await checkSummary(sheet, M.inWallet, M.ready);
