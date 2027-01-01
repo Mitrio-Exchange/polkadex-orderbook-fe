@@ -10,8 +10,14 @@ import { TRADE_VIEW } from "@/copy/tradeView";
 import { TERMINAL as T } from "@/copy/terminal";
 
 // Keep room for the full scope, including the count, as text grows.
-const actionSize = "min-h-[44px] max-w-full !px-[4px] tracking-tight !py-[10px] !leading-tight [overflow-wrap:anywhere]";
-const triggerClearance = "max-md:scroll-mb-[calc(40dvh+5px)] md:scroll-mt-[clamp(5px,100dvh-4.375rem-26px,6rem)]";
+const actionSize = "min-h-[44px] max-w-full !px-[4px] tracking-tight !py-[10px] scroll-my-[5px] !leading-tight [overflow-wrap:anywhere]";
+// On short desktops allow for three lines in the wide layout, four in the narrow column.
+const triggerClearance = [
+  "max-md:scroll-mb-[calc(40dvh+5px)]",
+  "md:scroll-mt-[clamp(5px,100dvh-2.625rem-21px,6rem)]",
+  "lg:max-xl:scroll-mt-[clamp(5px,100dvh-3.5rem-21px,6rem)]",
+  "md:[@media(max-height:640px)]:!leading-none md:[@media(max-height:640px)]:!py-[7px]",
+].join(" ");
 
 export function AllMarketsCancel({ count }: { count: number | null }) {
   const detailsId = useId();
@@ -45,7 +51,7 @@ export function AllMarketsCancel({ count }: { count: number | null }) {
     });
   };
   return <>
-    {eligible && <Button className={`${actionSize} trade-focus ${triggerClearance}`} variant="secondary" disabled={busy}
+    {eligible && <Button className={`${actionSize} trade-focus trade-focus-inset ${triggerClearance}`} variant="secondary" disabled={busy}
       aria-describedby={result || problem ? outcomeId : undefined}
       onClick={event => { trigger.current = event.currentTarget; setReview(true); }}>{T.bulk(count)}</Button>}
     {eligible && <Sheet scrollable open={review} onClose={() => setReview(false)} label={TRADE_VIEW.cancelWaiting}>
