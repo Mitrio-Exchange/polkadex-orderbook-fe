@@ -124,3 +124,26 @@ for (const width of [320, 1280]) {
     }
   });
 }
+
+for (const text of [100, 200]) {
+  test(`Held Space after a tap closes the exact cap at ${text}% text`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto(`/e2e/layout/index.html?permissions&text=${text}`);
+    const summary = page.locator("main summary");
+    const cap = page.getByText("340282366920938463463374607431768211455", { exact: true });
+    await page.evaluate(() => document.fonts.ready);
+    await summary.tap();
+    // Hold through the end of the touch highlight, starting immediately after the tap.
+    await page.keyboard.down("Space");
+    await expect(summary).toBeFocused();
+    await expect(cap).toBeVisible();
+    await expect(summary).not.toHaveCSS("outline-style", "none");
+    await expect.poll(() => summary.evaluate(el => el.matches(":active"))).toBe(false);
+    await page.keyboard.up("Space");
+    await expect(page.locator("main details")).toHaveJSProperty("open", false);
+    await expect(cap).toBeHidden();
+    await page.keyboard.press("Enter");
+    await expect(cap).toBeVisible();
+    await expect(summary).toBeFocused();
+  });
+}
