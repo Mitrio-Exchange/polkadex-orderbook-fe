@@ -218,6 +218,41 @@ test.describe("Waiting trade captions", () => {
         await page.evaluate(() => document.fonts.ready);
         for (const size of [100, 200, 400]) {
           await page.evaluate(n => document.documentElement.style.fontSize = n + "%", size);
+          for (const [i, parts] of [
+            ["9,", "007,", "199,", "254,", "740,", "993.", "000", "001"],
+            ["0.", "000", "000", "000", "001"],
+          ].entries()) {
+            const figure = await cells.nth(i + 2).evaluate(el => {
+              const range = document.createRange();
+              range.selectNodeContents(el);
+              const selection = window.getSelection()!;
+              selection.removeAllRanges();
+              selection.addRange(range);
+              const selected = selection.toString();
+              selection.removeAllRanges();
+              const nodes = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+              const lines = new Map<number, string>();
+              while (nodes.nextNode()) {
+                const node = nodes.currentNode;
+                const digits = node.textContent!;
+                for (let n = 0; n < digits.length; n++) {
+                  range.setStart(node, n);
+                  range.setEnd(node, n + 1);
+                  const top = range.getBoundingClientRect().top;
+                  lines.set(top, (lines.get(top) || "") + digits[n]);
+                }
+              }
+              return { selected, lines: [...lines.values()] };
+            });
+            expect.soft(figure.selected).toBe(parts.join(""));
+            expect.soft(figure.lines.join("")).toBe(parts.join(""));
+            const boundaries = parts.map((_, n) => parts.slice(0, n + 1).join("").length);
+            let offset = 0;
+            for (const line of figure.lines) {
+              offset += line.length;
+              expect.soft(boundaries, "split at " + size + "%: " + figure.lines.join(" / ")).toContain(offset);
+            }
+          }
           const layout = await cells.evaluateAll(elements => {
             const measure = document.createElement("canvas").getContext("2d")!;
             const split: string[] = [];
