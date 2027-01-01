@@ -958,6 +958,58 @@ describe("choosing a key backup to restore", () => {
     await userEvent.click(await screen.findByRole("button", { name: R.restore }));
   }
 
+  it.each(["empty", "invalid", "unreadable"])("puts a single %s file error ahead of password entry", async kind => {
+    state.restoreHere = vi.fn();
+    await show();
+    const input = screen.getByLabelText(R.restoreFile);
+    const password = screen.getByLabelText(R.restorePassword);
+    await choose(file("sample.json", async () => {
+      if (kind === "unreadable") throw new Error("read failed");
+      return kind === "empty" ? "" : "{";
+    }));
+    const error = await screen.findByRole("alert");
+    expect.soft(input.compareDocumentPosition(error) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect.soft(error.compareDocumentPosition(password) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(input).toHaveAccessibleDescription(R.restoreHelp + " " + error.textContent);
+    expect(password).toHaveAccessibleDescription(R.filePasswordHint);
+    expect(restore()).toBeDisabled();
+    await choose(file("sample.json", async () => data("new")));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(restore()).toBeEnabled();
+    expect(state.restoreHere).not.toHaveBeenCalled();
+  });
+
+  it("keeps the restore actions distinct through explicit confirmation and a pending rejection", async () => {
+    let refuse!: (error: Error) => void;
+    state.restoreHere = vi.fn(() => new Promise<void>((_, reject) => { refuse = reject; }));
+    await show();
+    const password = screen.getByLabelText(R.restorePassword);
+    const cancel = screen.getByRole("button", { name: R.fileCancel });
+    expect(restore()).toBeDisabled();
+    await choose(file("valid.json", async () => data("new")));
+    await userEvent.type(password, "fixture");
+    expect(state.restoreHere).not.toHaveBeenCalled();
+    await userEvent.click(restore());
+    for (const action of [cancel, restore()]) {
+      expect.soft(action).toHaveClass("trade-focus", "min-h-[44px]");
+      expect(action).toBeDisabled();
+      await userEvent.click(action);
+    }
+    expect(screen.getByText(R.restoring)).toBeVisible();
+    expect(state.restoreHere).toHaveBeenCalledOnce();
+    expect(state.success).not.toHaveBeenCalled();
+    await act(async () => refuse(new Error("Unable to decode using the supplied passphrase")));
+    const error = await screen.findByRole("alert");
+    expect(password).toHaveFocus();
+    expect(password).toHaveAccessibleDescription(R.wrongFilePassword);
+    expect(password.compareDocumentPosition(error) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByLabelText(R.restoreFile)).toHaveAccessibleDescription(R.restoreHelp);
+    await userEvent.click(cancel);
+    expect(screen.getByRole("button", { name: R.restore })).toHaveFocus();
+    expect(state.restoreHere).toHaveBeenCalledOnce();
+    expect(state.sign).not.toHaveBeenCalled();
+  });
+
   it("distinguishes an existing file password from a new backup password", async () => {
     state.local = [{ address: state.proxy }];
     await show();

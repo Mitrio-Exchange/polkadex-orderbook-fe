@@ -476,6 +476,7 @@ function ImportBackup() {
   const submitId = useId();
   const fileId = useId();
   const fileInput = useRef<HTMLInputElement>(null);
+  const progress = useRef<HTMLParagraphElement>(null);
   const wasOpen = useRef(false);
   const passwordError = error === R.wrongFilePassword || error === R.needsFilePassword;
   const fileError = !!error && (!backup || error === R.unsupportedBackup);
@@ -489,12 +490,15 @@ function ImportBackup() {
   }, [open, triggerId]);
 
   useEffect(() => {
-    if (!error || busy) return;
-    // The user may have moved elsewhere while the wallet was working.
+    if (!error && !busy) return;
+    // Keep the active field and the start of the message together. The reader
+    // may already have moved elsewhere during a file read or restore.
     const active = document.activeElement;
-    if (active !== document.body && active?.id !== submitId) return;
-    if (fileError) fileInput.current?.focus();
-    else document.getElementById(passwordError ? passwordId : errorId)?.focus();
+    const field = fileError ? fileInput.current : document.getElementById(passwordError ? passwordId : errorId);
+    if (active !== document.body && active?.id !== submitId && active !== field) return;
+    const target = busy ? progress.current : field;
+    if (!busy) target?.focus({ preventScroll: true });
+    target?.scrollIntoView?.({ block: "nearest", behavior: "instant" });
   }, [busy, error, errorId, fileError, passwordError, passwordId, submitId]);
 
   const reset = () => {
@@ -558,17 +562,23 @@ function ImportBackup() {
     }
   };
 
+  const problem = error && (
+    <p id={errorId} tabIndex={-1} role="alert" className="text-xs text-failure">
+      {error}
+    </p>
+  );
+
   if (!open) {
     return (
       <Button id={triggerId} variant="ghost" onClick={() => setOpen(true)}
-        className="device-backup-action self-start min-h-[44px]">
+        className="device-backup-action trade-focus self-start min-h-[44px]">
         <RiUpload2Line className="w-[16px] h-[16px] shrink-0" /> {R.restore}
       </Button>
     );
   }
 
   return (
-    <Card className="device-backup-form px-[16px] py-4 flex flex-col gap-3">
+    <Card className="device-backup-form device-restore-form px-[8px] sm:px-[16px] py-4 flex flex-col gap-3">
       <div className="text-sm font-semibold">{R.restore}</div>
       <p id={helpId} className="text-xs text-muted">
         {R.restoreHelp}
@@ -592,6 +602,7 @@ function ImportBackup() {
             className="absolute inset-0 h-full w-full min-w-0 min-h-[44px] cursor-pointer opacity-0 disabled:cursor-default"
           />
         </div>
+        {fileError && problem}
         <bdi aria-hidden="true" className="text-muted whitespace-break-spaces [overflow-wrap:anywhere]">{fileName || R.noBackupSelected}</bdi>
       </div>
       {reading && <p role="status" className="text-xs text-muted">{R.readingBackup}</p>}
@@ -601,7 +612,7 @@ function ImportBackup() {
         <Input
           id={passwordId}
           type="password"
-          className="min-h-[44px]"
+          className="trade-focus min-h-[44px]"
           aria-invalid={passwordError}
           aria-describedby={passwordError ? errorId : hintId}
           value={password}
@@ -612,20 +623,17 @@ function ImportBackup() {
           disabled={busy}
         />
       </Field>
+      {passwordError && problem}
       <p id={hintId} className="text-xs text-muted">{R.filePasswordHint}</p>
-      {busy && <p role="status" className="text-sm">{R.restoring}</p>}
+      {busy && <p ref={progress} role="status" className="text-sm">{R.restoring}</p>}
 
-      {error && (
-        <p id={errorId} tabIndex={-1} role="alert" className="text-xs text-failure">
-          {error}
-        </p>
-      )}
+      {!fileError && !passwordError && problem}
 
       <div className="flex flex-wrap justify-end gap-2">
-        <Button className="min-h-[44px]" variant="ghost" size="sm" onClick={reset} disabled={busy}>
+        <Button className="device-backup-action trade-focus min-h-[44px]" variant="ghost" size="sm" onClick={reset} disabled={busy}>
           {R.fileCancel}
         </Button>
-        <Button id={submitId} className="min-h-[44px]" size="sm" onClick={submit} disabled={busy || !backup || !isReady}>
+        <Button id={submitId} className="device-backup-action trade-focus min-h-[44px]" size="sm" onClick={submit} disabled={busy || !backup || !isReady}>
           {R.restoreKey}
         </Button>
       </div>

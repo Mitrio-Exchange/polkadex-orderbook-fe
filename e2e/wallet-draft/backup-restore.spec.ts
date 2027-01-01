@@ -1,7 +1,7 @@
 import { checkPermissionLayout } from "../device-permission-layout";
 import { DEVICE_ACCESS as device } from "../../src/copy/deviceAccess";
 import { DEVICE_REMOVAL as copy } from "../../src/copy/deviceRemoval";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { ACTIVE_ACCOUNT_KEY } from "../../src/core/providers/user/profile/constants";
 
 const savedAccountKey = [ACTIVE_ACCOUNT_KEY, process.env.VENUE_GENESIS_HASH, process.env.VENUE_ID].join(":");
@@ -791,6 +791,208 @@ for (const theme of ["light", "dark"]) {
         }
       }
       expect(reads).toBe(10);
+    });
+  }
+}
+
+for (const theme of ["light", "dark"]) {
+  for (const width of [320, 375, 768, 1280]) {
+    test(`This device restore actions scale in ${theme} at ${width}px`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const main = await openLinkedKey(page, width, theme);
+      await page.setViewportSize({ width, height: 720 });
+      await page.evaluate(() => document.fonts.ready);
+      const opener = main.getByRole("button", { name: copy.restore, exact: true });
+      const cancel = main.getByRole("button", { name: copy.fileCancel, exact: true });
+      const restore = main.getByRole("button", { name: copy.restoreKey, exact: true });
+      for (const size of [100, 200, 400]) {
+        await page.evaluate(n => document.documentElement.style.setProperty("font-size", n + "%", "important"), size);
+        await opener.press("Enter");
+        await expect(main.getByLabel(copy.restoreFile, { exact: true })).toBeFocused();
+        await expect(main.getByText(copy.filePasswordHint, { exact: true })).toBeVisible();
+        await expect(restore).toBeDisabled();
+        await page.keyboard.press("Tab");
+        await expect(main.getByLabel(copy.restorePassword, { exact: true })).toBeFocused();
+        await page.keyboard.press("Tab");
+        await expect(cancel).toBeFocused();
+        for (const action of [cancel, restore]) {
+          const layout = await action.evaluate(el => {
+            const box = el.getBoundingClientRect();
+            const style = getComputedStyle(el);
+            const x = box.left + box.width / 2;
+            return {
+              font: parseFloat(style.fontSize),
+              target: Math.min(box.width, box.height),
+              outline: parseFloat(style.outlineWidth),
+              clear: [box.top + 1, box.bottom - 1].every(y => el.contains(document.elementFromPoint(x, y))),
+              fits: box.left >= 0 && box.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1 &&
+                el.scrollHeight <= el.clientHeight + 1 && document.documentElement.scrollWidth <= innerWidth,
+            };
+          });
+          expect.soft(layout.font, (await action.innerText()) + " at " + size + "%").toBeGreaterThanOrEqual(13 * size / 100);
+          expect.soft(layout.target).toBeGreaterThanOrEqual(44);
+          expect.soft(layout.fits).toBe(true);
+          if (action === cancel) {
+            expect.soft(layout.outline).toBeGreaterThanOrEqual(2);
+            expect.soft(layout.clear, "Not now clear of navigation at " + size + "%").toBe(true);
+          }
+        }
+        const a = (await cancel.boundingBox())!;
+        const b = (await restore.boundingBox())!;
+        expect.soft(a.x + a.width <= b.x || a.y + a.height <= b.y, "separate restore actions").toBe(true);
+        await page.keyboard.press("Enter");
+        await expect(opener).toBeFocused();
+        await expect(restore).toHaveCount(0);
+      }
+    });
+  }
+}
+
+async function checkRestoreMessage(message: Locator, full = false) {
+  const clear = () => message.evaluate((el, full) => {
+    const box = el.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const bottom = full ? box.bottom : box.top + parseFloat(getComputedStyle(el).lineHeight);
+    return [box.top + 1, bottom - 1].every(y => el.contains(document.elementFromPoint(x, y)));
+  }, full);
+  // A rendered alert can precede the effect that scrolls its field into view.
+  await expect.poll(clear, {
+    message: full ? "restore progress visible" : "first line of restore error visible",
+  }).toBe(true);
+}
+
+for (const theme of ["light", "dark"]) {
+  for (const width of [320, 375, 768, 1280]) {
+    test(`Restore file guidance stays beside the picker in ${theme} at ${width}px`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const main = await openLinkedKey(page, width, theme);
+      await page.setViewportSize({ width, height: 720 });
+      await page.evaluate(() => document.fonts.ready);
+      const opener = main.getByRole("button", { name: copy.restore, exact: true });
+      const input = main.getByLabel(copy.restoreFile, { exact: true });
+      const password = main.getByLabel(copy.restorePassword, { exact: true });
+      const restore = main.getByRole("button", { name: copy.restoreKey, exact: true });
+      const alert = main.getByRole("alert");
+      const fixture = (body: string) => ({ name: "sample.json", mimeType: "application/json", buffer: Buffer.from(body) });
+      for (const size of [100, 200, 400]) {
+        await page.evaluate(n => document.documentElement.style.setProperty("font-size", n + "%", "important"), size);
+        await opener.press("Enter");
+        for (const [body, reason] of [["", copy.emptyBackup], ["{", copy.invalidBackup], ["unreadable", copy.cannotReadBackup]]) {
+          await expect(input).toBeFocused();
+          if (reason === copy.cannotReadBackup) {
+            await page.evaluate(() => {
+              const read = File.prototype.text;
+              File.prototype.text = function () {
+                File.prototype.text = read;
+                return Promise.reject(new Error("Fixture read failed"));
+              };
+            });
+          }
+          await input.setInputFiles(fixture(body));
+          await expect(alert).toHaveCount(1);
+          await expect(alert).toHaveText(reason);
+          await checkRestoreMessage(alert);
+          await expect(input).toHaveAccessibleDescription(copy.restoreHelp + " " + reason);
+          await expect(input).toBeFocused();
+          await expect(password).toHaveAccessibleDescription(copy.filePasswordHint);
+          await expect(restore).toBeDisabled();
+          const layout = await alert.evaluate(el => {
+            const box = el.getBoundingClientRect();
+            const node = el.firstChild!;
+            const range = document.createRange();
+            const whole = Array.from(node.textContent!.matchAll(/\S+/g)).every(word => {
+              range.setStart(node, word.index!);
+              range.setEnd(node, word.index! + word[0].length);
+              return new Set(Array.from(range.getClientRects(), r => r.top)).size === 1;
+            });
+            return { top: box.top, bottom: box.bottom, whole,
+              fits: box.left >= 0 && box.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1 &&
+                document.documentElement.scrollWidth <= innerWidth };
+          });
+          const pickerEnd = await input.evaluate(el => el.getBoundingClientRect().bottom);
+          const labelTop = await password.evaluate(el => el.closest("label")!.getBoundingClientRect().top);
+          expect.soft(layout.top >= pickerEnd && layout.bottom <= labelTop, "file error before password").toBe(true);
+          expect.soft(layout.whole && layout.fits, "complete file guidance at " + size + "%").toBe(true);
+        }
+        await input.setInputFiles(fixture(JSON.stringify({ address: "fixture", encoded: "fixture" })));
+        await expect(restore).toBeEnabled();
+        await expect(alert).toHaveCount(0);
+        await expect(input).toHaveAccessibleDescription(copy.restoreHelp);
+        await main.getByRole("button", { name: copy.fileCancel, exact: true }).press("Enter");
+        await expect(opener).toBeFocused();
+      }
+    });
+  }
+}
+
+for (const theme of ["light", "dark"]) {
+  for (const width of [320, 375, 768, 1280]) {
+    test(`Restore decisions remain readable through a password refusal in ${theme} at ${width}px`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const main = await openLinkedKey(page, width, theme, "restore");
+      await page.setViewportSize({ width, height: 720 });
+      await page.evaluate(() => document.fonts.ready);
+      const opener = main.getByRole("button", { name: copy.restore, exact: true });
+      const file = main.getByLabel(copy.restoreFile, { exact: true });
+      const password = main.getByLabel(copy.restorePassword, { exact: true });
+      const cancel = main.getByRole("button", { name: copy.fileCancel, exact: true });
+      const restore = main.getByRole("button", { name: copy.restoreKey, exact: true });
+      const alert = main.getByRole("alert");
+      for (const size of [100, 200, 400]) {
+        await page.evaluate(n => document.documentElement.style.setProperty("font-size", n + "%", "important"), size);
+        const focused = async (control: typeof opener) => {
+          await expect(control).toBeFocused();
+          const view = await control.evaluate(el => {
+            const box = el.getBoundingClientRect();
+            const x = box.left + box.width / 2;
+            return {
+              clear: [box.top + 1, box.bottom - 1].every(y => el.contains(document.elementFromPoint(x, y))),
+              outline: parseFloat(getComputedStyle(el).outlineWidth),
+            };
+          });
+          expect.soft(view.clear, "focused restore control clear of navigation at " + size + "%").toBe(true);
+          expect.soft(await control.evaluate(el => el.getBoundingClientRect().top), "room for the focus outline").toBeGreaterThanOrEqual(4);
+          expect.soft(view.outline).toBeGreaterThanOrEqual(2);
+        };
+        await opener.press("Enter");
+        await file.setInputFiles({ name: "sample.json", mimeType: "application/json",
+          buffer: Buffer.from(JSON.stringify({ address: "fixture", encoded: "fixture" })) });
+        await expect(restore).toBeEnabled();
+        await page.keyboard.press("Tab");
+        await focused(password);
+        await password.fill("fixture");
+        await page.keyboard.press("Tab");
+        await focused(cancel);
+        await page.keyboard.press("Tab");
+        await focused(restore);
+        await expect(main.getByText(copy.restoring)).toHaveCount(0);
+        // Only this fixture substitutes a pending callback. It ignores all form values.
+        await page.keyboard.press("Enter");
+        await expect(main.getByText(copy.restoring)).toBeVisible();
+        await checkRestoreMessage(main.getByText(copy.restoring), true);
+        for (const control of [file, password, cancel, restore]) await expect(control).toBeDisabled();
+        for (const action of [cancel, restore]) {
+          const view = await action.evaluate(el => ({
+            font: parseFloat(getComputedStyle(el).fontSize),
+            fits: el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1 &&
+              document.documentElement.scrollWidth <= innerWidth,
+          }));
+          expect.soft(view.font).toBeGreaterThanOrEqual(13 * size / 100);
+          expect.soft(view.fits).toBe(true);
+        }
+        await page.evaluate(() => window.dispatchEvent(new Event("fixture:reject-restore")));
+        await expect(alert).toHaveText(copy.wrongFilePassword);
+        await focused(password);
+        await expect(password).toHaveAccessibleDescription(copy.wrongFilePassword);
+        await checkRestoreMessage(alert);
+        await expect(file).toHaveAccessibleDescription(copy.restoreHelp);
+        await password.fill("");
+        await expect(alert).toHaveCount(0);
+        await page.keyboard.press("Tab");
+        await focused(cancel);
+        await page.keyboard.press("Enter");
+        await focused(opener);
+      }
     });
   }
 }
