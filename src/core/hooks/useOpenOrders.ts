@@ -29,6 +29,8 @@ export const useOpenOrders = (
     data: openOrders,
     isLoading,
     isFetching,
+    isPaused,
+    refetch,
     isError,
     error,
     dataUpdatedAt,
@@ -65,6 +67,8 @@ export const useOpenOrders = (
     openOrders: filteredOpenOrders,
     isLoading: !shouldFetchOpenOrders || isLoading || isFetching || (!dataUpdatedAt && !isError),
     checkedAt: dataUpdatedAt || undefined,
+    isPaused,
+    refetch: shouldFetchOpenOrders ? refetch : undefined,
     /**
      * A FAILED read and an EMPTY list are not the same thing, and this hook used
      * to report only the latter. Because `initialData: []` means the query always
