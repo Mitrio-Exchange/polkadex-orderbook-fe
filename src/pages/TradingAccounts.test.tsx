@@ -1453,3 +1453,28 @@ it("keeps automatic permission reads quiet and leaves a reader who moved on in p
   expect(await screen.findByText(T.checked("1,002"))).not.toHaveAttribute("role", "status");
   expect(restore).toHaveFocus();
 });
+
+it("uses the inline failure so a stale notice cannot outlast a successful retry", async () => {
+  const { client } = open();
+  const refresh = await screen.findByRole("button", { name: T.refresh });
+  state.read.mockRejectedValueOnce(new Error("offline"));
+  await userEvent.click(refresh);
+  expect(await screen.findByText(T.failed)).toHaveAttribute("role", "alert");
+  expect(client.getQueryCache().find({ queryKey: ["venue", "deviceAccess"] })?.meta?.errorShownInline).toBe(true);
+});
+
+it("does not carry focus from an immediate manual response into a later automatic read", async () => {
+  const { client } = open();
+  const refresh = await screen.findByRole("button", { name: T.refresh });
+  state.read.mockResolvedValueOnce({ ...snapshot(), block: "1001" });
+  await userEvent.click(refresh);
+  await screen.findByText(T.checked("1,001"));
+  refresh.blur();
+  let finish!: (value: unknown) => void;
+  state.read.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  void refreshAccounts(client);
+  await screen.findByText(T.checking);
+  await act(async () => { finish({ ...snapshot(), block: "1002" }); });
+  await screen.findByText(T.checked("1,002"));
+  expect(document.body).toHaveFocus();
+});

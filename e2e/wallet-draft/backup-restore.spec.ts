@@ -774,6 +774,7 @@ for (const theme of ["light", "dark"]) {
           if (step === "failure") {
             await expect(main.getByText(device.failed)).toBeVisible();
             await expect(main.getByText(device.chainUnknown)).toBeVisible();
+            expect.soft(await page.getByText("Fixture read unavailable", { exact: true }).count()).toBe(0);
             await expect(main.getByText(device.noCaps)).toHaveCount(0);
             await expect(height(999 + before)).toHaveCount(0);
             await expect(refresh).toHaveCount(0);
