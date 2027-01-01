@@ -284,10 +284,36 @@ for (const width of [320, 1280]) {
           expect.soft(result, `${state} at ${size}%`).toEqual({ split: [], font: 14 * size / 100, fits: true });
           const retry = panel.getByRole("button", { name: TERMINAL.checkTrades });
           if (role === "alert") {
+            await title.focus();
+            await page.keyboard.press("Tab");
+            await expect(retry).toBeFocused();
+            const label = await retry.evaluate(el => {
+              const range = document.createRange();
+              range.selectNodeContents(el);
+              const box = el.getBoundingClientRect();
+              return {
+                lines: range.getClientRects().length,
+                fits: el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1,
+                clear: [box.top + 1, box.bottom - 1].every(y => el.contains(document.elementFromPoint(box.left + box.width / 2, y))),
+                ring: parseFloat(getComputedStyle(el).outlineWidth) >= 2,
+              };
+            });
+            expect.soft(label.lines, "check and trades each fit on a line").toBeLessThanOrEqual(2);
+            expect.soft(label, `retry at ${size}%`).toMatchObject({ fits: true, clear: true, ring: true });
             expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
             await retry.press("Enter");
             await expect(title).toBeFocused();
             await expect(panel.getByRole("button", { name: TERMINAL.checkingTrades })).toBeDisabled();
+            expect.soft(await title.evaluate(el => {
+              const box = el.getBoundingClientRect();
+              return parseFloat(getComputedStyle(el).outlineWidth) >= 2 &&
+                [box.top + 1, box.bottom - 1].every(y => el.contains(document.elementFromPoint(box.left + box.width / 2, y)));
+            }), `focus returns to the visible heading at ${size}%`).toBe(true);
+            expect.soft(await panel.getByRole("button").evaluate(el => {
+              const range = document.createRange();
+              range.selectNodeContents(el);
+              return range.getClientRects().length;
+            }), "checking and trades each fit on a line").toBeLessThanOrEqual(2);
             await update("ready");
             await expect(table.getByRole("cell", { name: "7.25", exact: true })).toBeVisible();
             await expect(table).not.toHaveAttribute("aria-describedby");
