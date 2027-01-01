@@ -785,6 +785,7 @@ for (const theme of ["light", "dark"]) {
           }
           const next = step === "failure" ? retry : refresh;
           await expect(next).toBeEnabled();
+          await expect(next).toBeFocused();
           expect.soft(await next.evaluate(el => el.matches(":focus-visible")), "keyboard focus after " + step).toBe(true);
           await clear(next);
         }
