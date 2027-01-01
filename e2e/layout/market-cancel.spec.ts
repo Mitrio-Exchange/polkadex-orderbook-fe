@@ -221,3 +221,118 @@ test.describe("Market cancellation review", () => {
     });
   }
 });
+
+async function checkScopeFocus(button: Locator) {
+  await expect(button).toBeFocused();
+  const visible = await button.evaluate(el => {
+    const box = el.getBoundingClientRect();
+    const css = getComputedStyle(el);
+    const margin = parseFloat(css.outlineWidth) + parseFloat(css.outlineOffset);
+    const panel = el.closest('[role="dialog"]')?.getBoundingClientRect();
+    return css.outlineStyle === "solid" && parseFloat(css.outlineWidth) >= 2 &&
+      css.outlineColor === getComputedStyle(document.body).color &&
+      box.top - margin >= (panel?.top ?? 0) && box.bottom + margin <= (panel?.bottom ?? innerHeight) &&
+      [box.top + 2, box.bottom - 2].every(y => el.contains(document.elementFromPoint(box.left + box.width / 2, y)));
+  });
+  const viewport = button.page().viewportSize()!;
+  expect.soft(visible, `${await button.innerText()} at ${viewport.width}x${viewport.height}`).toBe(true);
+}
+
+test.describe("Account cancellation scope", () => {
+  test.use({ hasTouch: true });
+  for (const theme of ["light", "dark"]) {
+    for (const warning of [false, true]) {
+      for (const count of [1, 3]) {
+        test(`stays readable for ${count} in ${theme} with warning ${warning}`, async ({ page }) => {
+          const errors: string[] = [];
+          page.on("pageerror", error => errors.push(error.message));
+          const advanced = count === 1;
+          const route = advanced ? "advancedWaiting" : "allMarketsCancel";
+          await page.goto(`/e2e/layout/index.html?connected&${route}${warning ? "&blockedCancel" : ""}`);
+          await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+          const main = page.getByRole("main");
+          const pair = { name: TERMINAL.marketCancel("Unit/VQ"), exact: true };
+          const market = main.getByRole("button", pair);
+          const action = { name: TERMINAL.bulk(count), exact: true };
+          const trigger = page.getByRole("button", action);
+          if (advanced) {
+            await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+            await expect(market).toBeVisible();
+            // Reserve the sticky navigation missing from the phone fixture.
+            await main.evaluate(el => {
+              const bar = document.createElement("nav");
+              bar.className = "md:hidden";
+              bar.style.cssText = "position:sticky;bottom:0;z-index:20;height:40dvh;flex-shrink:0;background:var(--bg)";
+              el.after(bar);
+            });
+          }
+          await expect(trigger).toBeVisible();
+          await page.evaluate(() => document.fonts.ready);
+          const dialog = page.getByRole("dialog", { name: TRADE_VIEW.cancelWaiting });
+          const screens = advanced
+            ? [[320, 568], [375, 720], [768, 720], [1024, 720], [1280, 720], [1024, 600], [1280, 400]]
+            : [[320, 568], [1280, 720]];
+          for (const [width, height] of screens) {
+            await page.setViewportSize({ width, height });
+            for (const size of height === 400 || height === 600 ? [400] : [100, 200, 400]) {
+              await page.evaluate(value => document.documentElement.style.fontSize = value + "%", size);
+              if (advanced) {
+                await market.focus();
+                await page.keyboard.press("Tab");
+                await checkScopeFocus(trigger);
+              } else {
+                await trigger.focus();
+              }
+              await expect(trigger).toBeFocused();
+              await expect(page.getByRole("dialog")).toHaveCount(0);
+              await expect(trigger).toHaveText(action.name);
+              await checkAction(trigger, size, true);
+              if (warning) {
+                const warningId = await trigger.getAttribute("aria-describedby");
+                const message = page.getByRole("alert").and(page.locator(`[id="${warningId}"]`));
+                await expect(message).toBeVisible();
+                await expect(trigger).toHaveAccessibleDescription(await message.innerText());
+                expect.soft(await message.evaluate(el => el.scrollWidth <= el.clientWidth &&
+                  el.getBoundingClientRect().right <= innerWidth), "device warning fits").toBe(true);
+              } else await expect(trigger).not.toHaveAttribute("aria-describedby", /.+/);
+              if (width === 320) await trigger.tap();
+              else await page.keyboard.press("Enter");
+              await expect(dialog).toBeFocused();
+              for (const line of [TRADE_VIEW.cancelWaiting, TERMINAL.waiting(count), TERMINAL.scope, TRADE_VIEW.losePlace]) {
+                const copy = dialog.getByText(line, { exact: true });
+                await expect(copy).toBeVisible();
+                const broken = await copy.evaluate(el => {
+                  const range = document.createRange();
+                  const words = Array.from(el.textContent!.matchAll(/\S+/g));
+                  return words.filter(word => {
+                    range.setStart(el.firstChild!, word.index);
+                    range.setEnd(el.firstChild!, word.index + word[0].length);
+                    return new Set(Array.from(range.getClientRects(), rect => Math.round(rect.top))).size > 1;
+                  }).map(word => word[0]);
+                });
+                expect.soft(broken, line).toEqual([]);
+              }
+              await expect(dialog.getByRole("button", pair)).toHaveCount(0);
+              const confirm = dialog.getByRole("button", action);
+              await expect(confirm).toHaveAccessibleDescription(
+                [TERMINAL.waiting(count), TERMINAL.scope, TRADE_VIEW.losePlace].join(" "),
+              );
+              const keep = dialog.getByRole("button", { name: TERMINAL.keep });
+              for (const choice of [keep, confirm]) {
+                await page.keyboard.press("Tab");
+                await checkScopeFocus(choice);
+                await checkAction(choice, size, true);
+              }
+              expect.soft(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+              if (width === 320) await keep.tap();
+              else await page.keyboard.press("Escape");
+              await expect(page.getByRole("dialog")).toHaveCount(0);
+              await expect(trigger).toBeFocused();
+            }
+          }
+          expect(errors).toEqual([]);
+        });
+      }
+    }
+  }
+});
