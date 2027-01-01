@@ -277,6 +277,11 @@ describe("the Pro terminal", () => {
     expect(heading).toContainElement(screen.getByText(ADVANCED_TERMS.book));
     expect(recovery).toContainElement(screen.getByText(TERMINAL.deepError));
     expect(recovery).toContainElement(screen.getByText(TERMINAL.deepHint));
+    expect(screen.getByText(TERMINAL.deepError)).toHaveAttribute("role", "alert");
+    expect(retry).toHaveAccessibleDescription(TERMINAL.deepHint);
+    // Keep room for the 237px fallback word at quadruple text, even beside both forms.
+    expect(recovery).not.toHaveClass("px-3");
+    expect(recovery?.closest(".grid-cols-1")?.className).toContain("minmax(256px,0.6fr)");
     for (const attempt of [1, 2]) {
       if (method === "keyboard") {
         retry.focus();
@@ -287,6 +292,8 @@ describe("the Pro terminal", () => {
       update(false, true);
       expect(screen.getByText(TERMINAL.deepLoading)).toBeVisible();
       expect(recovery).toContainElement(screen.getByText(TERMINAL.deepLoading));
+      expect(screen.getByText(TERMINAL.deepLoading)).toHaveAttribute("role", "status");
+      expect(retry).toHaveAccessibleDescription(TERMINAL.deepHint);
       expect(recovery).toContainElement(retry);
       expect(retry).toHaveAttribute("aria-disabled", "true");
       expect(retry).toHaveFocus();
