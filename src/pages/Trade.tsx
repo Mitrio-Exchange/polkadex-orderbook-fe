@@ -532,6 +532,10 @@ function recentTradeFigure(exact: string | null | undefined, legacy: unknown, pl
   const value = exact !== undefined ? balanceText(exact)
     : typeof legacy === "number" ? numberText(legacy)
     : typeof legacy === "string" ? balanceText(legacy.trim()) : null;
+  return tradeFigure(value, places);
+}
+
+function tradeFigure(value: string | null, places?: number) {
   const shown = displayHistoryDecimal(value, places);
   // One group and its separator fit even in the narrow layout.
   if (shown.length <= 4) return shown;
@@ -1115,8 +1119,12 @@ function OrdersPanel({ market }: { market: any }) {
                     */}
                     <span role="cell" data-label={waitingColumns[0]}>{marketLabel(o.market)}</span>
                     <span role="cell" data-label={waitingColumns[1]} className={sideTone(o.side)}>{tradeSide(o.side) ?? UNKNOWN_FIGURE}</span>
-                    <span role="cell" data-label={waitingColumns[2]} className="text-right mono [overflow-wrap:anywhere]">{displayHistoryDecimal(historyPrice(o), o.market?.quotePrecision)}</span>
-                    <span role="cell" data-label={waitingColumns[3]} className="text-right mono [overflow-wrap:anywhere]">{displayHistoryDecimal(remainingAmount(o), o.market?.basePrecision)}</span>
+                    <span role="cell" data-label={waitingColumns[2]} className="text-right mono [overflow-wrap:anywhere]">
+                      <span>{tradeFigure(historyPrice(o), o.market?.quotePrecision)}</span>
+                    </span>
+                    <span role="cell" data-label={waitingColumns[3]} className="text-right mono [overflow-wrap:anywhere]">
+                      <span>{tradeFigure(remainingAmount(o), o.market?.basePrecision)}</span>
+                    </span>
                     <span role="cell" data-label={waitingColumns[4]} className="text-right text-muted">{orderStatusText(o.status)}</span>
                     <span role="cell" data-label={waitingColumns[5]} className="text-right">
                       <CancelOrderButton

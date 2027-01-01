@@ -138,7 +138,8 @@ export const useOrderReadiness = () => ({
 export const useOpenOrders = () => ({
   openOrders: new URLSearchParams(location.search).has("advancedWaiting") ? [{
     orderId: "61", market: { ...market, name: "LONGASSETNAME/LONGQUOTENAME" },
-    side: "Bid", status: "OPEN", priceText: "9007199254740993.000001", remainingQuantity: "0.000000000001",
+    side: marketParams.get("advancedWaiting") === "ask" ? "Ask" : "Bid",
+    status: "OPEN", priceText: "9007199254740993.000001", remainingQuantity: "0.000000000001",
   }] : [],
 });
 

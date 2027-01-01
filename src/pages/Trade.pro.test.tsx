@@ -985,6 +985,33 @@ describe("Advanced waiting order details", () => {
   });
 });
 
+it("keeps waiting figures exact and breakable between digit groups on both sides", async () => {
+  const exact = { ...ORDER, priceText: "9007199254740993.000001", remainingQuantity: "0.000000000001" };
+  data.orders = [{ ...exact, side: "Bid" }, { ...exact, orderId: "62", side: "Ask" },
+    { ...exact, orderId: "63", priceText: "bad", remainingQuantity: null }];
+  await renderPro();
+  const table = screen.getByRole("table", { name: TERMINAL.waitingTrades });
+  const rows = within(table).getAllByRole("row").slice(1);
+  expect(rows).toHaveLength(3);
+  for (const [i, side] of [HISTORY.buy, HISTORY.sell].entries()) {
+    const cells = within(rows[i]).getAllByRole("cell");
+    expect(cells[1]).toHaveTextContent(side);
+    for (const [index, parts] of [
+      ["9,", "007,", "199,", "254,", "740,", "993.", "000", "001"],
+      ["0.", "000", "000", "000", "001"],
+    ].entries()) {
+      const cell = cells[index + 2];
+      expect(cell.textContent).toBe(parts.join(""));
+      expect(cell).toHaveAccessibleName(parts.join(""));
+      expect.soft(cell.querySelectorAll("wbr")).toHaveLength(parts.length - 1);
+    }
+  }
+  const unknown = within(rows[2]).getAllByRole("cell");
+  for (const cell of unknown.slice(2, 4)) expect(cell.textContent).toBe(UNKNOWN_FIGURE);
+  expect(data.place).not.toHaveBeenCalled();
+  expect(data.bulk).not.toHaveBeenCalled();
+});
+
 it("keeps exact waiting prices and partial fills beyond the market's display precision", async () => {
   const market = { ...MARKET, quotePrecision: 3, basePrecision: 2 };
   data.orders = [

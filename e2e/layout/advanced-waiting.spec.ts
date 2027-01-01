@@ -2,6 +2,8 @@ import { expect, test } from "@playwright/test";
 import { HISTORY } from "../../src/copy/history";
 import { TERMINAL } from "../../src/copy/terminal";
 import { TERMS } from "../../src/copy/terms";
+import { UNLOCK } from "../../src/copy/unlock";
+import { WAITING_TRADES } from "../../src/copy/waitingTrades";
 
 test.use({ reducedMotion: "reduce" });
 for (const [width, height, text] of [[320, 568, 100], [320, 568, 200], [640, 360, 100], [900, 720, 100], [1024, 720, 100], [1280, 720, 100]]) {
@@ -191,3 +193,245 @@ test.describe("Advanced history tabs on touch screens", () => {
     });
   }
 });
+
+test.describe("Waiting trade captions", () => {
+  for (const theme of ["light", "dark"]) {
+    for (const width of [320, 375, 768, 1280]) {
+      test(`keep words whole beside exact values at ${width}px in ${theme}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 720 });
+        await page.goto("/e2e/layout/index.html?connected&advancedWaiting");
+        await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+        const main = page.getByRole("main");
+        await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+        const table = main.getByRole("table", { name: TERMINAL.waitingTrades });
+        const headings = table.getByRole("columnheader");
+        const captions = [TERMINAL.pair, HISTORY.side, HISTORY.tradePrice, WAITING_TRADES.remaining,
+          HISTORY.orderStatus, TERMINAL.action];
+        await expect(headings).toHaveText(captions);
+        await expect(table.getByRole("row")).toHaveCount(2);
+        const row = table.getByRole("row").last();
+        const cells = row.getByRole("cell");
+        await expect(cells).toHaveText(["LONGASSETNAME/LONGQUOTENAME", HISTORY.buy,
+          "9,007,199,254,740,993.000001", "0.000000000001", "OPEN", TERMINAL.cancel + TERMINAL.orderNumber("61")]);
+        await expect(row.getByRole("button", { name: TERMINAL.cancel, exact: true }))
+          .toHaveAccessibleDescription(TERMINAL.orderNumber("61"));
+        await page.evaluate(() => document.fonts.ready);
+        for (const size of [100, 200, 400]) {
+          await page.evaluate(n => document.documentElement.style.fontSize = n + "%", size);
+          for (const [i, parts] of [
+            ["9,", "007,", "199,", "254,", "740,", "993.", "000", "001"],
+            ["0.", "000", "000", "000", "001"],
+          ].entries()) {
+            const figure = await cells.nth(i + 2).evaluate(el => {
+              const range = document.createRange();
+              range.selectNodeContents(el);
+              const selection = window.getSelection()!;
+              selection.removeAllRanges();
+              selection.addRange(range);
+              const selected = selection.toString();
+              selection.removeAllRanges();
+              const nodes = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+              const lines = new Map<number, string>();
+              while (nodes.nextNode()) {
+                const node = nodes.currentNode;
+                const digits = node.textContent!;
+                for (let n = 0; n < digits.length; n++) {
+                  range.setStart(node, n);
+                  range.setEnd(node, n + 1);
+                  const top = range.getBoundingClientRect().top;
+                  lines.set(top, (lines.get(top) || "") + digits[n]);
+                }
+              }
+              return { selected, lines: [...lines.values()] };
+            });
+            expect.soft(figure.selected).toBe(parts.join(""));
+            expect.soft(figure.lines.join("")).toBe(parts.join(""));
+            const boundaries = parts.map((_, n) => parts.slice(0, n + 1).join("").length);
+            let offset = 0;
+            for (const line of figure.lines) {
+              offset += line.length;
+              expect.soft(boundaries, "split at " + size + "%: " + figure.lines.join(" / ")).toContain(offset);
+            }
+          }
+          const layout = await cells.evaluateAll(elements => {
+            const measure = document.createElement("canvas").getContext("2d")!;
+            const split: string[] = [];
+            const clipped: string[] = [];
+            const stacked = elements[1].getBoundingClientRect().top >= elements[0].getBoundingClientRect().bottom;
+            const labels = elements.map(cell => {
+              const label = cell.getAttribute("data-label")!;
+              const box = cell.getBoundingClientRect();
+              if (box.left < 0 || box.right > innerWidth || cell.scrollWidth > cell.clientWidth + 1 ||
+                  cell.scrollHeight > cell.clientHeight + 1) clipped.push(label);
+              if (!stacked) return null;
+              // The captions are generated content. Compare each word in its actual
+              // typeface with the space the grid gave the caption, not the full cell.
+              const style = getComputedStyle(cell, "::before");
+              measure.font = style.fontWeight + " " + style.fontSize + " " + style.fontFamily;
+              const available = parseFloat(style.width);
+              for (const word of label.split(/\s+/)) {
+                if (!(measure.measureText(word).width <= available + 1)) split.push(word);
+              }
+              return style.content;
+            });
+            return { stacked, labels, split, clipped, fits: document.documentElement.scrollWidth <= innerWidth };
+          });
+          if (layout.stacked) expect.soft(layout.labels).toEqual(captions.map(label => JSON.stringify(label)));
+          expect.soft(layout.split, "broken captions at " + size + "%").toEqual([]);
+          expect.soft(layout.clipped, "clipped values at " + size + "%").toEqual([]);
+          expect.soft(layout.fits).toBe(true);
+          await expect(row.getByRole("button", { name: TERMINAL.cancel, exact: true })).toBeEnabled();
+          await expect(page.getByRole("dialog")).toHaveCount(0);
+        }
+      });
+    }
+  }
+});
+
+test.describe("Waiting sell actions", () => {
+  test.use({ hasTouch: true });
+  for (const theme of ["light", "dark"]) {
+    for (const width of [320, 375, 768, 1280]) {
+      test(`keep the draft and the single order at ${width}px in ${theme}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 720 });
+        await page.goto("/e2e/layout/index.html?connected&advancedWaiting=ask&lockedCancel");
+        await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+        const main = page.getByRole("main");
+        await main.getByRole("button", { name: TERMS.advanced, exact: true }).tap();
+        const buy = main.getByRole("group", { name: TERMINAL.buyForm });
+        const price = buy.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+        const amount = buy.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+        await price.fill("2.50");
+        await amount.fill("3.10");
+        const table = main.getByRole("table", { name: TERMINAL.waitingTrades });
+        const row = table.getByRole("row").last();
+        const cells = row.getByRole("cell");
+        await expect(cells).toHaveCount(6);
+        expect.soft(await cells.nth(1).textContent()).toBe(HISTORY.sell);
+        const cancel = row.getByRole("button", { name: TERMINAL.cancel, exact: true });
+        const all = main.getByRole("button", { name: TERMINAL.bulk(1), exact: true });
+        const dialog = page.getByRole("dialog", { name: UNLOCK.title });
+        const field = dialog.getByLabel(UNLOCK.password, { exact: true });
+        await page.evaluate(() => document.fonts.ready);
+        // Reserve the sticky phone navigation missing from the layout fixture.
+        await main.evaluate(el => {
+          const bar = document.createElement("nav");
+          bar.className = "md:hidden";
+          bar.style.cssText = "position:sticky;bottom:0;z-index:20;height:40dvh;flex-shrink:0;background:var(--bg)";
+          el.after(bar);
+        });
+        for (const size of [100, 200, 400]) {
+          await page.evaluate(n => document.documentElement.style.fontSize = n + "%", size);
+          await expect(table.getByRole("columnheader")).toHaveCount(6);
+          await expect(cells.nth(1)).toHaveAttribute("data-label", HISTORY.side);
+          await expect(cells.nth(2)).toHaveText("9,007,199,254,740,993.000001");
+          await expect(cells.nth(3)).toHaveText("0.000000000001");
+          await all.focus();
+          await page.keyboard.press("Tab");
+          await expect(cancel).toBeFocused();
+          await expect(cancel).toHaveAccessibleDescription(TERMINAL.orderNumber("61"));
+          await expect(page.getByRole("dialog")).toHaveCount(0);
+          const view = await cancel.evaluate(el => {
+            const style = getComputedStyle(el);
+            const box = el.getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const side = el.closest('[role="row"]')!.querySelectorAll('[role="cell"]')[1];
+            const sideRange = document.createRange();
+            sideRange.selectNodeContents(side);
+            return {
+              whole: range.getClientRects().length === 1 && sideRange.getClientRects().length === 1,
+              target: Math.min(box.width, box.height) >= 44,
+              ring: el.matches(":focus-visible") && parseFloat(style.outlineWidth) >= 2,
+              clear: [box.top + 1, box.bottom - 1].every(y =>
+                el.contains(document.elementFromPoint(box.left + box.width / 2, y))),
+            };
+          });
+          expect.soft(view, "single cancellation at " + size + "%").toEqual({
+            whole: true, target: true, ring: true, clear: true,
+          });
+          await page.keyboard.press("Enter");
+          await expect(field).toHaveAccessibleDescription(UNLOCK.prompt(TERMINAL.cancelOnePurpose));
+          await page.keyboard.press("Escape");
+          await expect(cancel).toBeFocused();
+          await cancel.tap();
+          await expect(field).toBeFocused();
+          await dialog.getByRole("button", { name: UNLOCK.notNow }).tap();
+          await expect(cancel).toBeFocused();
+          await expect(page.getByRole("dialog")).toHaveCount(0);
+          await expect(price).toHaveValue("2.50");
+          await expect(amount).toHaveValue("3.10");
+        }
+      });
+    }
+  }
+});
+
+for (const theme of ["light", "dark"]) {
+  test(`Waiting row warning stays below its action in ${theme}`, async ({ page }) => {
+    await page.goto("/e2e/layout/index.html?advancedWaiting&connected&blockedCancel&text=400");
+    await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    const table = main.getByRole("table", { name: TERMINAL.waitingTrades });
+    const cancel = table.getByRole("button", { name: TERMINAL.cancel, exact: true });
+    const alert = table.getByRole("alert");
+    await expect(alert).toBeVisible();
+    await expect(alert).toHaveText(/\S/);
+    await expect(cancel).toHaveAccessibleDescription(`${TERMINAL.orderNumber("61")} ${await alert.innerText()}`);
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [320, 375, 768, 1280]) {
+      await page.setViewportSize({ width, height: 720 });
+      const warning = await alert.evaluate(el => {
+        const cell = el.parentElement!;
+        const action = cell.querySelector("button")!.getBoundingClientRect();
+        const box = el.getBoundingClientRect();
+        const range = document.createRange();
+        const node = el.firstChild!;
+        const broken = Array.from(node.textContent!.matchAll(/\w+/g)).filter(word => {
+          range.setStart(node, word.index!);
+          range.setEnd(node, word.index! + word[0].length);
+          return range.getClientRects().length !== 1;
+        }).map(word => word[0]);
+        return { broken, below: box.top >= action.bottom, full: box.width >= cell.clientWidth - 1,
+          fits: box.left >= 0 && box.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1 };
+      });
+      expect.soft(warning, width + "px").toEqual({ broken: [], below: true, full: true, fits: true });
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    }
+  });
+}
+
+for (const theme of ["light", "dark"]) {
+  test(`Waiting focus below the wrapped header in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 568 });
+    await page.goto("/e2e/layout/index.html?connected&advancedWaiting=ask&lockedCancel&text=400");
+    await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    const cancel = main.getByRole("table", { name: TERMINAL.waitingTrades })
+      .getByRole("button", { name: TERMINAL.cancel, exact: true });
+    const all = main.getByRole("button", { name: TERMINAL.bulk(1), exact: true });
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [768, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 568 });
+      await all.focus();
+      await page.keyboard.press("Tab");
+      for (const step of ["tab", "dismiss"]) {
+        if (step === "dismiss") {
+          await page.keyboard.press("Enter");
+          await expect(page.getByRole("dialog", { name: UNLOCK.title })).toBeVisible();
+          await page.keyboard.press("Escape");
+        }
+        await expect(cancel).toBeFocused();
+        const clear = await cancel.evaluate(el => {
+          const box = el.getBoundingClientRect();
+          return box.top >= document.querySelector("header")!.getBoundingClientRect().bottom + 4 &&
+            box.bottom + 4 <= innerHeight;
+        });
+        expect.soft(clear, step + " at " + width + "px").toBe(true);
+      }
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    }
+  });
+}
