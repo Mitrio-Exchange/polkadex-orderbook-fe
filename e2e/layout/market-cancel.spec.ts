@@ -280,8 +280,14 @@ test.describe("Account cancellation scope", () => {
               await expect(page.getByRole("dialog")).toHaveCount(0);
               await expect(trigger).toHaveText(action.name);
               await checkAction(trigger, size, true);
-              if (warning) await expect(trigger).toHaveAccessibleDescription(await page.getByRole("alert").first().innerText());
-              else await expect(trigger).not.toHaveAttribute("aria-describedby", /.+/);
+              if (warning) {
+                const warningId = await trigger.getAttribute("aria-describedby");
+                const message = page.getByRole("alert").and(page.locator(`[id="${warningId}"]`));
+                await expect(message).toBeVisible();
+                await expect(trigger).toHaveAccessibleDescription(await message.innerText());
+                expect.soft(await message.evaluate(el => el.scrollWidth <= el.clientWidth &&
+                  el.getBoundingClientRect().right <= innerWidth), "device warning fits").toBe(true);
+              } else await expect(trigger).not.toHaveAttribute("aria-describedby", /.+/);
               if (width === 320) await trigger.tap();
               else await page.keyboard.press("Enter");
               await expect(dialog).toBeFocused();
