@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { FAUCET } from "../../src/copy/faucet";
 
 test.use({ reducedMotion: "reduce" });
@@ -440,6 +440,25 @@ test("Test coins destination focus clears sticky navigation on Tab and zoom", as
   }
 });
 
+function phraseVisible(result: Locator, cue: string) {
+  return result.evaluate((el, phrase) => {
+    const nodes = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    while (nodes.nextNode()) {
+      const node = nodes.currentNode;
+      const start = node.textContent!.indexOf(phrase);
+      if (start === -1) continue;
+      range.setStart(node, start);
+      range.setEnd(node, start + phrase.length);
+      const boxes = Array.from(range.getClientRects()).filter(rect => rect.width > 0);
+      return boxes.length > 0 && boxes.every(box => box.top >= 0 && box.bottom <= innerHeight &&
+        box.left >= 0 && box.right <= innerWidth &&
+        el.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)));
+    }
+    return false;
+  }, cue);
+}
+
 for (const theme of ["light", "dark"]) {
   for (const success of [false, true]) {
     test(`Test coins request outcome stays visible after ${success ? "success" : "refusal"} in ${theme}`, async ({ page }) => {
@@ -468,23 +487,126 @@ for (const theme of ["light", "dark"]) {
       await expect(action).toBeFocused();
       // No scroll or extra key press should be needed to learn the outcome.
       const cue = success ? FAUCET.sent("Sepolia") : FAUCET.refused.split(".")[0];
-      await expect.soft.poll(() => result.evaluate((el, phrase) => {
-        const nodes = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-        const range = document.createRange();
-        while (nodes.nextNode()) {
-          const node = nodes.currentNode;
-          const start = node.textContent!.indexOf(phrase);
-          if (start === -1) continue;
-          range.setStart(node, start);
-          range.setEnd(node, start + phrase.length);
-          const boxes = Array.from(range.getClientRects()).filter(rect => rect.width > 0);
-          return boxes.length > 0 && boxes.every(box => box.top >= 0 && box.bottom <= innerHeight &&
-            box.left >= 0 && box.right <= innerWidth &&
-            el.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)));
-        }
-        return false;
-      }, cue), { message: "the persistent result is readable from the request button", timeout: 900 }).toBe(true);
+      await expect.soft.poll(() => phraseVisible(result, cue), { message: "the persistent result is readable from the request button", timeout: 900 }).toBe(true);
       expect(requests).toBe(1);
     });
   }
+}
+
+test.describe("Test coins request outcome with navigation", () => {
+  test.use({ hasTouch: true });
+  for (const theme of ["dark", "light"]) {
+    for (const [width, text] of [[320, 100], [320, 200], [320, 400], [1280, 100], [1280, 200], [1280, 400]]) {
+      test(`touch in ${theme} at ${width}px and ${text}% text`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 720 });
+        let requests = 0;
+        const replies = [400, 503, 200, 400];
+        await page.route("**/faucet-api/**", route => {
+          const status = replies[requests++];
+          return route.fulfill({ status, json: status === 200
+            ? { success: true, token: "USDC", amount: "1" } : { success: false } });
+        });
+        await page.goto(`/e2e/layout/index.html?testCoins&text=${text}`);
+        await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+        const main = page.getByRole("main");
+        await main.evaluate(el => {
+          const bar = document.createElement("nav");
+          bar.className = "md:hidden";
+          bar.style.cssText = "position:sticky;bottom:0;z-index:20;height:40dvh;flex-shrink:0;background:var(--bg)";
+          el.after(bar);
+        });
+        await page.evaluate(() => document.fonts.ready);
+        const network = main.getByRole("combobox", { name: FAUCET.network });
+        const coin = main.getByRole("combobox", { name: FAUCET.coin });
+        const address = main.getByRole("textbox");
+        const action = main.getByRole("button", { name: FAUCET.request });
+        await network.selectOption("sepolia");
+        await coin.selectOption("USDC");
+        for (const [index, [detail, short]] of [
+          [FAUCET.refused, "Refused"], [FAUCET.unknown, "Check wallet"],
+          [FAUCET.sent("Sepolia"), "Sent"], [FAUCET.registration, "Setup failed"],
+        ].entries()) {
+          if (index === 3) {
+            await network.selectOption("polkadex");
+            await coin.selectOption("USDC");
+          }
+          // A different synthetic destination each time, including the local 32-byte key.
+          await address.fill("0x" + String(index + 1).repeat(index === 3 ? 64 : 40));
+          await address.press("Tab");
+          await expect(action).toBeFocused();
+          await action.tap();
+          const outcome = main.getByRole(index === 2 ? "status" : "alert");
+          await expect(outcome).toContainText(detail);
+          const compact = width === 320 && text === 400;
+          if (compact) {
+            const cue = main.getByText(short, { exact: true });
+            await expect.soft(cue).toBeVisible({ timeout: 400 });
+            if (await cue.count()) expect.soft(await phraseVisible(cue, short), short).toBe(true);
+          } else {
+            expect.soft(await phraseVisible(outcome, detail.split(".")[0]), detail).toBe(true);
+          }
+          expect.soft(await action.evaluate(el => {
+            const b = el.getBoundingClientRect();
+            return [b.top + 1, b.bottom - 1].every(y => el.contains(document.elementFromPoint(b.x + b.width / 2, y)));
+          }), "request action stays visible").toBe(true);
+          expect(requests).toBe(index + 1);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        }
+      });
+    }
+  }
+});
+
+for (const interaction of ["scroll", "press", "space", "repeat"]) {
+  test(`Test coins pending response respects a deliberate ${interaction}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    let finish!: () => void;
+    const pending = new Promise<void>(resolve => { finish = resolve; });
+    let requests = 0;
+    await page.route("**/faucet-api/**", async route => {
+      requests++;
+      await pending;
+      await route.fulfill({ status: 503, json: { success: false } });
+    });
+    await page.goto("/e2e/layout/index.html?testCoins&text=200");
+    const main = page.getByRole("main");
+    await main.getByRole("combobox", { name: FAUCET.network }).selectOption("sepolia");
+    await main.getByRole("combobox", { name: FAUCET.coin }).selectOption("USDC");
+    const input = main.getByRole("textbox");
+    await input.fill("0x" + "aB13".repeat(10));
+    await input.press("Tab");
+    const action = main.getByRole("button");
+    await page.keyboard.down("Enter");
+    await expect(action).toHaveAttribute("aria-busy", "true");
+    await expect(action).toHaveAttribute("aria-disabled", "true");
+    await expect(input).toBeDisabled();
+    await expect.poll(() => requests).toBe(1);
+    if (interaction !== "repeat") await page.keyboard.up("Enter");
+    if (interaction === "scroll") await page.evaluate(() => window.scrollBy(0, -240));
+    if (interaction === "press") {
+      const b = (await action.boundingBox())!;
+      await page.mouse.move(b.x + b.width / 2, b.y + 10);
+      await page.mouse.down();
+    }
+    if (interaction === "space") await page.keyboard.down("Space");
+    const position = await page.evaluate(() => scrollY);
+    finish();
+    const warning = main.getByRole("alert");
+    await expect(warning).toHaveText(FAUCET.unknown);
+    await expect(action).toHaveAccessibleDescription(FAUCET.unknown);
+    if (interaction === "press" || interaction === "scroll") {
+      expect.soft(await page.evaluate(() => scrollY)).toBe(position);
+    }
+    if (interaction === "press") await page.mouse.up();
+    if (interaction === "space") await page.keyboard.up("Space");
+    if (interaction === "repeat") {
+      await page.keyboard.down("Enter");
+      await page.keyboard.up("Enter");
+    }
+    await expect(action).toBeFocused();
+    await input.focus();
+    await input.fill("");
+    await expect(warning).toHaveCount(0);
+    expect(requests).toBe(1);
+  });
 }
