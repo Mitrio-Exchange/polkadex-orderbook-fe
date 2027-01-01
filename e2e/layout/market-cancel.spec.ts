@@ -285,6 +285,20 @@ test.describe("Account cancellation scope", () => {
               if (width === 320) await trigger.tap();
               else await page.keyboard.press("Enter");
               await expect(dialog).toBeFocused();
+              for (const line of [TRADE_VIEW.cancelWaiting, TERMINAL.waiting(count), TERMINAL.scope, TRADE_VIEW.losePlace]) {
+                const copy = dialog.getByText(line, { exact: true });
+                await expect(copy).toBeVisible();
+                const broken = await copy.evaluate(el => {
+                  const range = document.createRange();
+                  const words = Array.from(el.textContent!.matchAll(/\S+/g));
+                  return words.filter(word => {
+                    range.setStart(el.firstChild!, word.index);
+                    range.setEnd(el.firstChild!, word.index + word[0].length);
+                    return new Set(Array.from(range.getClientRects(), rect => Math.round(rect.top))).size > 1;
+                  }).map(word => word[0]);
+                });
+                expect.soft(broken, line).toEqual([]);
+              }
               await expect(dialog.getByRole("button", pair)).toHaveCount(0);
               const confirm = dialog.getByRole("button", action);
               await expect(confirm).toHaveAccessibleDescription(
