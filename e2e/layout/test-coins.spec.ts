@@ -621,3 +621,45 @@ for (const interaction of ["scroll", "press", "space", "repeat"]) {
     expect(requests).toBe(1);
   });
 }
+
+test("Test coins slow keyboard reply keeps the request still and reveals the result on retry", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  let requests = 0;
+  let finish!: () => void;
+  await page.route("**/faucet-api/**", async route => {
+    requests++;
+    await new Promise<void>(resolve => { finish = resolve; });
+    await route.fulfill(requests === 1
+      ? { status: 400, json: { success: false } }
+      : { json: { success: true, amount: "1", token: "USDC" } });
+  });
+  await page.goto("/e2e/layout/index.html?testCoins&text=100");
+  const main = page.getByRole("main");
+  await main.evaluate(el => {
+    const bar = document.createElement("nav");
+    bar.style.cssText = "position:sticky;bottom:0;z-index:20;height:40dvh;flex-shrink:0;background:var(--bg)";
+    el.after(bar);
+  });
+  await page.evaluate(() => document.fonts.ready);
+  await main.getByRole("combobox", { name: FAUCET.network }).selectOption("sepolia");
+  await main.getByRole("combobox", { name: FAUCET.coin }).selectOption("USDC");
+  const input = main.getByRole("textbox");
+  await input.fill("0x" + "ab".repeat(20));
+  await input.press("Tab");
+  const action = main.getByRole("button");
+  for (const attempt of [1, 2]) {
+    await expect(action).toBeFocused();
+    const height = (await action.boundingBox())!.height;
+    await page.keyboard.press("Enter");
+    await expect(action).toHaveAttribute("aria-busy", "true");
+    await expect.poll(() => requests).toBe(attempt);
+    expect.soft((await action.boundingBox())!.height).toBe(height);
+    finish();
+    const result = main.getByRole(attempt === 1 ? "alert" : "status");
+    const cue = attempt === 1 ? FAUCET.refused.split(".")[0] : FAUCET.sent("Sepolia");
+    await expect(result).toContainText(cue);
+    expect.soft(await phraseVisible(result, cue), cue).toBe(true);
+    await expect(action).toBeFocused();
+    expect(requests).toBe(attempt);
+  }
+});
