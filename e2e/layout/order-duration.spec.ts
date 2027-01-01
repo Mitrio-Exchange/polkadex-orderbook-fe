@@ -135,3 +135,112 @@ for (const theme of ["dark", "light"]) {
     });
   }
 }
+
+function splitWords(el: Element) {
+  const range = document.createRange();
+  const split: string[] = [];
+  for (const match of el.textContent!.matchAll(/\S+/g)) {
+    range.setStart(el.firstChild!, match.index);
+    range.setEnd(el.firstChild!, match.index + match[0].length);
+    if (new Set(Array.from(range.getClientRects(), rect => Math.round(rect.top))).size > 1) split.push(match[0]);
+  }
+  return split;
+}
+
+test.describe("Advanced duration words", () => {
+  test.use({ hasTouch: true });
+  for (const theme of ["light", "dark"]) {
+    for (const side of ["buy", "sell"] as const) {
+      test(`stay intact for ${side} in ${theme} as the draft reflows`, async ({ page }) => {
+        await page.setViewportSize({ width: 1280, height: 720 });
+        await page.goto("/e2e/layout/index.html?connected");
+        await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+        const main = page.getByRole("main");
+        await main.getByRole("button", { name: TERMS.advanced, exact: true }).tap();
+        const form = main.getByRole("group", { name: side === "buy" ? TERMINAL.buyForm : TERMINAL.sellForm });
+        const control = form.getByRole("combobox", { name: O.tif });
+        const amount = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+        const price = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+        // Reserve the sticky phone navigation missing from the layout fixture.
+        await main.evaluate(el => {
+          const bar = document.createElement("nav");
+          bar.className = "md:hidden";
+          bar.style.cssText = "position:sticky;bottom:0;z-index:20;height:40dvh;flex-shrink:0;background:var(--bg)";
+          el.after(bar);
+        });
+        await price.fill("2.50");
+        await amount.fill("3.10");
+        await page.evaluate(() => document.fonts.ready);
+        for (const width of [1024, 320, 375, 768, 1280]) {
+          await page.setViewportSize({ width, height: 720 });
+          for (const size of [100, 200, 400]) {
+            await page.evaluate(value => document.documentElement.style.fontSize = value + "%", size);
+            await expect(control.getByRole("option")).toHaveText([O.tifs.gtc, O.tifs.ioc, O.tifs.fok]);
+            for (const choice of ["gtc", "ioc", "fok"] as const) {
+              await control.selectOption(choice);
+              await control.evaluate(el => el.scrollIntoView({ block: "center" }));
+              await focusDuration(control);
+              await checkDuration(control, choice);
+              const label = control.locator("xpath=ancestor::label").getByText(O.tifs[choice], { exact: true }).and(page.locator("span"));
+              const layout = await label.evaluate(el => {
+                const arrow = el.nextElementSibling!.getBoundingClientRect();
+                return { clear: el.getBoundingClientRect().right <= arrow.left, fits: document.documentElement.scrollWidth <= innerWidth };
+              });
+              const context = `${width}px ${size}% ${choice}`;
+              expect.soft(layout, context).toEqual({ clear: true, fits: true });
+              expect.soft(await label.evaluate(splitWords), context).toEqual([]);
+              const help = form.getByText(O.tifHelp[choice], { exact: true });
+              await expect(help).toBeVisible();
+              expect.soft(await help.evaluate(splitWords), context + " explanation").toEqual([]);
+              if (width === 320 && size === 400) {
+                await control.tap();
+                await page.keyboard.press("Escape");
+                await expect(control).toBeFocused();
+                await expect(control).toHaveValue(choice);
+                // Check the restored page after the native picker has closed.
+                await page.evaluate(() => new Promise(requestAnimationFrame));
+                await checkDuration(control, choice);
+              }
+              await expect(form.getByRole("checkbox", { name: O.postOnly })).toBeEnabled({ enabled: choice === "gtc" });
+              await expect(form.getByRole("combobox", { name: O.expires })).toBeEnabled({ enabled: choice === "gtc" });
+            }
+            await expect(price).toHaveValue("2.50");
+            await expect(amount).toHaveValue("3.10");
+            await expect(page.getByRole("dialog")).toHaveCount(0);
+          }
+        }
+      });
+    }
+  }
+});
+
+for (const name of [TERMINAL.buyForm, TERMINAL.sellForm]) {
+  test(`Focused duration stays visible when the full price appears in ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto("/e2e/layout/index.html?connected&text=200");
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: TERMS.advanced, exact: true }).click();
+    const form = main.getByRole("group", { name, exact: true });
+    const price = form.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+    const control = form.getByRole("combobox", { name: O.tif });
+    const full = form.getByText(O.fullPrice, { exact: true });
+    await page.evaluate(() => document.fonts.ready);
+    await price.fill("2.50");
+    await expect(full).toHaveCount(0);
+    // Focus before the price field's ResizeObserver reports clipping.
+    await control.evaluate(el => {
+      document.documentElement.style.fontSize = "400%";
+      el.focus();
+      el.scrollIntoView({ block: "center" });
+    });
+    await expect(full).toBeVisible();
+    await expect(price).toHaveAccessibleDescription(O.fullPrice + " 2.50 VQ");
+    await expect(control).toBeFocused();
+    const box = (await control.boundingBox())!;
+    const header = (await page.getByRole("banner").boundingBox())!;
+    expect.soft(box.y).toBeGreaterThanOrEqual(header.y + header.height + 5);
+    expect.soft(box.y + box.height + 5).toBeLessThanOrEqual(720);
+    await checkDuration(control, "gtc");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+}

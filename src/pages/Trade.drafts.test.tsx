@@ -628,6 +628,12 @@ describe("an Advanced limit order's options", () => {
       const selected = label.getByText(O.tifs[choice], { selector: "span" });
       expect(selected).toBeVisible();
       expect(selected).toHaveAttribute("aria-hidden", "true");
+      // The painted label and chevron must reflow within the same native hit area.
+      const surface = selected.parentElement!;
+      expect.soft(surface).toHaveClass("duration-choice");
+      expect(surface).toBe(tif.parentElement);
+      expect(selected.nextElementSibling).toHaveAttribute("aria-hidden", "true");
+      expect(tif).toHaveAttribute("aria-describedby", screen.getByText(O.tifHelp[choice]).id);
       for (const other of Object.values(O.tifs).filter(text => text !== O.tifs[choice])) {
         expect(label.queryByText(other, { selector: "span" })).toBeNull();
       }
@@ -917,6 +923,24 @@ describe("Advanced order form essentials", () => {
     await userEvent.keyboard("{Enter}");
     expect(screen.getByRole("textbox", { name: /Amount/ })).toHaveValue("30");
     expect(screen.getByRole("slider", { name: O.share })).toHaveAttribute("aria-valuetext", "50%");
+    expect(state.place).not.toHaveBeenCalled();
+  });
+
+  it("keeps the focused duration visible as the full price appears without changing the draft", async () => {
+    openQuick(); await toPro();
+    const price = screen.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "USDT") });
+    const duration = screen.getByRole("combobox", { name: O.tif });
+    const reveal = vi.fn();
+    Object.defineProperty(duration, "scrollIntoView", { value: reveal });
+    Object.defineProperties(price, { clientWidth: { value: 120 }, scrollWidth: { value: 320 } });
+    await userEvent.selectOptions(duration, "ioc");
+    expect(reveal).not.toHaveBeenCalled();
+    fireEvent.change(price, { target: { value: "2.50" } });
+    expect(reveal).toHaveBeenCalledWith({ block: "nearest" });
+    expect(duration).toHaveFocus();
+    expect(duration).toHaveValue("ioc");
+    expect(duration).toHaveAccessibleDescription(O.tifHelp.ioc);
+    expect(price).toHaveValue("2.50");
     expect(state.place).not.toHaveBeenCalled();
   });
 

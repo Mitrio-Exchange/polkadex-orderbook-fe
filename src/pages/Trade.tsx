@@ -1003,12 +1003,12 @@ function LabeledInput({
 
   const showFull = !!(clipped && exact && unit);
   useLayoutEffect(() => {
-    // The full price can appear after focus has moved to Amount. Keep
+    // The full price can appear after focus has moved to Time in force or Amount. Keep
     // the following control in view without moving the cursor or the other draft.
     if (!showFull) return;
     const form = document.getElementById(id)?.closest("fieldset");
     const control = form?.querySelector(".advanced-sizing-control:focus") ??
-      (!amountSide ? form?.querySelector("[data-order-amount] input:focus") : null);
+      (!amountSide ? form?.querySelector(".duration-choice select:focus, [data-order-amount] input:focus") : null);
     control?.scrollIntoView?.({ block: "nearest" });
   }, [id, showFull, exact, amountSide]);
 
