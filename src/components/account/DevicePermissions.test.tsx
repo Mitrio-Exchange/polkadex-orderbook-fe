@@ -26,7 +26,7 @@ describe("installed device permissions", () => {
     expect(details.open).toBe(true);
     expect(fireEvent.keyUp(summary, { key: " " })).toBe(false);
     expect(details.open).toBe(false);
-    fireEvent.keyUp(summary, { key: " " });
+    expect(fireEvent.keyUp(summary, { key: " " })).toBe(true);
     expect(details.open).toBe(false);
     active.mockRestore();
   });
@@ -42,6 +42,7 @@ describe("installed device permissions", () => {
     expect(fireEvent.keyDown(summary, { key: " ", repeat: true })).toBe(false);
     expect(fireEvent.keyUp(summary, { key: " " })).toBe(false);
     expect(summary.closest("details")!.open).toBe(action === "click");
+    expect(fireEvent.keyUp(summary, { key: " " })).toBe(true);
     active.mockRestore();
   });
 
