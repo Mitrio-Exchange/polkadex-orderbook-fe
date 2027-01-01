@@ -130,19 +130,7 @@ for (const width of [320, 1280]) {
         await group.selectOption(factor);
         await expect(recovery.getByRole("alert")).toHaveText(TERMINAL.deepError);
         await expect(recovery.getByRole("button", { name: SHELL.tryAgain })).toHaveAccessibleDescription(TERMINAL.deepHint);
-        const lines = await recovery.locator("p").evaluateAll(labels => labels.map(label => {
-          const range = document.createRange();
-          const split = [];
-          const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
-          while (walker.nextNode()) {
-            for (const token of walker.currentNode.textContent!.matchAll(/\S+/g)) {
-              range.setStart(walker.currentNode, token.index!);
-              range.setEnd(walker.currentNode, token.index! + token[0].length);
-              if (range.getClientRects().length !== 1) split.push(token[0]);
-            }
-          }
-          return { split, font: parseFloat(getComputedStyle(label).fontSize), fits: label.scrollWidth <= label.clientWidth + 1 };
-        }));
+        const lines = await recovery.locator("p").evaluateAll(recoveryLines);
         expect(lines).toHaveLength(2);
         for (const line of lines) {
           expect.soft(line.split, factor + "x wording and punctuation").toEqual([]);
@@ -195,35 +183,22 @@ for (const width of [320, 1280]) {
         await expect(retry).toHaveAccessibleDescription(TERMINAL.deepHint);
         const check = async (loading: boolean) => {
           await expect(panel.getByRole(loading ? "status" : "alert")).toHaveText(loading ? TERMINAL.deepLoading : TERMINAL.deepError);
+          const lines = await panel.locator("p").evaluateAll(recoveryLines);
           const result = await panel.evaluate(root => {
-            const split: string[] = [];
-            const range = document.createRange();
-            const labels = [...root.querySelectorAll("p")];
-            for (const label of labels) {
-              const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
-              while (walker.nextNode()) {
-                for (const token of walker.currentNode.textContent!.matchAll(/\S+/g)) {
-                  range.setStart(walker.currentNode, token.index!);
-                  range.setEnd(walker.currentNode, token.index! + token[0].length);
-                  if (range.getClientRects().length !== 1) split.push(token[0]);
-                }
-              }
-            }
             const button = root.querySelector("button")!;
             const rect = button.getBoundingClientRect();
             const css = getComputedStyle(button);
             return {
-              split,
-              fonts: labels.map(el => parseFloat(getComputedStyle(el).fontSize)),
-              fits: labels.every(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1) &&
-                document.documentElement.scrollWidth <= innerWidth,
+              fits: document.documentElement.scrollWidth <= innerWidth,
               target: Math.min(rect.height, rect.width) >= 44,
               focused: button === document.activeElement && parseFloat(css.outlineWidth) >= 2 &&
                 [rect.top + 1, rect.bottom - 1].every(y => button.contains(document.elementFromPoint(rect.left + rect.width / 2, y))),
             };
           });
-          expect.soft(result, `${factor}x ${size}% ${loading ? "loading" : "failed"}`).toEqual({
-            split: [], fonts: [14 * size / 100, 14 * size / 100], fits: true, target: true, focused: true,
+          const context = `${factor}x ${size}% ${loading ? "loading" : "failed"}`;
+          expect.soft(lines, context).toEqual(Array(2).fill({ split: [], font: 14 * size / 100, fits: true }));
+          expect.soft(result, context).toEqual({
+            fits: true, target: true, focused: true,
           });
         };
         await check(false);
@@ -253,4 +228,20 @@ for (const width of [320, 1280]) {
       expect(methods).toEqual(Array(6).fill("GET"));
     });
   }
+}
+
+function recoveryLines(labels: Element[]) {
+  return labels.map(label => {
+    const range = document.createRange();
+    const split = [];
+    const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      for (const token of walker.currentNode.textContent!.matchAll(/\S+/g)) {
+        range.setStart(walker.currentNode, token.index!);
+        range.setEnd(walker.currentNode, token.index! + token[0].length);
+        if (range.getClientRects().length !== 1) split.push(token[0]);
+      }
+    }
+    return { split, font: parseFloat(getComputedStyle(label).fontSize), fits: label.scrollWidth <= label.clientWidth + 1 && label.scrollHeight <= label.clientHeight + 1 };
+  });
 }
