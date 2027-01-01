@@ -7,6 +7,38 @@ test.use({ hasTouch: true, reducedMotion: "reduce" });
 const raw = "9007199254740993.000000000000000001";
 const groups = ["9,", "007,", "199,", "254,", "740,", "993", ".000", "000", "000", "000", "000", "001"];
 
+const entered = "1234567890123456.123456789012345670";
+
+async function checkEntered(input: Locator, unit: string) {
+  const field = await input.evaluate(el => ({
+    clipped: el.scrollWidth > el.clientWidth,
+    value: (el as HTMLInputElement).value,
+    size: parseFloat(getComputedStyle(el).fontSize),
+  }));
+  const review = input.page().getByRole("main").locator("[data-entered-amount]");
+  if (!field.clipped || !field.value) {
+    await expect(review).toHaveCount(0);
+    return;
+  }
+  await expect(review).toHaveText(field.value + " " + unit, { timeout: 1000 });
+  await expect(review).toBeVisible();
+  const visible = await review.evaluate(el => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const box = el.getBoundingClientRect();
+    return {
+      hiddenFromSpeech: !!el.closest('[aria-hidden="true"]'),
+      size: parseFloat(getComputedStyle(el).fontSize),
+      fits: Array.from(range.getClientRects()).every(rect =>
+        rect.left >= Math.max(0, box.left) - 1 && rect.right <= Math.min(innerWidth, box.right) + 1 &&
+        rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1),
+    };
+  });
+  expect(visible.hiddenFromSpeech).toBe(true);
+  expect(visible.size).toBeGreaterThanOrEqual(field.size);
+  expect(visible.fits).toBe(true);
+}
+
 async function checkAvailable(input: Locator, label: string, unit: string) {
   const start = label + ": ";
   const expected = start + groups.join("") + " " + unit;
@@ -91,6 +123,22 @@ for (const theme of ["light", "dark"]) {
       await expect(input).toHaveValue(raw);
       await expect(confirm).toBeEnabled();
       await expect(input).toHaveAccessibleDescription(M.ready + ": " + groups.join("") + " UNIT");
+      if (width === 375 && text === 200) expect(await input.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
+      await checkEntered(input, "UNIT");
+      await input.fill(entered);
+      await expect(input).toBeFocused();
+      await checkEntered(input, "UNIT");
+      await page.keyboard.press("Tab");
+      await expect(max).toBeFocused();
+      await checkEntered(input, "UNIT");
+      await expect(input).toHaveValue(entered);
+      await expect(confirm).toBeEnabled();
+      await expect(input).toHaveAccessibleDescription(M.ready + ": " + groups.join("") + " UNIT");
+      await input.fill("1");
+      await checkEntered(input, "UNIT");
+      await input.clear();
+      await checkEntered(input, "UNIT");
+      await expect(confirm).toBeDisabled();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await expect(page.locator("html")).not.toHaveAttribute("data-fixture-sends", /.+/);
     });
@@ -106,10 +154,16 @@ for (const theme of ["light", "dark"]) {
       await checkAvailable(input, FUNDS.unlocked, "LONGASSETIDENTIFIER");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await input.tap();
+      await input.fill(entered);
+      await checkEntered(input, "LONGASSETIDENTIFIER");
+      await expect(input).toHaveValue(entered);
+      await expect(input).toBeFocused();
       await input.fill("1..2");
+      await checkEntered(input, "LONGASSETIDENTIFIER");
       await expect(input).toHaveAttribute("aria-invalid", "true");
       await coin.selectOption({ index: 1 });
       await expect(input).toHaveValue("");
+      await checkEntered(input, "UNIT");
       await expect(input).toHaveAccessibleDescription(new RegExp(M.inWallet + ": - UNIT"));
       await expect(main.getByRole("button", { name: M.max })).toBeDisabled();
       await coin.focus();
