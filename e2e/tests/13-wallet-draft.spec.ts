@@ -5707,6 +5707,14 @@ test.describe("Phone navigation with hidden scrollbars", () => {
       await close.press("Enter");
       await expect(notices).toHaveCount(0);
       await check(844, 0);
+      if (size === 400) {
+        // At 10rem the bar has room for two columns without the cue.
+        await page.setViewportSize({ width: 640, height: 720 });
+        await expect.soft(cue).toBeHidden({ timeout: 1200 });
+        await expect.soft.poll(() => bar.evaluate(el => el.scrollHeight <= el.clientHeight + 1), { timeout: 1000 }).toBe(true);
+        await page.setViewportSize({ width: 320, height: 844 });
+        await expect(cue).toBeInViewport({ ratio: 1 });
+      }
       await links.last().tap();
       await expect(page).toHaveURL(/\/wallet/);
     });
