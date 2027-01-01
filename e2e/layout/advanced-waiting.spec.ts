@@ -1,4 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Route } from "@playwright/test";
+import { SHELL } from "../../src/copy/shell";
+import { LIST_STATE } from "../../src/copy/listState";
 import { HISTORY } from "../../src/copy/history";
 import { TERMINAL } from "../../src/copy/terminal";
 import { TERMS } from "../../src/copy/terms";
@@ -435,3 +437,110 @@ for (const theme of ["light", "dark"]) {
     }
   });
 }
+
+test.describe("Waiting read retry", () => {
+  test.use({ hasTouch: true });
+  for (const theme of ["light", "dark"]) {
+    for (const width of [320, 375, 768, 1280]) {
+      test(`checks again without losing a draft at ${width}px in ${theme}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 720 });
+        const requests: Route[] = [];
+        await page.route("**/layout-waiting", route => { requests.push(route); });
+        await page.goto("/e2e/layout/index.html?connected&advancedWaiting&recoverWaiting");
+        await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+        const main = page.getByRole("main");
+        await main.getByRole("button", { name: TERMS.advanced, exact: true }).tap();
+        const buy = main.getByRole("group", { name: TERMINAL.buyForm });
+        const price = buy.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+        const amount = buy.getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.orderAmount, "Unit") });
+        await price.fill("2.50");
+        await amount.fill("3.10");
+        const tab = main.getByRole("button", { name: TERMINAL.waitingTrades, exact: true });
+        const table = main.getByRole("table", { name: TERMINAL.waitingTrades });
+        const panel = table.locator("..");
+        const retry = panel.getByRole("button", { name: SHELL.tryAgain, exact: true });
+        const alert = panel.getByRole("alert");
+        await expect(alert).toHaveText(LIST_STATE.failed, { timeout: 1200 });
+        await page.evaluate(() => document.fonts.ready);
+        // The layout fixture lacks the sticky phone navigation.
+        await main.evaluate(el => {
+          const bar = document.createElement("nav");
+          bar.className = "md:hidden";
+          bar.style.cssText = "position:sticky;bottom:0;z-index:20;height:40dvh;flex-shrink:0;background:var(--bg)";
+          el.after(bar);
+        });
+        const checkDraft = async () => {
+          await expect(price).toHaveValue("2.50");
+          await expect(amount).toHaveValue("3.10");
+          await expect(tab).toHaveAttribute("aria-pressed", "true");
+          await expect(page.getByRole("dialog")).toHaveCount(0);
+        };
+        const uncertain = async () => {
+          await checkDraft();
+          await expect(panel.getByText(HISTORY.noWaiting)).toHaveCount(0);
+          await expect(table.getByRole("cell")).toHaveCount(0);
+          await expect(main.getByRole("button", { name: TERMINAL.bulk(1) })).toHaveCount(0);
+          await expect(main.getByRole("button", { name: TERMINAL.marketCancel("Unit/VQ") })).toHaveCount(0);
+        };
+        const checkFocus = async (target: Locator, keyboard: boolean) => {
+          await expect(target).toBeFocused();
+          const view = await target.evaluate(el => {
+            const box = el.getBoundingClientRect();
+            const style = getComputedStyle(el);
+            return {
+              visible: [box.top + 1, box.bottom - 1].every(y =>
+                el.contains(document.elementFromPoint(box.left + box.width / 2, y))),
+              target: Math.min(box.width, box.height) >= 44,
+              fits: box.left >= 0 && box.right <= innerWidth && el.scrollWidth <= el.clientWidth &&
+                document.documentElement.scrollWidth <= innerWidth,
+              ring: el.matches(":focus-visible") && parseFloat(style.outlineWidth) >= 2,
+              font: parseFloat(style.fontSize),
+            };
+          });
+          expect.soft(view.visible, "visible " + await target.textContent()).toBe(true);
+          expect.soft(view.fits).toBe(true);
+          expect.soft(view.target).toBe(true);
+          if (keyboard) expect.soft(view.ring).toBe(true);
+          return view.font;
+        };
+        for (const [i, size] of [100, 200, 400].entries()) {
+          await page.evaluate(n => document.documentElement.style.fontSize = n + "%", size);
+          await uncertain();
+          await expect(retry).toHaveAccessibleDescription(LIST_STATE.failed);
+          await main.getByRole("button", { name: TERMS.funds, exact: true }).focus();
+          await page.keyboard.press("Tab");
+          expect.soft(await checkFocus(retry, true)).toBeGreaterThanOrEqual(12 * size / 100);
+          await page.keyboard.press("Enter");
+          await expect.poll(() => requests.length).toBe(i + 1);
+          await expect(retry).toHaveAttribute("aria-disabled", "true");
+          await expect(panel.getByRole("status", { name: SHELL.loading })).toBeVisible();
+          await expect(retry).toHaveAccessibleDescription(WAITING_TRADES.checking);
+          await checkFocus(retry, true);
+          await page.keyboard.press("Enter");
+          await page.keyboard.press("Space");
+          await uncertain();
+          expect(requests).toHaveLength(i + 1);
+          await requests[i].fulfill({ status: 503, json: {} });
+          await expect(alert).toHaveText(LIST_STATE.failed);
+          await checkFocus(retry, true);
+        }
+        await retry.tap();
+        await expect.poll(() => requests.length).toBe(4);
+        await uncertain();
+        await requests[3].fulfill({ json: { empty: theme === "dark" } });
+        await checkFocus(tab, false);
+        await checkDraft();
+        await expect(retry).toHaveCount(0);
+        await expect(alert).toHaveCount(0);
+        if (theme === "dark") {
+          await expect(panel.getByText(HISTORY.noWaiting)).toBeVisible();
+          await expect(table.getByRole("cell")).toHaveCount(0);
+        } else {
+          await expect(table.getByRole("button", { name: TERMINAL.cancel, exact: true })).toBeEnabled();
+          await expect(table).toContainText("9,007,199,254,740,993.000001");
+        }
+        expect(requests).toHaveLength(4);
+      });
+    }
+  }
+});
