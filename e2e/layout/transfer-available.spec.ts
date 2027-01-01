@@ -124,13 +124,21 @@ for (const theme of ["light", "dark"]) {
       await expect(confirm).toBeEnabled();
       await expect(input).toHaveAccessibleDescription(M.ready + ": " + groups.join("") + " UNIT");
       if (width === 375 && text === 200) expect(await input.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
-      await checkEntered(input, "UNIT");
+      const selected = "UNIT (native)";
+      await checkEntered(input, selected);
       await input.fill(entered);
       await expect(input).toBeFocused();
-      await checkEntered(input, "UNIT");
+      await checkEntered(input, selected);
       await page.keyboard.press("Tab");
       await expect(max).toBeFocused();
-      await checkEntered(input, "UNIT");
+      await checkEntered(input, selected);
+      if (width === 375 && text === 200) {
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await checkEntered(input, selected);
+        await page.setViewportSize({ width, height: 800 });
+        await checkEntered(input, selected);
+        await expect(max).toBeFocused();
+      }
       await expect(input).toHaveValue(entered);
       await expect(confirm).toBeEnabled();
       await expect(input).toHaveAccessibleDescription(M.ready + ": " + groups.join("") + " UNIT");
@@ -159,7 +167,7 @@ for (const theme of ["light", "dark"]) {
       await expect(input).toHaveValue(entered);
       await expect(input).toBeFocused();
       await input.fill("1..2");
-      await checkEntered(input, "LONGASSETIDENTIFIER");
+      await expect(main.locator("[data-entered-amount]")).toHaveCount(0);
       await expect(input).toHaveAttribute("aria-invalid", "true");
       await coin.selectOption({ index: 1 });
       await expect(input).toHaveValue("");

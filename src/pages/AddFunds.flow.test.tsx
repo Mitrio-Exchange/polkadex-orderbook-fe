@@ -741,6 +741,41 @@ it("blocks an amount just one unit above a large exact balance", () => {
   open({ path: "/wallet/transfer", amount: "9007199254740993.000002" });
   expect(screen.getByRole("button", { name: M.confirm })).toBeDisabled();
 });
+it("labels the full transfer amount separately and keeps its exact digits when the limit falls", async () => {
+  mock.funds = assets.map(asset => ({ asset, free: 0, onChainBalance: "10.000000000001" }));
+  const view = open({ path: "/wallet/transfer", asset: "native" });
+  const input = screen.getByRole("textbox", { name: M.amount });
+  const confirm = screen.getByRole("button", { name: M.confirm });
+  Object.defineProperties(input, { scrollWidth: { value: 300 }, clientWidth: { value: 120 } });
+  await userEvent.click(screen.getByRole("button", { name: M.max }));
+  const review = () => view.container.querySelector("[data-entered-amount]");
+  expect(review()).toHaveTextContent("9.986200000001 PDEX");
+  expect(M).toHaveProperty("entered", "Amount entered");
+  expect(review()?.parentElement).toHaveTextContent("Amount entered");
+  expect(review()?.closest('[aria-hidden="true"]')).not.toBeNull();
+  expect(input).toHaveValue("9.986200000001");
+  expect(confirm).toBeEnabled();
+  input.focus();
+  mock.funds = assets.map(asset => ({ asset, free: 0, onChainBalance: "5" }));
+  view.redraw();
+  expect(input).toHaveFocus();
+  expect(confirm).toBeDisabled();
+  expect(review()).toHaveTextContent("9.986200000001 PDEX");
+  fireEvent.change(input, { target: { value: "4.100000000010" } });
+  expect(review()).toHaveTextContent("4.100000000010 PDEX");
+  expect(confirm).toBeEnabled();
+  fireEvent.change(input, { target: { value: "4..100000000010" } });
+  expect(input).toHaveAttribute("aria-invalid", "true");
+  expect(review()).toBeNull();
+  expect(confirm).toBeDisabled();
+  fireEvent.change(input, { target: { value: "1.1234567890123" } });
+  expect(screen.getByText(T.precise)).toBeVisible();
+  expect(review()).toBeNull();
+  expect(confirm).toBeDisabled();
+  expect(mock.deposit).not.toHaveBeenCalled();
+  expect(mock.withdraw).not.toHaveBeenCalled();
+});
+
 it("Max preserves every native unit after the fee and reserve", async () => {
   mock.funds = assets.map((asset) => ({ asset, free: 0, onChainBalance: "10.000000000001" }));
   open({ path: "/wallet/transfer", asset: "native" });
