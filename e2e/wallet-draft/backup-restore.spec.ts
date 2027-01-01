@@ -910,3 +910,72 @@ for (const theme of ["light", "dark"]) {
     });
   }
 }
+
+for (const theme of ["light", "dark"]) {
+  for (const width of [320, 375, 768, 1280]) {
+    test(`Restore decisions remain readable through a password refusal in ${theme} at ${width}px`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const main = await openLinkedKey(page, width, theme, "restore");
+      await page.setViewportSize({ width, height: 720 });
+      await page.evaluate(() => document.fonts.ready);
+      const opener = main.getByRole("button", { name: copy.restore, exact: true });
+      const file = main.getByLabel(copy.restoreFile, { exact: true });
+      const password = main.getByLabel(copy.restorePassword, { exact: true });
+      const cancel = main.getByRole("button", { name: copy.fileCancel, exact: true });
+      const restore = main.getByRole("button", { name: copy.restoreKey, exact: true });
+      const alert = main.getByRole("alert");
+      for (const size of [100, 200, 400]) {
+        await page.evaluate(n => document.documentElement.style.setProperty("font-size", n + "%", "important"), size);
+        const focused = async (control: typeof opener) => {
+          await expect(control).toBeFocused();
+          const view = await control.evaluate(el => {
+            const box = el.getBoundingClientRect();
+            const x = box.left + box.width / 2;
+            return {
+              clear: [box.top + 1, box.bottom - 1].every(y => el.contains(document.elementFromPoint(x, y))),
+              outline: parseFloat(getComputedStyle(el).outlineWidth),
+            };
+          });
+          expect.soft(view.clear, "focused restore control clear of navigation at " + size + "%").toBe(true);
+          expect.soft(view.outline).toBeGreaterThanOrEqual(2);
+        };
+        await opener.press("Enter");
+        await file.setInputFiles({ name: "sample.json", mimeType: "application/json",
+          buffer: Buffer.from(JSON.stringify({ address: "fixture", encoded: "fixture" })) });
+        await expect(restore).toBeEnabled();
+        await page.keyboard.press("Tab");
+        await focused(password);
+        await password.fill("fixture");
+        await page.keyboard.press("Tab");
+        await focused(cancel);
+        await page.keyboard.press("Tab");
+        await focused(restore);
+        await expect(main.getByText(copy.restoring)).toHaveCount(0);
+        // Only this fixture substitutes a pending callback. It ignores all form values.
+        await page.keyboard.press("Enter");
+        await expect(main.getByText(copy.restoring)).toBeVisible();
+        for (const control of [file, password, cancel, restore]) await expect(control).toBeDisabled();
+        for (const action of [cancel, restore]) {
+          const view = await action.evaluate(el => ({
+            font: parseFloat(getComputedStyle(el).fontSize),
+            fits: el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1 &&
+              document.documentElement.scrollWidth <= innerWidth,
+          }));
+          expect.soft(view.font).toBeGreaterThanOrEqual(13 * size / 100);
+          expect.soft(view.fits).toBe(true);
+        }
+        await page.evaluate(() => window.dispatchEvent(new Event("fixture:reject-restore")));
+        await expect(alert).toHaveText(copy.wrongFilePassword);
+        await focused(password);
+        await expect(password).toHaveAccessibleDescription(copy.wrongFilePassword);
+        await expect(file).toHaveAccessibleDescription(copy.restoreHelp);
+        await password.fill("");
+        await expect(alert).toHaveCount(0);
+        await page.keyboard.press("Tab");
+        await focused(cancel);
+        await page.keyboard.press("Enter");
+        await focused(opener);
+      }
+    });
+  }
+}
