@@ -440,8 +440,8 @@ body {
    when four monospace characters no longer fit in each column. */
 @container (max-width: 6rem) {
   [data-recent-trades] [role="row"] {
-    gap: 6px;
-    padding: 4px 6px;
+    gap: 4px;
+    padding: 4px 2px;
     line-height: 1.15;
   }
   /* Keep short trade units together without shrinking the text or the figures. */
