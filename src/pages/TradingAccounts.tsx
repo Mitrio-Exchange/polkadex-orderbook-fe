@@ -83,6 +83,7 @@ export function TradingAccounts() {
 
 function AccountList({ mainAddress }: { mainAddress: string }) {
   const access = useDeviceAccess(mainAddress);
+  const statusId = useId();
   const recovery = useDeviceRemovalRecovery(mainAddress);
   const chainBlocked = recovery.loading || recovery.failed || !!recovery.attempt || recovery.busy;
   const removalStatus = <><DeviceRemovalStatus recovery={recovery} />
@@ -91,8 +92,11 @@ function AccountList({ mainAddress }: { mainAddress: string }) {
   if (access.isError) return <div className="flex flex-col gap-3">
     {removalStatus}
     <Card className="p-4 flex flex-col gap-3">
-      <p role="alert">{T.failed}</p>
-      <Button onClick={() => access.refetch()} disabled={access.isFetching}>{T.retry}</Button>
+      <p id={statusId} role="alert">{T.failed}</p>
+      <Button className="device-status-action trade-focus min-h-[44px]" aria-describedby={statusId}
+        onClick={() => access.refetch()} disabled={access.isFetching}>
+        {access.isFetching ? T.checking : T.retry}
+      </Button>
     </Card>
     <LoadedAccounts key={mainAddress} snapshot={null} chainBlocked={chainBlocked} />
   </div>;
@@ -104,9 +108,10 @@ function AccountList({ mainAddress }: { mainAddress: string }) {
   return <div className="flex flex-col gap-3">
     {removalStatus}
     <div className="text-xs text-muted flex flex-col gap-2">
-      <p>{T.checked(deviceAmountText(access.data.block, 0))}</p>
+      <p id={statusId} role="status">{T.checked(deviceAmountText(access.data.block, 0))}</p>
       <p>{T.source}</p><p>{T.lag}</p>
-      <Button variant="secondary" size="sm" className="self-start" onClick={() => access.refetch()} disabled={access.isFetching}>
+      <Button variant="secondary" size="sm" className="device-status-action trade-focus self-start min-h-[44px]"
+        aria-describedby={statusId} onClick={() => access.refetch()} disabled={access.isFetching}>
         {access.isFetching ? T.checking : T.refresh}
       </Button>
     </div>

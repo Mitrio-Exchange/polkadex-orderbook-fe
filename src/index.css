@@ -495,6 +495,7 @@ button.history-csv {
 
 /* Keep the text scalable and reserve room for the sticky navigation on focus. */
 .device-backup-action,
+.device-status-action,
 .device-removal-action {
   font-size: 0.8125rem;
   line-height: 1.375;
@@ -503,6 +504,7 @@ button.history-csv {
   flex-wrap: wrap;
   max-width: 100%;
 }
+.device-status-action,
 .device-removal-action {
   padding-inline: 8px;
   overflow-wrap: anywhere;
@@ -517,6 +519,7 @@ button.history-csv {
   scroll-margin-top: min(22dvh, max(96px, 2rem + 32px));
 }
 .device-backup-action,
+.device-status-action,
 .device-removal-action,
 .device-removal-word,
 .device-backup-form input {
@@ -524,6 +527,7 @@ button.history-csv {
 }
 @media (min-width: 768px) {
   .device-backup-action,
+  .device-status-action,
   .device-removal-action,
   .device-removal-word,
   .device-backup-form input {
@@ -533,6 +537,7 @@ button.history-csv {
   /* With enlarged text the tablet header can cover over half a short screen. */
   .device-removal-action,
   .device-removal-word,
+  .device-status-action,
   .device-backup-form :is(input, button) {
     scroll-margin-top: min(60dvh, calc(6rem + 5px));
   }
