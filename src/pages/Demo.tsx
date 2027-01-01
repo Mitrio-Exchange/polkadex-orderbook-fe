@@ -53,15 +53,19 @@ export function Demo() {
   // Keep each refusal distinct so repeating a preview returns focus even for identical text.
   const [failure, setFailure] = useState<{ error: string } | null>(null);
 
+  const banner = useRef<HTMLElement>(null);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const result = useRef<HTMLParagraphElement>(null);
   const focusAfterReview = useRef<"amount" | "result" | null>(null);
 
   useLayoutEffect(() => {
-    if (failure) {
-      result.current?.focus({ preventScroll: true });
-      result.current?.scrollIntoView?.({ block: "start" });
+    if (failure && result.current) {
+      // On a short screen the enlarged banner can exceed the form's usual scroll margin.
+      const alert = result.current;
+      if (banner.current) alert.style.scrollMarginTop = `${banner.current.getBoundingClientRect().height + 5}px`;
+      alert.focus({ preventScroll: true });
+      alert.scrollIntoView?.({ block: "start" });
     } else if (review) reviewHeading.current?.focus();
     else if (focusAfterReview.current === "amount") form.current?.querySelector("input")?.focus();
     else if (focusAfterReview.current === "result") result.current?.focus();
@@ -115,7 +119,7 @@ export function Demo() {
   }
 
   return <div className="min-h-screen bg-bg text-text [overflow-wrap:anywhere]">
-    <header className="sticky top-0 z-10 border-b border-border bg-surface">
+    <header ref={banner} className="sticky top-0 z-10 border-b border-border bg-surface">
       <div className="mx-auto flex max-w-4xl items-center justify-between gap-[8px] px-[12px] py-[12px]">
         <span className="rounded-md bg-info/15 px-[8px] py-[4px] text-[length:min(1rem,14vw)] font-semibold text-text">{T.label}</span>
         <Link to={TRADE.markets} className="text-[length:min(0.875rem,13vw)] font-semibold text-text underline trade-focus">{T.leave}</Link>
