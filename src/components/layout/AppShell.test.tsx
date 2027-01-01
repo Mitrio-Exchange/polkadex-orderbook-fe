@@ -114,21 +114,23 @@ it("has one place on every page that asks for a locked key", () => {
 });
 
 it("keeps the notice clear of the visible outage and releases its space on recovery and unmount", () => {
-  const observed: Element[] = [];
-  let resize = () => {};
-  const disconnect = vi.fn();
+  // The warning and phone bar have independent observers. Drive the
+  // warning's own callback regardless of child effect order.
+  const observed = new Map<Element, { run: () => void; disconnect: ReturnType<typeof vi.fn> }>();
   vi.stubGlobal("ResizeObserver", class {
-    constructor(run: () => void) { resize = run; }
-    observe(target: Element) { observed.push(target); }
-    disconnect = disconnect;
+    constructor(readonly run: () => void) {}
+    observe(target: Element) { observed.set(target, this); }
+    disconnect = vi.fn();
   });
   const host = document.createElement("div");
   host.dataset.noticeHost = "";
   document.body.append(host);
   try {
     const { unmount } = render(<MemoryRouter><AppShell /></MemoryRouter>);
-    const band = observed[0];
+    const band = screen.getByRole("main").parentElement!.firstElementChild!;
     expect(band).toBeDefined();
+    expect(observed.has(band)).toBe(true);
+    const { run: resize, disconnect } = observed.get(band)!;
     const bounds = vi.spyOn(band, "getBoundingClientRect");
     window.dispatchEvent(new Event("scroll"));
     expect.soft(bounds).not.toHaveBeenCalled();
