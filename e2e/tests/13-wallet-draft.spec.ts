@@ -5452,6 +5452,7 @@ for (const [width, height, theme, scrolled] of [
       const funds = main.getByRole("group", { name: HISTORY.lists }).getByRole("button", { name: TERMS.funds, exact: true });
       await funds.press("Enter");
       await expect(funds).toHaveAttribute("aria-pressed", "true");
+      await close.hover();
     }
     const retry = panel.getByRole("button", { name: TERMINAL.checkTrades });
     for (let tick = 0; tick < 12 && (await stack.count() < 2 || !(await retry.count())); tick++) {
