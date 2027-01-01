@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { HISTORY } from "../../src/copy/history";
 import { MARKET_SWITCH } from "../../src/copy/marketSwitch";
+import { ORDER_OPTIONS } from "../../src/copy/orderOptions";
 import { SHELL } from "../../src/copy/shell";
 import { SIMPLE_TRADE } from "../../src/copy/simpleTrade";
 import { TERMINAL } from "../../src/copy/terminal";
@@ -130,6 +131,12 @@ for (const width of [320, 1280]) {
         await group.selectOption(factor);
         await expect(recovery.getByRole("alert")).toHaveText(TERMINAL.deepError);
         await expect(recovery.getByRole("button", { name: SHELL.tryAgain })).toHaveAccessibleDescription(TERMINAL.deepHint);
+        if (width === 1280) {
+          // Making space for the book must not split "cancelled" in either order form.
+          const durations = main.locator("fieldset[data-side] span").and(main.getByText(ORDER_OPTIONS.tifs.gtc, { exact: true }));
+          await expect(durations).toHaveCount(2);
+          expect.soft((await durations.evaluateAll(recoveryLines)).flatMap(line => line.split)).toEqual([]);
+        }
         const lines = await recovery.locator("p").evaluateAll(recoveryLines);
         expect(lines).toHaveLength(2);
         for (const line of lines) {
