@@ -5429,8 +5429,10 @@ for (const [width, height, theme] of [[320, 640, "light"], [1280, 720, "dark"]] 
   });
 }
 
-for (const [width, height, theme] of [[320, 720, "dark"], [320, 568, "light"], [768, 720, "dark"], [1280, 720, "light"]] as const) {
-  test(`Recent trades wording and retry during stacked notices at ${width} by ${height}`, async ({ page }) => {
+for (const [width, height, theme, scrolled] of [
+  [320, 720, "dark"], [320, 568, "light"], [768, 720, "dark"], [768, 720, "light", true], [1280, 720, "light"],
+] as const) {
+  test(`Recent trades wording and retry during stacked notices at ${width} by ${height}${scrolled ? " after scrolling" : ""}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.route("https://**/*", route => route.abort());
@@ -5460,7 +5462,7 @@ for (const [width, height, theme] of [[320, 720, "dark"], [320, 568, "light"], [
       if (item === title) {
         if (width === 768) {
           // A trader can scroll the action clear of the bottom edge before retrying.
-          await retry.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().bottom - innerHeight + 96));
+          if (scrolled) await retry.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().bottom - innerHeight + 96));
           await page.evaluate(() => new Promise(requestAnimationFrame));
           const overlap = await panel.evaluate(el => {
             const items = el.querySelectorAll("h2, [role=alert], button");

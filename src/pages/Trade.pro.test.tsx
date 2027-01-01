@@ -1299,8 +1299,12 @@ describe("Advanced recent trades", () => {
     expect.soft(panel().getByRole("button", { name: TERMINAL.checkTrades })).toHaveClass("trade-focus-inset");
     expect(panel().getByRole("alert")).toHaveTextContent(TERMINAL.tradesFailed);
     expect(panel().queryByText(TERMINAL.tradesEmpty)).toBeNull();
+    const heading = panel().getByRole("heading");
+    const reveal = vi.fn();
+    heading.scrollIntoView = reveal;
     await userEvent.click(panel().getByRole("button", { name: TERMINAL.checkTrades }));
     expect(panel().getByRole("heading")).toHaveFocus();
+    expect.soft(reveal).toHaveBeenCalledWith({ block: "center" });
     expect(data.refreshTrades).toHaveBeenCalledTimes(1);
     data.tradesFailed = false;
     data.trades = [{ price: 7.25, qty: 1 }];
@@ -1314,6 +1318,7 @@ describe("Advanced recent trades", () => {
     retry.focus();
     await userEvent.keyboard("{Enter}");
     expect(data.refreshTrades).toHaveBeenCalledTimes(2);
+    expect.soft(reveal).toHaveBeenCalledTimes(2);
     data.tradesFailed = false;
     view.rerender(page());
     expect(panel().queryByRole("alert")).toBeNull();
