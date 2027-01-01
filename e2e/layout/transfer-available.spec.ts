@@ -22,18 +22,47 @@ async function checkEntered(input: Locator, unit: string) {
   }
   await expect(review).toHaveText(field.value + " " + unit, { timeout: 1000 });
   await expect(review).toBeVisible();
-  const visible = await review.evaluate(el => {
+  expect(await input.page().evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const visible = await review.evaluate((el, amount) => {
     const range = document.createRange();
     range.selectNodeContents(el);
     const box = el.getBoundingClientRect();
+    // Group without inserting characters into a selected or copied amount.
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    const selected = selection.toString();
+    selection.removeAllRanges();
+    const positions: DOMRect[] = [];
+    const digit = document.createRange();
+    const tree = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (tree.nextNode()) {
+      for (let i = 0; i < tree.currentNode.textContent!.length && positions.length < amount.length; i++) {
+        digit.setStart(tree.currentNode, i);
+        digit.setEnd(tree.currentNode, i + 1);
+        positions.push(digit.getBoundingClientRect());
+      }
+    }
+    const point = amount.indexOf(".");
+    const grouped = positions.every((rect, i) => {
+      if (!i) return true;
+      const previous = positions[i - 1];
+      const boundary = i < point ? (point - i) % 3 === 0 : i > point + 1 && (i - point - 1) % 3 === 0;
+      if (Math.abs(rect.top - previous.top) > 1) return boundary || i === point;
+      const gap = (rect.left - previous.right) / parseFloat(getComputedStyle(el).fontSize);
+      return boundary ? gap > 0.07 : gap < 0.04;
+    });
     return {
+      grouped, selected,
       hiddenFromSpeech: !!el.closest('[aria-hidden="true"]'),
       size: parseFloat(getComputedStyle(el).fontSize),
       fits: Array.from(range.getClientRects()).every(rect =>
         rect.left >= Math.max(0, box.left) - 1 && rect.right <= Math.min(innerWidth, box.right) + 1 &&
         rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1),
     };
-  });
+  }, field.value);
+  expect(visible.selected).toBe(field.value + " " + unit);
+  expect.soft(visible.grouped, "split or ungrouped digits").toBe(true);
   expect(visible.hiddenFromSpeech).toBe(true);
   expect(visible.size).toBeGreaterThanOrEqual(field.size);
   expect(visible.fits).toBe(true);
@@ -142,6 +171,13 @@ for (const theme of ["light", "dark"]) {
       await expect(input).toHaveValue(entered);
       await expect(confirm).toBeEnabled();
       await expect(input).toHaveAccessibleDescription(M.ready + ": " + groups.join("") + " UNIT");
+      const coin = main.getByRole("combobox", { name: M.coin });
+      await coin.selectOption({ index: 1 });
+      await expect(input).toHaveValue("");
+      await expect(main.locator("[data-entered-amount]")).toHaveCount(0);
+      await expect(confirm).toBeDisabled();
+      await input.fill(raw);
+      await checkEntered(input, "UNIT (local:340282366920938463463374607431768211455)");
       await input.fill("1");
       await checkEntered(input, "UNIT");
       await input.clear();
