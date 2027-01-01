@@ -21,8 +21,9 @@ const fitContent = vi.fn();
 const setVisibleLogicalRange = vi.fn();
 const remove = vi.fn();
 
-vi.mock("lightweight-charts", () => ({
-  createChart: (_container: HTMLElement, options: Parameters<typeof chartOptions>[0]) => {
+vi.mock("lightweight-charts", async importOriginal => ({
+  ...await importOriginal<typeof import("lightweight-charts")>(),
+  createChartEx: (_container: HTMLElement, _axis: unknown, options: Parameters<typeof chartOptions>[0]) => {
     chartOptions(options);
     return {
       addCandlestickSeries: () => ({ setData, applyOptions: applySeries }),

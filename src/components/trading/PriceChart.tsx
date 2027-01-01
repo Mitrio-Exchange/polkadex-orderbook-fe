@@ -2,7 +2,8 @@ import { toFullPrecision } from "@/format/display";
 import { TRADE_VIEW } from "@/copy/tradeView";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
-  createChart,
+  createChartEx,
+  type Time,
   type CandlestickData,
   type WhitespaceData,
   type IChartApi,
@@ -27,6 +28,7 @@ import {
   type Resolution,
 } from "@/lib/chart/udf";
 import { chartConfigured, fetchHistory } from "@/lib/chart/datafeed";
+import { ChartTimeAxis } from "@/lib/chart/timeAxis";
 import { chartColors, chartThemeOptions, candleColors } from "@/lib/chart/theme";
 
 function CandleCloses({ bars, market, interval, quote, warning }: {
@@ -222,7 +224,9 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
     };
     let fontSize = axisSize();
     const theme = chartThemeOptions(colors);
-    const chart = createChart(el, {
+    const axis = new ChartTimeAxis(() => fontSize);
+    const chart = createChartEx<Time, ChartTimeAxis>(el, axis, {
+      localization: { dateFormat: "dd MMM 'yy" },
       autoSize: true,
       ...theme,
       rightPriceScale: { ...theme.rightPriceScale, entireTextOnly: true, scaleMargins: { top: 0.2, bottom: 0.25 } },
@@ -235,6 +239,7 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
       },
       crosshair: { mode: 0 },
     });
+    axis.plot = chart.timeScale();
     const series = chart.addCandlestickSeries(candleColors(colors));
     chartRef.current = chart;
     seriesRef.current = series;
@@ -300,7 +305,12 @@ export function PriceChart({ marketName }: { marketName: string | null | undefin
   const hasBars = bars.length > 0;
   useEffect(() => {
     // Frame the first bars even when they arrive on a later poll. Preserve zoom after that.
-    if (hasBars) chartRef.current?.timeScale().fitContent();
+    const scale = chartRef.current?.timeScale();
+    if (!hasBars || !scale) return;
+    // Give two adjacent candles equal room on either side. The usual two
+    // trailing spaces leave the first hour against the edge on a phone.
+    if (candleRows.length === 2) scale.setVisibleLogicalRange({ from: -0.5, to: 1.5 });
+    else scale.fitContent();
   }, [hasBars]);
 
   const label = RESOLUTIONS.find((r) => r.value === resolution)?.label ?? resolution;
