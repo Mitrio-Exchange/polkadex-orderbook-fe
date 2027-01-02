@@ -5833,6 +5833,18 @@ test.describe("Trading view labels beside market messages", () => {
           }
         }
       }
+      // At this scroll position only one row can clear the stack. Tabbing
+      // to Simple must keep both focus and the selected Advanced label clear.
+      await advanced.focus();
+      await page.keyboard.press("Shift+Tab");
+      await expect(simple).toBeFocused();
+      await page.clock.runFor(100);
+      for (const button of [simple, advanced]) {
+        const words = await button.evaluate(renderedWords);
+        expect.soft(words.map(w => w.clear), "read both views on reverse Tab").toEqual([true]);
+      }
+      await expect(advanced).toHaveAttribute("aria-pressed", "true");
+      await expect(cards).toHaveCount(2);
       await views.evaluate(el => el.scrollIntoView({ block: "start" }));
       await simple.focus();
       await page.keyboard.press("Tab");
