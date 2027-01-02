@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 
@@ -31,6 +31,34 @@ function Harness({ onClose }: { onClose?: () => void }) {
 }
 
 describe("Sheet", () => {
+  it("keeps the review open on the second click but allows a distinct backdrop dismissal", async () => {
+    const close = vi.fn();
+    render(<Harness onClose={close} />);
+    const opener = screen.getByRole("button", { name: "Open" });
+    await userEvent.click(opener);
+    const dialog = screen.getByRole("dialog", { name: "Buy PDEX?" });
+    const backdrop = dialog.parentElement!;
+    fireEvent.click(backdrop, { detail: 2 });
+    expect(close).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "First" })).toHaveFocus();
+    fireEvent.click(backdrop, { detail: 1 });
+    expect(close).toHaveBeenCalledOnce();
+    expect(opener).toHaveFocus();
+  });
+
+  it("blocks repeated activation on focused buttons without blocking typing or Tab", async () => {
+    render(<Sheet open label="Review"><button autoFocus>Confirm</button><input aria-label="Note" /></Sheet>);
+    const button = screen.getByRole("button", { name: "Confirm" });
+    for (const key of ["Enter", " "]) {
+      expect.soft(fireEvent.keyDown(button, { key, repeat: true })).toBe(false);
+      expect(fireEvent.keyDown(button, { key, repeat: false })).toBe(true);
+    }
+    await userEvent.tab();
+    const input = screen.getByRole("textbox");
+    expect(input).toHaveFocus();
+    expect(fireEvent.keyDown(input, { key: " ", repeat: true })).toBe(true);
+  });
+
   it("is a labelled modal dialog that keeps the content's autofocus", async () => {
     render(<Harness onClose={vi.fn()} />);
     await userEvent.click(screen.getByRole("button", { name: "Open" }));
