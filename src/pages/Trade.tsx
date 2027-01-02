@@ -492,7 +492,8 @@ function MarketBar({
       </div>
       <fieldset disabled={busy} aria-label={TRADE_VIEW.title} className="ml-auto min-w-0 max-w-full disabled:opacity-50">
         <Segmented
-          className="flex-wrap [&>button]:min-h-[44px] [&>button]:basis-auto [&>button]:px-[12px] [&>button]:text-[0.8125rem]"
+          className="flex-wrap [&>button]:min-h-[44px] [&>button]:basis-auto [&>button]:px-[12px] [&>button]:py-[10px] [&>button]:text-[0.8125rem]
+            [&>button:focus-visible]:[outline:2px_solid_currentColor] [&>button:focus-visible]:-outline-offset-4"
           value={mode}
           onChange={(v) => setMode(v as "simple" | "pro")}
           items={[

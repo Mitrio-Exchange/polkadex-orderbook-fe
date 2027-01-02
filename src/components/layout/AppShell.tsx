@@ -205,6 +205,9 @@ function useWarningSpace() {
       const avoid = [
         focus && focus !== document.body && !host.contains(focus) ? focus : null,
         header,
+        // When only one wrapped row can stay clear, keep the selected
+        // trading view readable unless the other choice has focus.
+        market?.querySelector(':scope > fieldset button[aria-pressed="true"]'),
         ...Array.from(market?.querySelectorAll("select, button") ?? []),
       ];
       if (advanced && main) {
