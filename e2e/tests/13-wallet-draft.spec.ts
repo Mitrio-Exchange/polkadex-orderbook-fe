@@ -5852,3 +5852,182 @@ test.describe("Phone navigation with hidden scrollbars", () => {
     });
   }
 });
+
+test.describe("Selected trading view while reading notices", () => {
+  test.use({ reducedMotion: "reduce", viewport: { width: 320, height: 720 } });
+  for (const theme of ["light", "dark"]) {
+    test(`identify Advanced after enlarging the older message in ${theme}`, async ({ page }) => {
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+      await page.clock.install();
+      await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+      const main = page.getByRole("main");
+      const views = main.getByRole("group", { name: TRADE_VIEW.title, exact: true });
+      const advanced = views.getByRole("button", { name: TERMS.advanced, exact: true });
+      await advanced.click();
+      const price = main.getByRole("group", { name: TERMINAL.buyForm, exact: true })
+        .getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+      await price.fill("0.80");
+      const cards = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+      await expect(cards).toHaveCount(1);
+      await cards.first().hover();
+      for (let tick = 0; tick < 12 && await cards.count() === 1; tick++) await page.clock.runFor(1000);
+      await expect(cards).toHaveCount(2);
+      await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+      const older = cards.last();
+      await cards.first().locator("[data-close-button]").hover();
+      await expect(older).toHaveAttribute("data-expanded", "true");
+      await older.focus();
+      await page.keyboard.press("Tab");
+      const close = older.locator("[data-close-button]");
+      await expect(close).toBeFocused();
+      await expect(older).toHaveAttribute("data-expanded", "true");
+      await page.addStyleTag({ content: "html { font-size: 400% !important; }" });
+      await page.evaluate(() => document.fonts.ready);
+      await views.evaluate(el => el.scrollIntoView({ block: "start" }));
+      await page.clock.runFor(150);
+      await cards.first().locator("[data-close-button]").hover();
+      await expect(older).toHaveAttribute("data-expanded", "true");
+      await expect(close).toBeFocused();
+      await expect(cards).toHaveCount(2);
+      await expect(advanced).toHaveAttribute("aria-pressed", "true");
+      const words = await advanced.evaluate(renderedWords);
+      expect.soft(words.filter(w => w.clear).map(w => w.word),
+        "show the selected view in words while both messages are open").toContain(TERMS.advanced);
+      await close.press("Enter");
+      await expect(cards).toHaveCount(1);
+      await cards.first().locator("[data-close-button]").press("Enter");
+      await expect(cards).toHaveCount(0);
+      await expect(advanced).toHaveAttribute("aria-pressed", "true");
+      await expect(price).toHaveValue("0.80");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    });
+  }
+});
+
+test.describe("Trading view labels beside market messages", () => {
+  test.use({ reducedMotion: "reduce", viewport: { width: 1280, height: 720 } });
+  for (const theme of ["light", "dark"]) {
+    test(`read the selected view without losing either draft in ${theme}`, async ({ page }) => {
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+      await page.clock.install();
+      await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+      const main = page.getByRole("main");
+      const views = main.getByRole("group", { name: TRADE_VIEW.title, exact: true });
+      const advanced = views.getByRole("button", { name: TERMS.advanced, exact: true });
+      const simple = views.getByRole("button", { name: TERMS.simple, exact: true });
+      const amount = main.getByRole("textbox").first();
+      await amount.fill("12.3");
+      await advanced.click();
+      const price = main.getByRole("group", { name: TERMINAL.buyForm, exact: true })
+        .getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+      await price.fill("0.80");
+      const cards = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+      const close = cards.first().locator("[data-close-button]");
+      await expect(cards).toHaveCount(1);
+      await close.hover();
+      await page.evaluate(() => document.fonts.ready);
+      const read = async (size: number, offset: number) => {
+        // Measure from the visible page edge below the sticky desktop header.
+        await views.evaluate((el, top) => {
+          const header = document.querySelector("header")!;
+          const inset = getComputedStyle(header).position === "sticky" ? header.getBoundingClientRect().height : 0;
+          window.scrollBy(0, el.getBoundingClientRect().top - inset - top);
+        }, offset);
+        await page.clock.runFor(100);
+        await close.hover();
+        const words = await advanced.evaluate(renderedWords);
+        expect.soft(words.filter(w => w.clear).map(w => w.word),
+          "selected at " + size + "% and " + offset + "px from top").toContain(TERMS.advanced);
+        expect(await advanced.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(13 * size / 100);
+        expect((await advanced.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        await expect(advanced).toHaveAttribute("aria-pressed", "true");
+        await expect(simple).toHaveAttribute("aria-pressed", "false");
+      };
+      for (const count of [1, 2]) {
+        if (count === 2) {
+          for (let tick = 0; tick < 12 && await cards.count() === 1; tick++) await page.clock.runFor(1000);
+          await expect(cards.filter({ hasText: MARKET_SWITCH.failed })).toBeVisible();
+        }
+        for (const width of [1280, 320]) {
+          await page.setViewportSize({ width, height: 720 });
+          for (const size of [100, 200, 400]) {
+            await page.evaluate(value => document.documentElement.style.setProperty("font-size", value + "%", "important"), size);
+            await read(size, 0);
+            if (width === 320 && size === 400) await read(size, 130);
+            await expect(cards).toHaveCount(count);
+            if (count === 2) await expect(cards.last()).toHaveAttribute("data-expanded", "true");
+            await expect(main.getByRole("combobox", { name: MARKET_SWITCH.label })).toHaveValue("native-local:7");
+            await expect(price).toHaveValue("0.80");
+          }
+        }
+      }
+      // At this scroll position only one row can clear the stack. Tabbing
+      // to Simple must keep both focus and the selected Advanced label clear.
+      await advanced.focus();
+      await page.keyboard.press("Shift+Tab");
+      await expect(simple).toBeFocused();
+      await page.clock.runFor(100);
+      for (const button of [simple, advanced]) {
+        const words = await button.evaluate(renderedWords);
+        expect.soft(words.map(w => w.clear), "read both views on reverse Tab").toEqual([true]);
+      }
+      await expect(advanced).toHaveAttribute("aria-pressed", "true");
+      await expect(cards).toHaveCount(2);
+      await views.evaluate(el => el.scrollIntoView({ block: "start" }));
+      await simple.focus();
+      await page.keyboard.press("Tab");
+      await expect(advanced).toBeFocused();
+      await expect(advanced).toBeInViewport({ ratio: 1 });
+      for (const button of [advanced, simple]) {
+        if (button === simple) await page.keyboard.press("Shift+Tab");
+        await expect(button).toBeFocused();
+        await expect.soft(button).toHaveCSS("outline-style", "solid", { timeout: 500 });
+        await expect.soft(button).toHaveCSS("outline-offset", "-4px", { timeout: 500 });
+        expect.soft((await button.evaluate(renderedWords)).every(word => word.clear)).toBe(true);
+      }
+      await close.press("Enter");
+      await expect(cards).toHaveCount(1);
+      await close.press("Enter");
+      await expect(cards).toHaveCount(0);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expect(page.getByRole("alert").filter({ hasText: SHELL.connectionLabels.unavailable })).toBeInViewport();
+      await expect(page.getByRole("banner").getByRole("button", { name: TERMS.connectWallet })).toBeVisible();
+      await simple.click();
+      await expect(simple).toHaveAttribute("aria-pressed", "true");
+      await expect(amount).toHaveValue("12.3");
+      await advanced.click();
+      await expect(price).toHaveValue("0.80");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    });
+  }
+
+  test("keep the selected view under a held pointer when a message expires", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.route("https://**/*", route => route.abort());
+    await page.routeWebSocket("wss://**/*", socket => socket.close());
+    await page.clock.install();
+    await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+    const views = page.getByRole("group", { name: TRADE_VIEW.title, exact: true });
+    const advanced = views.getByRole("button", { name: TERMS.advanced, exact: true });
+    await advanced.click();
+    await page.addStyleTag({ content: "html { font-size: 400% !important; }" });
+    await page.evaluate(() => document.fonts.ready);
+    await views.evaluate(el => el.scrollIntoView({ block: "start" }));
+    const messages = page.locator("[data-sonner-toast]");
+    await expect(messages).toHaveCount(1);
+    await advanced.hover();
+    const before = (await advanced.boundingBox())!;
+    await page.mouse.down();
+    for (let tick = 0; tick < 20 && await messages.count(); tick++) await page.clock.runFor(500);
+    await expect(messages).toHaveCount(0);
+    expect(await advanced.boundingBox()).toEqual(before);
+    expect(await advanced.evaluate((el, r) => el.contains(document.elementFromPoint(
+      r.x + r.width / 2, r.y + r.height / 2)), before)).toBe(true);
+    await page.mouse.up();
+    await expect(advanced).toHaveAttribute("aria-pressed", "true");
+  });
+});
