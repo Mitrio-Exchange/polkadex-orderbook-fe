@@ -1416,6 +1416,24 @@ describe("Advanced recent trades", () => {
     expect(data.place).not.toHaveBeenCalled();
   });
 
+  it("keeps each trade unit in its own wrapping group with its punctuation", async () => {
+    data.markets = [{ ...MARKET, baseAsset: { ...MARKET.baseAsset, ticker: " WWWWWWWWWWWW " },
+      quoteAsset: { ...MARKET.quoteAsset, ticker: " DOT " } }];
+    data.trades = [{ price: 7.25, qty: 1 }];
+    await renderPro();
+    const table = within(panel().getByRole("table"));
+    for (const [label, unit] of [["Price", "(DOT)"], ["Size", "(WWWWWWWWWWWW)"]]) {
+      const heading = table.getByRole("columnheader", { name: label + " " + unit });
+      expect(heading.textContent).toBe(label + " " + unit);
+      expect(within(heading).getByText(unit)).toHaveClass("inline-block", "max-w-full", "break-all");
+    }
+  });
+
+  it("formats a complete trade unit only when a ticker is known", () => {
+    expect(TERMINAL.tradeUnit(" DOT ")).toBe("(DOT)");
+    for (const ticker of [" ", null, undefined]) expect(TERMINAL.tradeUnit(ticker)).toBe("");
+  });
+
   it("omits unavailable units and links the cached trade warning to the table", async () => {
     data.markets = [{ ...MARKET, baseAsset: { ...MARKET.baseAsset, ticker: " " },
       quoteAsset: { ...MARKET.quoteAsset, ticker: undefined } }];

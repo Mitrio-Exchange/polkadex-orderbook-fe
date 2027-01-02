@@ -548,6 +548,12 @@ function tradeFigure(value: string | null, places?: number) {
   ));
 }
 
+function recentTradeColumn(label: string, ticker?: string | null) {
+  const unit = TERMINAL.tradeUnit(ticker);
+  // Move the unit as a whole before breaking a wide symbol inside its parentheses.
+  return unit ? <>{label} <span className="inline-block max-w-full break-all">{unit}</span></> : label;
+}
+
 function OrderbookPanel({
   market,
   id,
@@ -638,8 +644,8 @@ function OrderbookPanel({
             className="border-2 border-transparent overflow-y-auto text-xs [overflow-wrap:anywhere] trade-focus-inset">
             <div ref={tradeColumns} role="row" className={cn("grid grid-cols-2 gap-2 px-[calc(0.75rem-2px)] py-1 bg-surface text-muted",
               pinColumns && "sticky top-0")}>
-              <span role="columnheader">{TERMINAL.tradeColumn(HISTORY.tradePrice, market?.quoteAsset?.ticker)}</span>
-              <span role="columnheader" className="text-right">{TERMINAL.tradeColumn(TERMINAL.size, market?.baseAsset?.ticker)}</span>
+              <span role="columnheader">{recentTradeColumn(HISTORY.tradePrice, market?.quoteAsset?.ticker)}</span>
+              <span role="columnheader" className="text-right">{recentTradeColumn(TERMINAL.size, market?.baseAsset?.ticker)}</span>
             </div>
             {trades.slice(0, 20).map((t: any, i: number) => (
               <div key={i} role="row" className="grid grid-cols-2 gap-2 px-[calc(0.75rem-2px)] py-1">
