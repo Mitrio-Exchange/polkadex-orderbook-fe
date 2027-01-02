@@ -39,7 +39,15 @@ export function Sheet({
         // The second press on the opener can land on the new backdrop.
         if (event.target === event.currentTarget && event.detail > 1) event.preventDefault();
       }}
-      onClick={event => { if (event.detail <= 1) onClose?.(); }}
+      onClickCapture={event => {
+        // Depending on the viewport, the opener can also line up with Confirm.
+        if (event.detail > 1 && (event.target === event.currentTarget ||
+            (event.target instanceof Element && event.target.closest("button")))) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }}
+      onClick={onClose}
     >
       <DialogPanel label={label} labelledBy={labelledBy} onClose={onClose}
         className={cn(
