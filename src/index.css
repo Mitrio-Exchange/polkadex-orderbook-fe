@@ -1347,6 +1347,16 @@ body:has([data-notice-host][data-advanced]) div.trade-actions:has(select) {
 /* In the wide terminal the chart is on the left. Keep the notice and its
    dismiss target away from both order forms, including price and amount. */
 @media (min-width: 1024px) {
+  /* Leave room for Candle closes and both market messages below a
+     recovered plot. Keep the plot, labels and button targets full size. */
+  body:has([data-notice-host][data-advanced]) [data-price-chart]:has([data-chart-coverage]) {
+    > div:first-child { padding-block: 4px; }
+    [data-chart-coverage] { padding-block: 0; line-height: max(1.25em, 16px); row-gap: 2px; }
+    summary { padding-block: 6px; }
+  }
+  body:has([data-chart-coverage]) [data-notice-host][data-advanced] [data-sonner-toast] {
+    --gap: 6px;
+  }
   /* Leave room for the inline status above a single list failure.
      A stack still sets its own, shorter line limit. */
   body:has([data-price-chart="unlisted"], [data-price-chart="unsupported"]) [data-notice-host][data-advanced] {
