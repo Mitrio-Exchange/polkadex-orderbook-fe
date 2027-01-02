@@ -3893,8 +3893,22 @@ for (const width of [320, 375, 480, 600]) {
     await page.evaluate(() => window.scrollTo(0, 0));
     await checkWalletBeforeFocus(page);
     const nav = page.locator("nav.sticky");
+    await page.addStyleTag({ content: "nav { scrollbar-width: none; }" });
+    const checkNavigation = async () => {
+      await expect.soft(nav.getByRole("link", { name: TERMS.trade, exact: true })).toHaveAttribute("aria-current", "page", { timeout: 800 });
+      const overflow = await nav.evaluate(el => el.scrollHeight > el.clientHeight + 1);
+      const cue = page.locator("[data-nav-scroll-cue]");
+      if (overflow) {
+        await expect.soft(cue, "make additional destinations discoverable before focus").toBeInViewport({ ratio: 1, timeout: 800 });
+        await expect.soft(cue, "identify the active page beside the scroll hint").toContainText(TERMS.trade, { timeout: 800 });
+      } else {
+        await expect.soft(cue).toBeHidden();
+      }
+    };
+    await checkNavigation();
     await close.click();
     await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+    await checkNavigation();
     // The four links regain their usual space after dismissal.
     const room = await nav.evaluate(el => Math.min(el.scrollHeight, innerHeight * 0.4));
     expect.soft((await nav.boundingBox())!.height).toBeGreaterThanOrEqual(room - 1);
@@ -5606,4 +5620,103 @@ test.describe("Advanced hourly time labels", () => {
     await expect(ticks).toHaveAttribute("data-hours", /03:00/);
     await expect(ticks).toHaveAttribute("data-hours", /02:00/, { timeout: 1000 });
   });
+});
+
+test.describe("Phone navigation with hidden scrollbars", () => {
+  test.use({ hasTouch: true, reducedMotion: "reduce" });
+  for (const theme of ["dark", "light"]) for (const size of [100, 200, 400]) {
+    test(`links and current page in ${theme} at ${size}%`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 568 });
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+      await page.clock.install();
+      await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+      const main = page.getByRole("main");
+      await main.getByRole("button", { name: TERMS.advanced, exact: true }).tap();
+      const notices = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+      const close = notices.first().locator("[data-close-button]");
+      await close.hover();
+      await page.addStyleTag({ content: `html { font-size: ${size}% !important; } nav { scrollbar-width: none; }` });
+      await page.evaluate(() => document.fonts.ready);
+      const bar = page.locator("nav.sticky");
+      const cue = bar.locator("[data-nav-scroll-cue]");
+      const links = bar.getByRole("link");
+      await expect(links).toHaveCount(4);
+      const check = async (height: number, count: number) => {
+        await page.setViewportSize({ width: 320, height });
+        await page.evaluate(() => window.scrollTo(0, 0));
+        if (count) {
+          await close.hover();
+          await expect(notices).toHaveCount(count);
+          if (count > 1) await expect(notices.last()).toHaveAttribute("data-expanded", "true");
+          await checkWalletBeforeFocus(page);
+          await expect(page.getByRole("alert").filter({ hasText: SHELL.connectionLabels.unavailable })).toBeInViewport();
+          for (const dismiss of await notices.locator("[data-close-button]").all()) {
+            await expect(dismiss).toBeInViewport({ ratio: 1 });
+            await dismiss.click({ trial: true, timeout: 1800 });
+          }
+        }
+        const overflow = await bar.evaluate(el => el.scrollHeight > el.clientHeight + 1);
+        if (overflow) {
+          await expect(cue).toBeInViewport({ ratio: 1, timeout: 1200 });
+          await expect(cue).toContainText("Scroll");
+          await expect(cue).toContainText(TERMS.trade);
+        } else await expect(cue).toBeHidden();
+        expect(await bar.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      };
+      await check(568, 1);
+      for (let tick = 0; tick < 12 && await notices.count() === 1; tick++) await page.clock.runFor(1000);
+      await check(568, 2);
+      if (size === 400) {
+        const r = (await links.first().boundingBox())!;
+        const x = r.x + r.width / 2;
+        const y = r.y + r.height - 8;
+        const touch = await page.context().newCDPSession(page);
+        await bar.evaluate(el => el.addEventListener("scrollend", () => el.setAttribute("data-pan-complete", ""), { once: true }));
+        await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+        for (const d of [8, 16, 28, 44, 60, 80])
+          await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - d }] });
+        await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        await expect(bar).toHaveAttribute("data-pan-complete", "");
+        await touch.detach();
+        expect(await bar.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+        await expect(cue).toBeInViewport({ ratio: 1 });
+        await expect(page).toHaveURL(/trading\/UnitVQ/);
+      }
+      // Return by keyboard after touch so the focus ring is expected.
+      await links.nth(1).focus();
+      await page.keyboard.press("Shift+Tab");
+      for (let i = 0; i < 4; i++) {
+        if (i) await page.keyboard.press("Tab");
+        const link = links.nth(i);
+        await expect(link).toBeFocused();
+        await expect(link).toBeInViewport({ ratio: 1 });
+        expect(await link.evaluate((el, minimum) => {
+          const box = el.getBoundingClientRect();
+          const style = getComputedStyle(el);
+          return parseFloat(style.fontSize) >= minimum && box.height >= 48 && box.width >= 44 &&
+            el.scrollWidth <= el.clientWidth && style.outlineStyle !== "none" &&
+            [box.left + 4, box.right - 4].every(x => el.contains(document.elementFromPoint(x, box.top + box.height / 2)));
+        }, 14 * size / 100)).toBe(true);
+        if (size === 400) await expect(cue).toBeInViewport({ ratio: 1 });
+      }
+      await check(844, 2);
+      await close.tap();
+      await expect(notices).toHaveCount(1);
+      await close.press("Enter");
+      await expect(notices).toHaveCount(0);
+      await check(844, 0);
+      if (size === 400) {
+        // At 10rem the bar has room for two columns without the cue.
+        await page.setViewportSize({ width: 640, height: 720 });
+        await expect.soft(cue).toBeHidden({ timeout: 1200 });
+        await expect.soft.poll(() => bar.evaluate(el => el.scrollHeight <= el.clientHeight + 1), { timeout: 1000 }).toBe(true);
+        await page.setViewportSize({ width: 320, height: 844 });
+        await expect(cue).toBeInViewport({ ratio: 1 });
+      }
+      await links.last().tap();
+      await expect(page).toHaveURL(/\/wallet/);
+    });
+  }
 });

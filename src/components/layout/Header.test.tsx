@@ -41,6 +41,14 @@ beforeEach(() => {
 });
 
 describe("Header", () => {
+  it("marks Trade when viewing a market other than the configured landing market", () => {
+    open("/trading/UnitVQ?view=advanced");
+    const trade = screen.getByRole("link", { name: TERMS.trade });
+    expect(trade).toHaveAttribute("aria-current", "page");
+    expect(trade).toHaveClass("bg-surface-2");
+    expect(screen.getByRole("link", { name: TERMS.home })).not.toHaveAttribute("aria-current");
+  });
+
   it("lists Markets, Trade and Funds, and neither Wallet nor Activity", () => {
     open();
     for (const name of [TERMS.markets, TERMS.trade, TERMS.funds]) {

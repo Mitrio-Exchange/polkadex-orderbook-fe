@@ -10,6 +10,7 @@ const checkHistory = `Check the ${TERMS.funds} page. Open ${TERMS.history} befor
 const reloadNotice = "This reloads the page.";
 
 export const SHELL = {
+  scrollPages: "Scroll",
   connectionLabels: {
     connected: "Connected",
     connecting: "Connecting",

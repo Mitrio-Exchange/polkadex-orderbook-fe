@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { Outlet, NavLink } from "react-router-dom";
-import { RiCloseLine } from "@remixicon/react";
+import { Link, Outlet, useLocation } from "react-router-dom";
+import { RiArrowUpDownLine, RiCloseLine } from "@remixicon/react";
 
 import { HelpLink } from "@/components/common/HelpLink";
 import { Header } from "./Header";
@@ -10,7 +10,7 @@ import { SettingsPanel } from "./SettingsPanel";
 import { ConnectWallet } from "@/features/connect/ConnectWallet";
 import { cn } from "@/ui";
 import { DialogPanel } from "@/ui/DialogPanel";
-import { mobileNav, PRIMARY_NAV } from "@/lib/routes/nav";
+import { currentNavItem, mobileNav, PRIMARY_NAV } from "@/lib/routes/nav";
 import { LegalLinks } from "@/components/common/LegalLinks";
 import { CHART_COPY } from "@/copy/chart";
 import { HOME } from "@/copy/home";
@@ -341,7 +341,54 @@ function useWarningSpace() {
   return band;
 }
 
+function PhoneNavigation() {
+  const current = currentNavItem(useLocation().pathname);
+  const bar = useRef<HTMLElement>(null);
+  const links = useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+
+  useLayoutEffect(() => {
+    const nav = bar.current!;
+    const grid = links.current!;
+    const measure = () => setScrolls(nav.clientHeight > 0 && nav.scrollHeight > nav.clientHeight + 1);
+    // The notice reservation changes the bar height. Enlarged text and
+    // wrapping change the link grid even if the bar has reached its cap.
+    const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    sizes?.observe(nav);
+    sizes?.observe(grid);
+    window.addEventListener("resize", measure);
+    measure();
+    return () => {
+      sizes?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
+
+  return (
+    <nav ref={bar} aria-label={HOME.mainPages} className="sticky bottom-0 z-20 focus-within:z-[31] max-h-[40dvh] overflow-y-auto flex items-start border-t border-border bg-bg pb-[env(safe-area-inset-bottom)] md:hidden">
+      <div ref={links} className="phone-links grid flex-1 min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,5rem),1fr))]">
+        {PRIMARY_NAV.map(item => (
+          <Link key={item.to} to={item.to} aria-current={current === item ? "page" : undefined}
+            className={cn("trade-focus-inset flex min-h-[48px] items-center justify-center px-[4px] py-[4px] text-center text-sm font-semibold border-b-2",
+              current === item ? "bg-surface-2 text-text border-accent" : "text-muted border-transparent")}>
+            {item.label}
+          </Link>
+        ))}
+      </div>
+      {scrolls && (
+        <div data-nav-scroll-cue aria-hidden="true"
+          className="sticky top-0 flex shrink-0 w-[76px] flex-col items-center gap-[4px] border-l border-border py-[4px] text-[clamp(14px,0.75rem,16px)] leading-tight text-muted">
+          {current && <span className="font-semibold text-text">{current.label}</span>}
+          <RiArrowUpDownLine className="w-[24px] h-[24px]" />
+          {SHELL.scrollPages}
+        </div>
+      )}
+    </nav>
+  );
+}
+
 export function AppShell() {
+  const current = currentNavItem(useLocation().pathname);
   const warnings = useWarningSpace();
   const [settings, setSettings] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -359,17 +406,7 @@ export function AppShell() {
         <HelpLink />
       </footer>
 
-      {/* Scale the labels, but keep the tap minimum and vertical padding in
-          pixels. Two rows at double text must still leave room to recover. */}
-      <nav aria-label={HOME.mainPages} className="sticky bottom-0 z-20 focus-within:z-[31] max-h-[40dvh] overflow-y-auto grid grid-cols-[repeat(auto-fit,minmax(min(100%,5rem),1fr))] border-t border-border bg-bg pb-[env(safe-area-inset-bottom)] md:hidden">
-        {PRIMARY_NAV.map(item => (
-          <NavLink key={item.to} to={item.to} end={item.to === "/"}
-            className={({ isActive }) => cn("flex min-h-[48px] items-center justify-center px-1 py-[4px] text-center text-sm font-semibold border-b-2",
-              isActive ? "bg-surface-2 text-text border-accent" : "text-muted border-transparent")}>
-            {item.label}
-          </NavLink>
-        ))}
-      </nav>
+      <PhoneNavigation />
 
       {/* global overlays */}
       <ConnectWallet />
@@ -388,19 +425,18 @@ export function AppShell() {
               </button>
             </div>
             {mobileNav().map((n) => (
-              <NavLink
+              <Link
                 key={n.to}
                 to={n.to}
+                aria-current={current === n ? "page" : undefined}
                 onClick={() => setDrawerOpen(false)}
-                className={({ isActive }) =>
-                  cn(
-                    "px-[12px] py-[12px] shrink-0 rounded-lg text-sm font-semibold",
-                    isActive ? "bg-surface-2 text-text" : "text-muted"
-                  )
-                }
+                className={cn(
+                  "px-[12px] py-[12px] shrink-0 rounded-lg text-sm font-semibold",
+                  current === n ? "bg-surface-2 text-text" : "text-muted"
+                )}
               >
                 {n.label}
-              </NavLink>
+              </Link>
             ))}
             {/* Pushed to the bottom of the drawer: present, and not competing
                 with the navigation above it. See LegalLinks for why these are

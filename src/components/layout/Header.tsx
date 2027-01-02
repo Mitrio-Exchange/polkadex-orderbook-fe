@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   RiArrowDownSLine,
   RiSettings3Line,
@@ -16,13 +16,14 @@ import { BRAND } from "@/config/brand";
 import { trunc } from "@/lib/format";
 import { useIsConnected } from "@/lib/account/useIsConnected";
 import { WALLET } from "@/lib/routes/wallet";
-import { desktopNav } from "@/lib/routes/nav";
+import { currentNavItem, desktopNav } from "@/lib/routes/nav";
 import { Logo } from "./Logo";
 import { NotificationsPanel } from "@/components/common/NotificationsPanel";
 import { SHELL } from "@/copy/shell";
 
 export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: () => void; onOpenMobileNav: () => void }) {
   const navigate = useNavigate();
+  const current = currentNavItem(useLocation().pathname);
   const { onToogleConnectExtension } = useSettingsProvider();
   const { selectedAddresses } = useProfile();
   const { onLogout } = useConnectWalletProvider();
@@ -92,19 +93,17 @@ export function Header({ onOpenSettings, onOpenMobileNav }: { onOpenSettings: ()
         </Link>
         <nav className="hidden md:flex min-w-0 flex-wrap items-center gap-[4px]">
           {desktopNav().map((n) => (
-            <NavLink
+            <Link
               key={n.to}
               to={n.to}
-              end={n.to === "/"}
-              className={({ isActive }) =>
-                cn(
-                  "px-[8px] lg:px-[12px] py-[6px] rounded-lg text-sm font-semibold transition",
-                  isActive ? "text-text bg-surface-2" : "text-muted hover:text-text"
-                )
-              }
+              aria-current={current === n ? "page" : undefined}
+              className={cn(
+                "px-[8px] lg:px-[12px] py-[6px] rounded-lg text-sm font-semibold transition",
+                current === n ? "text-text bg-surface-2" : "text-muted hover:text-text"
+              )}
             >
               {n.label}
-            </NavLink>
+            </Link>
           ))}
         </nav>
       </div>

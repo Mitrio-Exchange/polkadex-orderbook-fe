@@ -114,21 +114,23 @@ it("has one place on every page that asks for a locked key", () => {
 });
 
 it("keeps the notice clear of the visible outage and releases its space on recovery and unmount", () => {
-  const observed: Element[] = [];
-  let resize = () => {};
-  const disconnect = vi.fn();
+  // The warning and phone bar have independent observers. Drive the
+  // warning's own callback regardless of child effect order.
+  const observed = new Map<Element, { run: () => void; disconnect: ReturnType<typeof vi.fn> }>();
   vi.stubGlobal("ResizeObserver", class {
-    constructor(run: () => void) { resize = run; }
-    observe(target: Element) { observed.push(target); }
-    disconnect = disconnect;
+    constructor(readonly run: () => void) {}
+    observe(target: Element) { observed.set(target, this); }
+    disconnect = vi.fn();
   });
   const host = document.createElement("div");
   host.dataset.noticeHost = "";
   document.body.append(host);
   try {
     const { unmount } = render(<MemoryRouter><AppShell /></MemoryRouter>);
-    const band = observed[0];
+    const band = screen.getByRole("main").parentElement!.firstElementChild!;
     expect(band).toBeDefined();
+    expect(observed.has(band)).toBe(true);
+    const { run: resize, disconnect } = observed.get(band)!;
     const bounds = vi.spyOn(band, "getBoundingClientRect");
     window.dispatchEvent(new Event("scroll"));
     expect.soft(bounds).not.toHaveBeenCalled();
@@ -1217,4 +1219,41 @@ it("reserves the Recent trades edge for notices without a Waiting trades status"
   } finally {
     host.remove();
   }
+});
+
+it("marks Trade in both the bar and drawer off the landing market without changing the link", async () => {
+  render(<MemoryRouter initialEntries={["/trading/UnitVQ?view=advanced"]}><AppShell /></MemoryRouter>);
+  const nav = screen.getByRole("navigation", { name: HOME.mainPages });
+  const trade = within(nav).getByRole("link", { name: TERMS.trade });
+  const destination = desktopNav().find(item => item.label === TERMS.trade)!.to;
+  expect.soft(trade).toHaveAttribute("aria-current", "page");
+  expect.soft(trade).toHaveClass("border-accent", "text-text");
+  expect(trade).toHaveAttribute("href", destination);
+  await userEvent.click(screen.getByRole("button", { name: SHELL.openMenu }));
+  const drawer = screen.getByRole("dialog", { name: HOME.mainPages });
+  const active = within(drawer).getByRole("link", { name: TERMS.trade });
+  expect(active).toHaveAttribute("href", destination);
+  expect(active).toHaveAttribute("aria-current", "page");
+  expect(active).toHaveClass("bg-surface-2");
+});
+
+it("shows a noninteractive scroll hint only while more destinations are outside the phone bar", async () => {
+  render(<MemoryRouter initialEntries={["/wallet/activity"]}><AppShell /></MemoryRouter>);
+  const nav = screen.getByRole("navigation", { name: HOME.mainPages });
+  const funds = within(nav).getByRole("link", { name: TERMS.funds });
+  const cue = () => nav.querySelector("[data-nav-scroll-cue]");
+  expect(cue()).toBeNull();
+  funds.focus();
+  Object.defineProperty(nav, "clientHeight", { value: 101 });
+  Object.defineProperty(nav, "scrollHeight", { value: 360, configurable: true });
+  fireEvent.resize(window);
+  await waitFor(() => expect(cue()).toHaveTextContent("Scroll"));
+  expect(cue()).toHaveTextContent(TERMS.funds);
+  expect(cue()).toHaveAttribute("aria-hidden", "true");
+  expect(cue()?.querySelector("button, a, [tabindex]")).toBeNull();
+  expect(funds).toHaveFocus();
+  Object.defineProperty(nav, "scrollHeight", { value: 101 });
+  fireEvent.resize(window);
+  await waitFor(() => expect(cue()).toBeNull());
+  expect(funds).toHaveFocus();
 });
