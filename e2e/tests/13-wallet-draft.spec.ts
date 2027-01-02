@@ -3862,6 +3862,36 @@ async function checkWalletBeforeFocus(page: Page) {
   }), { message: "the entire Connect wallet label is readable before focus", timeout: 800 }).toBe(true);
 }
 
+async function checkConnectionOpening(page: Page) {
+  const warning = page.getByRole("alert").filter({ hasText: SHELL.connectionLabels.unavailable });
+  await expect(warning).toBeInViewport();
+  const opening = await warning.evaluate((el, label) => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const bounds = el.getBoundingClientRect();
+    let readable = false;
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      const start = node.textContent!.indexOf(label);
+      if (start < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, start);
+      range.setEnd(node, start + label.length);
+      const rects = Array.from(range.getClientRects());
+      readable = rects.length > 0 && rects.every(r =>
+        r.left >= bounds.left && r.right <= bounds.right && r.top >= bounds.top && r.bottom <= bounds.bottom &&
+        el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)));
+      break;
+    }
+    const cue = getComputedStyle(el, "::before");
+    return {
+      readable, overflow: el.scrollHeight > el.clientHeight,
+      cue: cue.content.includes("↕") && parseFloat(cue.fontSize) >= 16 && cue.color !== "rgba(0, 0, 0, 0)" && cue.display !== "none" && cue.visibility === "visible",
+    };
+  }, SHELL.connectionLabels.unavailable);
+  expect.soft(opening.readable, "show the complete connection problem before focus").toBe(true);
+  expect.soft(opening.cue, "indicate more warning text only when it scrolls").toBe(opening.overflow);
+}
+
 test.describe("Connect wallet before focus during market notices", () => {
   test.use({ hasTouch: true, reducedMotion: "reduce" });
   for (const size of [100, 200, 400]) for (const theme of ["light", "dark"]) for (const stacked of [false, true]) {
@@ -3902,7 +3932,7 @@ test.describe("Connect wallet before focus during market notices", () => {
         await expect(messages).toHaveCount(stacked ? 2 : 1);
         if (stacked) await expect(messages.last()).toHaveAttribute("data-expanded", "true");
         await checkWalletBeforeFocus(page);
-        await expect(warning).toBeInViewport();
+        await checkConnectionOpening(page);
         expect.soft(await connect.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(13 * size / 100);
         for (const target of [connect, header.getByRole("button", { name: SHELL.openMenu }), ...await messages.locator("[data-close-button]").all()]) {
           const clear = await target.evaluate(el => {
@@ -3931,6 +3961,51 @@ test.describe("Connect wallet before focus during market notices", () => {
         await link.focus();
         await expect(link).toBeInViewport({ ratio: 1 });
       }
+      // Hide system scrollbars and check the rest of the message using the
+      // same warning that was visible before opening the wallet chooser.
+      await page.addStyleTag({ content: "[role=alert] { scrollbar-width: none; }" });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await dismiss.hover();
+      await expect(warning).toContainText(/Prices may be out of date.*Waiting trades may still go through.*History/i);
+      await checkConnectionOpening(page);
+      if (size === 400) {
+        const box = (await warning.boundingBox())!;
+        const x = box.x + box.width / 2;
+        const y = box.y + box.height - 8;
+        const touch = await page.context().newCDPSession(page);
+        await warning.evaluate(el => el.addEventListener("scrollend", () => {
+          el.setAttribute("data-warning-scrolled", "");
+        }, { once: true }));
+        await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+        for (const d of [8, 16, 28, 44, 60])
+          await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - d }] });
+        await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        await expect(warning).toHaveAttribute("data-warning-scrolled", "");
+        expect(await warning.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+        await touch.detach();
+        await warning.press("End");
+        await expect.poll(() => warning.evaluate(el => el.scrollTop + el.clientHeight >= el.scrollHeight - 1)).toBe(true);
+        await warning.press("Home");
+        await expect.poll(() => warning.evaluate(el => el.scrollTop)).toBe(0);
+        await expect(warning).toBeFocused();
+      }
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await dismiss.hover();
+      await expect(messages).toHaveCount(stacked ? 2 : 1);
+      await checkConnectionOpening(page);
+      if (size === 400) {
+        await warning.press("End");
+        await expect(warning).toBeFocused();
+        await expect.poll(() => warning.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+        // Simulate removal on recovery while the reader is in the warning.
+        await warning.evaluate(el => el.setAttribute("hidden", ""));
+        await expect(warning).toBeHidden();
+        await page.keyboard.press("Tab");
+        await expect.poll(() => header.evaluate(el => el.contains(document.activeElement))).toBe(true);
+      }
+      await expect(amount).toHaveValue("8");
+      await expect(connect).toBeEnabled();
     });
   }
 });

@@ -61,6 +61,32 @@ describe("ConnectionBanner", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("keeps one complete warning while reading and removes it on recovery without moving draft focus", () => {
+    vi.stubEnv("VITE_VENUE_FALLBACK_RPC_URL", "");
+    apiState = { connected: false, connecting: false };
+    const view = () => <><ConnectionBanner /><input aria-label="Draft amount" defaultValue="8" /></>;
+    const { rerender } = render(view());
+    const warning = screen.getByRole("alert");
+    expect.soft(warning).toHaveAttribute("data-connection-warning");
+    expect(warning).toHaveTextContent(/^No connection to the .* network\. Prices may be out of date\./);
+    expect(warning).toHaveTextContent(/Waiting trades may still go through.*History.*Do not try again/i);
+    expect(warning.textContent?.match(/No connection/g)).toHaveLength(1);
+    warning.tabIndex = 0;
+    warning.focus();
+    warning.scrollTop = 50;
+    rerender(view());
+    expect(screen.getByRole("alert")).toBe(warning);
+    expect(warning).toHaveFocus();
+    expect(warning.scrollTop).toBe(50);
+    const draft = screen.getByRole("textbox");
+    draft.focus();
+    apiState = { connected: true, connecting: false };
+    rerender(view());
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(draft).toHaveFocus();
+    expect(draft).toHaveValue("8");
+  });
+
   it("is an alert, not a status", () => {
     // `status` is polite and announces on idle; this stops the user doing what
     // they came to do, so it should interrupt.
