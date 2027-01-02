@@ -2,7 +2,7 @@ import { FAUCET } from "@/copy/faucet";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type SelectHTMLAttributes } from "react";
 import { Link } from "react-router-dom";
 import { useProfile } from "@orderbook/core/providers/user/profile";
-import { RiExternalLinkLine } from "@remixicon/react";
+import { RiArrowDownLine, RiExternalLinkLine } from "@remixicon/react";
 import { toast } from "sonner";
 
 import { Page, PageTitle } from "./_shared";
@@ -37,7 +37,7 @@ const NETWORK_STORAGE_KEY = "mm.faucet.network";
 const ADDRESS_FIELD_ID = "faucet-wallet-address";
 const ACTION_ID = "faucet-primary-action";
 // Allow for the phone navigation, wrapped desktop header and keyboard outline.
-const focusSpace = "scroll-mt-[5px] scroll-mb-[calc(40dvh+5px)] md:scroll-mb-[5px] md:scroll-mt-[min(40dvh,calc(6rem+5px))]";
+const focusSpace = "scroll-mt-[5px] scroll-mb-[calc(40dvh+6px)] md:scroll-mb-[5px] md:scroll-mt-[min(40dvh,calc(6rem+5px))]";
 const TOKEN_FIELD_ID = "faucet-token";
 
 /**
@@ -158,6 +158,51 @@ function DestinationReview({ address }: { address: string }) {
   );
 }
 
+// A press can begin before keyboard submission or while the reply is pending.
+// Keep the page still until every pointer has lifted and the click has run.
+function useRequestReveal(ready: boolean) {
+  const position = useRef<number | null>(null);
+  const held = useRef(new Set<number>());
+  useLayoutEffect(() => {
+    const pointers = held.current;
+    const reveal = () => {
+      if (!ready || pointers.size) return;
+      const start = position.current;
+      position.current = null;
+      if (start !== window.scrollY) return;
+      const button = document.getElementById(ACTION_ID);
+      if (!button || (document.activeElement !== button && document.activeElement !== document.body)) return;
+      button.scrollIntoView?.({ block: "start", behavior: "instant" });
+    };
+    let frame = 0;
+    const down = (event: PointerEvent) => pointers.add(event.pointerId);
+    const release = (event: PointerEvent) => {
+      pointers.delete(event.pointerId);
+      if (ready && !pointers.size && position.current !== null) {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(reveal);
+      }
+    };
+    const reset = () => {
+      pointers.clear();
+      position.current = null;
+    };
+    window.addEventListener("pointerdown", down, true);
+    window.addEventListener("pointerup", release, true);
+    window.addEventListener("pointercancel", release, true);
+    window.addEventListener("blur", reset);
+    reveal();
+    return () => {
+      window.removeEventListener("pointerdown", down, true);
+      window.removeEventListener("pointerup", release, true);
+      window.removeEventListener("pointercancel", release, true);
+      window.removeEventListener("blur", reset);
+      cancelAnimationFrame(frame);
+    };
+  }, [ready]);
+  return position;
+}
+
 function FaucetForm() {
   const { selectedAddresses } = useProfile();
 
@@ -171,8 +216,10 @@ function FaucetForm() {
   const [token, setToken] = useState<FaucetToken | undefined>();
   const [address, setAddress] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Exclude<keyof typeof FAUCET.outcome, "sent"> | null>(null);
   const [result, setResult] = useState<LastResult | null>(null);
+  const requestPosition = useRequestReveal(!submitting && !!(result || problem));
+  const stalePress = useRef(false);
 
   /*
    * Whether the address in the box is the USER'S, rather than one we filled in.
@@ -252,6 +299,9 @@ function FaucetForm() {
     if (!token || submitting) return;
     const trimmed = address.trim();
     let registering = network.id === "polkadex";
+    // Invalidate any pointer still down when Enter starts a request.
+    stalePress.current = true;
+    requestPosition.current = window.scrollY;
     setSubmitting(true);
     setProblem(null);
     setResult(null);
@@ -262,7 +312,7 @@ function FaucetForm() {
         const registration = await faucetRegister(trimmed);
         if (!mounted.current) return;
         if (registration.address !== undefined && !sameAddress(trimmed, registration.address)) {
-          setProblem(FAUCET.registration);
+          setProblem("registration");
           return;
         }
         registering = false;
@@ -289,12 +339,12 @@ function FaucetForm() {
       // FaucetError on a 2xx response means the service explicitly returned success: false.
       const refused = status === 400 || status === 422 ||
         (status !== undefined && status >= 200 && status < 300);
-      const message = status === 429 ? FAUCET.limit
-        : registering ? FAUCET.registration
-        : refused ? FAUCET.refused
-        : FAUCET.unknown;
-      setProblem(message);
-      toast.error(message);
+      const reason = status === 429 ? "limit"
+        : registering ? "registration"
+        : refused ? "refused"
+        : "unknown";
+      setProblem(reason);
+      toast.error(FAUCET[reason]);
     } finally {
       if (mounted.current) setSubmitting(false);
     }
@@ -413,13 +463,28 @@ function FaucetForm() {
         aria-busy={submitting || undefined}
         aria-disabled={submitting || undefined}
         aria-describedby={problem ? problemId : undefined}
-        onClick={submitting ? undefined : action.kind === "submit" ? request : perform}
+        onPointerDown={() => { stalePress.current = submitting; }}
+        onKeyDown={event => {
+          if ((submitting || event.repeat) && (event.key === "Enter" || event.key === " ")) event.preventDefault();
+        }}
+        onClick={event => {
+          // A click can arrive after the press that started it, even across a reply.
+          if (submitting || (event.detail > 0 && stalePress.current)) return;
+          if (action.kind === "submit") void request();
+          else perform();
+        }}
       >
-        {submitting && <span aria-hidden="true" className="spinner w-4 h-4" />}
+        {submitting && <span aria-hidden="true" className="spinner !w-4 !h-4" />}
         {action.label}
       </Button>
 
-      {problem && <p id={problemId} role="alert" className="text-sm text-failure">{problem}</p>}
+      {(problem || result) && (
+        <div className="test-coin-outcome hidden text-xs font-semibold" aria-hidden="true">
+          {FAUCET.outcome[problem ?? "sent"]}
+          <RiArrowDownLine className="w-5 h-5 shrink-0" />
+        </div>
+      )}
+      {problem && <p id={problemId} role="alert" className="text-sm text-failure">{FAUCET[problem]}</p>}
       <div role="status" className={result ? undefined : "sr-only"}>
         {submitting && action.label}
         {result && (

@@ -389,6 +389,33 @@ body {
   }
 }
 
+/* At tablet widths the header can occupy three rows at enlarged text. */
+@media (min-width: 768px) {
+  #faucet-primary-action {
+    scroll-margin-top: min(55dvh, 5rem + 5px);
+    padding-block: min(0.875rem, 16px);
+  }
+}
+
+/* Leave room for the request outcome above the phone navigation. */
+@container (max-width: 8rem) {
+  #faucet-primary-action {
+    padding-block: 8px;
+    line-height: 1.2;
+  }
+  /* Keep the pending label in the same space as the action. */
+  #faucet-primary-action .spinner {
+    display: none;
+  }
+  .test-coin-outcome {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    line-height: 1.2;
+    margin-block: -0.5rem;
+  }
+}
+
 .mono {
   font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
