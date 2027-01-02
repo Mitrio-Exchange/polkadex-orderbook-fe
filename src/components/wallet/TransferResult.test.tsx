@@ -33,6 +33,11 @@ it("keeps both routes out of an uncertain transfer identifiable without colour",
   }
 });
 
+it("leads with the clipboard result and explains where to select the reference", () => {
+  expect(T.copyFailed).toBe("Not copied. Select the text above to copy it.");
+  expect(T.copied).toBe("Reference copied");
+});
+
 it("reserves space for the copy label and keeps the reference available after an uncertain transfer", () => {
   const hash = "0x" + "ab12".repeat(16);
   render(<MemoryRouter>
