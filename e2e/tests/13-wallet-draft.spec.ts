@@ -5744,6 +5744,8 @@ test.describe("Selected trading view while reading notices", () => {
       await expect(cards).toHaveCount(2);
       await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
       const older = cards.last();
+      await cards.first().locator("[data-close-button]").hover();
+      await expect(older).toHaveAttribute("data-expanded", "true");
       await older.focus();
       await page.keyboard.press("Tab");
       const close = older.locator("[data-close-button]");
@@ -5753,6 +5755,8 @@ test.describe("Selected trading view while reading notices", () => {
       await page.evaluate(() => document.fonts.ready);
       await views.evaluate(el => el.scrollIntoView({ block: "start" }));
       await page.clock.runFor(150);
+      await cards.first().locator("[data-close-button]").hover();
+      await expect(older).toHaveAttribute("data-expanded", "true");
       await expect(close).toBeFocused();
       await expect(cards).toHaveCount(2);
       await expect(advanced).toHaveAttribute("aria-pressed", "true");
