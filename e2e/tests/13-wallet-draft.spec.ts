@@ -5799,7 +5799,12 @@ test.describe("Trading view labels beside market messages", () => {
       await close.hover();
       await page.evaluate(() => document.fonts.ready);
       const read = async (size: number, offset: number) => {
-        await views.evaluate((el, top) => window.scrollBy(0, el.getBoundingClientRect().top - top), offset);
+        // Measure from the visible page edge below the sticky desktop header.
+        await views.evaluate((el, top) => {
+          const header = document.querySelector("header")!;
+          const inset = getComputedStyle(header).position === "sticky" ? header.getBoundingClientRect().height : 0;
+          window.scrollBy(0, el.getBoundingClientRect().top - inset - top);
+        }, offset);
         await page.clock.runFor(100);
         await close.hover();
         const words = await advanced.evaluate(renderedWords);
@@ -5833,7 +5838,13 @@ test.describe("Trading view labels beside market messages", () => {
       await page.keyboard.press("Tab");
       await expect(advanced).toBeFocused();
       await expect(advanced).toBeInViewport({ ratio: 1 });
-      await expect(advanced).toHaveCSS("outline-style", "solid");
+      for (const button of [advanced, simple]) {
+        if (button === simple) await page.keyboard.press("Shift+Tab");
+        await expect(button).toBeFocused();
+        await expect.soft(button).toHaveCSS("outline-style", "solid", { timeout: 500 });
+        await expect.soft(button).toHaveCSS("outline-offset", "-4px", { timeout: 500 });
+        expect.soft((await button.evaluate(renderedWords)).every(word => word.clear)).toBe(true);
+      }
       await close.press("Enter");
       await expect(cards).toHaveCount(1);
       await close.press("Enter");
