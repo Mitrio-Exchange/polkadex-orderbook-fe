@@ -1257,3 +1257,43 @@ it("shows a noninteractive scroll hint only while more destinations are outside 
   await waitFor(() => expect(cue()).toBeNull());
   expect(funds).toHaveFocus();
 });
+
+it("protects the selected view when the notice can clear only one row, with focus first", () => {
+  const host = document.createElement("div");
+  host.dataset.noticeHost = "";
+  const notice = document.createElement("li");
+  notice.dataset.sonnerToast = "";
+  notice.dataset.front = "true";
+  host.append(notice);
+  document.body.append(host);
+  try {
+    const { unmount } = render(<MemoryRouter><AppShell /></MemoryRouter>);
+    const main = screen.getByRole("main");
+    const market = document.createElement("div");
+    market.className = "trade-actions";
+    const views = document.createElement("fieldset");
+    const simple = document.createElement("button");
+    const advanced = document.createElement("button");
+    simple.setAttribute("aria-pressed", "false");
+    advanced.setAttribute("aria-pressed", "true");
+    views.append(simple, advanced);
+    market.append(views);
+    main.append(market);
+    vi.spyOn(main.parentElement!.firstElementChild!, "getBoundingClientRect").mockReturnValue(new DOMRect(0, -81, 320, 81));
+    const bar = screen.getByRole("navigation", { name: HOME.mainPages });
+    vi.spyOn(bar, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 456, 320, window.innerHeight - 456));
+    vi.spyOn(notice, "getBoundingClientRect").mockReturnValue(new DOMRect(16, 16, 288, 156));
+    vi.spyOn(simple, "getBoundingClientRect").mockReturnValue(new DOMRect(17, 130, 286, 98));
+    vi.spyOn(advanced, "getBoundingClientRect").mockReturnValue(new DOMRect(17, 228, 286, 98));
+    const top = () => parseFloat(host.style.getPropertyValue("--notice-top"));
+    window.dispatchEvent(new Event("scroll"));
+    expect.soft(top() + 156).toBeLessThanOrEqual(228);
+    simple.focus();
+    expect(top()).toBeGreaterThanOrEqual(228);
+    advanced.focus();
+    expect(top() + 156).toBeLessThanOrEqual(228);
+    unmount();
+  } finally {
+    host.remove();
+  }
+});
