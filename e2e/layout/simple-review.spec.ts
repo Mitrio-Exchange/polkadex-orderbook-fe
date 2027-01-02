@@ -38,3 +38,51 @@ for (const [width, height, text] of [[320, 568, 100], [320, 568, 200], [390, 568
     });
   }
 }
+
+for (const side of ["buy", "sell"]) {
+  for (const key of ["Enter", "Space"]) {
+    test(`Simple review activation requires a fresh ${key} for ${side}`, async ({ page }) => {
+      await page.goto(`/e2e/layout/index.html?review=${side}&activate`);
+      const opener = page.getByRole("button", { name: side === "buy" ? "Buy" : "Sell", exact: true });
+      await opener.focus();
+      await page.keyboard.down(key);
+      // A native button opens on Space release, unlike Enter.
+      if (key === "Space") await page.keyboard.up(key);
+      const dialog = page.getByRole("dialog", { name: "Review trade" });
+      const confirm = dialog.getByRole("button", { name: side === "buy" ? T.buyButton("Unit") : T.sellButton("Unit") });
+      await expect(confirm).toBeFocused();
+      if (key === "Space") {
+        // Hold Space on the opener while a pointer opens the sheet.
+        await page.keyboard.press("Escape");
+        await expect(opener).toBeFocused();
+        await page.keyboard.down(key);
+        await opener.click();
+        await expect(confirm).toBeFocused();
+      }
+      await page.keyboard.down(key);
+      await page.keyboard.down(key);
+      await page.keyboard.up(key);
+      const count = page.locator("[data-confirmations]");
+      await expect(count).toHaveText("0", { timeout: 600 });
+      await expect(confirm).toBeFocused();
+      await page.keyboard.press(key);
+      await expect(count).toHaveText("1");
+    });
+  }
+}
+
+test("Simple review activation stays open after a double click on Buy", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/e2e/layout/index.html?review=buy&activate");
+  const opener = page.getByRole("button", { name: "Buy", exact: true });
+  await opener.dblclick();
+  const review = page.getByRole("dialog", { name: "Review trade" });
+  await expect(review).toBeVisible({ timeout: 800 });
+  await expect(page.locator("[data-confirmations]")).toHaveText("0");
+  await expect(review.getByRole("button", { name: T.buyButton("Unit") })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
+  await opener.click();
+  await review.getByRole("button", { name: T.back }).click();
+  await expect(opener).toBeFocused();
+});
