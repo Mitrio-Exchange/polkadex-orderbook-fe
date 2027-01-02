@@ -476,6 +476,16 @@ describe("transfer", () => {
     await user.keyboard("{Enter}");
     expect(screen.getByRole("button", { name: M.toWallet, pressed: true })).toHaveFocus();
     expect(screen.getByRole("heading", { name: M.sendTitle })).toBeVisible();
+    const add = screen.getByRole("button", { name: M.toTrading, pressed: false });
+    expect(add.parentElement).toHaveClass("flex-wrap", "[&>button]:text-[0.8125rem]", "[&>button[aria-pressed=true]]:underline");
+    await user.tab({ shift: true });
+    expect(add).toHaveFocus();
+    await user.keyboard(" ");
+    const active = screen.getByRole("button", { name: M.toTrading, pressed: true });
+    expect(active).toHaveFocus();
+    expect(active).toHaveClass("min-h-[44px]", "border-current");
+    expect(screen.getByRole("button", { name: M.toWallet, pressed: false })).toHaveClass("border-transparent");
+    expect(screen.getByRole("heading", { name: M.addTitle })).toBeVisible();
     expect(depositMutate).not.toHaveBeenCalled();
     expect(withdrawMutate).not.toHaveBeenCalled();
   });
