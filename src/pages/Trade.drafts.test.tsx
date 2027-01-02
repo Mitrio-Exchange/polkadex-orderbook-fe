@@ -165,6 +165,19 @@ describe("trade drafts across views", () => {
     expect(state.unlock).not.toHaveBeenCalled();
   });
 
+  it("keeps view padding fixed while labels grow and keeps the current view on focus changes", async () => {
+    open();
+    const toggle = screen.getByRole("group", { name: V.title });
+    const simple = within(toggle).getByRole("button", { name: TERMS.simple, exact: true });
+    const advanced = within(toggle).getByRole("button", { name: TERMS.advanced, exact: true });
+    await toPro();
+    await userEvent.tab({ shift: true });
+    expect(simple).toHaveFocus();
+    expect(simple).toHaveAttribute("aria-pressed", "false");
+    expect(advanced).toHaveAttribute("aria-pressed", "true");
+    expect(advanced.parentElement).toHaveClass("[&>button]:py-[10px]", "[&>button]:min-h-[44px]", "[&>button]:text-[0.8125rem]");
+  });
+
   it("names the views Simple and Advanced, never Pro (docs/UX.md 2)", () => {
     open();
     const toggle = screen.getByRole("group", { name: V.title });

@@ -205,6 +205,9 @@ function useWarningSpace() {
       const avoid = [
         focus && focus !== document.body && !host.contains(focus) ? focus : null,
         header,
+        // When only one wrapped row can stay clear, keep the selected
+        // trading view readable unless the other choice has focus.
+        market?.querySelector(':scope > fieldset button[aria-pressed="true"]'),
         ...Array.from(market?.querySelectorAll("select, button") ?? []),
       ];
       if (advanced && main) {
@@ -259,12 +262,14 @@ function useWarningSpace() {
       const focus = document.activeElement;
       if (host.contains(focus)) return;
       place();
-      // On a short phone the wrapped header, warning, notices and navigation
-      // may not fit together. Reveal keyboard focus by scrolling the header
-      // with the page. Do not move a pressed action or a sticky header.
-      if (focus && header?.contains(focus) && !focus.matches(":active") && first()) {
+      // Reveal keyboard focus on short phones without moving a pressed
+      // action or a sticky header. Include both rows of the view switch
+      // so focusing Simple cannot hide the selected Advanced label.
+      const views = focus?.matches("button[aria-pressed]:focus-visible") && tradePointer === null && closePointer === null
+        ? focus.closest(".trade-actions > fieldset") : null;
+      if (focus && (views || header?.contains(focus)) && !focus.matches(":active") && first()) {
         const nav = bar?.getBoundingClientRect();
-        const target = focus.getBoundingClientRect();
+        const target = (views ?? focus).getBoundingClientRect();
         if (!nav?.height || target.top <= 8) return;
         const covered = items.some(item => {
           const box = item.getBoundingClientRect();
