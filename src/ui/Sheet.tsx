@@ -29,7 +29,20 @@ export function Sheet({
 }: PropsWithChildren<{ open: boolean; scrollable?: boolean; onClose?: () => void; label?: string; labelledBy?: string; children: ReactNode }>) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60"
+      onKeyDownCapture={event => {
+        // The key that opened the sheet may still be held when focus moves to Confirm.
+        if (event.repeat && (event.key === "Enter" || event.key === " ") &&
+            event.target instanceof HTMLButtonElement) event.preventDefault();
+      }}
+      onMouseDown={event => {
+        // The second press on the opener can land on the new backdrop.
+        if (event.target === event.currentTarget && event.detail > 1) event.preventDefault();
+      }}
+      onClick={event => {
+        if (event.detail <= 1) onClose?.();
+      }}
+    >
       <DialogPanel label={label} labelledBy={labelledBy} onClose={onClose}
         className={cn(
           "w-full sm:max-w-md bg-surface border border-border shadow-2xl",

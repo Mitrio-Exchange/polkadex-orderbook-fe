@@ -508,6 +508,50 @@ describe("buying with the Simple view", () => {
     expect(first).not.toHaveAccessibleDescription(/spend up to/i);
   });
 
+  it.each(["buy", "sell"])("requires a fresh press to confirm the %s review", async side => {
+    const user = userEvent.setup();
+    state.mutateAsync.mockRejectedValue(new VenueError({ kind: "network", message: "lost reply" }));
+    open();
+    if (side === "sell") await user.click(screen.getByRole("tab", { name: T.sell }));
+    await user.type(screen.getByRole("textbox"), "30");
+    const label = side === "buy" ? T.buyButton("PDEX") : T.sellButton("PDEX");
+    const title = side === "buy" ? T.reviewBuy("PDEX") : T.reviewSell("PDEX");
+    const opener = screen.getByRole("button", { name: label });
+    opener.focus();
+    await user.keyboard("{Enter}");
+    const sheet = screen.getByRole("dialog", { name: title });
+    const confirm = within(sheet).getByRole("button", { name: label });
+    expect(confirm).toHaveFocus();
+    for (const key of ["Enter", " "]) {
+      expect.soft(fireEvent.keyDown(confirm, { key, repeat: true })).toBe(false);
+      fireEvent.keyUp(confirm, { key });
+    }
+    expect(state.mutateAsync).not.toHaveBeenCalled();
+    expect(confirm).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(await screen.findByText(T.unknownResult)).toBeVisible();
+    expect(state.mutateAsync).toHaveBeenCalledOnce();
+  });
+
+  it.each(["buy", "sell"])("ignores a second click reaching either %s review action", async side => {
+    const user = userEvent.setup();
+    open();
+    if (side === "sell") await user.click(screen.getByRole("tab", { name: T.sell }));
+    await user.type(screen.getByRole("textbox"), "30");
+    const label = side === "buy" ? T.buyButton("PDEX") : T.sellButton("PDEX");
+    await user.click(screen.getByRole("button", { name: label }));
+    const dialog = screen.getByRole("dialog");
+    const back = within(dialog).getByRole("button", { name: T.back });
+    const confirm = within(dialog).getByRole("button", { name: label });
+    fireEvent.click(back, { detail: 2 });
+    expect(dialog).toBeVisible();
+    fireEvent.click(confirm, { detail: 2 });
+    expect(state.mutateAsync).not.toHaveBeenCalled();
+    expect(confirm).toHaveFocus();
+    await user.click(back);
+    expect(dialog).not.toBeInTheDocument();
+  });
+
   it.each(["buy", "sell"])("keeps %s review Back reachable by touch and keyboard", async side => {
     const user = userEvent.setup();
     open();

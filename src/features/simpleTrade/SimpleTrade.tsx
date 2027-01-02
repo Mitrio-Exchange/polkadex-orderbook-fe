@@ -537,14 +537,16 @@ export function Review({
       </dl>
       <OrderReadinessStatus readiness={readiness} />
       <DeviceTradeHelp issue={deviceProblem} fromNode={fromNode} onCheckFunds={onCheckFunds} />
-      <Button full size="lg" variant={side} onClick={onConfirm} disabled={unlocking || !readiness.ready || !!deviceProblem} autoFocus>
+      {/* A second click on the opener can land on either review action. Keyboard clicks have detail 0. */}
+      <Button full size="lg" variant={side} onClick={event => { if (event.detail <= 1) onConfirm(); }}
+        disabled={unlocking || !readiness.ready || !!deviceProblem} autoFocus>
         {actionLabel(quote, side, coins)}
       </Button>
       <p className="text-xs text-muted text-center">
         {r.cap ? `${r.cap} ` : ""}
         {T.guardLine(String(GUARD_BPS / 100))}
       </p>
-      <button type="button" className="min-h-[44px] min-w-[44px] text-sm text-muted hover:text-text disabled:opacity-50" onClick={onBack} disabled={unlocking}>
+      <button type="button" className="min-h-[44px] min-w-[44px] text-sm text-muted hover:text-text disabled:opacity-50" onClick={event => { if (event.detail <= 1) onBack(); }} disabled={unlocking}>
         {T.back}
       </button>
     </div>
