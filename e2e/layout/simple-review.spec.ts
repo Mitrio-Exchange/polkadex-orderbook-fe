@@ -86,3 +86,26 @@ test("Simple review activation stays open after a double click on Buy", async ({
   await review.getByRole("button", { name: T.back }).click();
   await expect(opener).toBeFocused();
 });
+
+test("Simple review activation ignores a second click landing directly on Confirm", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/e2e/layout/index.html?review=sell&activate");
+  const opener = page.getByRole("button", { name: "Sell", exact: true });
+  await opener.click();
+  const dialog = page.getByRole("dialog", { name: "Review trade" });
+  const confirm = dialog.getByRole("button", { name: T.sellButton("Unit") });
+  await expect(confirm).toBeFocused();
+  await page.evaluate(() => document.fonts.ready);
+  const box = (await confirm.boundingBox())!;
+  await dialog.getByRole("button", { name: T.back }).click();
+  await opener.evaluate((el, r) => {
+    Object.assign(el.style, { position: "fixed", left: r.x + "px", top: r.y + "px",
+      width: r.width + "px", height: r.height + "px" });
+  }, box);
+  await opener.dblclick();
+  await expect(confirm).toBeFocused();
+  const count = page.locator("[data-confirmations]");
+  await expect(count).toHaveText("0", { timeout: 600 });
+  await confirm.click();
+  await expect(count).toHaveText("1");
+});
