@@ -14,7 +14,7 @@ const market = {
   volume: dailyFigures ? 1234567 : null,
   price_change_percent_num: dailyFigures ? 2.5 : Number.NaN,
   baseAsset: { ...scale, id: "native", ticker: new URLSearchParams(location.search).has("longTradeUnits") ? "WWWWWWWWWWWW" : "Unit" },
-  quoteAsset: { ...scale, id: "local:7", ticker: "VQ" },
+  quoteAsset: { ...scale, id: "local:7", ticker: marketParams.has("advancedRecent") && marketParams.has("longTradeUnits") ? "DOT" : "VQ" },
 };
 
 export function useMarkets() {
