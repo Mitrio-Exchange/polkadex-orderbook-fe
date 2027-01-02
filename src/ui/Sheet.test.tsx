@@ -31,6 +31,15 @@ function Harness({ onClose }: { onClose?: () => void }) {
 }
 
 describe("Sheet", () => {
+  it("allows a follow-up tap on Keep in the account cancellation sheet", async () => {
+    const keep = vi.fn();
+    render(<Sheet open label="Cancel orders?"><button onClick={keep}>Keep</button><button>Cancel</button></Sheet>);
+    await userEvent.tab();
+    await userEvent.tab();
+    fireEvent.click(screen.getByRole("button", { name: "Keep" }), { detail: 2 });
+    expect(keep).toHaveBeenCalledOnce();
+  });
+
   it("keeps the review open on the second click but allows a distinct backdrop dismissal", async () => {
     const close = vi.fn();
     render(<Harness onClose={close} />);
