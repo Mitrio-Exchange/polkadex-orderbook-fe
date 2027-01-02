@@ -5720,3 +5720,52 @@ test.describe("Phone navigation with hidden scrollbars", () => {
     });
   }
 });
+
+test.describe("Selected trading view while reading notices", () => {
+  test.use({ reducedMotion: "reduce", viewport: { width: 320, height: 720 } });
+  for (const theme of ["light", "dark"]) {
+    test(`identify Advanced after enlarging the older message in ${theme}`, async ({ page }) => {
+      await page.route("https://**/*", route => route.abort());
+      await page.routeWebSocket("wss://**/*", socket => socket.close());
+      await page.addInitScript(value => localStorage.setItem("nova-theme", value), theme);
+      await page.clock.install();
+      await page.goto("/trading/UnitVQ?view=simple&marketNotice=1");
+      const main = page.getByRole("main");
+      const views = main.getByRole("group", { name: TRADE_VIEW.title, exact: true });
+      const advanced = views.getByRole("button", { name: TERMS.advanced, exact: true });
+      await advanced.click();
+      const price = main.getByRole("group", { name: TERMINAL.buyForm, exact: true })
+        .getByRole("textbox", { name: TERMINAL.tradeColumn(HISTORY.tradePrice, "VQ") });
+      await price.fill("0.80");
+      const cards = page.locator('[data-sonner-toast][data-visible="true"][data-removed="false"]');
+      await expect(cards).toHaveCount(1);
+      await cards.first().hover();
+      for (let tick = 0; tick < 12 && await cards.count() === 1; tick++) await page.clock.runFor(1000);
+      await expect(cards).toHaveCount(2);
+      await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+      const older = cards.last();
+      await older.focus();
+      await page.keyboard.press("Tab");
+      const close = older.locator("[data-close-button]");
+      await expect(close).toBeFocused();
+      await expect(older).toHaveAttribute("data-expanded", "true");
+      await page.addStyleTag({ content: "html { font-size: 400% !important; }" });
+      await page.evaluate(() => document.fonts.ready);
+      await views.evaluate(el => el.scrollIntoView({ block: "start" }));
+      await page.clock.runFor(150);
+      await expect(close).toBeFocused();
+      await expect(cards).toHaveCount(2);
+      await expect(advanced).toHaveAttribute("aria-pressed", "true");
+      const words = await advanced.evaluate(renderedWords);
+      expect.soft(words.filter(w => w.clear).map(w => w.word),
+        "show the selected view in words while both messages are open").toContain(TERMS.advanced);
+      await close.press("Enter");
+      await expect(cards).toHaveCount(1);
+      await cards.first().locator("[data-close-button]").press("Enter");
+      await expect(cards).toHaveCount(0);
+      await expect(advanced).toHaveAttribute("aria-pressed", "true");
+      await expect(price).toHaveValue("0.80");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    });
+  }
+});
